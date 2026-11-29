@@ -65,8 +65,8 @@ read. Models per role:
     plan carries every spec decision.
   - The diff, after the last step: one read-only review by a provider
     other than the one that implemented the steps, started fresh and
-    given only the plan path and `git diff`, so it does not share the
-    implementer's blind spots.
+    given only the plan path, `git diff` and the reviewer contract, so it
+    does not share the implementer's blind spots.
   - More only when the plan's `reviewers:` lists them or the user asks;
     the two default reviewers count toward what `reviewers:` lists.
     Every draft plan fills `coders:` for each step that edits files and
@@ -75,8 +75,8 @@ read. Models per role:
   - A provider that fails or is out of quota is reported verbatim;
     carry on without it. Review output never approves anything.
   - `agent-team: off`: none of this applies; review the diff with one
-    fresh agent on the manager's reviewer model, given only the plan path
-    and `git diff`.
+    fresh agent on the manager's reviewer model, given only the plan path,
+    `git diff` and the reviewer contract.
 - Prefer one worker plus `herdr-team` for other providers over native
   multi-agent teams, which cost several times the tokens.
 - Finish a step a worker hands back yourself, then commit and update

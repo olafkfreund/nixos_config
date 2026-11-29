@@ -28,14 +28,21 @@ Rules:
 - Write one stage, commit it with `status: draft`, stop. Never write the next
   stage in the same turn.
 - On approval, flip `status: approved` and commit it alone:
-  `docs(<stage>): approve <slug> (#<issue>)`.
+  `docs(<stage>): approve <slug> (#<issue>)`. In a repo that has
+  `scripts/check_artifact_approvals.py` (Factory), approve with
+  `python3 -I scripts/check_artifact_approvals.py --approve <file>`
+  instead: it writes the approval digests and refuses when anything
+  upstream is unapproved or changed. Run its check mode before asking for
+  approval and before opening the PR (Factory#3948).
 - Changes requested: edit, commit, ask again. Status stays `draft`.
 - The plan copies the approved spec decisions so it can be implemented without
   opening the intent or spec, or knowing what the planner knew: each step names
   its file and lines, its check, and the repo traps that apply. The spec file
   stays where it is.
 - During implementation, cite the plan step being executed. A deviation updates
-  `plan/` in the same commit as the code.
+  `plan/` in the same commit as the code, as a bullet under a
+  `## Deviations` section at the end of the plan: edits there do not void
+  the approval digest; edits anywhere else do.
 - A plan may name who implements a step (`coders:`) and extra read-only
   reviewers (`reviewers:`), each with a one-line reason in the plan. Only
   Claude proposes and dispatches them. The user's plan approval is the
@@ -117,6 +124,10 @@ spec: spec/<slug>.md
 #   3: agy
 # reviewers:   # optional: extra read-only reviews (codex, agy) on top of the Opus review
 #   - codex
+# files:        # repo-relative paths this plan may change; `*`/`?` only in the last segment
+#   - scripts/foo.py
+# dependencies: # manifests, lockfiles, pins (`uses:`, HUB_SHA, .hub-sha) it may change, with why
+#   - flake.lock  # nixpkgs bump
 ---
 
 # Plan: <title>
@@ -135,4 +146,8 @@ Commands to run and the expected result.
 ## Rollback
 
 How to undo it.
+
+## Deviations
+
+Added during implementation only, one bullet per deviation.
 ```
