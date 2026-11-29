@@ -47,6 +47,15 @@ in
           assertion = config.networking.hostName == "p620" || config.networking.hostName == "razer";
           message = "guarded-upgrade supports only p620 and razer";
         }
+        {
+          # The razer switch of 2026-11-29 failed in activation, then so did its rollback.
+          assertion =
+            let
+              sc = config.systemd.services.nixos-upgrade.serviceConfig;
+            in
+            !(sc.ProtectHome or false) && (sc.ProtectSystem or false) == false;
+          message = "nixos-upgrade runs switch-to-configuration: activation must write /root, /home and /etc";
+        }
       ];
       systemd.services.nixos-upgrade = {
         unitConfig = lib.optionalAttrs (config.networking.hostName == "razer") { ConditionACPower = true; };
@@ -56,11 +65,12 @@ in
           StateDirectoryMode = "0755";
           CacheDirectory = "guarded-upgrade";
           NoNewPrivileges = true;
-          ProtectHome = true;
+          # No ProtectHome or ProtectSystem: this unit runs switch-to-configuration,
+          # whose activation writes /root, /home and /etc (asserted above; nixarchy#1946).
         };
         environment = {
-          # ProtectHome makes /root read-only: nix's fetcher cache and the bus's
-          # cursor database would otherwise fail there on the first real run.
+          # Kept off /root, so nix's fetcher cache and the bus's cursor database
+          # live with the rest of this unit's state.
           XDG_CACHE_HOME = "/var/cache/guarded-upgrade";
           XDG_STATE_HOME = "/var/lib/guarded-upgrade";
           PYTHONPATH = "${pkgs.customPkgs.agent-bus-mcp}/share/agent-bus-mcp";

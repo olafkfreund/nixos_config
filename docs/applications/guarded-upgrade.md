@@ -28,3 +28,10 @@ the four runner units and owns their `drain/` directories, which a dynamic user 
 switches, so it runs with `ProtectSystem = "strict"`, `ProtectHome`, `PrivateTmp` and
 `NoNewPrivileges`. Its only writable paths are its own state and cache directories and
 `/var/lib/github-runner`, plus `/run/lock` for the deploy lock.
+
+`nixos-upgrade` keeps only `NoNewPrivileges`. It runs `switch-to-configuration`, whose activation writes
+`/root`, `/home` and `/etc` as root: under `ProtectHome` the `users` snippet's `install -m 0700 -d /root`
+fails with "Read-only file system", so razer's first unattended switch (2026-11-29) and its rollback both
+exited 2. The module asserts that `ProtectHome` and `ProtectSystem` stay off it. `NoNewPrivileges` is
+safe there: razer's current generation re-activated cleanly under it (`systemd-run -p NoNewPrivileges=yes
+switch-to-configuration test`, exit 0). `DynamicUser` cannot switch a system.
