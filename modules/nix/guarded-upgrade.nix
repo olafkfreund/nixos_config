@@ -53,8 +53,8 @@ in
             let
               sc = config.systemd.services.nixos-upgrade.serviceConfig;
             in
-            !(sc.ProtectHome or false) && !(sc.NoNewPrivileges or false) && (sc.ProtectSystem or false) == false;
-          message = "nixos-upgrade runs switch-to-configuration: activation must reach /root, /home and /etc";
+            !(sc.ProtectHome or false) && (sc.ProtectSystem or false) == false;
+          message = "nixos-upgrade runs switch-to-configuration: activation must write /root, /home and /etc";
         }
       ];
       systemd.services.nixos-upgrade = {
@@ -64,8 +64,9 @@ in
           StateDirectory = "guarded-upgrade";
           StateDirectoryMode = "0755";
           CacheDirectory = "guarded-upgrade";
-          # No ProtectHome or NoNewPrivileges: this unit runs switch-to-configuration,
-          # whose activation writes /root and /home (asserted below; nixarchy#1946).
+          NoNewPrivileges = true;
+          # No ProtectHome or ProtectSystem: this unit runs switch-to-configuration,
+          # whose activation writes /root, /home and /etc (asserted above; nixarchy#1946).
         };
         environment = {
           # Kept off /root, so nix's fetcher cache and the bus's cursor database
