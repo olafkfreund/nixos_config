@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3294
 spec: spec/2026-11-29-3294-agent-review-contract.md
 coders:
