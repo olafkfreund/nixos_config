@@ -64,6 +64,15 @@ _final: prev: {
     doInstallCheck = false;
   });
 
+  # hadolint deps: language-docker caps time <1.14 and spdx caps Cabal-syntax
+  # below 3.14, the versions GHC ships. Drop once nixpkgs relaxes the bounds.
+  haskell = prev.haskell // {
+    packageOverrides = prev.lib.composeExtensions prev.haskell.packageOverrides (_hfinal: hprev: {
+      language-docker = prev.haskell.lib.compose.doJailbreak hprev.language-docker;
+      spdx = prev.haskell.lib.compose.doJailbreak hprev.spdx;
+    });
+  };
+
   # invoke 3.0.3 (nixpkgs 2cc89a78d) marks fabric 3.2.3 broken, and fabric is an
   # azure-cli dependency. Pinning invoke 2 fails: paramiko 5 pulls invoke 3 into
   # the same closure. azure-cli only does `from fabric import Connection`, and
