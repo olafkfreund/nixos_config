@@ -22,7 +22,9 @@ in
   systemd.user.services.nixarchy-schedule-watchdog = {
     description = "Start nixarchy workflows GitHub's scheduler missed";
     unitConfig.ConditionUser = "olafkfreund";
+    # bash: the script runs vm-host-free.sh with it; without it nightly read as "VM host busy".
     path = with pkgs; [
+      bash
       gh
       jq
       coreutils
