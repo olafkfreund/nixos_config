@@ -396,15 +396,21 @@ built. Nothing was committed or deployed; re-run from a clean tree."
   fi
 
   log "opening PR"
-  if ! pr_url=$(gh pr create --base main --head "${branch_name}" \
+  if ! pr_out=$(gh pr create --base main --head "${branch_name}" \
     --title "${msg_subject}" \
     --body "Auto-PR from \`scripts/update-commit-deploy.sh\` (target=${HOST}, scope=${SCOPE}).
 
 Built and verified locally against nixosConfigurations.${HOST} before opening this PR.
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code)" 2>&1 | tail -1); then
+🤖 Generated with [Claude Code](https://claude.com/claude-code)" 2>&1); then
     git checkout main
-    err "gh pr create failed: ${pr_url}"
+    err "gh pr create failed: ${pr_out}"
+  fi
+  # gh prints hints after the URL, so pick the URL out rather than take the last line.
+  pr_url=$(grep -oE 'https://github\.com/[^[:space:]]+/pull/[0-9]+' <<<"${pr_out}" | tail -1)
+  if [ -z "${pr_url}" ]; then
+    git checkout main
+    err "gh pr create printed no PR URL: ${pr_out}"
   fi
   log "PR opened: ${pr_url}"
   log "merge deferred until post-deploy health check passes"
