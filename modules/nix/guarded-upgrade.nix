@@ -129,7 +129,7 @@ in
             lines=$(journalctl --user _SYSTEMD_INVOCATION_ID="$inv" -o cat --no-pager 2>/dev/null || true)
             locks=$(printf '%s\n' "$lines" | sed -n 's/.*Inhibit locks: \([0-9]*\).*/\1/p' | tail -n 1)
             if [ -n "$pid" ] && grep -qsF ${idleConf} "/proc/$pid/cmdline" \
-              && [ -n "$inv" ] && printf '%s\n' "$lines" | grep -q 'found [0-9]* rules' \
+              && [ -n "$inv" ] && grep -q 'found [0-9]* rules' <<< "$lines" \
               && [ "''${locks:-0}" = 0 ]; then
               printf '{"session": "%s", "reported_session": "%s", "status": "idle", "at": %s}\n' "$sid" "$sid" "$(date +%s)" > "$f.tmp"
               mv -f "$f.tmp" "$f"
