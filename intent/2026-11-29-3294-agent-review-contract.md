@@ -36,5 +36,5 @@ agent: the owner merges and rebuilds.
 
 ## Open questions
 
-None: decided in the approved Factory plans (Factory#3952 step 5, #3948,
-#3950), owner bulk approval 2026-11-28.
+None: decided in the approved Factory plans (Factory#3952 step 5,
+Factory#3948 and Factory#3950), owner bulk approval 2026-11-28.
