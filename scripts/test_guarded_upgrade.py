@@ -797,6 +797,23 @@ class DrainAndSwitch(DrainCase):
         self.assertFalse(gu.drained_activate(SHA, NEW))
         self.assert_deferred([tuple(UNITS)])
 
+    def test_a_failed_switch_logs_its_whole_stderr(self):
+        err = "Checking switch inhibitors... done\n" + "Installing Lanzaboote\n" * 40
+        err += "install: cannot change permissions of '/root'\nFailed to run activate script\n"
+        with (
+            mock.patch.object(gu, "run", lambda *a, **k: ""),
+            mock.patch.object(gu, "rollback_target", lambda old, gen: (OLD, 1)),
+            mock.patch.object(
+                gu.subprocess,
+                "run",
+                lambda args, **k: subprocess.CompletedProcess(args, 2, "", err),
+            ),
+            self.assertRaises(RuntimeError) as caught,
+        ):
+            gu.rollback({"old": OLD, "generation": 1, "sha": SHA}, "test")
+        self.assertIn("Failed to run activate script", str(caught.exception))
+        self.assertIn("cannot change permissions of '/root'", "".join(self.logs))
+
     def test_rollback_reopens_and_publishes_nothing(self):
         self.fake_activate("rolled-back")
         with self.assertRaises(gu.RolledBack):

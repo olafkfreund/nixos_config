@@ -477,7 +477,7 @@ def rollback(record, why):
     # under the lock, and __main__ exits non-zero so the unit shows as failed.
     if switched.returncode:
         raise RuntimeError(
-            f"rollback switch exited {switched.returncode}: {switched.stderr.strip()[:300]}"
+            f"rollback switch exited {switched.returncode}: {switch_output(switched)}"
         )
     if current_closure() != old or str(PROFILE.resolve()) != old:
         raise RuntimeError("rollback failed to restore running and boot default")
@@ -498,6 +498,14 @@ def rollback(record, why):
     except Exception as error:
         log(f"failure issue unavailable: {error}")
     (STATE / "transaction").unlink(missing_ok=True)
+
+
+def switch_output(switched):
+    """Log a failed switch's whole stderr; return its tail for the error message.
+
+    The failing line comes late (after the bootloader output), so a head says nothing."""
+    log(switched.stderr)
+    return switched.stderr.strip()[-300:]
 
 
 def end_transaction():
@@ -536,7 +544,7 @@ def activate(host, sha, candidate):
         if switched.returncode:
             raise RuntimeError(
                 f"switch-to-configuration exited {switched.returncode}: "
-                f"{switched.stderr.strip()[:300]}"
+                f"{switch_output(switched)}"
             )
         time.sleep(30)
         if current_closure() != candidate or str(PROFILE.resolve()) != candidate:
