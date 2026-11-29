@@ -20,7 +20,8 @@ Decisions: as in the spec (copied from the approved Factory plans).
    `modules/programs/claude-code-managed-claude.md:66-80`: both diff-review
    bullets name the contract. `home/development/claude-code-skills/artifact-workflow/SKILL.md`:
    approve rule, `## Deviations` rule, template fields.
-   → verify: `nix eval --raw .#nixosConfigurations.$(hostname).config.home-manager.users.olafkfreund.home.file.".codex/AGENTS.md".source`
+   → verify (quote the whole installable):
+   `nix eval --raw '.#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.file.".codex/AGENTS.md".source'`
    succeeds. Traps: AGENTS.md < 32 KiB; no rebuild.
 
 ## Tests
@@ -30,3 +31,10 @@ The `nix eval` above.
 ## Rollback
 
 Revert the squash commit and rebuild.
+
+## Deviations
+
+- Diff review (Codex): the routing table and the `codex review` section
+  still sent branch diffs to `codex review --base`, which drops the
+  contract; both now route them to herdr-team `ask` / `codex exec`. The
+  verify command's quoting is fixed.

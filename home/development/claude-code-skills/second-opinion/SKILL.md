@@ -47,14 +47,17 @@ dispatcher for arbitrary work.
 
 | What you have | Path |
 | ------------- | ---- |
-| A diff, branch or commit in this repo | **Codex `review`** — it reads the diff itself |
+| A diff, branch or commit in this repo | **herdr-team `ask`**, else **`codex exec`** told to run `git diff <base>...HEAD` itself — both carry the reviewer contract |
 | A review that matches one of our own agent definitions | **agy `--agent`** |
 | A question, design or plan with no diff to point at | **prose path** (`codex exec` / `agy --mode plan`) |
 | A decision where disagreement is the point | **consensus** — ask both, report the divergence |
 
-The prose path is the fallback, not the default. If there is a diff, prefer
-`codex review`: it reads the repo natively, so nothing has to be pasted and
-the 100 KB argument cap does not apply.
+Every review starts with the reviewer contract, so a branch diff goes
+through a path that takes a prompt. `codex exec` (the prose path's command)
+reads the repo natively: tell it to run `git diff <base>...HEAD` itself, so
+nothing is pasted and the 100 KB argument cap does not apply.
+`codex review --base` rejects a custom prompt and is used only where the
+contract is not needed.
 
 ## Build the prompt
 
@@ -170,9 +173,11 @@ is `ok`, `empty`, `provider_error`, `interrupted`, `cancelled`, `agent_gone`,
 
 ## Codex `review` — when there is a diff
 
-Preferred for anything already in git. Codex reads the diff itself, runs its
-own verification commands, and reports findings with severity and file:line.
-No prompt file, no pasting, no size cap.
+Only for reviews outside the reviewer contract: `--base` takes no prompt,
+so the contract never reaches it (use `codex exec` or herdr-team `ask`
+instead). `--uncommitted` with a prompt that starts with the contract is
+fine. Codex reads the diff itself, runs its own verification commands, and
+reports findings with severity and file:line.
 
 ```bash
 herdr-run codex timeout 900 \
