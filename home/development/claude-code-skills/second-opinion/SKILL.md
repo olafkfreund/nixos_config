@@ -48,8 +48,8 @@ dispatcher for arbitrary work.
 | What you have | Path |
 | ------------- | ---- |
 | A diff, branch or commit in this repo | under the contract: **`herdr-team ask`** inside herdr, else the **prose path** with the diff appended; a quick look outside the contract may use **Codex `review`** |
-| A review that matches one of our own agent definitions | **agy `--agent`** |
-| A question, design or plan with no diff to point at | **prose path** (`codex exec` / `agy --mode plan`) |
+| A review that matches one of our own agent definitions | **`agy-review --agent`** |
+| A question, design or plan with no diff to point at | **prose path** (`codex exec` / `agy-review`) |
 | A decision where disagreement is the point | **consensus** — ask both, report the divergence |
 
 Every review under the reviewer contract needs a prompt file. `codex review`
@@ -170,7 +170,7 @@ Output is stdout, so redirect it.
 
 ### Legacy: the sandboxed wrappers (unused by default)
 
-`agent-review`, `agent-implement`, `agent-env` and `agent-sandbox.sh` stay in
+`agent-review`, `agent-implement` and `agent-sandbox.sh` stay in
 the repo, unused by default (Issue #2812), so going back is a revert.
 
 **What `agent-review` refuses.** It allows only `exec` and `review`, and only
@@ -215,34 +215,21 @@ prints to stderr, next to `model:`.
 
 ## Google (Antigravity subscription)
 
-Keep `--dangerously-skip-permissions` (#2812) on every agy call, `--agent` included:
-without it headless agy auto-denies every command and returns an empty review.
-
 ```bash
-herdr-run agy timeout 600 \
-  env -u OPENAI_API_KEY -u OPENAI_API_KEY_FILE -u GEMINI_API_KEY \
-  -u GEMINI_API_KEY_FILE -u GOOGLE_API_KEY -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE \
-  agy --dangerously-skip-permissions --mode plan --model gemini-4-neon-medium \
-  --output-format json --print-timeout 10m \
-  -p "$(cat "$prompt")" > "$work/agy.json" < /dev/null
+agy-review "$prompt" "$work/agy-logs" > "$work/agy.md"
 echo "exit=$?"
-jq -e '.status == "SUCCESS" and (.response // "" | test("\\S"))' "$work/agy.json" >/dev/null \
-  && jq -r .response "$work/agy.json" || echo "agy: review not obtained"
 ```
 
-The model is the reviewer row of the Team policy table.
-
-- `-p` takes the prompt as its own value, so it must come last. `-p --mode …`
-  makes `--mode` the prompt and exits 2.
-- The prompt is a single argument, and Linux caps one argument at 128 KiB.
-  Keep the agy prompt under about 100 KB: trim the diff to the relevant
-  files, or summarise, rather than sending it all.
-- The JSON has `status`, `response` and `usage`, but no model name. Label the
-  review "model not reported".
+`agy-review` selects the reviewer model from the Team policy table and runs
+with `--mode plan` and `--dangerously-skip-permissions` (#2812). Pass a
+readable regular prompt file of at most 100 KiB and a new log directory under
+`$work`. Exit 0 means stdout contains a nonblank review from a successful
+provider result with zero denied actions. A nonzero exit leaves stdout empty
+and reports the cause on stderr. Label the review "model not reported".
 
 When two providers were asked for, run the Codex and agy calls
 **in parallel**: check `git status --porcelain` before starting, launch two
-background Bash commands (each with its own output file and `timeout`), wait
+background Bash commands (each with its own output file and deadline), wait
 for both, then check `git status --porcelain` again and report any change.
 Inside herdr,
 each run shows as a `↳` row under this session; outside herdr, `herdr-run`
@@ -250,7 +237,7 @@ just runs the command. (Was
 sequential with no recorded reason; if parallel runs fail where sequential
 ones did not, put the rule back and write the reason here, Issue #2650.)
 
-## agy `--agent` — run one of our own agent definitions
+## `agy-review --agent` — run one of our own agent definitions
 
 agy can execute this repo's specialist agents, so review criteria we already
 wrote run against a second model. `agy agents` lists the available names
@@ -258,21 +245,12 @@ wrote run against a second model. `agy agents` lists the available names
 `package-resolver`, `module-refactor`, `test-generator` and others).
 
 ```bash
-herdr-run agy timeout 900 \
-  env -u OPENAI_API_KEY -u OPENAI_API_KEY_FILE -u GEMINI_API_KEY \
-  -u GEMINI_API_KEY_FILE -u GOOGLE_API_KEY -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE \
-  agy --dangerously-skip-permissions --mode plan --model gemini-4-neon-medium --agent "$agent" \
-  --output-format json --print-timeout 10m \
-  -p "$(cat "$prompt")" > "$work/agy.json" < /dev/null
+agy-review --agent "$agent" "$prompt" "$work/agy-specialist-logs" > "$work/agy-specialist.md"
 echo "exit=$?"
-jq -e '.status == "SUCCESS" and (.response // "" | test("\\S"))' "$work/agy.json" >/dev/null \
-  && jq -r .response "$work/agy.json" || echo "agy: review not obtained"
 ```
 
-The model is again the reviewer row of the Team policy table.
-
-Same constraints as the plain agy path: `-p` last, ~100 KB argument cap,
-`--mode plan` never swapped for `accept-edits`.
+The model, prompt limit and result contract are the same as in the plain
+`agy-review` call.
 
 **A bad `--agent` name fails silently.** Tested: `--agent
 definitely-not-an-agent` answered normally and exited 0. There is no error
@@ -320,9 +298,11 @@ A non-zero exit, exit 124 (timeout), an auth or quota error, or empty output
 means that review was **not obtained**. Report the error text to the user
 verbatim, and carry on without it.
 
-- agy: a `status` other than `SUCCESS`, an empty or whitespace `.response`,
-  or a run that hit `--print-timeout` is not obtained either, even with
-  exit 0. The gate after each agy call checks the first two.
+- `agy-review` reports process failures, outer timeouts, SIGKILL, provider
+  timeouts and failures, malformed results, denied actions and empty
+  responses on stderr. For a launched run, open `stderr.log` and
+  `result.json` in the private directory named in the error. Quote any
+  provider error text verbatim from those logs.
 
 - Do not retry with the other provider in its place.
 - Never pass an API key, and never set `HUMANIZE_CODEX_BYPASS_SANDBOX`. Always
