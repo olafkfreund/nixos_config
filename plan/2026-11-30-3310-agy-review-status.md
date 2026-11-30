@@ -29,9 +29,11 @@ Review remains advice at the artifact approval gates.
 ## Steps
 
 1. **Implement the result contract.** Add `home/development/agy-review.sh`
-   with usage `agy-review [--agent NAME] PROMPT LOG_DIR`. Validate the
-   arguments and prompt before launch. Reject missing and blank prompts
-   and prompts above 100 KiB. Create a fresh `LOG_DIR` under umask 077
+   with usage `agy-review [--agent NAME] PROMPT_FILE LOG_DIR`.
+   `PROMPT_FILE` is the path to a readable regular file containing the
+   assembled review prompt. Check its byte size before reading it into
+   the argument to Agy. Reject missing and blank files and files above
+   100 KiB. Create a fresh `LOG_DIR` under umask 077
    and refuse an existing path. Capture raw stdout and stderr as
    `result.json` and `stderr.log`.
 
@@ -40,8 +42,9 @@ Review remains advice at the artifact approval gates.
    `--dangerously-skip-permissions`, `--output-format json`, and
    `--print-timeout 10m`. Append the optional `--agent` name before
    `-p` and the supplied reviewer-contract prompt. Close stdin.
-   Preserve both logs on failure. Distinguish exit 124, other
-   nonzero exits and a provider status of `DEADLINE_EXCEEDED`.
+   Preserve both logs on failure. Distinguish an outer timeout at
+   exit 124, termination by SIGKILL at exit 137, other nonzero exits,
+   and a provider status of `DEADLINE_EXCEEDED`.
 
    Require exactly one JSON object with string status. Accept
    `denied_actions` only when absent, null or an empty array. Reject
@@ -68,21 +71,25 @@ Review remains advice at the artifact approval gates.
    Use a fake Agy with a private HOME and no pane environment.
    Verify normal and specialist success, closed stdin, fixed mode and
    prompt position, filtered API-key and `NIX_CONFIG` decoys, prompt
-   cap, and exclusive private logs. Cover nonzero exit, exit 124,
+   cap, and exclusive private logs. Cover nonzero exit, exits 124 and 137,
    provider timeout with process exit zero, provider failure,
    malformed, empty and multiple JSON values, nonblank success with
-   denied actions, malformed denial metadata and empty responses.
-   Assert empty stdout, nonzero exit and diagnostic logs for each
-   provider failure. Simulate exit 124 and verify the timeout wiring
-   without waiting eleven minutes.
+   denied actions, malformed denial metadata, unexpected response
+   types, and empty responses. Assert empty stdout, nonzero exit and
+   retained logs for every post-launch failure. Simulate exits 124
+   and 137. Have the headless fake Agy inspect `/proc/$PPID/cmdline`
+   to check its real parent is `timeout` with `--kill-after=5s 11m`.
+   This verifies the packaged wiring without replacing a command
+   shadowed by Nix's runtime PATH.
    Trap. `agent-env` filters custom test variables. Select a fake
    case through its prompt or private HOME.
 3. **Route the managed skill through the command.** In the Google,
    specialist and Failures sections of
    `home/development/claude-code-skills/second-opinion/SKILL.md`,
    replace both copied headless calls and result predicates.
-   Use a fresh child of the review's temporary work directory for
-   logs. Document the exit status and stdout contract and how to
+   Pass the path to the existing prompt file and a fresh child of
+   the review's temporary work directory for logs. Document the
+   exit status and stdout contract and how to
    quote provider errors from the logs. Preserve parallel review,
    worktree status checks and the reviewer contract.
    Verify both examples use `agy-review` and `git diff --check` passes.
@@ -97,8 +104,10 @@ Review remains advice at the artifact approval gates.
    the approved artifacts with `Closes #3310`. The tested store
    executable is usable as soon as the package builds.
 
-   Local p620 is the activation scope. Show the configuration diff
-   before a system rebuild and build-test with `just test-host p620`.
+   Local p620 is the activation scope. Consider activation after the
+   PR merges through the normal `main` deployment path. Show the
+   configuration diff before a system rebuild and build-test with
+   `just test-host p620`.
    Activate through NixOS only when the active-to-candidate diff is
    limited to the approved change and the shared-host agent bus is
    clear. Follow the repository's bus announcement procedure. Verify
