@@ -89,6 +89,8 @@
 
   # The SDDM login screen follows this user's Omarchy theme (#3191, nixarchy#1927).
   programs.nixarchy.greeterThemeUser = "olafkfreund";
+  # greetd, nixarchy's default login once Omarchy dropped SDDM, signs this account in.
+  programs.nixarchy.user = "olafkfreund";
 
   # Omarchroma Icons (nixarchy-omatheme#66): installs Reversal and Yaru and the
   # image helpers; the panel's Icons page turns it on. Removing this reverts it.
