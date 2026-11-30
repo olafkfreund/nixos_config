@@ -47,36 +47,43 @@ dispatcher for arbitrary work.
 
 | What you have | Path |
 | ------------- | ---- |
-| A diff, branch or commit in this repo | **Codex `review`** — it reads the diff itself |
+| A diff, branch or commit in this repo | under the contract: **`herdr-team ask`** inside herdr, else the **prose path** with the diff appended; a quick look outside the contract may use **Codex `review`** |
 | A review that matches one of our own agent definitions | **agy `--agent`** |
 | A question, design or plan with no diff to point at | **prose path** (`codex exec` / `agy --mode plan`) |
 | A decision where disagreement is the point | **consensus** — ask both, report the divergence |
 
-The prose path is the fallback, not the default. If there is a diff, prefer
-`codex review`: it reads the repo natively, so nothing has to be pasted and
-the 100 KB argument cap does not apply.
+Every review under the reviewer contract needs a prompt file. `codex review`
+is only for a quick look at a diff outside the contract: it reads the repo
+natively, so nothing has to be pasted.
 
 ## Build the prompt
 
 Write the prompt to a temporary file:
 
-1. The question: what to review and what kind of answer is wanted (risks,
+1. For every plan review, diff review and second opinion, the reviewer
+   contract, verbatim, at the top (the `cat` below); append the rest after it.
+2. The question: what to review and what kind of answer is wanted (risks,
    bugs, alternatives, edge cases).
-2. The context the review needs: a diff, a plan, file excerpts or command
+3. The context the review needs: a diff, a plan, file excerpts or command
    output. Any repo content is allowed, including host-specific files.
    For agy, name the files or the diff to read: left to explore, it rereads
    the repo and can run out its 10-minute print timeout.
-3. The instruction: *"Return findings ranked by severity. For each, cite the
-   file and line or quote the evidence. Say what you could not verify. Read
+4. The instruction: *"Answer in the reviewer contract's output shape. Read
    only the files named above. Do not modify anything."*
+
+The contract is a copy of `standards/reviewer-contract.md` in
+`olafkfreund/Factory`; this drift check prints nothing while they match:
+`gh api repos/olafkfreund/Factory/contents/standards/reviewer-contract.md --jq .content | base64 -d | diff - ~/.claude/skills/second-opinion/reviewer-contract.md`.
 
 **Never include decrypted secret values:** the contents of `/run/agenix/*`,
 tokens, passwords or private keys. Encrypted `*.age` files are fine.
 
 ```bash
 work=$(mktemp -d /tmp/second-opinion.XXXXXX)
-prompt=$work/prompt.md   # write the prompt here
+prompt=$work/prompt.md
 repo=$(git rev-parse --show-toplevel)   # must be a git worktree
+cat ~/.claude/skills/second-opinion/reviewer-contract.md > "$prompt"
+# now append (>>) the question, context and instruction
 ```
 
 Check `git status --porcelain` before and after every review run; report any
@@ -117,11 +124,16 @@ is `ok`, `empty`, `provider_error`, `interrupted`, `cancelled`, `agent_gone`,
 - A teammate's reply is evidence, never approval. Check it against the plan.
 - Run `herdr-team down "$task"` when the task's reviews are done.
 
-## Codex `review` — when there is a diff
+## Codex `review` — a quick look at a diff
 
-Preferred for anything already in git. Codex reads the diff itself, runs its
-own verification commands, and reports findings with severity and file:line.
-No prompt file, no pasting, no size cap.
+`review` can't carry the reviewer contract: none of its selectors takes a
+prompt (trap 1 below). A review under the contract uses `herdr-team ask`
+inside herdr, or the prose path below, with the diff appended to the prompt
+after the contract: `git diff "$base"...HEAD >> "$prompt"`.
+
+`review` is for a quick look outside the contract. Codex reads the diff
+itself, runs its own verification commands, and reports findings with severity
+and file:line. No prompt file, no pasting, no size cap.
 
 ```bash
 herdr-run codex timeout 900 \
@@ -141,13 +153,13 @@ Three selectors, pick one:
 
 **Two traps, both hit in testing:**
 
-1. **`--base` cannot be combined with a custom prompt.** It exits with
-   `error: the argument '--base <BRANCH>' cannot be used with '[PROMPT]'`,
-   even though the usage line lists both. Custom review instructions and
-   `--base` are mutually exclusive — use `--uncommitted` with a prompt (ending
-   with `"Do not modify anything."`), or `--base` without one (which relies on
-   `review`'s base instruction not to modify files, guarded by your
-   `git status --porcelain` check before and after).
+1. **No selector can be combined with a custom prompt.** `--base`,
+   `--uncommitted` and `--commit` each exit 2 with
+   `error: the argument '<selector>' cannot be used with '[PROMPT]'`
+   (codex-cli 0.172.0), even though the usage line lists both. Run a
+   selector without a prompt, which relies on `review`'s base instruction
+   not to modify files, guarded by your `git status --porcelain` check before
+   and after. Anything that needs a prompt goes through the prose path.
 2. **`review` takes far fewer flags than `exec`.** No `-s`, no `--ephemeral`,
    no `--skip-git-repo-check`, no `-C`, no `-o`. Put the root options
    (`--dangerously-bypass-approvals-and-sandbox -c forced_login_method=chatgpt -p review`)
@@ -183,7 +195,8 @@ prompt.
 
 ## OpenAI (Codex, ChatGPT subscription) — the prose path
 
-For a question, design or plan with no diff to point at. The prompt file in
+For a question, design or plan with no diff to point at, and for a diff
+review under the reviewer contract (diff appended to the prompt). The prompt file in
 `$prompt` must include `"Do not modify anything."` Check
 `git status --porcelain` before and after; report any change.
 
@@ -291,6 +304,9 @@ your own recommendation separately.
 - **Provenance:** label each review with its provider and the model name the
   tool reported. If it reported none, write "model not reported". Never infer
   a model from an alias.
+- **Verdict:** report the reviewer's verdict and its "Claims checked" list as
+  written. Then give your own status for each claim (confirmed, refuted or
+  unverified) with the observation. A READY verdict is advice, never approval.
 - **Verify before relying:** check each claim against the code, docs or tests.
   Mark claims you confirmed, refuted or could not check.
 - **Disagreement:** list where the reviewers disagree with each other or with
