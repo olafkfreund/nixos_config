@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3294
 spec: spec/2026-11-30-3294-reviewer-contract.md
 coders:
