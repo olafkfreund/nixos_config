@@ -27,15 +27,24 @@ Rules:
 
 - Write one stage, commit it with `status: draft`, stop. Never write the next
   stage in the same turn.
-- On approval, flip `status: approved` and commit it alone:
+- On approval, commit the approval alone:
   `docs(<stage>): approve <slug> (#<issue>)`.
+  - Where the repo has `scripts/check_artifact_approvals.py`, run
+    `python3 -I scripts/check_artifact_approvals.py --approve <file>`. It
+    sets `status: approved` and writes the digests.
+  - Run its check mode,
+    `python3 -I scripts/check_artifact_approvals.py --slug <slug>`, before
+    asking for approval. It must pass.
+  - Without the script, flip `status: approved` by hand.
 - Changes requested: edit, commit, ask again. Status stays `draft`.
 - The plan copies the approved spec decisions so it can be implemented without
   opening the intent or spec, or knowing what the planner knew: each step names
   its file and lines, its check, and the repo traps that apply. The spec file
   stays where it is.
-- During implementation, cite the plan step being executed. A deviation updates
-  `plan/` in the same commit as the code.
+- During implementation, cite the plan step being executed. A deviation is
+  recorded under a `## Deviations` section at the end of the plan, in the same
+  commit as the code. The approval digest ignores that section. Any other edit
+  to an approved plan needs re-approval.
 - A plan may name who implements a step (`coders:`) and extra read-only
   reviewers (`reviewers:`), each with a one-line reason in the plan. Only
   Claude proposes and dispatches them. The user's plan approval is the
@@ -117,6 +126,10 @@ spec: spec/<slug>.md
 #   3: agy
 # reviewers:   # optional: extra read-only reviews (codex, agy) on top of the Opus review
 #   - codex
+files:         # every path or glob this plan may change, the plan file included
+  - <path>     # optional reason
+dependencies:  # files whose change adds or bumps a dependency (lockfiles, flake.nix, uses: lines)
+  - <path>     # write `dependencies: []` when there are none
 ---
 
 # Plan: <title>
@@ -135,4 +148,8 @@ Commands to run and the expected result.
 ## Rollback
 
 How to undo it.
+
+## Deviations
+
+None yet.
 ```

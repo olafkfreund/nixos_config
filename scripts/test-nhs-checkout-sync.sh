@@ -30,11 +30,12 @@ fi
 SH
 cat >"$tmp/bin/gh" <<'SH'
 #!/usr/bin/env bash
+pr_url=https://github.com/example/nixos-config/pull/1
 case "$1 $2" in
   'api '*) exit 1 ;;
-  'pr create') printf 'https://example.invalid/pr/1\n' ;;
+  'pr create') printf '%s\n' "$pr_url" 'Hint: try gh event listen' ;;
   'pr merge')
-    [[ $CASE != merge_fail ]] || exit 1
+    [[ $3 == "$pr_url" && $CASE != merge_fail ]] || exit 1
     "$REAL_GIT" -C "$MERGE_DIR" fetch -q origin "$BRANCH_FOR_TEST"
     "$REAL_GIT" -C "$MERGE_DIR" merge --squash -q FETCH_HEAD
     printf 'later\n' >"$MERGE_DIR/after-activation"
