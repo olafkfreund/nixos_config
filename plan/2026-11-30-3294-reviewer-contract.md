@@ -194,3 +194,8 @@ The approved spec decisions, in full:
   - the prose-path intro also names "a diff review under the reviewer contract".
 
   The coder flagged both; the lead made them. No spec decision changed.
+- Step 2: the plan said "`--uncommitted` does take a prompt", following the skill's old trap 1. The Codex diff
+  review refuted that, and the lead reproduced it with codex-cli 0.172.0: `--base`, `--uncommitted` and
+  `--commit` each exit 2 with "cannot be used with '[PROMPT]'". The section intro and trap 1 now say that no
+  selector takes a prompt, and that anything needing one goes through the prose path. The spec's decision
+  (contract reviews never use `codex review`) is unchanged and is now stated more strongly.

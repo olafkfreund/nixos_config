@@ -126,13 +126,12 @@ is `ok`, `empty`, `provider_error`, `interrupted`, `cancelled`, `agent_gone`,
 
 ## Codex `review` — a quick look at a diff
 
-`review --base` can't carry the reviewer contract (trap 1 below;
-`--uncommitted` does take a prompt, but a branch diff needs `--base`). A
-review under the contract uses `herdr-team ask` inside herdr, or the prose
-path below, with the diff appended to the prompt after the contract:
-`git diff "$base"...HEAD >> "$prompt"`.
+`review` can't carry the reviewer contract: none of its selectors takes a
+prompt (trap 1 below). A review under the contract uses `herdr-team ask`
+inside herdr, or the prose path below, with the diff appended to the prompt
+after the contract: `git diff "$base"...HEAD >> "$prompt"`.
 
-`review --base` is for a quick look outside the contract. Codex reads the diff
+`review` is for a quick look outside the contract. Codex reads the diff
 itself, runs its own verification commands, and reports findings with severity
 and file:line. No prompt file, no pasting, no size cap.
 
@@ -154,13 +153,13 @@ Three selectors, pick one:
 
 **Two traps, both hit in testing:**
 
-1. **`--base` cannot be combined with a custom prompt.** It exits with
-   `error: the argument '--base <BRANCH>' cannot be used with '[PROMPT]'`,
-   even though the usage line lists both. Custom review instructions and
-   `--base` are mutually exclusive — use `--uncommitted` with a prompt (ending
-   with `"Do not modify anything."`), or `--base` without one (which relies on
-   `review`'s base instruction not to modify files, guarded by your
-   `git status --porcelain` check before and after).
+1. **No selector can be combined with a custom prompt.** `--base`,
+   `--uncommitted` and `--commit` each exit 2 with
+   `error: the argument '<selector>' cannot be used with '[PROMPT]'`
+   (codex-cli 0.172.0), even though the usage line lists both. Run a
+   selector without a prompt, which relies on `review`'s base instruction
+   not to modify files, guarded by your `git status --porcelain` check before
+   and after. Anything that needs a prompt goes through the prose path.
 2. **`review` takes far fewer flags than `exec`.** No `-s`, no `--ephemeral`,
    no `--skip-git-repo-check`, no `-C`, no `-o`. Put the root options
    (`--dangerously-bypass-approvals-and-sandbox -c forced_login_method=chatgpt -p review`)
