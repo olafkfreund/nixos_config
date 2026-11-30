@@ -188,4 +188,9 @@ The approved spec decisions, in full:
 
 ## Deviations
 
-None yet.
+- Step 2: two more edits in `second-opinion/SKILL.md` that the plan didn't list, so the file stays
+  consistent with the new routing:
+  - the "Codex `review`" heading reads "a quick look at a diff" in place of "when there is a diff";
+  - the prose-path intro also names "a diff review under the reviewer contract".
+
+  The coder flagged both; the lead made them. No spec decision changed.
