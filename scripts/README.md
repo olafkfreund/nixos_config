@@ -40,7 +40,8 @@ Comprehensive validation suite for NixOS configurations.
 - `-h, --help`: Show help message
 - `-t, --timeout N`: Set timeout for tests (default: 300 seconds)
 - `-q, --quick` checks dependencies, flake structure, and Nix syntax, then
-  evaluates the system output path for p620, razer, and p510 without building.
+  evaluates the system output path for p620, razer, and p510. Nix may fetch
+  evaluation inputs. Quick mode skips host and package builds.
 - `-v, --verbose`: Enable verbose output
 
 Full validation runs the flake check, builds the host configurations and

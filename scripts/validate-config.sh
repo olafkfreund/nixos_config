@@ -152,7 +152,7 @@ test_all_hosts() {
   fi
 }
 
-# Evaluate the system output paths without building
+# Evaluate system output paths without building host closures
 test_host_output_paths() {
   local status=0
   local host
@@ -162,7 +162,6 @@ test_host_output_paths() {
   for host in "${ACTIVE_HOSTS[@]}"; do
     info "Evaluating system output path for $host"
     if timeout "$TEST_TIMEOUT" nix eval --raw --no-update-lock-file \
-      --option allow-import-from-derivation false \
       ".#nixosConfigurations.$host.config.system.build.toplevel.outPath" 2>&1 >/dev/null | tee -a "$LOG_FILE"; then
       success "System output path for $host evaluated successfully"
     else

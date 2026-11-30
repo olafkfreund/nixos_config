@@ -58,7 +58,7 @@ case "$tool $*" in
   'nix flake check --show-trace' | 'nix build .#nixosConfigurations.'*'.config.system.build.toplevel --show-trace' | \
     'nix eval .#nixosConfigurations.'*'.options.home-manager --json' | \
     'agenix -d secrets/test.age' | 'ping -c 1 -W 2 '*) exit 0 ;;
-  'nix eval --raw --no-update-lock-file --option allow-import-from-derivation false .#nixosConfigurations.'*'.config.system.build.toplevel.outPath')
+  'nix eval --raw --no-update-lock-file .#nixosConfigurations.'*'.config.system.build.toplevel.outPath')
     if [[ "$SCENARIO" == host-eval-fails && "$*" == *'.#nixosConfigurations.p510.'* ]]; then
       echo "Mock evaluation error" >&2
       exit 1
@@ -97,7 +97,7 @@ run_validator() {
 
 run_validator quick 0 --quick --timeout 17
 for host in razer p510 p620; do
-  args="eval --raw --no-update-lock-file --option allow-import-from-derivation false .#nixosConfigurations.$host.config.system.build.toplevel.outPath"
+  args="eval --raw --no-update-lock-file .#nixosConfigurations.$host.config.system.build.toplevel.outPath"
   printf 'timeout 17 nix %s\nnix %s\n' "$args" "$args"
 done >"$tmp/quick-expected"
 diff -u "$tmp/quick-expected" "$tmp/calls"

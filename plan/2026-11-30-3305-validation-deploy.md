@@ -134,3 +134,8 @@ after merge. These changes add no runtime state and need no migration.
   to print a GitHub-shaped PR URL followed by a hint so the planned
   guard suite can run and verify the parser contract. Production NHS
   behavior is unchanged.
+- Keep Nix's normal evaluation settings for import from derivation in
+  both quick paths. The pinned OmaBroadcast package on p620 enumerates
+  FFmpeg patches from a fixed-output source fetched during evaluation.
+  Disabling import from derivation made p620 fail the live validation.
+  The two paths use `nix eval` and do not request host or package builds.

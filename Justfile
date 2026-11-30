@@ -393,7 +393,7 @@ quick-test:
 [group('deploy')]
 quick-deploy HOST: _require-main
     @echo "🧠 Smart deployment to {{ HOST }}..."
-    @new=$(nix eval --raw --no-update-lock-file --option allow-import-from-derivation false ".#nixosConfigurations.{{ HOST }}.config.system.build.toplevel.outPath") \
+    @new=$(nix eval --raw --no-update-lock-file ".#nixosConfigurations.{{ HOST }}.config.system.build.toplevel.outPath") \
         || { echo "❌ Evaluation failed for {{ HOST }}, not deploying"; exit 1; }; \
     if current=$(ssh {{ HOST }} readlink /run/current-system 2>/dev/null) && [ "$current" = "$new" ]; then \
         echo "🔄 No changes detected for {{ HOST }}, skipping deployment"; \

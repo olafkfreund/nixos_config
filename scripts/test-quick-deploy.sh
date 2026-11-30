@@ -41,7 +41,7 @@ chmod +x "$tmp/bin/"* "$tmp/scripts/sync-remote-checkout.sh"
 export PATH="$tmp/bin:$PATH" TEST_CALLS="$tmp/calls"
 cd "$tmp"
 
-eval_call='nix eval --raw --no-update-lock-file --option allow-import-from-derivation false .#nixosConfigurations.razer.config.system.build.toplevel.outPath'
+eval_call='nix eval --raw --no-update-lock-file .#nixosConfigurations.razer.config.system.build.toplevel.outPath'
 lookup_call='ssh razer readlink /run/current-system'
 
 assert_calls() {
