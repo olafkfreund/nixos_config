@@ -26,7 +26,7 @@ prompt_size=$(wc -c <"$prompt_file") || fail 'could not measure prompt'
 # Read through EOF to preserve trailing newlines. An argument cannot contain NUL.
 prompt=
 if LC_ALL=C IFS= read -r -d '' -n 102401 prompt <"$prompt_file"; then
-  ((${#prompt} <= 102400)) || fail 'prompt exceeds 100 KiB; trim it before retrying'
+  (($(printf '%s' "$prompt" | wc -c) <= 102400)) || fail 'prompt exceeds 100 KiB; trim it before retrying'
   fail 'prompt contains a NUL byte'
 fi
 [[ $prompt =~ [^[:space:]] ]] || fail 'prompt is blank'
