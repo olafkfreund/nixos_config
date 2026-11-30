@@ -131,4 +131,9 @@ if the change was activated.
 
 ## Deviations
 
-None yet.
+The build exposed an existing assertion in
+`home/development/claude-code-skills/default.nix` that required the two
+inline Agy commands removed by Step 3. Update it in the same change to
+require the ordinary and specialist `agy-review` examples. The wrapper
+selects the existing reviewer model from the team policy. The existing
+Codex profile assertion remains in effect.
