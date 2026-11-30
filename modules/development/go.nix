@@ -1,6 +1,6 @@
 { config
 , lib
-, pkgs-unstable
+, pkgs
 , ...
 }:
 let
@@ -11,10 +11,10 @@ in
   config = mkIf (cfg.enable && cfg.go) {
     environment.systemPackages =
       [
-        pkgs-unstable.go
-        pkgs-unstable.gopls
-        pkgs-unstable.gore
-        pkgs-unstable.go-task
+        pkgs.go
+        pkgs.gopls
+        pkgs.gore
+        pkgs.go-task
       ];
   };
 }

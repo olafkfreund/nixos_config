@@ -126,4 +126,11 @@ after merge. These changes add no runtime state and need no migration.
 
 ## Deviations
 
-None yet.
+- The validator honors `TMPDIR` so fixture logs stay in the test directory.
+  The shared banner now applies to both modes, and the dependency probe
+  drops the unused `nixos-rebuild` executable.
+- `scripts/test-nhs-checkout-sync.sh` failed on the baseline because its
+  mocked output predated the URL parser from #3301. Update the fixture
+  to print a GitHub-shaped PR URL followed by a hint so the planned
+  guard suite can run and verify the parser contract. Production NHS
+  behavior is unchanged.

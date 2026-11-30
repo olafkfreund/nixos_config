@@ -21,9 +21,10 @@ CONFIG_DIR="$(dirname "$SCRIPT_DIR")"
 ACTIVE_HOSTS=("razer" "p510" "p620")
 ARCHIVED_HOSTS=("hp" "lms" "pvm")
 TEST_TIMEOUT=300 # 5 minutes
+QUICK=false
 
 # Logging
-LOG_FILE="/tmp/nixos-validation-$(date +%Y%m%d-%H%M%S).log"
+LOG_FILE="${TMPDIR:-/tmp}/nixos-validation-$(date +%Y%m%d-%H%M%S).log"
 
 log() {
   echo "$(date '+%Y-%m-%d %H:%M:%S'): $*" | tee -a "$LOG_FILE"
@@ -47,7 +48,10 @@ info() {
 
 # Check dependencies
 check_dependencies() {
-  local deps=("nix" "nixos-rebuild" "agenix" "jq" "timeout")
+  local deps=("nix" "nix-instantiate" "find" "timeout")
+  if ! "$QUICK"; then
+    deps+=("agenix" "jq" "ping")
+  fi
   local missing=()
 
   info "Checking dependencies..."
@@ -148,6 +152,28 @@ test_all_hosts() {
   fi
 }
 
+# Evaluate the system output paths without building
+test_host_output_paths() {
+  local status=0
+  local host
+
+  cd "$CONFIG_DIR" || return 1
+
+  for host in "${ACTIVE_HOSTS[@]}"; do
+    info "Evaluating system output path for $host"
+    if timeout "$TEST_TIMEOUT" nix eval --raw --no-update-lock-file \
+      --option allow-import-from-derivation false \
+      ".#nixosConfigurations.$host.config.system.build.toplevel.outPath" 2>&1 >/dev/null | tee -a "$LOG_FILE"; then
+      success "System output path for $host evaluated successfully"
+    else
+      error "Could not evaluate system output path for $host"
+      status=1
+    fi
+  done
+
+  return "$status"
+}
+
 # Test Home Manager configurations
 test_home_manager() {
   info "Testing Home Manager configurations..."
@@ -237,29 +263,16 @@ test_host_connectivity() {
   fi
 }
 
-# Test syntax of key configuration files
+# Test Nix file syntax
 test_syntax() {
   info "Testing Nix file syntax..."
 
-  local syntax_errors=()
-
-  cd "$CONFIG_DIR"
-
-  # Find all .nix files excluding result directories and .git
-  while IFS= read -r -d '' file; do
-    if nix-instantiate --parse "$file" >/dev/null 2>&1; then
-      continue
-    else
-      error "Syntax error in $file"
-      syntax_errors+=("$file")
-    fi
-  done < <(find . -name "*.nix" -not -path "./result*" -not -path "./.git/*" -print0)
-
-  if [ ${#syntax_errors[@]} -eq 0 ]; then
+  cd "$CONFIG_DIR" || return 1
+  if bash "$SCRIPT_DIR/check-nix-syntax.sh" 2>&1 | tee -a "$LOG_FILE"; then
     success "All Nix files have valid syntax"
     return 0
   else
-    error "Files with syntax errors: ${syntax_errors[*]}"
+    error "Nix syntax check failed"
     return 1
   fi
 }
@@ -268,25 +281,30 @@ test_syntax() {
 test_packages() {
   info "Testing custom package builds..."
 
-  cd "$CONFIG_DIR"
+  cd "$CONFIG_DIR" || return 1
 
-  local packages_output
-  if packages_output=$(nix flake show --json 2>/dev/null | jq -r '.packages."x86_64-linux" | keys[]' 2>/dev/null); then
-    if [[ -n "$packages_output" ]]; then
-      echo "$packages_output" | while read -r package; do
-        info "Testing package: $package"
-        if timeout 60 nix build ".#$package" --show-trace 2>&1 | tee -a "$LOG_FILE"; then
-          success "Package $package builds successfully"
-        else
-          warning "Package $package failed to build"
-        fi
-      done
-    else
-      info "No custom packages found to test"
-    fi
-  else
-    warning "Could not enumerate packages for testing"
+  local packages_output package status=0
+  if ! packages_output=$(nix flake show --json 2>>"$LOG_FILE" | jq -r '.packages."x86_64-linux" | keys[]' 2>>"$LOG_FILE"); then
+    error "Could not enumerate packages for testing"
+    return 1
   fi
+
+  if [[ -z "$packages_output" ]]; then
+    info "No custom packages found to test"
+    return 0
+  fi
+
+  while IFS= read -r package; do
+    info "Testing package: $package"
+    if timeout 60 nix build ".#$package" --show-trace 2>&1 | tee -a "$LOG_FILE"; then
+      success "Package $package builds successfully"
+    else
+      error "Package $package failed to build"
+      status=1
+    fi
+  done <<<"$packages_output"
+
+  return "$status"
 }
 
 # Generate validation report
@@ -313,9 +331,6 @@ main() {
   echo -e "${PURPLE}${BOLD}"
   echo "╔══════════════════════════════════════════════════════════════════════════════╗"
   echo "║                         NixOS Configuration Validator                        ║"
-  echo "║                                                                              ║"
-  echo "║  This script performs comprehensive testing of your NixOS configuration     ║"
-  echo "║  including flake validation, host builds, and secrets testing.             ║"
   echo "╚══════════════════════════════════════════════════════════════════════════════╝"
   echo -e "${NC}"
 
@@ -323,17 +338,13 @@ main() {
   info "Configuration directory: $CONFIG_DIR"
   info "Log file: $LOG_FILE"
 
-  local tests=(
-    "check_dependencies"
-    "validate_flake_structure"
-    "test_flake_check"
-    "test_syntax"
-    "test_all_hosts"
-    "test_home_manager"
-    "test_secrets"
-    "test_packages"
-    "test_host_connectivity"
-  )
+  local tests=("check_dependencies" "validate_flake_structure")
+  if "$QUICK"; then
+    tests+=("test_syntax" "test_host_output_paths")
+  else
+    tests+=("test_flake_check" "test_syntax" "test_all_hosts" "test_home_manager"
+      "test_secrets" "test_packages" "test_host_connectivity")
+  fi
 
   local failed_tests=()
   local passed_tests=()
@@ -372,7 +383,8 @@ show_help() {
   echo "Options:"
   echo "  -h, --help     Show this help message"
   echo "  -t, --timeout  Set timeout for tests (default: $TEST_TIMEOUT seconds)"
-  echo "  -q, --quick    Run quick validation (skip time-consuming tests)"
+  echo "  -q, --quick    Check dependencies, flake structure, and syntax, then"
+  echo "                 evaluate the system output path for all three active hosts"
   echo "  -v, --verbose  Enable verbose output"
   echo ""
   echo "Examples:"
@@ -393,8 +405,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -q | --quick)
-      # Remove time-consuming tests for quick mode
-      ACTIVE_HOSTS=("razer") # Test only one host
+      QUICK=true
       shift
       ;;
     -v | --verbose)

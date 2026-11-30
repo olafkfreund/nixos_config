@@ -1,5 +1,5 @@
 { config
-, pkgs-unstable
+, pkgs
 , ...
 }: {
   services = {
@@ -13,21 +13,21 @@
       enable = true;
       port = 5055;
       openFirewall = true;
-      package = pkgs-unstable.seerr;
+      package = pkgs.seerr;
     };
     plex = {
       enable = true;
       user = "olafkfreund";
       accelerationDevices = [ "*" ];
       dataDir = "/mnt/media/plex";
-      package = pkgs-unstable.plex;
+      package = pkgs.plex;
       extraPlugins = [ ];
     };
 
     nzbget = {
       enable = true;
       user = "olafkfreund";
-      package = pkgs-unstable.nzbget;
+      package = pkgs.nzbget;
       settings = {
         MainDir = "/mnt/media/downloads/usenet";
         DestDir = "/mnt/media/downloads/usenet/complete";
@@ -65,15 +65,13 @@
       enable = true;
       user = "olafkfreund";
       group = "users";
-      # sabnzbd builds its own python env via python3.withPackages. pkgs-unstable's
-      # cheetah3 installs .dist-info as "Cheetah3" (not pname "cheetah3"), so
-      # pythonMetadataCheckPhase throws PackageNotFoundError under python 3.14 and
-      # the whole p510 build fails. Our overlays only patch `pkgs`, not the
-      # separate `pkgs-unstable` instance — so override sabnzbd's python3 here,
-      # where it's actually consumed. Drop once upstream renames the dist-info.
-      package = pkgs-unstable.sabnzbd.override {
-        python3 = pkgs-unstable.python3.override (old: {
-          packageOverrides = pkgs-unstable.lib.composeExtensions
+      # SABnzbd builds its own Python environment via python3.withPackages.
+      # cheetah3 installs .dist-info as "Cheetah3", so pythonMetadataCheckPhase
+      # throws PackageNotFoundError under Python 3.14. Scope the workaround to
+      # SABnzbd's Python environment. Drop once upstream renames the dist-info.
+      package = pkgs.sabnzbd.override {
+        python3 = pkgs.python3.override (old: {
+          packageOverrides = pkgs.lib.composeExtensions
             (old.packageOverrides or (_: _: { }))
             (_pf: pp: {
               cheetah3 = pp.cheetah3.overridePythonAttrs (_: { dontCheckPythonMetadata = true; });
@@ -122,21 +120,21 @@
       enable = true;
       user = "olafkfreund";
       dataDir = "/mnt/media/radarr";
-      package = pkgs-unstable.radarr;
+      package = pkgs.radarr;
     };
 
     sonarr = {
       enable = true;
       user = "olafkfreund";
       dataDir = "/mnt/media/sonarr";
-      package = pkgs-unstable.sonarr;
+      package = pkgs.sonarr;
     };
 
     tautulli = {
       enable = true;
       user = "olafkfreund";
       dataDir = "/mnt/media/tautulli";
-      package = pkgs-unstable.tautulli;
+      package = pkgs.tautulli;
       port = 8181;
     };
 
@@ -144,7 +142,7 @@
       enable = true;
       user = "olafkfreund";
       dataDir = "/mnt/media/lidarr";
-      package = pkgs-unstable.lidarr;
+      package = pkgs.lidarr;
     };
 
     audiobookshelf = {
@@ -154,14 +152,14 @@
       port = 13378;
       host = "0.0.0.0";
       dataDir = "audiobookshelf"; # Relative path under /var/lib
-      package = pkgs-unstable.audiobookshelf;
+      package = pkgs.audiobookshelf;
     };
 
     transmission = {
       enable = true;
       user = "olafkfreund";
       home = "/mnt/media/downloads/torrents";
-      package = pkgs-unstable.transmission_4;
+      package = pkgs.transmission_4;
       downloadDirPermissions = "0775";
       # rpc-password is injected at runtime from agenix via credentialsFile
       # (merged into settings.json at preStart). Auth is required so the public
@@ -188,14 +186,14 @@
     prowlarr = {
       enable = true;
       dataDir = "/mnt/media/prowlarr";
-      package = pkgs-unstable.prowlarr;
+      package = pkgs.prowlarr;
     };
 
     # jackett = {
     #   enable = true;
     #   user = "olafkfreund";
     #   dataDir = "/mnt/media/jackett";
-    #   package = pkgs-unstable.jackett;
+    #   package = pkgs.jackett;
     # };
 
     nfs.server = {
