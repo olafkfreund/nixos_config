@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3305
 spec: spec/2026-11-30-3305-validation-deploy.md
 coders:
