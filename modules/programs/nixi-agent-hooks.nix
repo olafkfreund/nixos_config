@@ -40,6 +40,11 @@ in
   config = mkIf cfg.enable {
     modules.programs.claude-code-managed.extraHooks = {
       UserPromptSubmit = [{ hooks = [{ type = "command"; command = nixi "attention --from claude --hook"; timeout = 5; }]; }];
+      # The turn end (Stop, StopFailure) and "finished"/"needs you" (Notification) switch the working code off
+      # (nixoarchy-snowflake #149: needs nixi-companion >= 1.9.0, an older one shows "finished" on every Stop).
+      Stop = [{ hooks = [{ type = "command"; command = nixi "attention --from claude --hook"; timeout = 5; }]; }];
+      StopFailure = [{ hooks = [{ type = "command"; command = nixi "attention --from claude --hook"; timeout = 5; }]; }];
+      Notification = [{ hooks = [{ type = "command"; command = nixi "attention --from claude --hook"; timeout = 5; }]; }];
     } // optionalAttrs (has "claude") {
       PermissionRequest = [{ hooks = [{ type = "command"; command = nixi "approve --from claude"; timeout = 75; }]; }];
       PostToolUse = [{ hooks = [{ type = "command"; command = nixi "result --from claude"; timeout = 5; }]; }];
