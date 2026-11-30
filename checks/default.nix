@@ -64,41 +64,10 @@ in
     pkgs.runCommand "nix-syntax-validation"
       {
         src = cleanSource ../.;
+        nativeBuildInputs = [ pkgs.nix ];
       } ''
-      echo "Basic Nix file validation completed"
-      echo "Files found: $(find $src -name '*.nix' | wc -l) .nix files"
-
-      # Basic file structure check
-      if [ ! -f "$src/flake.nix" ]; then
-        echo "ERROR: flake.nix not found"
-        exit 1
-      fi
-
-      echo "✅ Basic structure validation passed"
-      touch $out
-    '';
-
-  # Package duplication analysis
-  package-duplication-check =
-    pkgs.runCommand "package-duplication-analysis"
-      {
-        src = cleanSource ../.;
-      } ''
-      echo "Analyzing package duplication..."
-
-      # Count package declarations in modules
-      duplicates=$(${pkgs.ripgrep}/bin/rg -n "environment\.systemPackages.*with pkgs" $src/modules --type nix | wc -l || true)
-      shared_deps=$(${pkgs.ripgrep}/bin/rg -n "features\.packages\." $src/modules --type nix | wc -l || true)
-
-      echo "Package declarations found: $duplicates"
-      echo "Shared dependency usage: $shared_deps"
-
-      if [ "$duplicates" -gt 10 ]; then
-        echo "WARNING: High number of individual package declarations detected"
-        echo "Consider using shared dependency management where appropriate"
-      fi
-
-      touch $out
+      cd "$src"
+      bash ./scripts/check-nix-syntax.sh && touch "$out"
     '';
 
   # Security validation
@@ -120,31 +89,6 @@ in
 
       if [ "$secret_usage" -lt 5 ]; then
         echo "INFO: Consider using Agenix for more secret management"
-      fi
-
-      touch $out
-    '';
-
-  # Performance analysis
-  performance-check =
-    pkgs.runCommand "performance-analysis"
-      {
-        src = cleanSource ../.;
-      } ''
-      echo "Analyzing configuration performance characteristics..."
-
-      # Count total modules
-      total_modules=$(find $src/modules -name "*.nix" | wc -l)
-      echo "Total modules: $total_modules"
-
-      # Count feature flags
-      feature_flags=$(${pkgs.ripgrep}/bin/rg -n "mkEnableOption\|mkOption" $src/modules --type nix | wc -l || true)
-      echo "Configuration options: $feature_flags"
-
-      # Estimate evaluation complexity
-      if [ "$total_modules" -gt 100 ]; then
-        echo "INFO: Large configuration detected ($total_modules modules)"
-        echo "Consider module optimization for faster evaluation"
       fi
 
       touch $out

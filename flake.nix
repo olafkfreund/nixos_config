@@ -476,8 +476,6 @@
             ++ stylixModule
             ++ [
               ({ pkgs, ... }: {
-                # nixpkgs-unstable input removed: pkgs-unstable is the same pkgs.
-                _module.args.pkgs-unstable = pkgs;
                 home-manager = {
                   useGlobalPkgs = true;
                   useUserPackages = true;
@@ -501,10 +499,9 @@
                   '';
                   # Shared modules for all users
                   sharedModules = [
-                    ({ pkgs, ... }: {
+                    {
                       stylix.targets.firefox.enable = false;
-                      _module.args.pkgs-unstable = pkgs;
-                    })
+                    }
                   ];
                   extraSpecialArgs = {
                     inherit

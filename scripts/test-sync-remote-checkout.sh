@@ -226,6 +226,12 @@ check 'edited during command' "$base" 'source changed during the command; skippe
 [[ ! -e $TEST_SSH_MARKER ]]
 
 setup
+advance newer
+run around razer -- bash -c "touch '$TEST_STATUS_MARKER'"
+check 'source status failed' "$base" 'could not verify source status; skipped'
+[[ ! -e $TEST_SSH_MARKER ]]
+
+setup
 run sync p620 "$base_tree"
 [[ $result == 0 && $output == 'checkout sync (p620): local host; skipped' && ! -e $TEST_SSH_MARKER ]]
 run sync testhost "$base_tree"

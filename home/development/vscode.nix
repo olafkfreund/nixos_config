@@ -1,8 +1,7 @@
 { config
 , lib
 , pkgs
-, # pkgs-unstable,
-  ...
+, ...
 }:
 let
   inherit (lib) mkIf;
