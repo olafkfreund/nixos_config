@@ -34,6 +34,8 @@ fi
 umask 077
 mkdir -- "$log_dir" || fail 'could not create a fresh log directory'
 
+# agent-run.nix assigns review_model before including this file.
+# shellcheck disable=SC2154
 herdr-run agy timeout --kill-after=5s 11m agent-env agy \
   --model "$review_model" --mode plan --dangerously-skip-permissions \
   --output-format json --print-timeout 10m "${agent[@]}" -p "$prompt" \
