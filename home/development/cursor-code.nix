@@ -1,6 +1,6 @@
 { config
 , lib
-, pkgs-unstable
+, pkgs
 , ...
 }:
 let
@@ -9,7 +9,7 @@ let
 in
 {
   config = mkIf (cfg.enable && cfg.cursor) {
-    home.packages = with pkgs-unstable; [
+    home.packages = with pkgs; [
       code-cursor
     ];
   };
