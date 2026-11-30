@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3310
 intent: intent/2026-11-30-3310-agy-review-status.md
 ---
