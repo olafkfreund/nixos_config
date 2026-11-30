@@ -58,6 +58,14 @@ _final: prev: {
     ];
   });
 
+  # obsidian on electron >=45.4.0 errors at startup and never indexes the vault
+  # (nixpkgs#594743). Same pin as nixpkgs#595024; that fix renames the argument
+  # to electron_43, so this override goes inert by itself once it lands (#3290).
+  obsidian =
+    if prev.obsidian.override.__functionArgs ? electron
+    then prev.obsidian.override { electron = prev.electron_43; }
+    else prev.obsidian;
+
   # azure-cli 2.81.0 expects azure-mgmt-web v2024_11_01 which isn't packaged yet;
   # disable installCheck until nixpkgs catches up.
   azure-cli = prev.azure-cli.overrideAttrs (_old: {
