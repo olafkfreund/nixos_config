@@ -128,11 +128,13 @@ case ${1:-} in
       fi
     elif ((result != 0)); then
       say 'command failed; skipped'
-    elif [[ -z $reason && -n $(git status --porcelain 2>/dev/null) ]]; then
-      # An edit while the command ran may have been deployed but is not in the recorded tree.
-      say 'source changed during the command; skipped'
     elif [[ -n $reason ]]; then
       say "$reason"
+    elif ! status=$(git status --porcelain 2>/dev/null); then
+      say 'could not verify source status; skipped'
+    elif [[ -n $status ]]; then
+      # An edit while the command ran may have been deployed but is not in the recorded tree.
+      say 'source changed during the command; skipped'
     else
       sync_checkout "$tree"
     fi

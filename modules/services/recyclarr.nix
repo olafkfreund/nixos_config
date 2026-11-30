@@ -1,4 +1,4 @@
-{ pkgs-unstable
+{ pkgs
 , lib
 , config
 , ...
@@ -17,7 +17,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = [ pkgs-unstable.recyclarr ];
+    environment.systemPackages = [ pkgs.recyclarr ];
 
     systemd.services.recyclarr = {
       description = "Recyclarr Trash Guides Synchronization";
@@ -92,7 +92,7 @@ in
         EOF
 
         # Run synchronization
-        ${pkgs-unstable.recyclarr}/bin/recyclarr sync --config /run/recyclarr/recyclarr.yml
+        ${pkgs.recyclarr}/bin/recyclarr sync --config /run/recyclarr/recyclarr.yml
       '';
     };
 

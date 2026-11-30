@@ -98,7 +98,7 @@ validate:
     nix flake check
     @echo "✅ All validations complete!"
 
-# Quick validation (faster, less comprehensive)
+# Quick validation (syntax and host evaluation only)
 [group('test')]
 validate-quick:
     @echo "⚡ Running quick validation..."
@@ -172,6 +172,8 @@ test-guards:
     @bash ./scripts/test-nixos-issue-audit.sh
     @bash ./scripts/test-sync-remote-checkout.sh
     @bash ./scripts/test-nhs-checkout-sync.sh
+    @bash ./scripts/test-validation.sh
+    @bash ./scripts/test-quick-deploy.sh
     @bash ./modules/programs/claude-coder-guard.test.sh
     @bash ./modules/programs/claude-guard-prepare.test.sh
     @bash ./modules/programs/agy-guard-adapter.test.sh
@@ -273,18 +275,9 @@ check-mcp:
 # Check Nix file syntax across the entire configuration
 [group('test')]
 check-syntax:
-    #!/usr/bin/env bash
-    echo "🔍 Checking Nix file syntax..."
-    error_found=false
-    while IFS= read -r -d '' file; do
-        if ! nix-instantiate --parse "$file" > /dev/null 2>&1; then
-            echo "❌ Syntax error in $file"
-            error_found=true
-        fi
-    done < <(find . -name "*.nix" -not -path "./result*" -not -path "./.git/*" -print0)
-    if [ "$error_found" = false ]; then
-        echo "✅ All Nix files have valid syntax"
-    fi
+    @echo "🔍 Checking Nix file syntax..."
+    @bash ./scripts/check-nix-syntax.sh
+    @echo "✅ All Nix files have valid syntax"
 
 # Deploy to razer laptop (Intel/NVIDIA) - OPTIMIZED
 # deploy-hold.sh holds razer's deploy lock, the one its guarded upgrade takes (nixarchy#1946).
@@ -400,9 +393,9 @@ quick-test:
 [group('deploy')]
 quick-deploy HOST: _require-main
     @echo "🧠 Smart deployment to {{ HOST }}..."
-    @new=$(nix build .#nixosConfigurations.{{ HOST }}.config.system.build.toplevel --no-link --print-out-paths) \
-        || { echo "❌ Build failed for {{ HOST }}, not deploying"; exit 1; }; \
-    if [ "$(ssh {{ HOST }} readlink /run/current-system 2>/dev/null)" = "$new" ]; then \
+    @new=$(nix eval --raw --no-update-lock-file ".#nixosConfigurations.{{ HOST }}.config.system.build.toplevel.outPath") \
+        || { echo "❌ Evaluation failed for {{ HOST }}, not deploying"; exit 1; }; \
+    if current=$(ssh {{ HOST }} readlink /run/current-system 2>/dev/null) && [ "$current" = "$new" ]; then \
         echo "🔄 No changes detected for {{ HOST }}, skipping deployment"; \
         ./scripts/sync-remote-checkout.sh around {{ HOST }} -- true; \
     else \
