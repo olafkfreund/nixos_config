@@ -242,13 +242,6 @@ let
     ${agyStampCheck}
   '';
 
-  agyImplement = pkgs.writeShellScriptBin "agy-implement" ''
-    ${agyEnvironment}
-    ${agyResolve}
-    ${agyStampCheck}
-    exec ${agyProbeLauncher} "$@"
-  '';
-
   agyProbeLauncher = pkgs.writeShellScript "agy-guard-probe-launcher" ''
     ${agyRegistration} || exit 1
     ${agyEnvironment}
@@ -265,7 +258,7 @@ let
         --model|--model=*|--effort|--effort=*) model="" ;;
         # these would load another hooks.json and drop the guard (#2296)
         -*gemini_dir*|-*gemini-dir*|-*config*dir*|-*config_override*)
-          echo "agy-implement: refusing $a -- it could load hooks without the guard (#2296)." >&2
+          echo "agy guard probe: refusing $a -- it could load hooks without the guard (#2296)." >&2
           exit 1 ;;
       esac
     done
@@ -428,7 +421,7 @@ let
     # Global rules (~/.gemini/AGENTS.md) come from agent-rules.nix (#1832).
     # GEMINI.md stays agent-managed.
 
-    home.packages = [ agyImplement agyGuardProbe ];
+    home.packages = [ agyGuardProbe ];
 
     programs.bash.initExtra = agyLauncher;
     programs.zsh.initContent = agyLauncher;

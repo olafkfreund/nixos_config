@@ -114,10 +114,10 @@ referenced this tracker since the 2.1.1 IDE bump (#962).
        nhs razer       # remote
    ```
 
-   After the deploy, the first `agy-implement` on each host runs the guard
-   probe by itself before starting agy (#2453, #2463).
+   After deploying, run `agy-guard-probe` in your own session on each host
+   before enabling Antigravity implementation for the new version (#2453, #2463).
 
-   Only when `agyTarget` is on (`modules/programs/agent-team.nix`), also run
+   Only when `agyTarget` is on (`modules/programs/agent-team.nix`), then run
    `agent-mcp doctor --probe --backend agy` on each host after the switch. With
    it off, agent-mcp has agy disabled. Automatic bumps rely on the skills' retry.
 

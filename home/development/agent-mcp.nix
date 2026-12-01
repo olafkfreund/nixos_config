@@ -11,7 +11,7 @@ let
     })
     team.roles;
 
-  # The registration check codex-implement makes (codex-cli.nix, #2757).
+  # Verify the managed Codex guard registration before implementation (#2757).
   codexGuardProbe = ''
     q='[.hooks.PreToolUse[].hooks[] | select(.command == "/etc/codex/hooks/coder-guard")] | length'
     n=$(${pkgs.yq-go}/bin/yq -p toml -o json "$q" /etc/codex/requirements.toml 2>/dev/null)

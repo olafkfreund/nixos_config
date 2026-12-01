@@ -416,7 +416,7 @@ let
   # requirements.toml hooks by policy, while a user hook in hooks.json is
   # skipped until someone trusts it in /hooks -- which is how the first
   # deploy ran with no guard at all. Codex hooks are not profile-scoped, so
-  # the wrapper acts only for `codex-implement`, which sets CODEX_CODER=1;
+  # the hook acts only when agent-mcp sets CODEX_CODER=1;
   # plain codex keeps committing in other repos.
   codexGuardScript = pkgs.writeShellScript "codex-coder-guard" (''
     [ "''${CODEX_CODER:-}" = 1 ] || exit 0

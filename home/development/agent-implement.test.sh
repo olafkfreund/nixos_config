@@ -277,29 +277,26 @@ printf '#!/bin/sh\nexit 1\n' >"$w/fakebwrap/bwrap"
 printf '#!/bin/sh\nexit 1\n' >"$w/fakeunshare/unshare"
 chmod +x "$w/fakebwrap/bwrap" "$w/fakeunshare/unshare"
 
-# codex-implement's guard check, extracted from codex-cli.nix.
-snippet=$(sed -n '/^ *req=\/etc\/codex\/requirements.toml/,/^ *fi$/p' "$here/codex-cli.nix" | sed 's|\${pkgs.yq-go}/bin/yq|yq|')
-if ! command -v yq >/dev/null || [ -z "$snippet" ]; then
-  skip 'codex-implement guard check: no yq or snippet not found'
+# Exercise the managed Codex registration probe used by agent-mcp.
+snippet=$(sed -n '/^  codexGuardProbe = /,/^  .*;/p' "$here/agent-mcp.nix" \
+  | sed '1d;$d;s|${pkgs.yq-go}/bin/yq|yq|')
+if [ -z "$snippet" ]; then
+  bad 'agent-mcp Codex registration probe not found'
+elif ! command -v yq >/dev/null; then
+  skip 'agent-mcp Codex registration probe: no yq'
 else
-  touch "$w/guard"
-  chmod +x "$w/guard"
-  guardcheck() { # <toml file> <guard file>
-    bash -c "$(printf '%s\n' "$snippet" | sed "s|^ *req=.*|req=$1|; s|^ *guard=.*|guard=$2|")" >/dev/null 2>&1
+  guardcheck() {
+    bash -c "$(printf '%s\n' "$snippet" | sed "s|/etc/codex/requirements.toml|$1|g")"
   }
   printf '[[hooks.PreToolUse]]\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "/etc/codex/hooks/coder-guard"\n' >"$w/req-good.toml"
   printf '[[hooks.PreToolUse]]\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "/bin/true"\n' >"$w/req-none.toml"
   printf '[[hooks.SubagentStop]]\n[[hooks.SubagentStop.hooks]]\ntype = "command"\ncommand = "/etc/codex/hooks/coder-guard"\n' >"$w/req-other.toml"
   printf '[hooks]\n' >"$w/req-empty.toml"
   printf 'x = = \n' >"$w/req-bad.toml"
-  guardcheck "$w/req-good.toml" "$w/guard" && ok 'guard check: registered and executable' || bad 'guard check: registered and executable'
-  guardcheck "$w/req-none.toml" "$w/guard" && bad 'guard check: hook absent' || ok 'guard check: hook absent refused'
-  guardcheck "$w/req-other.toml" "$w/guard" && bad 'guard check: hook under SubagentStop only' || ok 'guard check: hook under SubagentStop only refused'
-  guardcheck "$w/req-empty.toml" "$w/guard" && bad 'guard check: no PreToolUse table' || ok 'guard check: no PreToolUse table refused'
-  guardcheck "$w/req-bad.toml" "$w/guard" && bad 'guard check: unparsable file' || ok 'guard check: unparsable file refused'
-  guardcheck "$w/missing.toml" "$w/guard" && bad 'guard check: missing file' || ok 'guard check: missing file refused'
-  chmod -x "$w/guard"
-  guardcheck "$w/req-good.toml" "$w/guard" && bad 'guard check: guard not executable' || ok 'guard check: guard not executable refused'
+  guardcheck "$w/req-good.toml" && ok 'guard check: registered' || bad 'guard check: registered'
+  for missing in none other empty bad missing; do
+    guardcheck "$w/req-$missing.toml" && bad "guard check: accepted $missing" || ok "guard check: refused $missing"
+  done
 fi
 
 if ! command -v unshare >/dev/null || ! unshare --user --map-root-user true >/dev/null 2>&1 \

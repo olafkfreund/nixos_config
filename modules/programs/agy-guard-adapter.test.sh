@@ -132,7 +132,7 @@ done
 # AGY_GUARD_LOG records one line per call.
 jq -n '{toolCall:{name:"write_file",args:{Path:"/etc/x",Content:"x"}}}' | env AGY_CODER=1 AGY_WORKTREE=/tmp/wt AGY_GUARD_LOG="$log" bash "$adapter" >/dev/null
 case "$(cat "$log")" in
-  "write_file deny agy-implement may only write inside"*) ;;
+  "write_file deny Antigravity implementation may only write inside"*) ;;
   *)
     echo "FAIL guard log: $(cat "$log")"
     fail=1

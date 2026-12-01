@@ -113,4 +113,6 @@ Revert the PR to restore the previous dispatch, launchers and probe.
 
 ## Deviations
 
-None yet.
+- Step 2 also updates `home/development/agent-rules/codex-standards.md`
+  and `home/development/agent-rules/agy-standards.md`. Both generated
+  instruction files otherwise send legacy plans to a retired route.
