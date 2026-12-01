@@ -145,6 +145,15 @@ jq -e --argjson before "$before" '
   and .layouts.themed != $before.layouts.themed and .layouts["with-mod"] != $before.layouts["with-mod"]
 ' "$state/manifest.json" >/dev/null
 
+# A failed theme replacement leaves the occupied path and no staged file.
+mkdir "$HERDR_APP_HOME/themes/occupied.json"
+printf '{}\n' >"$source_dir/themes/occupied.json"
+jq '.themes += ["occupied"]' <<<"$managed" >"$source_dir/managed.json"
+"$target" "$source_dir"
+[[ -d "$HERDR_APP_HOME/themes/occupied.json" ]]
+[[ -z $(find "$HERDR_APP_HOME/themes" -name '.sync-occupied.*' -print -quit) ]]
+jq -e '.themes | has("occupied") | not' "$state/manifest.json" >/dev/null
+
 [[ -f "$root/outside/sentinel" ]]
 [[ ! -e "$root/outside/manifest.json" ]]
 HERDR_APP_HOME="$root/absent-home" "$target" "$source_dir"

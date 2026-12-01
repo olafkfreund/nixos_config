@@ -25,6 +25,7 @@ save_manifest() {
 
 install_item() {
   local kind=$1 name=$2 src=$3 dest=$4 old source_hash disk_hash temp backup_name out
+  local -a backup_command=(mv)
   [[ $name =~ ^[a-zA-Z0-9_-]+$ ]] || {
     log "invalid $kind name: $name"
     return 1
@@ -84,13 +85,12 @@ install_item() {
   fi
 
   if [[ -e $dest ]]; then
-    mkdir -p "$backup/$kind" || return 1
     backup_name=$name
     [[ $kind != mods ]] && backup_name+=.json
-    if [[ $kind == themes ]]; then
-      cp -a "$dest" "$backup/$kind/$backup_name" || return 1
-    else
-      mv "$dest" "$backup/$kind/$backup_name" || return 1
+    [[ $kind == themes ]] && backup_command=(cp -a)
+    if ! mkdir -p "$backup/$kind" || ! "${backup_command[@]}" "$dest" "$backup/$kind/$backup_name"; then
+      rm -rf "${temp:?}"
+      return 1
     fi
     log "backup: $backup/$kind/$backup_name"
   fi
@@ -98,6 +98,7 @@ install_item() {
     save_manifest "$kind" "$name" "$source_hash"
   else
     log "install failed: $dest"
+    rm -rf "${temp:?}"
     return 1
   fi
 }
