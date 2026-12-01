@@ -449,3 +449,16 @@ build and `nix flake check --no-build` passing.
   under another event. `sh` and `yq` are store paths. A rejected config
   fails the build with agent-mcp's generic "overlay file is invalid"
   message, which doesn't name the bad key.
+- **Step 3, Codex registration script.** The script does three things the
+  plan didn't spell out:
+  - It also runs `codex mcp get agent_mcp` after `codex mcp list`, so a
+    table written another way (a quoted header or an inline table) gets a
+    warning and is left alone rather than defined twice.
+  - It resolves a symlinked `config.toml` first, so `mv` keeps the link.
+  - It sets `CODEX_HOME` to the config's directory, so Codex reads that
+    same file.
+
+  The test covers 11 cases: the plan's 6 plus a missing trailing newline,
+  a table without `tool_timeout_sec`, the other spelling, a fresh dry run
+  and the symlink. Neither CI nor `just` runs it, which matches
+  `agent-run.test.sh`.

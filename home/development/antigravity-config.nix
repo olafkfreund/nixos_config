@@ -94,6 +94,17 @@ let
       command = "${config.home.profileDirectory}/bin/graphify-mcp";
       args = [ ];
     };
+  }
+  # Profile path, as above (#3316).
+  // lib.optionalAttrs (dev.enable && dev.agentMcp) {
+    agent-mcp = {
+      command = "${config.home.profileDirectory}/bin/agent-mcp";
+      args = [ "serve" ];
+      timeoutSeconds = 300;
+      tools = lib.genAttrs
+        [ "agents_list" "run_start" "run_status" "run_result" "run_send" "run_cancel" ]
+        (_: { eager = true; });
+    };
   };
 
   sharedMcpFile = (pkgs.formats.json { }).generate "antigravity-shared-mcp.json" {

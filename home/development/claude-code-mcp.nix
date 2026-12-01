@@ -93,6 +93,15 @@ let
           command = "${pkgs.customPkgs.graphify}/bin/graphify-mcp";
           args = [ ];
         };
+      }
+      # Profile path: ~/.claude syncs between hosts. Dropping the flag needs
+      # "agent-mcp" in retiredMcpServers (#3316).
+      // lib.optionalAttrs (dev.enable && dev.agentMcp) {
+        agent-mcp = {
+          type = "stdio";
+          command = "${config.home.profileDirectory}/bin/agent-mcp";
+          args = [ "serve" ];
+        };
       };
     });
 
