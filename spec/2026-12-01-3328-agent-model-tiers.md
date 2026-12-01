@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3328
 intent: intent/2026-12-01-3328-agent-model-tiers.md
 ---
@@ -16,14 +16,16 @@ the existing role map so there is one definition per provider. Keep the
 
 | Tier | Claude Code | Codex | Start here when |
 | --- | --- | --- | --- |
-| `light` | Haiku, low | GPT-6.2-Luna, low | At most two code or config files and about 40 changed lines, mechanical edits or documentation, with a clear existing check |
+| `light` | Haiku, low | GPT-6-Luna, low | At most two code or config files and about 40 changed lines, mechanical edits or documentation, with a clear existing check |
 | `standard` | Sonnet, medium | GPT-6.2-Sol, medium | Routine implementation or local new logic that falls outside `light`, with a usable regression check |
 | `heavy` | Opus, high | GPT-6.2-Astra, high | Security, secrets, money, migrations, concurrency, or deployment behavior is involved, or a change lacks a reliable check for a critical invariant |
 
 The manager grades each implementation step in `tiers:` alongside `coders:`
 and records a short reason. Risk overrides size. Existing approved plans
 without `tiers:` continue through their current handoff route and worker
-defaults. Review and planning keep their role models.
+defaults. Review and planning keep their role models. If an ordinary step
+lacks a usable check, the manager defines an acceptance check before
+delegating it.
 
 For a step expected to touch three or more files, change about 100 lines,
 or span separate components, run a light, read-only agent-mcp `ask` as an
@@ -50,10 +52,12 @@ manager without escalation. Existing preflight remediation remains separate.
 
 Record `tier` and `escalated_from` through the upstream agent-mcp metadata
 and use its usage report once `olafkfreund/agent-mcp#6` ships. Compare runs,
-tokens, pass rates and escalation rates by backend, model and tier. Mark
-missing token counts as unknown. Under subscription login the observed
-measurement is token usage. Require both #3316 and the reporting support
-before shipping #3328 as complete.
+tokens, run-verdict pass rates and escalation rates by backend, model and
+tier. The manager records the step's acceptance-check result separately in
+the normal handoff and PR verification. Mark missing token counts as
+unknown. Under subscription login the observed measurement is token usage.
+Require both #3316 and the reporting support before shipping #3328 as
+complete.
 
 ## Alternatives rejected
 
