@@ -30,16 +30,20 @@ never execute.
    113–140), deny `add`, `rm`, `mv`, `update-index` and `read-tree` with an
    index-specific message. Deny `apply` with `--index`, `--cached`, `--3way`
    or `-3` when the invocation applies the patch. Preserve plain worktree
-   application and check-only `git apply --check --index`. Reuse the existing
+   application and check-only `git apply --check --index`. Include a deny
+   case with `--check --apply --index`, since `--apply` requests a write.
+   Reuse the existing
    Git global-option handling and the guard's existing shell command parser.
    In `modules/programs/claude-coder-guard.test.sh` (the block and allow
-   tables around lines 75–116), cover each verb and apply option, a command
-   using `git -C`, and the allowed apply and read-only cases. Verify with
+   tables around lines 75–116), move `git add -A` from the allow table to the
+   block table. Cover each verb and apply option, a command using `git -C`,
+   and the allowed apply and read-only cases. Verify with
    `bash modules/programs/claude-coder-guard.test.sh`.
 2. In `modules/programs/agy-guard-adapter.test.sh` (the deny and allow tables
    around lines 35–46 and the inactive-worker tests around line 152), cover a
-   staging request in worker mode, the same request with `AGY_CODER` absent,
-   and a read-only Git control. Preserve the existing file-edit checks.
+   staging request in worker mode, the same request in inactive mode using
+   the existing empty-marker test helper, and a read-only Git control.
+   Preserve the existing file-edit checks.
    Verify with `bash modules/programs/agy-guard-adapter.test.sh`.
 3. Exercise the managed Codex entry point declared in
    `modules/programs/claude-code-managed.nix` around lines 416–424 and 1175.
