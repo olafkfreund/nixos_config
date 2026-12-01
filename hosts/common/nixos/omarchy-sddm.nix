@@ -44,8 +44,12 @@
   # here, and the wrapper expects a systemd user session the sddm greeter user
   # does not have. SDDM execs this command itself and needs neither uwsm nor
   # the `--` separator upstream's config-file form uses.
-  services.displayManager.sddm.wayland.compositorCommand = lib.mkForce (
-    "${config.programs.hyprland.package}/bin/Hyprland --config "
-    + "${config.programs.nixarchy.package}/share/omarchy/default/sddm/hyprland.lua"
+  # Only while SDDM greets: Omarchy quattro 5f40bae dropped SDDM and its compositor config, and
+  # nixarchy then logs in through greetd.
+  services.displayManager.sddm.wayland.compositorCommand = lib.mkIf config.services.displayManager.sddm.enable (
+    lib.mkForce (
+      "${config.programs.hyprland.package}/bin/Hyprland --config "
+      + "${config.programs.nixarchy.package}/share/omarchy/default/sddm/hyprland.lua"
+    )
   );
 }

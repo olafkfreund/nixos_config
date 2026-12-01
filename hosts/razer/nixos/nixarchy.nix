@@ -72,6 +72,8 @@
 
   # The SDDM login screen follows this user's Omarchy theme (#3191, nixarchy#1927).
   programs.nixarchy.greeterThemeUser = "olafkfreund";
+  # greetd, nixarchy's default login once Omarchy dropped SDDM, signs this account in.
+  programs.nixarchy.user = "olafkfreund";
 
   # gliff-server defaults to renderD128, the NVIDIA card; Hyprland renders on
   # the Intel iGPU, so capture fails there (#2251). by-path is PCI-stable.
