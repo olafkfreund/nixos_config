@@ -166,4 +166,5 @@ active again.
 
 ## Deviations
 
-None yet.
+- Step 1 retained the agent-mcp pin. Merged #3316 already pins `f502c69`,
+  which includes the verified reporting interface and the Antigravity fixes.
