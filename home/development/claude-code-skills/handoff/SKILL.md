@@ -68,9 +68,10 @@ A refused request has `state: failed`, a `reason` and no `run_id`
 cause. `error: owner_action` means the user must approve something in their
 own session.
 
-For legacy plans, report a failed handoff, check the diff and do the step
-yourself or give it to your worker. Record any fallback in the PR and preserve
-the approved `coders:` entries.
+For legacy plans, any status other than `succeeded` is a failed handoff and
+may still have changed files. Report the reason, check the diff and do the
+step yourself or give it to your worker. Record any fallback in the PR and
+preserve the approved `coders:` entries.
 
 For a legacy plan without agent-mcp (`agent-mcp` not on `PATH`) and outside Herdr, a
 `coders: codex` step runs `codex-implement exec "<prompt>"` in the worktree;
@@ -91,8 +92,9 @@ Check the run events and log for guard blocks. The only eligible outcomes are:
   `workspace_unverified: false`. Rerun the same check once against the same
   state and confirm the same failure.
 
-Keep valid edits and include the failure evidence in one fresh attempt on
-the same backend, from light to standard or standard to heavy. Set
+Keep valid edits and remove only invalid changes from the failed attempt
+that you can separate from existing work. Include the failure evidence in
+one fresh attempt on the same backend, from light to standard or standard to heavy. Set
 `escalated_from` to the first run's ID and use the next tier's model and
 effort. A heavy failure, second failure or any other failed verdict returns
 to the manager, even if files changed. Refusals, guard or workspace failures,
@@ -101,8 +103,8 @@ manager. The preflight probe above is separate from a tier retry.
 
 ## Inside Herdr: legacy `herdr-team`
 
-For a legacy plan inside Herdr (`test "$HERDR_ENV" = 1`), an eligible step runs in the task's team tab (`implement` for Codex,
-`agy-implement` for agy), where you can watch it:
+For a legacy plan inside Herdr (`test "$HERDR_ENV" = 1`), an eligible step runs
+in the task's team tab (`implement` for Codex, `agy-implement` for agy):
 
 ```bash
 herdr-team up "$task" implement --step "$k"           # or agy-implement
