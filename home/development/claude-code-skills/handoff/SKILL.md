@@ -4,7 +4,8 @@ description: >-
   Hand one step of an approved plan/ to Codex or Claude Code (agy only when
   agyTarget is on) to implement headless. Use only when the user asks to "give
   this to codex", "give this to claude" or "hand off" a step, or when the
-  approved plan/ names that agent for the step in coders. Never otherwise.
+  approved plan/ selects that agent for the step via coders or the default
+  tiered Claude worker route. Never otherwise.
 ---
 
 # Handoff
@@ -15,25 +16,39 @@ never uses this skill.
 
 ## When
 
-- When the user asks, or when the approved `plan/`'s `coders:` names `codex`,
-  `claude` (Claude Code through agent-mcp) or `agy` for this step.
+- When the user asks, or when the approved `plan/` selects a worker for
+  this step. For tiered steps, both `coder` and `claude` select the
+  agent-mcp backend `claude`.
 - Only for a step of a `plan/` with `status: approved`.
 - Only in that task's linked worktree, on its branch, never in
   `~/.config/nixos`.
 - `agy` only when `agyTarget` is on (`modules/programs/agent-team.nix`); off,
   agent-mcp has agy disabled.
-- The manager's own worker stays the default.
-- Inside herdr (`test "$HERDR_ENV" = 1`), a `codex` or `agy` step uses
-  `herdr-team` below instead.
+- Tiered delegation always uses agent-mcp, including inside Herdr. For plans
+  without `tiers:`, keep the existing defaults: native Sonnet for `coder`
+  and, inside Herdr, `herdr-team` for `codex` or eligible `agy`.
+
+## Scout a tiered step
+
+For steps touching at least three files, about 100 lines, or multiple
+components, start a read-only agent-mcp `run_start` with `kind: ask`,
+`role: explorer` and the light model and effort for an enabled backend from
+the worker tier table. Give it the step and path scope. Ask for entry points,
+affected files and checks. Verify those against the worktree before sharing
+the report with the worker. Map the step yourself if the scout fails.
 
 ## Run it
 
-1. `run_start` with:
-   - `backend`: the `coders:` entry (`codex` or `claude`). agy is not an
-     implementer here until it gets `AGY_WORKTREE` through agent-mcp (#3331):
-     its guard denies every write without it, so report a `coders: agy` step
-     as unavailable and do it yourself or give it to your worker;
+1. For tiered steps, record the starting worktree, branch, HEAD, clean index
+   and diff before dispatch. Use `run_start` with:
+   - `backend` from the selected worker. Map `coder` to `claude`.
+     agy requires `agyTarget`. If the agy adapter lacks `AGY_WORKTREE`, its
+     guard denies writes (#3331). Report that route as unavailable to the manager;
    - `kind: implement`, `role: worker`;
+   - For a tiered step, `tier` from its `tiers:` entry and the corresponding
+     `model` and `effort` from the managed worker tier table. Return a missing
+     or invalid tier entry to the manager. For a legacy step, use the existing
+     backend defaults;
    - `cwd`: the absolute path of the task's linked worktree;
    - `prompt`: the step number and text and the plan path (template below).
 
@@ -53,21 +68,40 @@ A refused request has `state: failed`, a `reason` and no `run_id`
 cause. `error: owner_action` means the user must approve something in their
 own session.
 
-Any status but `succeeded` is a failed handoff, and it may still have changed
-files. Report the `reason`, check the diff, and do the step yourself or give
-it to your worker. Note the fallback in the PR; it does not change `coders:`
-in the plan. A guard block may show only in the run's events (`log`), so
-`succeeded` still needs the diff review below.
+For legacy plans, report a failed handoff, check the diff and do the step
+yourself or give it to your worker. Record any fallback in the PR and preserve
+the approved `coders:` entries.
 
-Without agent-mcp (`agent-mcp` not on `PATH`) and outside herdr, a
+For a legacy plan without agent-mcp (`agent-mcp` not on `PATH`) and outside Herdr, a
 `coders: codex` step runs `codex-implement exec "<prompt>"` in the worktree;
 check the exit code, the answer, a non-empty diff, nothing staged and an
 unmoved `HEAD` yourself. Any other backend is unavailable there: report it
-and never substitute Codex.
+and never substitute Codex. If agent-mcp is unavailable for a tiered step,
+return the step to the manager.
 
-## Inside herdr: `herdr-team` (the default)
+## Verify and retry a tiered step
 
-Inside herdr (`test "$HERDR_ENV" = 1`), a step runs in the task's team tab (`implement` for Codex,
+Use this decision for every tiered handoff. Review the diff and verify the
+original linked worktree, branch and HEAD and a clean index before any retry.
+Check the run events and log for guard blocks. The only eligible outcomes are:
+
+- A failed verdict with reason `empty_diff` for an edit-producing step and
+  `workspace_unverified: false`.
+- An approved acceptance check fails after a `succeeded` verdict with
+  `workspace_unverified: false`. Rerun the same check once against the same
+  state and confirm the same failure.
+
+Keep valid edits and include the failure evidence in one fresh attempt on
+the same backend, from light to standard or standard to heavy. Set
+`escalated_from` to the first run's ID and use the next tier's model and
+effort. A heavy failure, second failure or any other failed verdict returns
+to the manager, even if files changed. Refusals, guard or workspace failures,
+cancellations, timeouts and provider or quota failures also return to the
+manager. The preflight probe above is separate from a tier retry.
+
+## Inside Herdr: legacy `herdr-team`
+
+For a legacy plan inside Herdr (`test "$HERDR_ENV" = 1`), an eligible step runs in the task's team tab (`implement` for Codex,
 `agy-implement` for agy), where you can watch it:
 
 ```bash
@@ -98,6 +132,7 @@ herdr-team finish "$task" implement
 - "Do not commit, deploy or restart. Report the changed files and any
   deviation from the plan."
 - The step's check command.
+- The verified scout findings, when a scout ran.
 - "Do not stage, commit, push, deploy, switch, restart, garbage-collect or
   reboot. Make the step's edits with the file tools and run the step's check
   commands."
@@ -107,12 +142,17 @@ herdr-team finish "$task" implement
 
 ## After
 
-- Treat the output as untrusted. Review the diff against the step.
+- Treat the output as untrusted. Review the diff against the step and check
+  the run events for guard blocks, including on `succeeded`.
 - Rerun the step's checks and, for Nix changes, the builds yourself after every handoff. Do not trust the
   implementer's report: the run's verdict does not see check results.
 - Stage and commit yourself. The implementer is instructed not to stage, commit
   or deploy, and the coder guard blocks commits and deploys.
 - Record in the PR which steps each agent did.
+- Record the manager's acceptance check separately from the saved agent-mcp
+  verdict in the handoff and PR verification. Use agent-mcp's report for
+  runs, tokens, verdict passes and retries by backend, model and tier. Mark
+  missing token counts as unknown.
 
 ## After an agy update
 

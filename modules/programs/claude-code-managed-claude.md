@@ -51,6 +51,20 @@ read. Models per role:
   task does not repay.
 - An approved `plan/` names implementers per step (`coders:`) and extra
   read-only reviewers (`reviewers:`).
+- Record a starting tier and a one-line reason in `tiers:` for every
+  implementation step, including steps the manager does. Grade risk before size:
+  - `light`: mechanical edits or documentation, at most two code or config
+    files and about 40 changed lines, with an existing check.
+  - `standard`: local new logic or a routine change outside that size, with
+    a regression check.
+  - `heavy`: security, secrets, money, migration, concurrency or deployment
+    changes, or no reliable check of a critical invariant, regardless of size.
+  Write an acceptance check before handing off an ordinary step that lacks one.
+  A manager-executed step's tier records the decision only. Planning, review
+  and the manager's own implementation use their existing role models.
+- Delegate tiered steps through `handoff` on agent-mcp even inside Herdr,
+  including Claude steps named `coder`. Use the skill's scout and retry rules.
+  Approved plans without `tiers:` keep their existing routes and worker defaults.
 @agent_routing@
 - When agent-team mode is on (Claude Code's prompt hook says
   `agent-team: on`; in Codex or agy, run `agent-team status`, which
@@ -85,12 +99,13 @@ read. Models per role:
 
 ## Claude Code mechanics (Claude Code only)
 
-- The worker is the `coder` agent. Start one per task with the plan
+- For legacy plans without `tiers:`, the default worker is the Sonnet
+  `coder` agent. Start one per task with the plan
   path and step 1, and send each later step to the same agent with
   `SendMessage` so its cache stays warm.
-- Other implementers and reviewers go through the `handoff` and
-  `second-opinion` skills (inside herdr, they route through
-  `herdr-team`).
+- Tiered workers use `handoff` through agent-mcp, including `coder` inside Herdr.
+  Other legacy implementers use `handoff` and keep its `herdr-team` route.
+  Reviewers use `second-opinion` as before.
 
 ## Working style
 

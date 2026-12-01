@@ -50,6 +50,17 @@ Rules:
   Claude proposes and dispatches them. The user's plan approval is the
   consent, and they never change after approval without re-approval: they
   are not a deviation, and a handoff fallback goes in the PR, not the plan.
+- Fill `tiers:` alongside `coders:` with a starting tier and a one-line
+  reason for each implementation step, including manager-executed steps:
+  - `light`: mechanical edits or documentation, at most two code or config
+    files and about 40 changed lines, with an existing check.
+  - `standard`: local new logic or a routine change outside that size, with
+    a regression check.
+  - `heavy`: security, secrets, money, migration, concurrency or deployment
+    changes, or no reliable check of a critical invariant, regardless of size.
+  Write an acceptance check before handing off an ordinary step that lacks one.
+  Manager-executed tiers only record the rubric decision. Planning and review
+  still use their role models.
 - When agent-team mode is on (managed CLAUDE.md), every draft plan
   fills `coders:` and `reviewers:`; the user opts out by deleting
   entries before approval.
@@ -123,7 +134,9 @@ status: draft
 issue: <n>
 spec: spec/<slug>.md
 # coders:      # optional: step number -> coder | claude | codex | agy; unlisted steps use the default
-#   3: codex   # claude = Claude Code through agent-mcp; agy only when agyTarget is on
+#   3: codex   # coder and claude both use Claude Code through agent-mcp for tiered steps; agy only when agyTarget is on
+tiers:         # every implementation step
+  1: "light — mechanical edit with an existing check"
 # reviewers:   # optional: extra read-only reviews (codex, agy) on top of the Opus review
 #   - codex
 files:         # every path or glob this plan may change, the plan file included
