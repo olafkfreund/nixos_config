@@ -1866,17 +1866,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1795022423,
-        "narHash": "sha256-ewKedLQffh1/eDyMuoWaAqMvjRWetQo8Mc9RuQobuoU=",
+        "lastModified": 1795916599,
+        "narHash": "sha256-oguzlcTvgATPZIRJtHQZy4bL/gr8Fe8etq8fE3zsfhs=",
         "owner": "natsukium",
         "repo": "mcp-servers-nix",
-        "rev": "056517f2329b35db93b873b96f6c117d9fa2dce0",
+        "rev": "1e66869d83cb811d2ec801caf99bb2c8f48df7e3",
         "type": "github"
       },
       "original": {
         "owner": "natsukium",
         "repo": "mcp-servers-nix",
-        "rev": "056517f2329b35db93b873b96f6c117d9fa2dce0",
+        "rev": "1e66869d83cb811d2ec801caf99bb2c8f48df7e3",
         "type": "github"
       }
     },
@@ -2257,11 +2257,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796021005,
-        "narHash": "sha256-r4hrhLhqkYTGFQfRsiAYA1iOKq3yP/5Lj/w5nkKezAI=",
+        "lastModified": 1796046353,
+        "narHash": "sha256-ooOuvpEy8VAICn5FzWGbReMNpPNs9xT5Ow6RefEd3zQ=",
         "owner": "olafkfreund",
         "repo": "nixarchy",
-        "rev": "58447aa457b6018cc434f31837bef82b04892c55",
+        "rev": "89ab231e9653c4437b6d2c416126cdb74e6cfa5f",
         "type": "github"
       },
       "original": {
