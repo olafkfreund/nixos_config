@@ -25,7 +25,7 @@
 # Bump: version + sha256 from https://releases.herdr.dev/app/latest.json,
 # then re-run Verification 6 on p620.
 let
-  version = "0.1.16";
+  version = "0.1.18";
 
   releases = linkFarm "herdr-releases" [
     { name = "app/latest.json"; path = writeText "app.json" (builtins.toJSON { inherit version; }); }
@@ -60,7 +60,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   src = fetchurl {
     url = "https://releases.herdr.dev/app/${version}/herdr-app-linux-x86_64.tar.gz";
-    sha256 = "282d2632196b238206cfe66bfb61c0faf299ca1c91843bd076521bbe36571216";
+    sha256 = "8a11edd79dd40b349f7286cf51910b62e21136daf8f03005a9fd2c4dc5830f83";
   };
 
   sourceRoot = "herdr-app";
