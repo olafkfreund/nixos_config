@@ -442,3 +442,10 @@ build and `nix flake check --no-build` passing.
   sets `bypassPermissions` and `danger-full-access`, the owner's #2812
   decision. Step 2's `jq` check covers both values. Step 2 also builds once
   with the defaults to confirm that config validates.
+- **Step 2, Codex guard probe.** "Approved decisions" gave a `grep -qF`
+  command but also said to copy `codex-implement`'s exact test, and the two
+  differ. The probe uses that test: `yq` counts `PreToolUse` hooks whose
+  command is the guard. A `grep` would also pass for a guard registered
+  under another event. `sh` and `yq` are store paths. A rejected config
+  fails the build with agent-mcp's generic "overlay file is invalid"
+  message, which doesn't name the bad key.

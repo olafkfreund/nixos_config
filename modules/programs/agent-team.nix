@@ -30,6 +30,8 @@ in
 {
   inherit roles;
   limits = { subagents = 4; depth = 1; };
+  # Off: Google's Antigravity terms bar third-party tools from driving agy (#3316).
+  agyTarget = false;
   table = ''
     | Role | Claude Code | Codex | agy |
     | ---- | ----------- | ----- | --- |

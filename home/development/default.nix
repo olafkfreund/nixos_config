@@ -16,6 +16,7 @@
     ./codex-cli.nix
     ./graphify.nix
     ./agent-run.nix
+    ./agent-mcp.nix # cross-agent MCP server and its config (#3316)
     ./agent-rules.nix # Global AGENTS.md for Codex + Antigravity (#1832)
     ./claude-desktop
     ./claude-powerline.nix

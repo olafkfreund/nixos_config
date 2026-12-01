@@ -1,0 +1,67 @@
+# agent-mcp: package and config for cross-agent runs (#3316).
+{ config, lib, pkgs, ... }:
+let
+  dev = config.features.development;
+  team = import ../../modules/programs/agent-team.nix;
+
+  roles = lib.mapAttrs
+    (_: r: r // {
+      # agy model names carry the effort.
+      agy.model = "${r.agy.model}-${r.agy.effort}";
+    })
+    team.roles;
+
+  # The registration check codex-implement makes (codex-cli.nix, #2757).
+  codexGuardProbe = ''
+    q='[.hooks.PreToolUse[].hooks[] | select(.command == "/etc/codex/hooks/coder-guard")] | length'
+    n=$(${pkgs.yq-go}/bin/yq -p toml -o json "$q" /etc/codex/requirements.toml 2>/dev/null)
+    [ "$n" -ge 1 ] 2>/dev/null
+  '';
+
+  guard = path: [{ inherit path; kind = "executable"; }];
+
+  settings = {
+    # Worker permissions are per-user options (#2812); review and ask stay read-only.
+    roles = lib.recursiveUpdate roles {
+      worker = {
+        claude.permission_mode = dev.agentMcpClaudeWorker;
+        codex.sandbox = dev.agentMcpCodexWorker;
+      };
+    };
+    backends = {
+      claude.allow_unverified = true;
+      codex.allow_unverified = true;
+      agy = { enabled = team.agyTarget; allow_unverified = true; };
+    };
+    policy = {
+      protected_paths = [ "~/.config/nixos" ];
+      required_guards = {
+        claude = guard "/etc/claude-code/hooks/coder-guard";
+        codex = guard "/etc/codex/hooks/coder-guard";
+        agy = guard "/etc/antigravity/hooks/coder-guard";
+      };
+      guard_probe.codex = [ "${pkgs.bash}/bin/sh" "-c" codexGuardProbe ];
+      coder_markers = {
+        codex.CODEX_CODER = "1";
+        agy.AGY_CODER = "1";
+      };
+    };
+    herdr.enabled = false;
+  };
+
+  raw = (pkgs.formats.json { }).generate "agent-mcp-config-unchecked.json" settings;
+
+  # A config agent-mcp rejects fails the build.
+  configFile = pkgs.runCommand "agent-mcp-config.json" { nativeBuildInputs = [ pkgs.agent-mcp ]; } ''
+    export HOME="$TMPDIR/home" XDG_CONFIG_HOME="$TMPDIR/config" XDG_STATE_HOME="$TMPDIR/state"
+    mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME"
+    AGENT_MCP_CONFIG=${raw} agent-mcp runs list
+    cp ${raw} "$out"
+  '';
+in
+{
+  config = lib.mkIf (dev.enable && dev.agentMcp) {
+    home.packages = [ pkgs.agent-mcp ];
+    xdg.configFile."agent-mcp/config.json".source = configFile;
+  };
+}
