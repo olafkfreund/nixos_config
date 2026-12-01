@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3316
 intent: intent/2026-11-30-3316-agent-mcp-switch.md
 ---
