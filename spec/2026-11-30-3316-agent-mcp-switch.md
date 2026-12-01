@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3316
 intent: intent/2026-11-30-3316-agent-mcp-switch.md
 ---
@@ -165,6 +165,62 @@ host.
   default timeout may cut off a held `run_start` (`wait_s` up to 50 s).
 - **Hosts.** p620 and razer get the module. p510 gets rule text only;
   building or deploying p510 needs the owner's OK.
+
+## Amendments (2026-12-01, from the Codex plan review)
+
+- **A1. No GitHub token reaches a child.** agent-mcp passes every `NIX_*`
+  variable to its children, including `NIX_CONFIG`. A login shell's
+  `NIX_CONFIG` carries the GitHub access token, which
+  `home/development/agent-env.sh:9` excludes on purpose. agent-mcp is fixed
+  first, so children never get `NIX_CONFIG`, and the flake input pins a
+  commit with that fix.
+- **A2. p510 gets rule text only, enforced.** p510 imports
+  `home/development/default.nix` with `features.development` on. The
+  package, config, registrations and the two packaged skills sit behind a
+  new `features.development.agentMcp` flag, set on p620 and razer only. An
+  evaluation check proves they are absent on p510. The rewritten `handoff`
+  and `second-opinion` text is rule text and still reaches p510.
+- **A3. Contract-bound reviews carry the prompt.** With `review_target`
+  set, Codex runs its native review and drops the prompt, and with it the
+  reviewer contract and the plan path. `second-opinion` therefore omits
+  `review_target`. It runs `kind: review` with the contract, the plan path
+  and the exact diff scope (`git diff <base>...HEAD`, uncommitted or one
+  commit) in the prompt. `review_target` stays for quick looks outside the
+  contract.
+- **A4. Launch permissions follow the owner's decision (#2812).** Agents
+  that the manager starts run unrestricted. In agent-mcp's config:
+  - `roles.worker.codex.sandbox = "danger-full-access"`;
+  - `roles.worker.claude.permission_mode = "bypassPermissions"`, which
+    needs your one-time acceptance;
+  - reviewers and explorers stay read-only.
+
+  Guards stay enforced:
+  - the Codex guard's registration in `/etc/codex/requirements.toml` is
+    checked by a `guard_probe` (the check `codex-implement` makes today);
+  - the Claude guard goes in as a blocking `PreToolUse` hook.
+- **A5. The switch is a plain attribute, and agy implementation is not
+  restored by it.**
+  - `agyTarget` is an attribute in `modules/programs/agent-team.nix`, the
+    plain file every consumer already imports. It replaces the
+    `agentTeam.agyTarget.enable` option named above.
+  - Turning it on restores agy *reviews*.
+  - agy *implementation* also needs agent-mcp to pass `AGY_WORKTREE` (the
+    run's directory), which agy's guard adapter requires
+    (`modules/programs/agy-guard-adapter.sh:76`), plus the registration
+    and per-version probe checks `agy-implement` makes. That needs a
+    follow-up issue.
+- **A6. Smaller corrections.**
+  - Skills go to `claude` and `agents` only, because Codex reads
+    `~/.agents/skills`; a `codex` copy would be a duplicate.
+  - The plan template's `coders:` gains `claude`, meaning Claude Code
+    through agent-mcp. It is for plans that Codex or agy lead; `coder`
+    remains Claude's local worker.
+  - The parallel-steps recipe gives each step's worktree its own branch,
+    because agent-mcp refuses a detached HEAD.
+  - When a run is refused with `backend_unverified`, the skills run
+    `agent-mcp doctor --probe --backend <x>` once and retry. That covers
+    the automatic CLI bumps from `package-autoupdate.yml`, which no person
+    follows up.
 
 ## Verification
 
