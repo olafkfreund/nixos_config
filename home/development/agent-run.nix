@@ -105,11 +105,6 @@ in
     herdr-team-claude-sink
     agy-acp-member
     agy-review
-    (pkgs.writeShellApplication {
-      name = "agent-run";
-      runtimeInputs = with pkgs; [ git jq coreutils gnugrep herdr-run ];
-      text = builtins.readFile ./agent-run.sh;
-    })
     sandbox.agent-review
     sandbox.herdr-team-sink
     agent-env
