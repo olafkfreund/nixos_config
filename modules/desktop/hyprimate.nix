@@ -22,7 +22,7 @@ in
         local ok, style = pcall(hl.get_config, "plugin.hyprimate.window.style")
         if ok and style ~= nil then -- registered: the parse after Hyprland loaded it
           hl.config({ plugin = { hyprimate = { window = {
-            style = "liquid",
+            style = "smoke",
             options = { liquid = { duration = 500 } },
           } } } })
         end
