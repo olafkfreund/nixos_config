@@ -71,7 +71,7 @@
       inputs.nixarchy-voice.inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixarchy-voice.inputs.ai-mirror.follows = "nixarchy/ai-mirror";
       # #2732 slow-login fix, #2880 live editor themes, #2938 Omarchroma 4.1.0, nixarchy-omatheme#60 starship re-render, nixarchy-omatheme#66 Icons; remove once nixarchy pins this commit or later.
-      inputs.nixarchy-omatheme.url = "github:olafkfreund/nixarchy-omatheme/e47e9dd8e9c3ae0cc74e784c246bcf6dff8c8adc";
+      inputs.nixarchy-omatheme.url = "github:olafkfreund/nixarchy-omatheme/ceec6fded1f2df1fb82a48054028dbfbc1b549c7";
       inputs.nixarchy-omatheme.inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixarchy-omatheme.inputs.home-manager.follows = "home-manager";
       # herdr 1.3.0: menu unloads safely, no keepLoaded (#3139, nixarchy-herdr#33); remove once nixarchy edge pins ef6387f or later.
