@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3331
 spec: spec/2026-12-01-3331-retire-legacy-implementers.md
 coders:
