@@ -17,15 +17,15 @@ let
 
     Target plan: `$ARGUMENTS`
 
-    Follow these steps in order. Do not start implementation before checking the gate, never spawn Opus teammates, and remember that Claude never approves the plan.
+    Follow these steps in order. Check the gate before implementation. Claude never approves the plan.
 
     1. **Verify the gate**: Refuse unless `$ARGUMENTS` is an existing `plan/` file with frontmatter `status: approved`. If `$ARGUMENTS` is empty, not under `plan/`, or still `status: draft`, stop and tell the user.
-    2. **Read `coders:`**: Parse the plan's `coders:` frontmatter mapping and step list, and list the planned dispatch per step before executing.
+    2. **Read `coders:` and `tiers:`**: Parse both frontmatter mappings and the step list. List the planned dispatch per step, including the starting tier if present. Treat a plan without `tiers:` as legacy.
     3. **Dispatch each step in plan order**:
-       - `coder` → spawn one Sonnet `coder` agent for the task and send any later `coder` steps to that same agent via `SendMessage`.
-       - `codex`, `claude` or `agy` → run via the `handoff` skill in the background (`agy` only when `agyTarget` is on).
-       - Unlisted steps → the model-split default: the `coder` for a plan with three or more editing steps or files, otherwise yourself. Never another agent unless `coders:` names it; deleting an entry is the user's opt-out.
-    4. **Verify and commit after each step**: Run the step's check, commit the verified change on the task branch (inside herdr, pass that check to `herdr-team finish` as `--verify '<cmd>'`, so a failing check goes back to the live implementer for a retry), and note which worker completed the step (including any fallback if a handoff failed).
+       - Unlisted steps → the model-split default: the `coder` for a plan with three or more editing steps or files, otherwise yourself. Deleting an entry opts out of its named provider.
+       - For a tiered step, apply the `handoff` scout rule. Send delegated steps through `handoff` on agent-mcp even inside Herdr. Map `coder` and `claude` to Claude Code. Use agy only when `agyTarget` is on. Use the manager model for steps you do yourself.
+       - For a legacy step, spawn one native Sonnet `coder` agent for the task and use `SendMessage` for later `coder` steps. Run legacy `codex`, `claude` or eligible `agy` steps via `handoff` in the background. Never spawn Opus teammates or select another agent unless `coders:` names it.
+    4. **Verify and commit after each step**: Apply the `handoff` skill's single checked retry rule to tiered delegation. For legacy steps routed through `herdr-team`, pass the check to `herdr-team finish` as `--verify '<cmd>'`. Record the acceptance check separately from the run verdict, commit the verified change on the task branch, and note which worker completed the step and any fallback.
     5. **Parallel steps**: Run steps in parallel only when the plan explicitly marks them independent and their touched files are disjoint. Run each parallel handed-off step in its own temporary worktree on its own branch, created with `git worktree add -b <task-branch>-s<n> ../<repo>-<issue>-s<n> HEAD`; once its check passes, apply the diff back to the task worktree with `git -C <wt> add -A && git -C <wt> diff --cached --binary | git apply` (plain `git diff` drops new files), commit it before applying the next one, and remove the temporary worktree and its branch with `git worktree remove --force <wt> && git branch -D <task-branch>-s<n>`. agent-mcp refuses to implement in the main checkout, on `main` or `master`, on a detached HEAD or with staged changes. On a failed apply, remove the temporary worktree and rerun that step sequentially in the task worktree.
     6. **Final reviews**: When all implementation steps are committed, run a fresh Opus review alongside every provider listed in the plan's `reviewers:` (via `second-opinion`, in parallel and read-only).
     7. **Report**: Summarize the outcome and report which worker did each step.

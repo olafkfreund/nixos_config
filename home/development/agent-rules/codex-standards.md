@@ -33,9 +33,11 @@ Models and efforts per role are in the Team policy table below.
 
 - Intent, spec, plan, revision decisions and reviews: the manager session
   (`codex-manager`, manager row).
-- Implementation of an approved `plan/`: hand a step to a worker with the
-  `handoff` skill (worker row, write access, guarded). A worker does not
-  commit; it reports changed files and plan deviations.
+- Implementation of an approved `plan/`: use `handoff` through agent-mcp
+  for tiered delegation, including inside Herdr. The plan's `tiers:` entry
+  selects the worker model and effort, and `handoff` governs retries.
+  Plans without `tiers:` keep the legacy worker route and defaults.
+  A guarded worker reports changed files and plan deviations. The manager commits.
 - Another provider's review goes through the `second-opinion` skill.
 - `/review` and `codex -p review` use the reviewer row. The explorer row is
   only for narrow, read-only lookups.

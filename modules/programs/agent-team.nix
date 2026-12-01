@@ -24,6 +24,11 @@ let
   };
   # Off: Google's Antigravity terms bar third-party tools from driving agy (#3316).
   agyTarget = false;
+  tiers = builtins.mapAttrs (_: role: if agyTarget then role else builtins.removeAttrs role [ "agy" ]) {
+    light = roles.explorer;
+    standard = roles.worker;
+    heavy = roles.manager;
+  };
   # Who implements and reviews; fills @agent_routing@ in the managed policy.
   routing =
     if agyTarget then ''
@@ -39,19 +44,26 @@ let
         manager. Plan reviewer: Codex (Claude Code when Codex is the manager).
         Diff reviewer: whichever of Claude Code and Codex didn't implement the
         steps.'';
-  # One row of the policy table (#3264).
-  row = name:
-    let r = roles.${name};
-    in "| ${name} | `${r.claude.model}` (${r.claude.effort}) | `${r.codex.model}` (${r.codex.effort}) | `${r.agy.model}-${r.agy.effort}` |";
+  row = name: r:
+    "| ${name} | `${r.claude.model}` (${r.claude.effort}) | `${r.codex.model}` (${r.codex.effort}) |"
+    + (if r ? agy then " `${r.agy.model}-${r.agy.effort}` |" else "");
 in
 {
-  inherit roles agyTarget routing;
+  inherit roles tiers agyTarget routing;
   limits = { subagents = 4; depth = 1; };
   table = ''
     | Role | Claude Code | Codex | agy |
     | ---- | ----------- | ----- | --- |
-    ${row "manager"}
-    ${row "reviewer"}
-    ${row "worker"}
-    ${row "explorer"}'';
+    ${row "manager" roles.manager}
+    ${row "reviewer" roles.reviewer}
+    ${row "worker" roles.worker}
+    ${row "explorer" roles.explorer}
+
+    **Worker tiers**
+
+    | Tier | Claude Code | Codex |${if agyTarget then " agy |" else ""}
+    | ---- | ----------- | ----- |${if agyTarget then " --- |" else ""}
+    ${row "light" tiers.light}
+    ${row "standard" tiers.standard}
+    ${row "heavy" tiers.heavy}'';
 }
