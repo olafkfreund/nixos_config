@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3328
 intent: intent/2026-12-01-3328-agent-model-tiers.md
 ---
