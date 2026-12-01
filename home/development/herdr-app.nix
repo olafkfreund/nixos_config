@@ -29,6 +29,12 @@ let
     rev = "1b7eaff0fb9af82793a6a20ca0b96d907f580003";
     hash = "sha256-lFUrQolJHg7d9wlXbIlbg5+11UBbplbxgBAJsenrFB4=";
   };
+  tuiMode = pkgs.fetchFromGitHub {
+    owner = "kryptamine";
+    repo = "herdr-tui-mode";
+    rev = "413ddf7edee5d3e84e1648e13cf75f7eab84abc3";
+    hash = "sha256-EdfFHCGEbCO0JS6KgnjHhQRo7tOXuxLNIeIKQs5ZET4=";
+  };
 
   ours = [ "inbox" "notify" "splits" "freund-tabs" "freund-agents" "reviewer" ];
 
@@ -42,6 +48,7 @@ let
     # ctrl+hjkl moves and alt+hjkl resizes, through Neovim splits too (alt-hjkl
     # replaces the app's pane.go on purpose: that is ctrl's job now).
     terminal = bind "ctrl" "go" // bind "alt" "resize";
+    "layout:tui"."ctrl-b" = "mod.open:tui";
     global = {
       "ctrl-shift-g" = open [ "lazygit" ] "tab";
       "ctrl-shift-y" = open [ "zoe" ] "right";
@@ -59,7 +66,13 @@ let
       { name = "mods/gitlab"; path = "${gitlab}/mods/gitlab"; }
       { name = "mods/agent-plans"; path = "${agentPlans}/mods/agent-plans"; }
       { name = "mods/terminal-ids"; path = "${terminalIds}/mods/terminal-ids"; }
+      { name = "mods/tui"; path = "${tuiMode}/mods/tui"; }
       { name = "layouts/freund.json"; path = ./herdr-app/layouts/freund.json; }
+      { name = "layouts/tui.json"; path = "${tuiMode}/layouts/tui.json"; }
+      {
+        name = "themes/gruber-darker-renaissance.json";
+        path = "${tuiMode}/themes/gruber-darker-renaissance.json";
+      }
       {
         name = "settings.json";
         path = pkgs.writeText "settings.json" (builtins.toJSON { theme = "omarchy"; sounds.enabled = true; });
@@ -68,8 +81,9 @@ let
       {
         name = "managed.json";
         path = pkgs.writeText "managed.json" (builtins.toJSON {
-          mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" ];
-          layouts = [ "freund" ];
+          mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" ];
+          layouts = [ "freund" "tui" ];
+          themes = [ "gruber-darker-renaissance" ];
           first_layout = "freund";
         });
       }

@@ -352,6 +352,7 @@ so nothing there is a store symlink.
 | Item | Source | Replaces in the TUI |
 | --- | --- | --- |
 | layout `freund` | clone of `main` 0.1.16 | the TUI layout |
+| layout `tui`, mod `tui`, and theme `gruber-darker-renaissance` | kryptamine/herdr-tui-mode, pinned as a bundle | the TUI sidebar, tabs, and prefix modes |
 | `freund-agents` | clone of `agents` + a controls popup (⋯ or right-click) | herdr-radar's agent view |
 | `freund-tabs` | clone of `tabs` + a GitLab button + the window title | — |
 | `inbox` | ours: GitHub + gitlab.com issues and PRs/MRs, assigned, authored or review-requested | GitHub Start |
@@ -365,6 +366,10 @@ so nothing there is a store symlink.
 
 The window title is `<machine or host>: <space>`, set by `freund-tabs`. For a remote space it shows the machine
 name, not the remote's hostname. In other layouts it stays "Herdr".
+
+New setups start with `freund`. Select `tui` in Herdr App 0.1.18 with `herdr-app do layout.switch --name tui`.
+The TUI sidebar takes its topic from tab titles formatted as `1 · <icon> repo › topic`. Set those titles
+yourself to show the topic. [Upstream title format](https://github.com/kryptamine/herdr-tui-mode/blob/413ddf7edee5d3e84e1648e13cf75f7eab84abc3/README.md#works-with)
 
 `argv` launches (menu agents, `tab.new --argv`, `terminal.open`, splits) skip `hcShell` and would share one
 `hc-hold-*` unit, so a bashrc guard (`home/development/hc-argv-guard.bash`) re-execs them into their own
@@ -381,8 +386,9 @@ name, not the remote's hostname. In other layouts it stays "Herdr".
 | ctrl+shift+u | open a worktree |
 | ctrl+shift+i | issues inbox |
 | ctrl+shift+d | diff review: comment on lines, paste them to an agent in the tab |
+| ctrl+b (layout `tui` only) | open the prefix hint for TUI commands, including resize and copy mode |
 | ctrl+shift+p / ctrl+? | command palette / key help (app defaults) |
-| ctrl+shift+l | cycle layouts (back to `main`) |
+| ctrl+shift+l | cycle layouts |
 
 ### Diff comments
 
@@ -402,10 +408,16 @@ comment, repeat, then send all comments in one paste into an agent in the same t
 ### Sync, backups and rollback
 
 `herdr-app-sync` keeps a manifest in `~/.local/state/herdr-app-sync/` and installs a mod only after
-`herdr-app check` passes (layouts are checked with `jq`). Anything it replaces, including a hand-edited managed
+`herdr-app check` passes (layouts and themes are checked with `jq`). Anything it replaces, including a hand-edited managed
 mod and the previous `settings.json` / `keys.json`, goes to `~/.local/state/herdr-app-sync/backups/<time>/`.
 Declared keys and settings win; everything else in those files stays yours. Logs:
 `journalctl --user -t herdr-app-sync`.
+
+To leave `tui` immediately, run `herdr-app do layout.switch --name freund`. For a configuration rollback,
+revert the TUI declaration and reactivate the previous generation. Remove `mods/tui`, `layouts/tui.json`,
+`themes/gruber-darker-renaissance.json`, and the `ctrl-b` entry under `layout:tui` in `keys.json`. Remove the
+corresponding entries from the sync manifest and restore matching backups if present. When restoring a backed-up
+`keys.json`, restore only the previous value of that binding.
 
 To undo it on a host: remove `~/.config/herdr-app-sync/source` and close the app, delete the managed items that have
 no backup, copy the backups back (oldest first), delete `manifest.json`, and start the app. `ctrl+alt+shift+esc`
