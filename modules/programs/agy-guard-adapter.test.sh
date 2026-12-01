@@ -38,10 +38,12 @@ git commit -m x
 sudo reboot
 just quick-deploy p620
 just gc
+git add -- file
 DENY
 
 while IFS= read -r c; do t 1 "$(payload "$c")" allow; done <<'ALLOW'
 git status
+git diff --cached
 just check-syntax
 ALLOW
 
@@ -152,6 +154,7 @@ fi
 # Without AGY_CODER, the guard is bypassed regardless of tool or payload.
 t "" "$(payload "git commit -m x")" allow
 t "" "$(jq -n '{toolCall:{name:"totally_unknown_tool",args:{}}}')" allow
+t "" "$(payload "git add -- file")" allow
 
 reason="$(payload "git commit -m x" | env AGY_CODER=1 AGY_WORKTREE=/tmp/wt bash "$adapter" | jq -r .reason)"
 case "$reason" in

@@ -129,7 +129,7 @@ while IFS= read -r seg; do
           block "git $verb can change the Git index"
           ;;
         apply)
-          index=0 cached=0 threeway=0 check=0 stat=0 numstat=0 summary=0 force_apply=0
+          index=0 cached=0 threeway=0 intent_to_add=0 check=0 stat=0 numstat=0 summary=0 force_apply=0
           while [ $# -gt 0 ]; do
             case "$1" in
               --) break ;;
@@ -139,6 +139,8 @@ while IFS= read -r seg; do
               --no-cached) cached=0 ;;
               --3way | -3) threeway=1 ;;
               --no-3way) threeway=0 ;;
+              --intent-to-add | -N) intent_to_add=1 ;;
+              --no-intent-to-add) intent_to_add=0 ;;
               --check) check=1 ;;
               --no-check) check=0 ;;
               --stat) stat=1 ;;
@@ -152,11 +154,14 @@ while IFS= read -r seg; do
               --exclude | --include | --directory | --whitespace | --build-fake-ancestor | -p | -C)
                 [ $# -gt 1 ] && shift
                 ;;
-              -[qvRz3]*) [[ "$1" =~ ^-[qvRz]*3 ]] && threeway=1 ;;
+              -[qvRz3N]*)
+                [[ "$1" =~ ^-[qvRz3N]*3 ]] && threeway=1
+                [[ "$1" =~ ^-[qvRz3N]*N ]] && intent_to_add=1
+                ;;
             esac
             shift
           done
-          if (((index || cached || threeway) && (force_apply || ! (check || stat || numstat || summary)))); then
+          if (((index || cached || threeway || intent_to_add) && (force_apply || ! (check || stat || numstat || summary)))); then
             block "git apply can change the Git index"
           fi
           ;;

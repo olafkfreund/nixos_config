@@ -102,6 +102,9 @@ git apply --cached patch.diff
 git apply --3way patch.diff
 git apply -3 patch.diff
 git apply -v3 patch.diff
+git apply --intent-to-add patch.diff
+git apply -N patch.diff
+git apply -vN patch.diff
 git apply --check --apply --index patch.diff
 git apply --index --apply --check patch.diff
 git apply --check --no-check --index patch.diff
@@ -130,6 +133,8 @@ git log --grep commit
 git log -- stash.nix
 git apply patch.diff
 git apply --check --index patch.diff
+git apply --check --intent-to-add patch.diff
+git apply -N --no-intent-to-add patch.diff
 git apply --stat --cached patch.diff
 git apply --numstat --3way patch.diff
 git apply --summary --index patch.diff

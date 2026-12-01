@@ -70,4 +70,8 @@ fixtures. A later activation would then pick up the previous guard behavior.
 
 ## Deviations
 
-None yet.
+- Diff review identified `git apply --intent-to-add` and its `-N` alias as
+  additional index mutations. The shared guard and fixture cover both forms.
+- The step 2 handoff required a clean worktree, so the lead committed step 1
+  separately. For rollback, revert both implementation commits in reverse
+  order.
