@@ -125,12 +125,6 @@ while IFS= read -r -d '' name; do declare -p "$name"; done < <(agent_env_exporte
 printf 'cwd=%q\n' "$PWD" >>"$dir/env"
 
 title="$label review"
-for arg in "$@"; do
-  if [[ $arg == codex-implement || $arg == agy-implement ]]; then
-    title="$label implement"
-    break
-  fi
-done
 {
   printf '#!/usr/bin/env bash\ncd %q || exit 127\n' "$dir"
   # the runner's own tools come from herdr-run's runtimeInputs, not the pane

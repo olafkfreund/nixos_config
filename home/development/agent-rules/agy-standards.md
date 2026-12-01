@@ -8,7 +8,8 @@ Models per role are in the Team policy table below.
 - Implementation of an approved `plan/`: use `handoff` through agent-mcp
   for tiered delegation, including inside Herdr. The plan's `tiers:` entry
   selects the worker model and effort, and `handoff` governs retries.
-  Plans without `tiers:` keep the legacy worker route and defaults.
+  Plans without `tiers:` use the existing worker model and effort through
+  agent-mcp for delegated Codex work. Antigravity requires `agyTarget`.
   A guarded worker reports changed files and plan deviations. The manager commits.
 - Review: `agy --mode plan --model <reviewer row id>`. Another provider's review
   goes through the `second-opinion` skill.

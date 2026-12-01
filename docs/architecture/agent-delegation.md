@@ -3,7 +3,9 @@
 `AGENTS.md` holds the live rules for delegating to Claude Code, Codex, agy and
 Ollama. Delegation runs through agent-mcp, set up as described in
 [agent-mcp](../tooling/agent-mcp.md). This page keeps the history that no longer applies by default, so a revert of
-Issue #2812 can find it.
+Issue #2812 can find it. Issue #3331 retired both public implementation
+launchers. Handoff uses agent-mcp for delegated Codex and eligible Antigravity
+steps, including inside Herdr.
 
 ## Codex implementation (legacy, Issue #2812)
 

@@ -30,23 +30,6 @@ let
     exit 0
   '';
 
-  # The guard that codex-implement relies on is a managed hook in
-  # /etc/codex/requirements.toml (modules/programs/claude-code-managed.nix):
-  # managed hooks need no /hooks trust, which user hooks do and silently skip
-  # until they get it (#2081).
-  codexImplement = pkgs.writeShellScriptBin "codex-implement" ''
-    req=/etc/codex/requirements.toml
-    guard=/etc/codex/hooks/coder-guard
-    q='[.hooks.PreToolUse[].hooks[] | select(.command == "/etc/codex/hooks/coder-guard")] | length'
-    n=$(${pkgs.yq-go}/bin/yq -p toml -o json "$q" "$req" 2>/dev/null)
-    if [ ! -x "$guard" ] || ! [ "$n" -ge 1 ] 2>/dev/null; then
-      echo "codex-implement: $req does not register $guard -- refusing to run (#2757)." >&2
-      exit 1
-    fi
-    exec env -u OPENAI_API_KEY -u OPENAI_API_KEY_FILE -u GEMINI_API_KEY -u GEMINI_API_KEY_FILE \
-      -u GOOGLE_API_KEY -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE -u NIX_CONFIG CODEX_CODER=1 "${bin}/codex" \
-      --dangerously-bypass-approvals-and-sandbox -c forced_login_method=chatgpt -p implement "$@"
-  '';
 in
 {
   imports = [ ./codex-cli/module.nix ];
@@ -77,20 +60,10 @@ in
     python313Packages.black # Python formatter (pin py3.13 to match languages.nix/nvim.nix; bare `black` is py3.14 now and collides in home-manager-path)
     httpie # User-friendly HTTP client
     mcp-language-server # bridges nixd-agent to Codex as MCP tools (#1983)
-    codexImplement
   ];
 
   # Stable path, so the hooks.json entry and Codex's trust hash survive rebuilds.
   home.file.".local/bin/codex-nix-format".source = codexNixFormat;
-
-  # Implementation profile for `codex-implement` (#2081): the worker role (#3263).
-  home.file.".codex/implement.config.toml".text = ''
-    # codex-implement profile (#2081): the launcher overrides sandbox and approval.
-    model = "${team.roles.worker.codex.model}"
-    model_reasoning_effort = "${team.roles.worker.codex.effort}"
-    sandbox_mode = "danger-full-access"
-    approval_policy = "never"
-  '' + agentsTable;
 
   home.file.".codex/manager.config.toml".text = ''
     # codex-manager profile (#3263).

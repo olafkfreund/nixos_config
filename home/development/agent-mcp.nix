@@ -1,5 +1,5 @@
 # agent-mcp: package and config for cross-agent runs (#3316).
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, antigravityGuard, ... }:
 let
   dev = config.features.development;
   team = import ../../modules/programs/agent-team.nix;
@@ -11,7 +11,7 @@ let
     })
     team.roles;
 
-  # The registration check codex-implement makes (codex-cli.nix, #2757).
+  # Verify the managed Codex guard registration before implementation (#2757).
   codexGuardProbe = ''
     q='[.hooks.PreToolUse[].hooks[] | select(.command == "/etc/codex/hooks/coder-guard")] | length'
     n=$(${pkgs.yq-go}/bin/yq -p toml -o json "$q" /etc/codex/requirements.toml 2>/dev/null)
@@ -31,7 +31,11 @@ let
     backends = {
       claude.allow_unverified = true;
       codex.allow_unverified = true;
-      agy = { enabled = team.agyTarget; allow_unverified = true; };
+      agy = {
+        enabled = team.agyTarget;
+        allow_unverified = true;
+        binary = "${antigravityGuard.binary}";
+      };
     };
     policy = {
       protected_paths = [ "~/.config/nixos" ];
@@ -41,6 +45,7 @@ let
         agy = guard "/etc/antigravity/hooks/coder-guard";
       };
       guard_probe.codex = [ "${pkgs.bash}/bin/sh" "-c" codexGuardProbe ];
+      guard_probe.agy = [ "${antigravityGuard.probe}" ];
       coder_markers = {
         codex.CODEX_CODER = "1";
         agy.AGY_CODER = "1";

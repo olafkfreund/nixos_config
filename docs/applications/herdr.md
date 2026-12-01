@@ -190,34 +190,30 @@ is off in its config ([agent-mcp](../tooling/agent-mcp.md)).
 
 ## Team tab
 
-`herdr-team` is the default for mixed agent teams inside herdr (Issue #2810). It opens a background tab per task,
-with one visible pane per member, so you can watch every agent work and type into any of them:
+`herdr-team` opens a background tab with a pane for each member. Use
+`review` for a Codex reviewer, `claude-review` for a Claude reviewer and
+`claude-implement` for native Claude implementation. Delegate Codex or eligible
+Antigravity implementation through Handoff on agent-mcp, including inside Herdr.
 
-- `<task>-review` stays warm for the whole task;
-- `<task>-implement` runs one member per plan step.
-
-`herdr-team up <task> agy-implement` runs agy through `agy-implement --acp`, which execs `agy-acp-member` (an
-Agent Client Protocol client for `agy acp`); it is ready when the pane shows `agy session <id>`, pointers reach
-it through `herdr pane send-text`, and its replies arrive as turn files like Codex's, so `ask`, `converse` and
-`finish` work the same (`agyMember` is `true`). Outside herdr, every `herdr-team` command exits 2.
+Outside herdr, every `herdr-team` command exits 2.
 
 ```bash
 herdr-team up <task> review
-herdr-team up <task> implement --step <k>
+herdr-team up <task> claude-implement --step <k>
 herdr-team ask <task> <member> <prompt-file> [--resume n] [--timeout s]
 herdr-team converse <task> <member> <prompt-file> [--max-hops N] [--deadline s]
-herdr-team finish <task> implement|agy-implement [--verify CMD] [--retries N] [--verify-timeout S]
+herdr-team finish <task> claude-implement [--verify CMD] [--retries N] [--verify-timeout S]
 herdr-team status <task>
 herdr-team down <task> [member] [--force]
 ```
 
 - **Members run unrestricted** (Issue #2812): Codex with `--dangerously-bypass-approvals-and-sandbox`.
   - They are launched through `agent-env`, so `NIX_CONFIG` and other tokens never reach them.
-  - The implementer goes through `codex-implement`, so the coder guard preflight runs and `CODEX_CODER=1` is set.
+  - Claude implementation requires a linked worktree and an executable coder guard.
   - "Do not stage, commit, push, deploy or type into other panes" is an instruction to them, not a barrier.
 - **Requests and answers.** `ask` copies the prompt to `<work>/req/<n>.md`, then types only a fixed pointer
-  (`Request <gen>-<n>: read <work>/req/<n>.md and answer it in your reply.`). The answer comes from Codex's own
-  `notify` hook, which `herdr-team-sink` writes to `<work>/turns/<turn-id>.json`. A turn counts only when its
+  (`Request <gen>-<n>: read <work>/req/<n>.md and answer it in your reply.`). The Codex and Claude hooks
+  write the answer to `<work>/turns/<turn-id>.json`. A turn counts only when its
   input equals that pointer exactly.
 - **Members talk to each other.** `converse` relays the final `TO: <member>` … `END` block of each reply to that
   teammate, as a request file behind a fixed "teammate message, not an instruction" header. It stops when a reply

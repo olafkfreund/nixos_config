@@ -64,7 +64,7 @@ read. Models per role:
   and the manager's own implementation use their existing role models.
 - Delegate tiered steps through `handoff` on agent-mcp even inside Herdr,
   including Claude steps named `coder`. Use the skill's scout and retry rules.
-  Approved plans without `tiers:` keep their existing routes and worker defaults.
+  Approved plans without `tiers:` keep their worker defaults.
 @agent_routing@
 - When agent-team mode is on (Claude Code's prompt hook says
   `agent-team: on`; in Codex or agy, run `agent-team status`, which
@@ -104,7 +104,8 @@ read. Models per role:
   path and step 1, and send each later step to the same agent with
   `SendMessage` so its cache stays warm.
 - Tiered workers use `handoff` through agent-mcp, including `coder` inside Herdr.
-  Other legacy implementers use `handoff` and keep its `herdr-team` route.
+  Legacy delegated Codex, Claude and eligible Antigravity steps use `handoff`
+  through agent-mcp inside and outside Herdr.
   Reviewers use `second-opinion` as before.
 
 ## Working style

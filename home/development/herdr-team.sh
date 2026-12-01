@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016,SC2154  # jq filters are single-quoted on purpose; agy_member, sink_path and claude_* come from the Nix prefix
-# Usage: herdr-team up <task> review|implement|agy-implement|claude-review|claude-implement [--step k] [--model m] [--effort e]
+# Usage: herdr-team up <task> review|claude-review|claude-implement [--step k] [--model m] [--effort e]
 #        herdr-team ask <task> <member> <prompt-file> [--resume n] [--timeout s]
 #        herdr-team converse <task> <member> <prompt-file> [--max-hops N] [--deadline s]
 #        herdr-team status <task> | down <task> [member] [--force]
-#        herdr-team finish <task> implement|agy-implement|claude-implement [--verify CMD] [--retries N] [--verify-timeout S]
+#        herdr-team finish <task> claude-implement [--verify CMD] [--retries N] [--verify-timeout S]
 # HERDR_TEAM_TIME_SCALE, HERDR_TEAM_LEAD_PID, HERDR_TEAM_WORK_ROOT (default /tmp), HERDR_TEAM_RUNTIME_DIR (state dir, default $XDG_RUNTIME_DIR/herdr-team),
 # HERDR_TEAM_NO_SCOPE=1 (force group containment) and the lead-pid subcommand are for the self-test.
 # A member is named after its role, so a task has at most one of each.
@@ -12,6 +12,18 @@ usage() {
   echo 'usage: herdr-team up|ask|converse|status|down|finish ... (see the header of herdr-team.sh)' >&2
   exit 2
 }
+refuse() {
+  jq -cn --arg r "$1" --arg o "${2:-refused}" '{ok: false, outcome: $o, reason: $r}'
+  exit 2
+}
+
+sub=${1:-}
+shift || usage
+case "$sub ${2:-}" in
+  'up implement' | 'finish implement') refuse 'Codex implementation moved to Handoff via agent-mcp (backend codex, role worker)' ;;
+  'up agy-implement' | 'finish agy-implement') refuse 'Antigravity implementation moved to Handoff via agent-mcp and requires agyTarget to be enabled' ;;
+esac
+
 if [[ ${HERDR_ENV:-} == 1 && -n ${HERDR_SOCKET_PATH:-} && -n ${HERDR_WORKSPACE_ID:-} ]]; then
   backend=tui
 elif [[ -n ${HC_TERMINAL_ID:-} ]]; then
@@ -51,10 +63,6 @@ interrupt_member() {
   if [[ $backend == hc ]]; then hc_owned "$1" && hc interrupt "$1"; elif [[ $2 == agy ]]; then
     h pane send-keys "$1" ctrl+c
   else h agent send-keys "$1" ctrl+c; fi
-}
-refuse() {
-  jq -cn --arg r "$1" --arg o "${2:-refused}" '{ok: false, outcome: $o, reason: $r}'
-  exit 2
 }
 fail() {
   jq -cn --arg r "$1" --arg o "${2:-failed}" '{ok: false, outcome: $o, reason: $r}'
@@ -295,6 +303,8 @@ sweep() { # remove state files with no live member; hold the lock
 
 same_pane() { # pane terminal [kind] [agy_session]
   local reply
+  # Existing Antigravity panes can still be cleaned up after an upgrade.
+  [[ ${3:-} != agy || $agy_member == true ]] || return 1
   if [[ $backend == hc ]]; then
     hc_owned "$1" || return 1
     reply=$(hc get "$1" --json 2>/dev/null) || return 1
@@ -443,8 +453,7 @@ teardown() { # state file, member: stop it, close its pane, remove its dirs and 
 }
 
 up_tui() {
-  local branch kind wrapper notify common trust lead lead_start max created reply attempt i matched mpid mstart now first rec firstpane gd root agy_session screen ready_attempts err name model_opt='' effort_opt=''
-  local -a over=()
+  local branch kind wrapper notify common trust lead lead_start max created reply attempt i matched mpid mstart now first rec firstpane gd root screen err name model_opt='' effort_opt=''
   local prev=''
   task=${1:-}
   role=${2:-}
@@ -466,8 +475,7 @@ up_tui() {
     esac
   done
   task_ok "$task"
-  case $role in review | implement | agy-implement | claude-review | claude-implement) ;; *) usage ;; esac
-  [[ $role != agy-implement || $agy_member == true ]] || refuse 'agy member not enabled'
+  case $role in review | claude-review | claude-implement) ;; *) usage ;; esac
   root=$(gq rev-parse --show-toplevel 2>/dev/null) || refuse 'not a git worktree'
   branch=$(gq branch --show-current 2>/dev/null) || refuse 'not a git worktree'
   root=$(realpath -- "$root")
@@ -478,8 +486,6 @@ up_tui() {
   kind=codex
   case $role in
     review) wrapper=codex ;;
-    implement) wrapper=codex-implement ;;
-    agy-implement) kind=agy ;;
     claude-*)
       wrapper=claude kind=claude
       [[ $(gq rev-parse --path-format=absolute --git-dir) != "$(gq rev-parse --path-format=absolute --git-common-dir)" ]] \
@@ -538,25 +544,17 @@ up_tui() {
   trust="projects={\"$root\"={trust_level=\"trusted\"}"
   if [[ $(dirname -- "$common") != "$root" ]]; then trust+=",\"$(dirname -- "$common")\"={trust_level=\"trusted\"}"; fi
   trust+='}'
-  [[ -z $model_opt ]] || over+=(-c "model=\"$model_opt\"")
-  [[ -z $effort_opt ]] || over+=(-c "model_reasoning_effort=\"$effort_opt\"")
   case $role in
     review)
       argv=(agent-env env -u OPENAI_API_KEY -u OPENAI_API_KEY_FILE -u GEMINI_API_KEY -u GEMINI_API_KEY_FILE -u GOOGLE_API_KEY
         -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE codex --dangerously-bypass-approvals-and-sandbox -c forced_login_method=chatgpt -c "model=\"${model_opt:-${review_model:?}}\"" -c "model_reasoning_effort=\"${effort_opt:-${review_effort:?}}\"" -c "$notify" -c "$trust")
-      ;;
-    implement) argv=(agent-env codex-implement "${over[@]}" -c "$notify" -c "$trust") ;;
-    agy-implement)
-      argv=(agent-env agy-implement --acp --turns "$work/turns")
-      [[ -z $model_opt ]] || argv+=("--model=$model_opt")
-      [[ -z $effort_opt ]] || argv+=("--effort=$effort_opt")
       ;;
     claude-*) claude_argv "$role" "$work" "$model_opt" "$effort_opt" ;;
   esac
   rec=$(jq -n --arg role "$role" --arg kind "$kind" --arg step "$step" \
     --arg work "$work" --arg ctl "$ctl" --argjson since "$now" --arg containment "$containment" --arg scope "$scope" \
     --arg model "$model_opt" --arg effort "$effort_opt" \
-    '{role: $role, kind: $kind, pane: "", terminal: "", agy_session: null, pid: null, start: null, step: $step, fingerprint: null,
+    '{role: $role, kind: $kind, pane: "", terminal: "", pid: null, start: null, step: $step, fingerprint: null,
       head: null, pending: null, last: null, next: 1, work: $work, ctl: $ctl, since: $since, containment: $containment,
       model: (if $model == "" then null else $model end), effort: (if $effort == "" then null else $effort end)}
       + (if $scope == "" then {} else {scope: $scope} end)')
@@ -672,53 +670,32 @@ LAUNCH
   update "$f" '.members[$m] |= (.pid = $pid | .start = $start)' --arg m "$role" --argjson pid "$mpid" --arg start "$mstart"
   unlock
   matched=
-  ready_attempts=60
-  [[ $kind != agy ]] || ready_attempts=180
-  for ((i = 0; i < ready_attempts; i++)); do
+  for ((i = 0; i < 60; i++)); do
     if same_pane "$pane" "$terminal" "$kind"; then
       if [[ $kind == codex ]]; then
         matched=1
         break
       fi
-      if [[ $kind == claude ]]; then
-        # Ready once the visible screen is drawn, unchanged across two reads and shows none of
-        # Claude's own questions: herdr reports claude before its first screen is drawn (#3268).
-        if screen=$(h pane read "$pane" --source visible 2>/dev/null) && [[ -n ${screen//[[:space:]]/} ]]; then
-          claude_screen "$screen"
-          if [[ $screen == "$prev" ]]; then
-            matched=1
-            break
-          fi
-          prev=$screen
-        fi
-      else
-        screen=$(h pane read "$pane" --source visible 2>/dev/null) || screen=''
-        # the client writes the id to a file: a wrapped pane line could cut it short
-        if [[ $screen == *'agy session '* && -f $work/turns/session ]] && agy_session=$(<"$work/turns/session") \
-          && [[ $agy_session =~ ^[A-Za-z0-9._-]+$ ]]; then
+      # Ready once the visible screen is drawn, unchanged across two reads and shows none of
+      # Claude's own questions: herdr reports claude before its first screen is drawn (#3268).
+      if screen=$(h pane read "$pane" --source visible 2>/dev/null) && [[ -n ${screen//[[:space:]]/} ]]; then
+        claude_screen "$screen"
+        if [[ $screen == "$prev" ]]; then
           matched=1
           break
         fi
-        # first use of a new agy runs the guard probe before the client (up to 300 s + 600 s)
-        [[ $screen != *'running the guard probe'* ]] || ready_attempts=1200
+        prev=$screen
       fi
     fi
     [[ ! -f $ctl/exit ]] || fail "launcher exited $(<"$ctl/exit"): $(tr '\n' ' ' <"$ctl/status")"
     sleep_for 1
   done
   [[ -n $matched ]] || fail "herdr did not report $kind in the pane"
-  if [[ $kind == agy ]]; then
-    lock
-    update "$f" '.members[$m].agy_session = $s' --arg m "$role" --arg s "$agy_session"
-    unlock
-    h pane rename "$pane" "$task-$role" >/dev/null 2>&1 || fail 'pane rename failed'
-  else
-    name=$(agent_name "$task" "$role")
-    if ! err=$(h agent rename "$pane" "$name" 2>&1 >/dev/null); then
-      [[ $err == *agent_name_taken* ]] || fail "agent rename failed${err:+: ${err//$'\n'/ }}"
-      name=$(agent_name "$task" "$role-${gen:0:4}")
-      err=$(h agent rename "$pane" "$name" 2>&1 >/dev/null) || fail "agent rename failed${err:+: ${err//$'\n'/ }}"
-    fi
+  name=$(agent_name "$task" "$role")
+  if ! err=$(h agent rename "$pane" "$name" 2>&1 >/dev/null); then
+    [[ $err == *agent_name_taken* ]] || fail "agent rename failed${err:+: ${err//$'\n'/ }}"
+    name=$(agent_name "$task" "$role-${gen:0:4}")
+    err=$(h agent rename "$pane" "$name" 2>&1 >/dev/null) || fail "agent rename failed${err:+: ${err//$'\n'/ }}"
   fi
   reply=$(fingerprint)
   lock
@@ -732,8 +709,7 @@ LAUNCH
 }
 
 up_hc() {
-  local branch kind wrapper notify common trust lead lead_start max created reply attempt i matched mpid mstart now first rec firstpane gd root agy_session screen ready_attempts err name placeholder='' model_opt='' effort_opt=''
-  local -a over=()
+  local branch kind wrapper notify common trust lead lead_start max created reply attempt i matched mpid mstart now first rec firstpane gd root screen err name placeholder='' model_opt='' effort_opt=''
   local prev=''
   task=${1:-}
   role=${2:-}
@@ -755,8 +731,7 @@ up_hc() {
     esac
   done
   task_ok "$task"
-  case $role in review | implement | agy-implement | claude-review | claude-implement) ;; *) usage ;; esac
-  [[ $role != agy-implement || $agy_member == true ]] || refuse 'agy member not enabled'
+  case $role in review | claude-review | claude-implement) ;; *) usage ;; esac
   root=$(gq rev-parse --show-toplevel 2>/dev/null) || refuse 'not a git worktree'
   branch=$(gq branch --show-current 2>/dev/null) || refuse 'not a git worktree'
   root=$(realpath -- "$root")
@@ -767,8 +742,6 @@ up_hc() {
   kind=codex
   case $role in
     review) wrapper=codex ;;
-    implement) wrapper=codex-implement ;;
-    agy-implement) kind=agy ;;
     claude-*)
       wrapper=claude kind=claude
       [[ $(gq rev-parse --path-format=absolute --git-dir) != "$(gq rev-parse --path-format=absolute --git-common-dir)" ]] \
@@ -829,25 +802,17 @@ up_hc() {
   trust="projects={\"$root\"={trust_level=\"trusted\"}"
   if [[ $(dirname -- "$common") != "$root" ]]; then trust+=",\"$(dirname -- "$common")\"={trust_level=\"trusted\"}"; fi
   trust+='}'
-  [[ -z $model_opt ]] || over+=(-c "model=\"$model_opt\"")
-  [[ -z $effort_opt ]] || over+=(-c "model_reasoning_effort=\"$effort_opt\"")
   case $role in
     review)
       argv=(agent-env env -u OPENAI_API_KEY -u OPENAI_API_KEY_FILE -u GEMINI_API_KEY -u GEMINI_API_KEY_FILE -u GOOGLE_API_KEY
         -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE codex --no-daemon --dangerously-bypass-approvals-and-sandbox -c forced_login_method=chatgpt -c "model=\"${model_opt:-${review_model:?}}\"" -c "model_reasoning_effort=\"${effort_opt:-${review_effort:?}}\"" -c "$notify" -c "$trust")
-      ;;
-    implement) argv=(agent-env codex-implement --no-daemon "${over[@]}" -c "$notify" -c "$trust") ;;
-    agy-implement)
-      argv=(agent-env agy-implement --acp --turns "$work/turns")
-      [[ -z $model_opt ]] || argv+=("--model=$model_opt")
-      [[ -z $effort_opt ]] || argv+=("--effort=$effort_opt")
       ;;
     claude-*) claude_argv "$role" "$work" "$model_opt" "$effort_opt" ;;
   esac
   rec=$(jq -n --arg role "$role" --arg kind "$kind" --arg step "$step" \
     --arg work "$work" --arg ctl "$ctl" --argjson since "$now" --arg containment "$containment" --arg scope "$scope" \
     --arg model "$model_opt" --arg effort "$effort_opt" \
-    '{role: $role, kind: $kind, pane: "", terminal: "", agy_session: null, pid: null, start: null, step: $step, fingerprint: null,
+    '{role: $role, kind: $kind, pane: "", terminal: "", pid: null, start: null, step: $step, fingerprint: null,
       head: null, pending: null, last: null, next: 1, work: $work, ctl: $ctl, since: $since, containment: $containment,
       model: (if $model == "" then null else $model end), effort: (if $effort == "" then null else $effort end)}
       + (if $scope == "" then {} else {scope: $scope} end)')
@@ -982,46 +947,27 @@ LAUNCH
   update "$f" '.members[$m] |= (.pid = $pid | .start = $start)' --arg m "$role" --argjson pid "$mpid" --arg start "$mstart"
   unlock
   matched=
-  ready_attempts=60
-  [[ $kind != agy ]] || ready_attempts=180
-  for ((i = 0; i < ready_attempts; i++)); do
+  for ((i = 0; i < 60; i++)); do
     if [[ -d $ctl/claim && -f $ctl/pid ]] && same_pane "$pane" "$terminal" "$kind"; then
       if [[ $kind == codex ]]; then
         matched=1
         break
       fi
-      if [[ $kind == claude ]]; then
-        # without --lines hc reads only the visible screen; same settle rule as the TUI backend
-        if screen=$(hc_owned "$pane" && hc read "$pane" 2>/dev/null) && [[ -n ${screen//[[:space:]]/} ]]; then
-          claude_screen "$screen"
-          if [[ $screen == "$prev" ]] && hc get "$pane" --json 2>/dev/null \
-            | jq -e '.status != null and .status != "blocked"' >/dev/null; then
-            matched=1
-            break
-          fi
-          prev=$screen
-        fi
-      else
-        screen=$(screen_read "$pane" 2>/dev/null) || screen=''
-        # the client writes the id to a file: a wrapped pane line could cut it short
-        if [[ $screen == *'agy session '* && -f $work/turns/session ]] && agy_session=$(<"$work/turns/session") \
-          && [[ $agy_session =~ ^[A-Za-z0-9._-]+$ ]]; then
+      # without --lines hc reads only the visible screen; same settle rule as the TUI backend
+      if screen=$(hc_owned "$pane" && hc read "$pane" 2>/dev/null) && [[ -n ${screen//[[:space:]]/} ]]; then
+        claude_screen "$screen"
+        if [[ $screen == "$prev" ]] && hc get "$pane" --json 2>/dev/null \
+          | jq -e '.status != null and .status != "blocked"' >/dev/null; then
           matched=1
           break
         fi
-        # first use of a new agy runs the guard probe before the client (up to 300 s + 600 s)
-        [[ $screen != *'running the guard probe'* ]] || ready_attempts=1200
+        prev=$screen
       fi
     fi
     [[ ! -f $ctl/exit ]] || fail "launcher exited $(<"$ctl/exit"): $(tr '\n' ' ' <"$ctl/status")"
     sleep_for 1
   done
   [[ -n $matched ]] || fail "hc did not report $kind in the terminal"
-  if [[ $kind == agy ]]; then
-    lock
-    update "$f" '.members[$m].agy_session = $s' --arg m "$role" --arg s "$agy_session"
-    unlock
-  fi
   reply=$(fingerprint)
   lock
   update "$f" '.members[$m] |= (.fingerprint = $fp | .head = $head)' --arg m "$role" \
@@ -1477,7 +1423,7 @@ finish() {
   done
   task_ok "$task"
   f=$(sf "$task")
-  case $role in implement | agy-implement | claude-implement) ;; *) usage ;; esac
+  case $role in claude-implement) ;; *) usage ;; esac
   [[ -f $f ]] || refuse 'no such task'
   root=$(jq -r .worktree "$f")
   gd=$(jq -r .gitdir "$f")
@@ -1634,8 +1580,6 @@ finish() {
   [[ -z $reason ]]
 }
 
-sub=${1:-}
-shift || usage
 case $sub in
   up) if [[ $backend == hc ]]; then up_hc "$@"; else up_tui "$@"; fi ;;
   ask) ask "$@" ;;

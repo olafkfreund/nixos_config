@@ -36,7 +36,8 @@ Models and efforts per role are in the Team policy table below.
 - Implementation of an approved `plan/`: use `handoff` through agent-mcp
   for tiered delegation, including inside Herdr. The plan's `tiers:` entry
   selects the worker model and effort, and `handoff` governs retries.
-  Plans without `tiers:` keep the legacy worker route and defaults.
+  Plans without `tiers:` use agent-mcp for delegated Codex work with the
+  existing worker model and effort.
   A guarded worker reports changed files and plan deviations. The manager commits.
 - Another provider's review goes through the `second-opinion` skill.
 - `/review` and `codex -p review` use the reviewer row. The explorer row is
