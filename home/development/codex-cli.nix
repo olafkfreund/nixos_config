@@ -1,6 +1,7 @@
 { config, lib, pkgs, ... }:
 let
   bin = "${config.home.profileDirectory}/bin";
+  dev = config.features.development;
   hookCmd = "${config.home.homeDirectory}/.local/bin/codex-nix-format";
   team = import ../../modules/programs/agent-team.nix;
 
@@ -43,7 +44,7 @@ let
       exit 1
     fi
     exec env -u OPENAI_API_KEY -u OPENAI_API_KEY_FILE -u GEMINI_API_KEY -u GEMINI_API_KEY_FILE \
-      -u GOOGLE_API_KEY -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE CODEX_CODER=1 "${bin}/codex" \
+      -u GOOGLE_API_KEY -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE -u NIX_CONFIG CODEX_CODER=1 "${bin}/codex" \
       --dangerously-bypass-approvals-and-sandbox -c forced_login_method=chatgpt -p implement "$@"
   '';
 in
@@ -112,6 +113,14 @@ in
           "${bin}/mcp-language-server" --workspace . --lsp "${bin}/nixd-agent"
       fi
     '';
+
+    # After codexNixdMcp, so the two never edit config.toml at once (#3316).
+    codexAgentMcp = lib.mkIf (dev.enable && dev.agentMcp) (lib.hm.dag.entryAfter [ "codexNixdMcp" ] ''
+      if [ -x "${bin}/codex" ]; then
+        PATH="${bin}:${pkgs.jq}/bin:$PATH" DRY_RUN_CMD="$DRY_RUN_CMD" \
+          ${pkgs.bash}/bin/bash ${./codex-agent-mcp.sh} "$HOME/.codex/config.toml" "${bin}/agent-mcp"
+      fi
+    '');
 
     codexNixFormatHook = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       hooks="$HOME/.codex/hooks.json"

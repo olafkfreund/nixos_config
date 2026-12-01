@@ -10,6 +10,9 @@ let
   dev = config.features.development;
 
   reviewSkill = builtins.readFile ./second-opinion/SKILL.md;
+  handoffSkill = builtins.readFile ./handoff/SKILL.md;
+
+  agentMcpSkills = "${pkgs.agent-mcp}/lib/node_modules/@olafkfreund/agent-mcp/skills";
 
   graphifySkill = variant: md: pkgs.runCommand "skill-graphify-${variant}" { } ''
     g=${pkgs.customPkgs.graphify}/${pkgs.python3.sitePackages}/graphify
@@ -71,21 +74,28 @@ let
     };
     # Its MCP server is configured for Claude and Codex, not Antigravity.
     agent-bus = { src = ./agent-bus; to = [ "claude" "codex" ]; };
-    # Claude only: for codex/agy it would let reviewers delegate to each other (#1831).
-    second-opinion = { src = ./second-opinion; to = [ "claude" ]; };
-    # Claude only: codex and agy must not hand work to each other (Issue #2291).
-    handoff = { src = ./handoff; to = [ "claude" ]; };
+    # Every agent (#3316). The #1831 and #2291 risks (reviewers delegating, agents
+    # handing work to each other) are covered by agent-mcp: children get no
+    # agent-mcp server (no role sets allow_delegate), the depth limit applies, and
+    # implement refuses main, protected paths, a detached HEAD and a staged index.
+    second-opinion = { src = ./second-opinion; to = everyAgent; };
+    handoff = { src = ./handoff; to = everyAgent; };
     # Claude only: the cloud model drafts; it does not review or commit (#1928, #1929).
     ask-ollama-cloud = { src = ./ask-ollama-cloud; to = [ "claude" ]; };
-  };
+  }
+  # Shipped by the package (#3316).
+  // lib.optionalAttrs (dev.enable && dev.agentMcp)
+    (lib.genAttrs [ "agent-mcp-delegate" "agent-mcp-review" ]
+      (name: { src = "${agentMcpSkills}/${name}"; to = everyAgent; }));
   # Not here on purpose: parr-run and run-aws-demo describe private
   # infrastructure (this repo is public), and the `skills` CLI owns its own.
 in
 assert lib.assertMsg
-  (lib.hasInfix ''agy-review "$prompt"'' reviewSkill
-    && lib.hasInfix ''agy-review --agent "$agent" "$prompt"'' reviewSkill
-    && lib.length (lib.splitString "-p review" reviewSkill) >= 3)
-  "second-opinion/SKILL.md: both Agy examples need agy-review, and both Codex commands need -p review";
+  (lib.hasInfix "run_start" reviewSkill && lib.hasInfix "kind: review" reviewSkill)
+  "second-opinion/SKILL.md: reviews go through run_start with kind: review";
+assert lib.assertMsg
+  (lib.hasInfix "run_start" handoffSkill && lib.hasInfix "kind: implement" handoffSkill)
+  "handoff/SKILL.md: handoffs go through run_start with kind: implement";
 {
   imports = [ inputs.nix-skills.homeManagerModules.default ];
 

@@ -134,6 +134,10 @@ in
       workflow = true;
       productivity = true;
       graphify = true;
+      agentMcp = true;
+      # Unrestricted workers: owner decision (#2812).
+      agentMcpClaudeWorker = "bypassPermissions";
+      agentMcpCodexWorker = "danger-full-access";
     };
   };
 

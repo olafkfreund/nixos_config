@@ -22,6 +22,11 @@
     herdr = inputs.herdr.packages.${prev.stdenv.hostPlatform.system}.default;
   })
 
+  # agent-mcp — cross-agent MCP server (see flake input).
+  (_final: prev: {
+    agent-mcp = inputs.agent-mcp.packages.${prev.stdenv.hostPlatform.system}.default;
+  })
+
   # flyline — Bash loadable builtin replacing readline (see flake input).
   (_final: prev: {
     flyline = inputs.flyline.packages.${prev.stdenv.hostPlatform.system}.flyline;

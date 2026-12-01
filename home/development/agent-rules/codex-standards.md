@@ -33,9 +33,10 @@ Models and efforts per role are in the Team policy table below.
 
 - Intent, spec, plan, revision decisions and reviews: the manager session
   (`codex-manager`, manager row).
-- Implementation of an approved `plan/`: start `codex-implement` (worker row,
-  write access, guarded). Do not commit; report changed files and plan
-  deviations.
+- Implementation of an approved `plan/`: hand a step to a worker with the
+  `handoff` skill (worker row, write access, guarded). A worker does not
+  commit; it reports changed files and plan deviations.
+- Another provider's review goes through the `second-opinion` skill.
 - `/review` and `codex -p review` use the reviewer row. The explorer row is
   only for narrow, read-only lookups.
 - At every gate's "stop for review", name the model and command for the next

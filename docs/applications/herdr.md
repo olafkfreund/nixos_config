@@ -174,8 +174,9 @@ Claude lead. The row is *working* while the run lasts, *done* for about 3 s,
 then its background tab closes. The tab streams the run's live progress.
 
 The rows come from `herdr-run <codex|agy> <command…>`, which the
-`second-opinion`, `handoff` and `agent-run` tooling puts in front of their
-commands. Outside herdr it just runs the command.
+fallback commands of the `second-opinion` skill put in front of themselves.
+Outside herdr it just runs the command. agent-mcp runs get no row, because herdr
+is off in its config ([agent-mcp](../tooling/agent-mcp.md)).
 
 - Ctrl-C and a timeout stop the run and close the tab.
 - A run herdr loses exits 1 and is never re-run.

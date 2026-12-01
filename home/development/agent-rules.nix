@@ -12,13 +12,13 @@ let
   team = import ../../modules/programs/agent-team.nix;
 
   # Everything from the Claude Code mechanics heading on is Claude's alone; the
-  # Team policy above it is shared, with the role table filled in (#3264).
+  # Team policy above it is shared, with the role table and routing filled in (#3264).
   policyParts = lib.splitString "\n## Claude Code mechanics (Claude Code only)"
     (builtins.readFile ../../modules/programs/claude-code-managed-claude.md);
   managedPolicy =
     assert lib.assertMsg (lib.length policyParts == 2)
       "agent-rules: expected exactly one Claude Code mechanics heading in claude-code-managed-claude.md; update the marker in agent-rules.nix";
-    builtins.replaceStrings [ "@team_table@" ] [ team.table ] (lib.head policyParts);
+    builtins.replaceStrings [ "@team_table@" "@agent_routing@" ] [ team.table team.routing ] (lib.head policyParts);
 
   # Drop the YAML frontmatter; everything after the closing `---` is the body.
   skill = builtins.readFile ./claude-code-skills/artifact-workflow/SKILL.md;
@@ -46,6 +46,8 @@ let
       "agent-rules: the Claude-only mechanics section leaked into the Codex/Antigravity rules";
     assert lib.assertMsg (!lib.hasInfix "@team_table@" text)
       "agent-rules: the @team_table@ placeholder was not replaced";
+    assert lib.assertMsg (!lib.hasInfix "@agent_routing@" text)
+      "agent-rules: the @agent_routing@ placeholder was not replaced";
     assert lib.assertMsg (lib.hasInfix "## Team policy" text)
       "agent-rules: the Team policy section is missing";
     assert lib.assertMsg (lib.stringLength text < 32768)

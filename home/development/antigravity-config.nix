@@ -94,13 +94,25 @@ let
       command = "${config.home.profileDirectory}/bin/graphify-mcp";
       args = [ ];
     };
+  }
+  # Profile path, as above (#3316).
+  // lib.optionalAttrs (dev.enable && dev.agentMcp) {
+    agent-mcp = {
+      command = "${config.home.profileDirectory}/bin/agent-mcp";
+      args = [ "serve" ];
+      timeoutSeconds = 300;
+      tools = lib.genAttrs
+        [ "agents_list" "run_start" "run_status" "run_result" "run_send" "run_cancel" ]
+        (_: { eager = true; });
+    };
   };
 
   sharedMcpFile = (pkgs.formats.json { }).generate "antigravity-shared-mcp.json" {
     mcpServers = sharedMcpServers;
   };
 
-  # agy -p soft-denies any shell command without an allow rule (#2471).
+  # agy -p soft-denies any shell command without an allow rule (#2471). agy also
+  # disables agent-mcp's run_start without mcp(agent-mcp/*) (#3316).
   readOnlyAllow = map (c: "command(${c})") [
     "git diff"
     "git log"
@@ -487,7 +499,7 @@ in
 
       tmp=$(mktemp)
       if { cat "$settings" 2>/dev/null || echo '{}'; } | ${pkgs.jq}/bin/jq \
-          --argjson want '${builtins.toJSON readOnlyAllow}' \
+          --argjson want '${builtins.toJSON (readOnlyAllow ++ lib.optional (dev.enable && dev.agentMcp) "mcp(agent-mcp/*)")}' \
           --argjson remove '${builtins.toJSON readOnlyRemove}' \
           'if type == "object" then . else error("not an object") end
            | .permissions.allow = ((((.permissions.allow // []) + $want) - $remove) | unique)' \

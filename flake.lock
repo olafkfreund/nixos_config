@@ -18,6 +18,26 @@
         "type": "github"
       }
     },
+    "agent-mcp": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796142345,
+        "narHash": "sha256-QBLNpTxeWPKujDMwPlOOidNN2gRrcmtQJcoAKuue9CU=",
+        "owner": "olafkfreund",
+        "repo": "agent-mcp",
+        "rev": "f502c69a7e9fc91e497cf3befa37e91dd599e6ca",
+        "type": "github"
+      },
+      "original": {
+        "owner": "olafkfreund",
+        "repo": "agent-mcp",
+        "type": "github"
+      }
+    },
     "ai-mirror": {
       "inputs": {
         "nixpkgs": [
@@ -3859,6 +3879,7 @@
     "root": {
       "inputs": {
         "agenix": "agenix",
+        "agent-mcp": "agent-mcp",
         "ai-mirror": [
           "nixarchy",
           "ai-mirror"
