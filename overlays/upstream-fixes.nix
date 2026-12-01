@@ -104,6 +104,10 @@ _final: prev: {
         outputs = prev.lib.remove "man" o.outputs;
         sphinxBuilders = [ "html" ];
       });
+      # test_special_chars expects "__init__" but the newer markdown renders it "_init_"; the docs nav has no such title.
+      mkdocs-literate-nav = pyprev.mkdocs-literate-nav.overridePythonAttrs (o: {
+        disabledTests = (o.disabledTests or [ ]) ++ [ "test_special_chars" ];
+      });
       pyopenjtalk-plus = pyprev.pyopenjtalk-plus.overridePythonAttrs (o: {
         disabledTests = (o.disabledTests or [ ]) ++ [
           "test_run_njd_from_mecab_invalid_input_should_not_break_next_call"
