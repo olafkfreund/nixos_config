@@ -9,7 +9,7 @@ let
   # /team — run an approved plan/ as manager, dispatching steps per coders: (#2650).
   teamCommand = ''
     ---
-    description: "Run an approved plan/ as manager: dispatch each step to coder, agy or codex as its coders: field says"
+    description: "Run an approved plan/ as manager: dispatch each step to coder, claude, codex or agy as its coders: field says"
     argument-hint: <path to approved plan/>
     ---
 
@@ -23,10 +23,10 @@ let
     2. **Read `coders:`**: Parse the plan's `coders:` frontmatter mapping and step list, and list the planned dispatch per step before executing.
     3. **Dispatch each step in plan order**:
        - `coder` → spawn one Sonnet `coder` agent for the task and send any later `coder` steps to that same agent via `SendMessage`.
-       - `agy` or `codex` → run via the `handoff` skill (`agent-run`) in the background.
-       - Unlisted steps → the model-split default: the `coder` for a plan with three or more editing steps or files, otherwise yourself. Never agy or Codex unless `coders:` names them; deleting an entry is the user's opt-out.
+       - `codex`, `claude` or `agy` → run via the `handoff` skill in the background (`agy` only when `agyTarget` is on).
+       - Unlisted steps → the model-split default: the `coder` for a plan with three or more editing steps or files, otherwise yourself. Never another agent unless `coders:` names it; deleting an entry is the user's opt-out.
     4. **Verify and commit after each step**: Run the step's check, commit the verified change on the task branch (inside herdr, pass that check to `herdr-team finish` as `--verify '<cmd>'`, so a failing check goes back to the live implementer for a retry), and note which worker completed the step (including any fallback if a handoff failed).
-    5. **Parallel steps**: Run steps in parallel only when the plan explicitly marks them independent and their touched files are disjoint. Run each parallel `agy` or `codex` step in its own temporary worktree created with `git worktree add ../<repo>-<issue>-s<n> HEAD`, once its check passes, apply the diff back to the task worktree with `git -C <wt> add -A && git -C <wt> diff --cached --binary | git apply` (plain `git diff` drops new files), commit it before applying the next one (`agent-run` refuses a dirty worktree), and remove the temporary worktree with `git worktree remove --force <wt>`. On a failed apply, remove the temporary worktree and rerun that step sequentially in the task worktree.
+    5. **Parallel steps**: Run steps in parallel only when the plan explicitly marks them independent and their touched files are disjoint. Run each parallel handed-off step in its own temporary worktree on its own branch, created with `git worktree add -b <task-branch>-s<n> ../<repo>-<issue>-s<n> HEAD`; once its check passes, apply the diff back to the task worktree with `git -C <wt> add -A && git -C <wt> diff --cached --binary | git apply` (plain `git diff` drops new files), commit it before applying the next one, and remove the temporary worktree and its branch with `git worktree remove --force <wt> && git branch -D <task-branch>-s<n>`. agent-mcp refuses to implement in the main checkout, on `main` or `master`, on a detached HEAD or with staged changes. On a failed apply, remove the temporary worktree and rerun that step sequentially in the task worktree.
     6. **Final reviews**: When all implementation steps are committed, run a fresh Opus review alongside every provider listed in the plan's `reviewers:` (via `second-opinion`, in parallel and read-only).
     7. **Report**: Summarize the outcome and report which worker did each step.
   '';

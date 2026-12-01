@@ -77,6 +77,16 @@ like the 2.1.113 optionalDependencies split.
 
 6. **Deploy.** p620 = local; razer/p510 = via SSH.
 
+7. **Clear the new version in agent-mcp** (p620 and razer, after the switch).
+
+   ```bash
+   agent-mcp doctor --probe --backend claude
+   ```
+
+   Until it passes, agent-mcp refuses `implement` runs on an untested version
+   (`backend_unverified`). Automatic bumps rely on the `handoff` and
+   `second-opinion` skills running this once and retrying.
+
 ### Rollback (claude-code)
 
 - `sudo nixos-rebuild switch --rollback` (per-host) OR `git revert`.

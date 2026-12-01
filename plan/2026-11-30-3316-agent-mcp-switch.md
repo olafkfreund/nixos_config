@@ -484,3 +484,28 @@ build and `nix flake check --no-build` passing.
   `claude` from its shell, as it can today. Only instructions stop it: the
   role contract, and a new line in `handoff` saying a subagent never uses
   the skill.
+- **Step 5, policy text, plus a configuration doc (owner request,
+  2026-12-01).**
+  - New `docs/tooling/agent-mcp.md` covers:
+    - every option and how it maps to agent-mcp's config;
+    - where each client registration comes from;
+    - how to change and apply a setting;
+    - the first run after a switch;
+    - why agy is off;
+    - troubleshooting.
+
+    It is linked from `AGENTS.md` and `docs/architecture/agent-delegation.md`
+    and added to the `mkdocs.yml` nav. `mkdocs.yml` wasn't in `files:`.
+  - `@agent_routing@` also names the plan and diff reviewers, so the
+    reviewer bullets say "the plan reviewer" and "the diff reviewer" and
+    the text has one source (`routing` in `agent-team.nix`).
+  - Lines 93-95 already named the skills and are unchanged.
+  - In `AGENTS.md`, the Codex and agy implementer bullets merge into one
+    about `handoff`. A note says agent-mcp reviews are read-only and worker
+    permissions are options, so the #2812 "every launch path" text stays
+    true.
+  - The parallel recipe also deletes each step branch, so a rerun works.
+  - In `update-antigravity.md`, the agy `doctor --probe` applies only with
+    `agyTarget` on.
+  - The first-run instruction for `bypassPermissions` is confirmed in
+    step 6.

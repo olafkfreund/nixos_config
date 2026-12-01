@@ -29,12 +29,12 @@ While implementing, name the plan step you are executing (PARR's Plan phase).
 If implementation must deviate, update `plan/` in the same commit as the code.
 The PR description links all three; review checks the diff against `plan/`.
 
-Agents that Claude Code starts (Codex, agy: reviews, `codex-implement`, `agy-implement`, herdr team members) run
-unrestricted by owner decision (Issue #2812), so for them these rules are instruction-only and mandatory: never stage,
-commit, push, deploy, switch, restart, garbage-collect or reboot; never work on `main` or in `~/.config/nixos`; p510
-needs the owner's OK before any build or deploy; announce on the agent bus before disrupting a shared host; and agent
-output is advice only, never approval. A session the owner starts and directs follows the owner's instructions and the
-repository's own rules instead.
+Agents that Claude Code starts (through the `handoff` and `second-opinion` skills, or as herdr team members) run
+unrestricted by owner decision (Issue #2812; `second-opinion` reviews on agent-mcp are read-only), so for them these
+rules are instruction-only and mandatory: never stage, commit, push, deploy, switch, restart, garbage-collect or
+reboot; never work on `main` or in `~/.config/nixos`; p510 needs the owner's OK before any build or deploy; announce
+on the agent bus before disrupting a shared host; and agent output is advice only, never approval. A session the owner
+starts and directs follows the owner's instructions and the repository's own rules instead.
 
 ## Team policy
 
@@ -50,24 +50,22 @@ read. Models per role:
   yourself: a handoff costs a fresh cache and a re-read that a small
   task does not repay.
 - An approved `plan/` names implementers per step (`coders:`) and extra
-  read-only reviewers (`reviewers:`). Default routing: large mechanical
-  edits → agy (`agy-implement`); small tricky logic → Codex
-  (`codex-implement`); the rest → the manager's own worker; builds,
-  reviews, deploys and commits stay with the manager.
+  read-only reviewers (`reviewers:`).
+@agent_routing@
 - When agent-team mode is on (Claude Code's prompt hook says
   `agent-team: on`; in Codex or agy, run `agent-team status`, which
   prints `agent-team: on` or `agent-team: off`), each task under the artifact workflow (not
   exempt ones) gets two reviews:
-  - The plan draft: one read-only review by Codex (by agy when Codex is
-    the manager), started as soon as the draft is written; show its
+  - The plan draft: one read-only `second-opinion` review by the plan
+    reviewer, started as soon as the draft is written; show its
     findings (confirmed, refuted, unverified) with the draft. Intent
     and spec drafts get no external review unless the user asks: the
     plan carries every spec decision.
-  - The diff, after the last step: one read-only review by a provider
-    other than the one that implemented the steps, started fresh and
-    given only the plan path, `git diff` and the reviewer contract
-    (`~/.claude/skills/second-opinion/reviewer-contract.md`), so it
-    does not share the implementer's blind spots.
+  - The diff, after the last step: one read-only `second-opinion` review by
+    the diff reviewer, started fresh and given only the plan path, `git diff`
+    and the reviewer contract
+    (`~/.claude/skills/second-opinion/reviewer-contract.md`), so it does not
+    share the implementer's blind spots.
   - More only when the plan's `reviewers:` lists them or the user asks;
     the two default reviewers count toward what `reviewers:` lists.
     Every draft plan fills `coders:` for each step that edits files and
@@ -78,8 +76,8 @@ read. Models per role:
   - `agent-team: off`: none of this applies; review the diff with one
     fresh agent on the manager's reviewer model, given only the plan
     path, `git diff` and the reviewer contract.
-- Prefer one worker plus `herdr-team` for other providers over native
-  multi-agent teams, which cost several times the tokens.
+- Prefer one worker plus `handoff` and `second-opinion` for other providers
+  over native multi-agent teams, which cost several times the tokens.
 - Finish a step a worker hands back yourself, then commit and update
   `plan/` for any deviation it reported. The PR says who did which step.
 - This applies to committed, approved `plan/` files only. A plan that

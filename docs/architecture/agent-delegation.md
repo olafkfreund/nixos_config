@@ -1,7 +1,8 @@
 # Agent delegation: legacy sandbox details
 
-`AGENTS.md` holds the live rules for delegating to Codex, agy and Ollama. This
-page keeps the history that no longer applies by default, so a revert of
+`AGENTS.md` holds the live rules for delegating to Claude Code, Codex, agy and
+Ollama. Delegation runs through agent-mcp, set up as described in
+[agent-mcp](../tooling/agent-mcp.md). This page keeps the history that no longer applies by default, so a revert of
 Issue #2812 can find it.
 
 ## Codex implementation (legacy, Issue #2812)
@@ -37,7 +38,8 @@ evaluation were unavailable there: Claude ran them and passed in the output.
   `model_reasoning_effort` and `review_model` could be set with `-c`.
 - Delegated agy, when used, stays in `--mode plan` (with
   `--dangerously-skip-permissions`, Issue #2812), and is off the team by the
-  owner's choice.
+  owner's choice. agent-mcp does not target agy either (`agyTarget`, Issue
+  #3316).
 - Do not use `codex exec` for edits or `agy --mode accept-edits` in reviews
   against this tree.
 

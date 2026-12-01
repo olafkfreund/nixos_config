@@ -22,16 +22,31 @@ let
       agy = { model = "gemini-4-hydrogen"; effort = "low"; };
     };
   };
+  # Off: Google's Antigravity terms bar third-party tools from driving agy (#3316).
+  agyTarget = false;
+  # Who implements and reviews; fills @agent_routing@ in the managed policy.
+  routing =
+    if agyTarget then ''
+      - Default routing: large mechanical edits → agy (`handoff`); small tricky
+        logic → Codex (`handoff`); the rest → the manager's own worker; builds,
+        reviews, deploys and commits stay with the manager. Plan reviewer: Codex
+        (agy when Codex is the manager). Diff reviewer: a provider other than the
+        one that implemented the steps.''
+    else ''
+      - Default routing: large mechanical edits → the manager's own worker or
+        Codex (`handoff`); small tricky logic → Codex (`handoff`); the rest → the
+        manager's own worker; builds, reviews, deploys and commits stay with the
+        manager. Plan reviewer: Codex (Claude Code when Codex is the manager).
+        Diff reviewer: whichever of Claude Code and Codex didn't implement the
+        steps.'';
   # One row of the policy table (#3264).
   row = name:
     let r = roles.${name};
     in "| ${name} | `${r.claude.model}` (${r.claude.effort}) | `${r.codex.model}` (${r.codex.effort}) | `${r.agy.model}-${r.agy.effort}` |";
 in
 {
-  inherit roles;
+  inherit roles agyTarget routing;
   limits = { subagents = 4; depth = 1; };
-  # Off: Google's Antigravity terms bar third-party tools from driving agy (#3316).
-  agyTarget = false;
   table = ''
     | Role | Claude Code | Codex | agy |
     | ---- | ----------- | ----- | --- |
