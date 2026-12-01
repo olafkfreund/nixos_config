@@ -29,7 +29,10 @@ never uses this skill.
 ## Run it
 
 1. `run_start` with:
-   - `backend`: the `coders:` entry (`codex`, `claude` or `agy`);
+   - `backend`: the `coders:` entry (`codex` or `claude`). agy is not an
+     implementer here until it gets `AGY_WORKTREE` through agent-mcp (#3331):
+     its guard denies every write without it, so report a `coders: agy` step
+     as unavailable and do it yourself or give it to your worker;
    - `kind: implement`, `role: worker`;
    - `cwd`: the absolute path of the task's linked worktree;
    - `prompt`: the step number and text and the plan path (template below).
@@ -56,9 +59,11 @@ it to your worker. Note the fallback in the PR; it does not change `coders:`
 in the plan. A guard block may show only in the run's events (`log`), so
 `succeeded` still needs the diff review below.
 
-Without agent-mcp (`agent-mcp` not on `PATH`) and outside herdr, run
-`codex-implement exec "<prompt>"` in the worktree and check the exit code, the
-answer, a non-empty diff, nothing staged and an unmoved `HEAD` yourself.
+Without agent-mcp (`agent-mcp` not on `PATH`) and outside herdr, a
+`coders: codex` step runs `codex-implement exec "<prompt>"` in the worktree;
+check the exit code, the answer, a non-empty diff, nothing staged and an
+unmoved `HEAD` yourself. Any other backend is unavailable there: report it
+and never substitute Codex.
 
 ## Inside herdr: `herdr-team` (the default)
 

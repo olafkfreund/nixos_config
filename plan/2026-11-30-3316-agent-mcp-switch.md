@@ -509,3 +509,16 @@ build and `nix flake check --no-build` passing.
     `agyTarget` on.
   - The first-run instruction for `bypassPermissions` is confirmed in
     step 6.
+- **Diff review fixes (Codex, 2026-12-01).** All six findings confirmed and fixed:
+  - `codex-cli.nix`: `codex-implement` also unsets `NIX_CONFIG`, so the p510
+    fallback in `handoff` cannot pass the GitHub token. The file is outside `files:`.
+  - `codex-agent-mcp.sh`: the appended file is checked with
+    `codex mcp get agent_mcp` in a scratch `CODEX_HOME` before it replaces
+    the original. An inline `mcp_servers = {...}` is left unchanged with a
+    warning. New test case.
+  - `handoff`: agy is not an implementer until #3331. The `codex-implement`
+    fallback is for `coders: codex` only; it never stands in for another backend.
+  - `second-opinion`: `git status --porcelain` before and after the agent-mcp
+    review path as well.
+  - `mkdocs-full.yml` gets the `agent-mcp` page as well. The file is outside `files:`.
+- **Step 7 implemented by the manager.** The worker did not pick it up.

@@ -14,6 +14,7 @@ cat >"$tmp/bin/codex" <<'STUB'
 set -euo pipefail
 config=$CODEX_HOME/config.toml
 if grep -qF '[bad' "$config"; then exit 1; fi
+if grep -q '^mcp_servers = {' "$config" && grep -q '^\[mcp_servers\.' "$config"; then exit 1; fi
 case "$1 $2" in
   'mcp list') ;;
   'mcp get')
@@ -116,5 +117,11 @@ echo 'model = "m"' >"$dir/real.toml"
 ln -s real.toml "$config"
 run
 [[ -L $config && $(tables) == 1 ]]
+
+# inline mcp_servers table: appending would break the file, so it stays
+new_case
+printf 'mcp_servers = { nixd = { command = "x" } }\n' >"$config"
+unchanged
+grep -q 'unreadable' "$tmp/err"
 
 echo "codex-agent-mcp: $total cases passed"

@@ -87,6 +87,9 @@ tokens, passwords or private keys. Encrypted `*.age` files are fine.
 3. `run_result`: read `verdict`, `reason`, `error` and `final_text`.
    `verdict.workspace_unverified: true` means nothing checked for changes.
 
+Check `git status --porcelain` before `run_start` and after the final state,
+and report any change, whatever `workspace_unverified` says.
+
 On `backend_unverified`, run `agent-mcp doctor --probe --backend <x>` once,
 then retry once.
 

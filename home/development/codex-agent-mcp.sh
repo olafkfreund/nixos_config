@@ -46,5 +46,14 @@ else
   cp -p "$config" "$tmp"
   if [ -n "$(tail -c1 "$tmp")" ]; then echo >>"$tmp"; fi
   printf '\n%s\n' "$table" >>"$tmp"
-  mv "$tmp" "$config"
+  # An inline `mcp_servers = {...}` cannot be extended by a later table.
+  check=$(mktemp -d)
+  cp "$tmp" "$check/config.toml"
+  if CODEX_HOME=$check codex mcp get agent_mcp >/dev/null 2>&1; then
+    rm -rf "$check"
+    mv "$tmp" "$config"
+  else
+    rm -rf "$check"
+    warn "appending the agent_mcp table would make $config unreadable; left unchanged"
+  fi
 fi
