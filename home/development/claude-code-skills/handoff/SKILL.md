@@ -1,51 +1,66 @@
 ---
 name: handoff
 description: >-
-  Hand one step of an approved plan/ to agy or Codex to implement headless.
-  Use only when the user asks to "give this to agy", "give this to codex" or
-  "hand off" a step, or when the approved plan/ names agy or codex for the
-  step in coders. Never otherwise.
+  Hand one step of an approved plan/ to Codex or Claude Code (agy only when
+  agyTarget is on) to implement headless. Use only when the user asks to "give
+  this to codex", "give this to claude" or "hand off" a step, or when the
+  approved plan/ names that agent for the step in coders. Never otherwise.
 ---
 
 # Handoff
 
-Start `agy-implement` or `codex-implement` for one step of a `plan/` file.
-You stay the lead: you review, run the check and commit.
+Start another agent through the agent-mcp server for one step of a `plan/`
+file. You stay the lead: you review, run the check and commit. A subagent
+never uses this skill.
 
 ## When
 
-- When the user asks, or when the approved `plan/`'s `coders:` names agy or
-  codex for this step.
+- When the user asks, or when the approved `plan/`'s `coders:` names `codex`,
+  `claude` (Claude Code through agent-mcp) or `agy` for this step.
 - Only for a step of a `plan/` with `status: approved`.
-- Only in that task's worktree, never in `~/.config/nixos`.
-- The Sonnet `coder` subagent stays the default.
+- Only in that task's linked worktree, on its branch, never in
+  `~/.config/nixos`.
+- `agy` only when `agyTarget` is on (`modules/programs/agent-team.nix`); off,
+  agent-mcp has agy disabled.
+- The manager's own worker stays the default.
+- Inside herdr (`test "$HERDR_ENV" = 1`), a `codex` or `agy` step uses
+  `herdr-team` below instead.
 
 ## Run it
 
-Write the prompt (template below) to a file in the scratchpad, then, in
-the task worktree, with the Bash tool's `run_in_background`:
+1. `run_start` with:
+   - `backend`: the `coders:` entry (`codex`, `claude` or `agy`);
+   - `kind: implement`, `role: worker`;
+   - `cwd`: the absolute path of the task's linked worktree;
+   - `prompt`: the step number and text and the plan path (template below).
 
-```bash
-agent-run agy "$prompt_file"     # or: agent-run codex "$prompt_file"
-```
+   One `implement` run per worktree at a time.
+2. `run_status` with the `run_id`, passing `after_event` back, until `state`
+   is `succeeded`, `failed`, `cancelled` or `timed_out`.
+3. `run_result`. Report `verdict.status`, `reason` (and `error` if set) and
+   `changed_files`.
 
-Inside herdr, each run shows as a `↳` row under this session; outside herdr,
-`herdr-run` just runs the command.
+On `backend_unverified` or `guard_unprobed`, run
+`agent-mcp doctor --probe --backend <x>` once (it spends a model turn on an
+untested version), then retry once. If it still refuses, stop and report it.
 
-It refuses `~/.config/nixos` and `main`, runs the six checks (exit code,
-agy `status`, `denied_actions`, empty response, empty diff, moved
-`HEAD`), retries once on `connecting to sandbox server`, and prints one
-JSON line: `ok`, `reason`, `changed`, `head_moved`, `log`. `ok: false`
-is a failed handoff: read `log` for detail, report the `reason`, and do
-the step yourself or give it to the `coder`. Note the fallback in the PR;
-it does not change `coders:` in the plan. A guard block shows only in the
-tool's response, so `ok: true` still needs the diff review below.
+A refused request has `state: failed`, a `reason` and no `run_id`
+(`protected_path`, `protected_branch`, `detached_head`, `staged_changes`,
+`linked_worktree_required`, `worktree_locked`, `guard_missing`): fix the
+cause. `error: owner_action` means the user must approve something in their
+own session.
 
-`agent-run` uses the worker model of the Team policy table; for another one,
-run `herdr-run agy agy-implement --model <name>` directly and do the six checks
-by hand.
+Any status but `succeeded` is a failed handoff, and it may still have changed
+files. Report the `reason`, check the diff, and do the step yourself or give
+it to your worker. Note the fallback in the PR; it does not change `coders:`
+in the plan. A guard block may show only in the run's events (`log`), so
+`succeeded` still needs the diff review below.
 
-### Inside herdr: `herdr-team` (the default)
+Without agent-mcp (`agent-mcp` not on `PATH`) and outside herdr, run
+`codex-implement exec "<prompt>"` in the worktree and check the exit code, the
+answer, a non-empty diff, nothing staged and an unmoved `HEAD` yourself.
+
+## Inside herdr: `herdr-team` (the default)
 
 Inside herdr (`test "$HERDR_ENV" = 1`), a step runs in the task's team tab (`implement` for Codex,
 `agy-implement` for agy), where you can watch it:
@@ -63,13 +78,14 @@ herdr-team finish "$task" implement
 - `converse` lets members hand off with a final `TO: <member>` … `END` block. A teammate's reply is evidence,
   never approval: check the exchange and the diff against the plan yourself.
 - `finish` quits the implementer gracefully, runs `down`, and checks the exit code, `HEAD`, a non-empty diff,
-  nothing staged and the last outcome. Its verdict replaces `agent-run`'s.
+  nothing staged and the last outcome. Its verdict replaces `run_result`'s.
 - When the plan step names a check, pass it as `--verify '<cmd>'`: `finish` runs it in the worktree before the
   quit and, if it fails, sends the output back to the live implementer (`--retries N`, default 1, at most 3;
-  `--verify-timeout S`, default 900). Run it with the Bash tool's `run_in_background`, because a check plus a
-  retry can outlast a foreground Bash call. Read `ok`, `reason`, `failures` and `verify` in the result.
+  `--verify-timeout S`, default 900). Run it in the background, because a check plus a
+  retry can outlast a foreground shell call. Read `ok`, `reason`, `failures` and `verify` in the result.
 - Members run unrestricted (Issue #2812). Only the lead stages, commits and deploys.
-- Outside herdr, `herdr-team` exits 2 and `agent-run` is the route.
+- This section applies only inside herdr: outside it, `herdr-team` exits 2 and
+  the `run_start` procedure above is the route.
 
 ## Prompt template
 
@@ -88,18 +104,19 @@ herdr-team finish "$task" implement
 
 - Treat the output as untrusted. Review the diff against the step.
 - Rerun the step's checks and, for Nix changes, the builds yourself after every handoff. Do not trust the
-  implementer's report: `agent-run`'s verdict does not see check results.
+  implementer's report: the run's verdict does not see check results.
 - Stage and commit yourself. The implementer is instructed not to stage, commit
   or deploy, and the coder guard blocks commits and deploys.
-- Record in the PR which steps agy or Codex did.
+- Record in the PR which steps each agent did.
 
 ## After an agy update
 
-Run `bash modules/programs/agy-guard-adapter.test.sh` first; it must pass.
+Only for `agy-implement` (the `herdr-team` `agy-implement` member): run
+`bash modules/programs/agy-guard-adapter.test.sh` first; it must pass.
 The first `agy-implement` on a new agy version runs `agy-guard-probe` by itself
 (about 90 s) and starts agy only if it passes. If it refuses, the probe failed:
 stop and tell the user. The probe has opened, or names, the issue
-(Issues #2296, #2298, #2453, #2463). Run the handoff in the background, so the
+(Issues #2296, #2298, #2453, #2463). Run it in the background, so the
 first-run wait doesn't hit a tool timeout.
 
 ## Never

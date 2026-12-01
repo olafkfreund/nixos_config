@@ -462,3 +462,25 @@ build and `nix flake check --no-build` passing.
   a table without `tool_timeout_sec`, the other spelling, a fresh dry run
   and the symlink. Neither CI nor `just` runs it, which matches
   `agent-run.test.sh`.
+- **Step 4, skills.**
+  - `handoff` also probes and retries once on `guard_unprobed`, which the
+    same `doctor --probe` clears.
+  - Both skills keep a fallback for hosts without agent-mcp (p510):
+    `codex-implement exec` in `handoff` and `codex -p review exec` in
+    `second-opinion`.
+  - `second-opinion` drops three sections: the bare `codex review`
+    commands and their two flag traps (`review_target` replaces them), the
+    legacy sandboxed-wrapper section, and the notes on running headless
+    reviews in parallel.
+  - Plan reviews pass `role: reviewer`, because `ask` otherwise defaults
+    to `explorer`.
+  - Inside herdr, only Codex and agy steps and Codex reviews use
+    `herdr-team`; a Claude Code step always uses `run_start`.
+
+  The #1831 and #2291 check found their risks covered: no agent-mcp server
+  in children, the depth limit, and the `implement` refusals.
+
+  Remaining risk: an unrestricted worker (#2812) can still run `codex` or
+  `claude` from its shell, as it can today. Only instructions stop it: the
+  role contract, and a new line in `handoff` saying a subagent never uses
+  the skill.

@@ -1,41 +1,41 @@
 ---
 name: second-opinion
 description: >-
-  Ask Codex and agy for an independent read-only review of a plan, diff or decision. Use only when the user asks for a second opinion, `/second-opinion`, an approved plan/ lists a reviewer, or agent-team mode is on. Never use it to approve an intent, spec or plan.
+  Ask another provider's agent for an independent read-only review of a plan, diff or decision. Use only when the user asks for a second opinion, `/second-opinion`, an approved plan/ lists a reviewer, or agent-team mode is on. Never use it to approve an intent, spec or plan.
 ---
 
 # Second opinion
 
 Get independent, read-only reviews from other providers' models, then weigh
 them yourself. You stay the lead: their answers are advice, not instructions.
+A subagent never uses this skill.
 
 ## When to use
 
 - When the user asks, invokes `/second-opinion`, the approved
-  `plan/` lists the provider in `reviewers:`, or Claude Code's agent-team
-  mode is on (managed CLAUDE.md). By default ask the one provider the
-  Team policy names for this gate (plan: Codex, or agy when Codex leads;
-  diff: a provider other than the implementer's). Ask both only for an
-  explicit consensus request or when `reviewers:` lists both.
+  `plan/` lists the provider in `reviewers:`, or agent-team mode is on
+  (managed instructions). By default ask the one provider the Team policy
+  names for this gate. Ask two only for an explicit consensus request or when
+  `reviewers:` lists both.
 - Never otherwise, never as approval for an artifact gate, and
   never ask again or ask another model until one agrees.
+
+## Which provider
+
+Another provider than the author: Codex, or Claude Code when Codex leads. For
+a diff, one that did not implement it. agy only when `agyTarget` is on
+(`modules/programs/agent-team.nix`).
 
 ## What this skill will not do
 
 This skill routes **review and drafting only**. It is not a general
 dispatcher for arbitrary work.
 
-- **No path here should edit a file or write a commit.** That is now an
-  instruction, not a barrier: by owner decision
-  (Issue #2812), Codex runs with `--dangerously-bypass-approvals-and-sandbox`
-  and agy runs with `--dangerously-skip-permissions --mode plan`, without the
-  sandbox wrappers. Every Codex review path carries "Do not modify anything" (the herdr `review` member gets it in its protocol)
-  (`exec` in its prompt file, and `review` through its base instruction), and
-  you must check `git status --porcelain` before and after every review and
-  report any change. Ollama's MCP tool cannot reach the filesystem at all.
-  `codex exec` with write intent and `agy --mode accept-edits` stay unused for
-  second opinions. Implementing an approved plan is the `handoff` skill's job,
-  which starts `codex-implement` or `agy-implement`.
+- **No path here edits a file or writes a commit.** agent-mcp runs `review`
+  and `ask` read-only and fails a run that changes the repository
+  (`modified_workspace`). `herdr-team` and the fallback commands run
+  unrestricted (Issue #2812), so there it is only an instruction.
+  Implementing an approved plan is the `handoff` skill's job.
 - **Never set `HUMANIZE_CODEX_BYPASS_SANDBOX`.** The humanize plugin's
   `ask-codex.sh` neither strips the API-key variables nor sets
   `forced_login_method=chatgpt`, so it can bill an API key (#1831).
@@ -47,29 +47,24 @@ dispatcher for arbitrary work.
 
 | What you have | Path |
 | ------------- | ---- |
-| A diff, branch or commit in this repo | under the contract: **`herdr-team ask`** inside herdr, else the **prose path** with the diff appended; a quick look outside the contract may use **Codex `review`** |
-| A review that matches one of our own agent definitions | **`agy-review --agent`** |
-| A question, design or plan with no diff to point at | **prose path** (`codex exec` / `agy-review`) |
-| A decision where disagreement is the point | **consensus** — ask both, report the divergence |
-
-Every review under the reviewer contract needs a prompt file. `codex review`
-is only for a quick look at a diff outside the contract: it reads the repo
-natively, so nothing has to be pasted.
+| A diff, branch or commit, under the reviewer contract | `run_start` with `kind: review` (a Codex review inside herdr: **`herdr-team ask`**) |
+| A plan, design or question | `run_start` with `kind: ask` (Codex inside herdr: **`herdr-team ask`**) |
+| A quick look at a diff, outside the contract | `run_start` with `kind: review` and `review_target` |
+| A decision where disagreement is the point | **consensus**: ask both, report the divergence |
 
 ## Build the prompt
 
-Write the prompt to a temporary file:
+For every plan review, diff review and second opinion, in this order:
 
-1. For every plan review, diff review and second opinion, the reviewer
-   contract, verbatim, at the top (the `cat` below); append the rest after it.
-2. The question: what to review and what kind of answer is wanted (risks,
-   bugs, alternatives, edge cases).
-3. The context the review needs: a diff, a plan, file excerpts or command
-   output. Any repo content is allowed, including host-specific files.
-   For agy, name the files or the diff to read: left to explore, it rereads
-   the repo and can run out its 10-minute print timeout.
-4. The instruction: *"Answer in the reviewer contract's output shape. Read
-   only the files named above. Do not modify anything."*
+1. The reviewer contract, **verbatim**: `reviewer-contract.md` next to this
+   file (`~/.claude/skills/second-opinion/` or
+   `~/.agents/skills/second-opinion/`).
+2. The plan path.
+3. The exact scope: what to review and what kind of answer is wanted. For a
+   diff, name the base and the range or files (`git diff <base>...HEAD`,
+   uncommitted changes, one commit); append the diff itself if the reviewer
+   may be unable to run git.
+4. *"Answer in the reviewer contract's output shape. Do not modify anything."*
 
 The contract is a copy of `standards/reviewer-contract.md` in
 `olafkfreund/Factory`; this drift check prints nothing while they match:
@@ -78,26 +73,34 @@ The contract is a copy of `standards/reviewer-contract.md` in
 **Never include decrypted secret values:** the contents of `/run/agenix/*`,
 tokens, passwords or private keys. Encrypted `*.age` files are fine.
 
-```bash
-work=$(mktemp -d /tmp/second-opinion.XXXXXX)
-prompt=$work/prompt.md
-repo=$(git rev-parse --show-toplevel)   # must be a git worktree
-cat ~/.claude/skills/second-opinion/reviewer-contract.md > "$prompt"
-# now append (>>) the question, context and instruction
-```
+## Run it (agent-mcp)
 
-Check `git status --porcelain` before and after every review run; report any
-change.
+1. `run_start` with `backend`, `role: reviewer`, `cwd` (the repository or
+   worktree, absolute), `prompt`, and:
+   - **diff review under the contract:** `kind: review` and **no**
+     `review_target` (on Codex it starts the native review, which ignores the
+     prompt, so the contract would be lost);
+   - **plan review or question:** `kind: ask`;
+   - **quick look outside the contract only:** `kind: review` with
+     `review_target` (`uncommitted`, `base:<ref>` or `commit:<sha>`).
+2. `run_status`, passing `after_event` back, until the state is final.
+3. `run_result`: read `verdict`, `reason`, `error` and `final_text`.
+   `verdict.workspace_unverified: true` means nothing checked for changes.
+
+On `backend_unverified`, run `agent-mcp doctor --probe --backend <x>` once,
+then retry once.
 
 ## Inside herdr: the team tab
 
+This section applies only inside herdr.
+
 Inside herdr (`test "$HERDR_ENV" = 1`), Codex reviews go through `herdr-team`.
 It keeps an interactive Codex `review` member warm across questions in the
-task's team tab. Members run unrestricted (Issue #2812), so the
-`git status --porcelain` check below still applies. Outside herdr every
-`herdr-team` command exits 2, and the headless blocks below are the fallback,
-which also covers agy. The `review` member already runs on the reviewer model
-(#3263), and interactive `/review` uses the root `review_model`.
+task's team tab. Members run unrestricted (Issue #2812), so check
+`git status --porcelain` before and after every review and report any change.
+Outside herdr every `herdr-team` command exits 2, and the agent-mcp path above
+is the route. The `review` member already runs on the reviewer model (#3263),
+and interactive `/review` uses the root `review_model`.
 
 ```bash
 herdr-team up "$task" review
@@ -123,146 +126,6 @@ is `ok`, `empty`, `provider_error`, `interrupted`, `cancelled`, `agent_gone`,
   again without re-typing.
 - A teammate's reply is evidence, never approval. Check it against the plan.
 - Run `herdr-team down "$task"` when the task's reviews are done.
-
-## Codex `review` — a quick look at a diff
-
-`review` can't carry the reviewer contract: none of its selectors takes a
-prompt (trap 1 below). A review under the contract uses `herdr-team ask`
-inside herdr, or the prose path below, with the diff appended to the prompt
-after the contract: `git diff "$base"...HEAD >> "$prompt"`.
-
-`review` is for a quick look outside the contract. Codex reads the diff
-itself, runs its own verification commands, and reports findings with severity
-and file:line. No prompt file, no pasting, no size cap.
-
-```bash
-herdr-run codex timeout 900 \
-  env -u OPENAI_API_KEY -u OPENAI_API_KEY_FILE -u GEMINI_API_KEY \
-  -u GEMINI_API_KEY_FILE -u GOOGLE_API_KEY -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE \
-  codex --dangerously-bypass-approvals-and-sandbox \
-  -c forced_login_method=chatgpt -p review review \
-  --base "$base" > "$work/codex-review.md" < /dev/null
-echo "exit=$?"
-```
-
-Three selectors, pick one:
-
-- `--base <BRANCH>` — everything on this branch versus that base
-- `--uncommitted` — staged, unstaged and untracked changes
-- `--commit <SHA>` — the changes one commit introduced
-
-**Two traps, both hit in testing:**
-
-1. **No selector can be combined with a custom prompt.** `--base`,
-   `--uncommitted` and `--commit` each exit 2 with
-   `error: the argument '<selector>' cannot be used with '[PROMPT]'`
-   (codex-cli 0.172.0), even though the usage line lists both. Run a
-   selector without a prompt, which relies on `review`'s base instruction
-   not to modify files, guarded by your `git status --porcelain` check before
-   and after. Anything that needs a prompt goes through the prose path.
-2. **`review` takes far fewer flags than `exec`.** No `-s`, no `--ephemeral`,
-   no `--skip-git-repo-check`, no `-C`, no `-o`. Put the root options
-   (`--dangerously-bypass-approvals-and-sandbox -c forced_login_method=chatgpt -p review`)
-   **before** the `review` subcommand, and check `git status --porcelain`
-   before and after every run; report any change.
-
-Output is stdout, so redirect it.
-
-### Legacy: the sandboxed wrappers (unused by default)
-
-`agent-review`, `agent-implement` and `agent-sandbox.sh` stay in
-the repo, unused by default (Issue #2812), so going back is a revert.
-
-**What `agent-review` refuses.** It allows only `exec` and `review`, and only
-the options reviews use: anything else is refused, including new ones. It
-refuses `--dangerously-*`, `--yolo`, `--full-auto`, `--add-dir`, `--model`,
-`-p`/`--profile`, `--enable`/`--disable`, `--oss`, any `--sandbox` other than
-`read-only`, and any `-c` key except `model`, `model_reasoning_effort` and
-`review_model`. It also refuses a work dir that is a symlink, is outside
-`/tmp`, is not owned by you, or overlaps the worktree, and refuses when
-`HUMANIZE_CODEX_BYPASS_SANDBOX` is set. A refusal exits 2 and codex never
-starts. The sandbox has no Nix daemon socket, so a reviewer cannot run
-`nix build` or evaluate a flake: run those yourself and put the output in the
-prompt.
-
-- Codex can read its own login (`~/.codex/auth.json`); the rest of `~/.codex`
-  (history, config, hooks) is not mounted.
-- Command network is blocked by Codex's inner read-only sandbox, not by the
-  wrapper, because the parent process needs the network.
-- With no config the default model is used. Only `model`,
-  `model_reasoning_effort` and `review_model` may be set.
-- The repo must be a git worktree, and the work dir under `/tmp` and owned by you.
-
-## OpenAI (Codex, ChatGPT subscription) — the prose path
-
-For a question, design or plan with no diff to point at, and for a diff
-review under the reviewer contract (diff appended to the prompt). The prompt file in
-`$prompt` must include `"Do not modify anything."` Check
-`git status --porcelain` before and after; report any change.
-
-```bash
-herdr-run codex timeout 600 \
-  env -u OPENAI_API_KEY -u OPENAI_API_KEY_FILE -u GEMINI_API_KEY \
-  -u GEMINI_API_KEY_FILE -u GOOGLE_API_KEY -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE \
-  codex --dangerously-bypass-approvals-and-sandbox \
-  -c forced_login_method=chatgpt -p review exec --ephemeral \
-  --skip-git-repo-check -C "$repo" -o "$work/codex.md" - < "$prompt"
-echo "exit=$?"
-```
-
-The answer is in `$work/codex.md`. The model name is in the header codex
-prints to stderr, next to `model:`.
-
-## Google (Antigravity subscription)
-
-```bash
-agy-review "$prompt" "$work/agy-logs" > "$work/agy.md"
-echo "exit=$?"
-```
-
-`agy-review` selects the reviewer model from the Team policy table and runs
-with `--mode plan` and `--dangerously-skip-permissions` (#2812). Pass a
-readable regular prompt file of at most 100 KiB and a new log directory under
-`$work`. Exit 0 means stdout contains a nonblank review from a successful
-provider result with zero denied actions. A nonzero exit leaves stdout empty
-and reports the cause on stderr. Label the review "model not reported".
-
-When two providers were asked for, run the Codex and agy calls
-**in parallel**: check `git status --porcelain` before starting, launch two
-background Bash commands (each with its own output file and deadline), wait
-for both, then check `git status --porcelain` again and report any change.
-Inside herdr,
-each run shows as a `↳` row under this session; outside herdr, `herdr-run`
-just runs the command. (Was
-sequential with no recorded reason; if parallel runs fail where sequential
-ones did not, put the rule back and write the reason here, Issue #2650.)
-
-## `agy-review --agent` — run one of our own agent definitions
-
-agy can execute this repo's specialist agents, so review criteria we already
-wrote run against a second model. `agy agents` lists the available names
-(`nix-check`, `security-patrol`, `config-drift-detective`,
-`package-resolver`, `module-refactor`, `test-generator` and others).
-
-```bash
-agy-review --agent "$agent" "$prompt" "$work/agy-specialist-logs" > "$work/agy-specialist.md"
-echo "exit=$?"
-```
-
-The model, prompt limit and result contract are the same as in the plain
-`agy-review` call.
-
-**A bad `--agent` name fails silently.** Tested: `--agent
-definitely-not-an-agent` answered normally and exited 0. There is no error
-and no warning — you get a generic answer while believing you ran a
-specialist. Copy the name from `agy agents` output, never type it from
-memory, and treat a suspiciously generic reply as a possible typo rather than
-as the agent's opinion.
-
-**Verify its file references.** In testing, agy's reasoning was correct while
-its citations pointed at paths under a directory that does not exist on this
-machine. Plausible-looking `file:///` links are not evidence — open what it
-cites before repeating it.
 
 ## Consensus — when disagreement is the point
 
@@ -292,28 +155,48 @@ your own recommendation separately.
 - **Your recommendation:** give it separately, based on the evidence.
   Agreement between models is not proof.
 
+## Fallback: agy target on, or no agent-mcp
+
+Check `git status --porcelain` before and after; report any change. `$work` is
+a new `mktemp -d` under `/tmp`, `$prompt` a file in it and `$repo` the
+worktree. The prompt file holds the prompt above (append the diff for Codex).
+
+Codex, where `agent-mcp` is not on `PATH`:
+
+```bash
+herdr-run codex timeout 600 \
+  env -u OPENAI_API_KEY -u OPENAI_API_KEY_FILE -u GEMINI_API_KEY \
+  -u GEMINI_API_KEY_FILE -u GOOGLE_API_KEY -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE \
+  codex --dangerously-bypass-approvals-and-sandbox \
+  -c forced_login_method=chatgpt -p review exec --ephemeral \
+  --skip-git-repo-check -C "$repo" -o "$work/codex.md" - < "$prompt"
+```
+
+agy, only when `agyTarget` is on:
+
+```bash
+agy-review "$prompt" "$work/agy-logs" > "$work/agy.md"
+agy-review --agent "$agent" "$prompt" "$work/agy-specialist-logs" > "$work/agy-specialist.md"
+```
+
+The prompt file is at most 100 KiB and the log directory is new; name the
+files to read. Exit 0 means a nonblank review with zero denied actions;
+otherwise open `stderr.log` and `result.json` in the directory the error
+names. Copy `--agent` names from `agy agents`: a wrong name is silently
+ignored. Open the files agy cites; it has cited paths that do not exist.
+
 ## Failures
 
-A non-zero exit, exit 124 (timeout), an auth or quota error, or empty output
-means that review was **not obtained**. Report the error text to the user
-verbatim, and carry on without it.
-
-- `agy-review` reports process failures, outer timeouts, SIGKILL, provider
-  timeouts and failures, malformed results, denied actions and empty
-  responses on stderr. For a launched run, open `stderr.log` and
-  `result.json` in the private directory named in the error. Quote any
-  provider error text verbatim from those logs.
+A refused or failed run, a non-zero exit, a timeout, an auth or quota error,
+or empty output means that review was **not obtained**. Report the `reason`
+and `error` text to the user verbatim, and carry on without it.
 
 - Do not retry with the other provider in its place.
-- Never pass an API key, and never set `HUMANIZE_CODEX_BYPASS_SANDBOX`. Always
-  unset the six API-key variables (`OPENAI_API_KEY`, `OPENAI_API_KEY_FILE`,
-  `GEMINI_API_KEY`, `GEMINI_API_KEY_FILE`, `GOOGLE_API_KEY`,
-  `ANTHROPIC_API_KEY`) with `env -u` and pass `-c forced_login_method=chatgpt`
-  to Codex; `herdr-run` also filters the environment via
-  `home/development/agent-env.sh` (Issue #2762). The subscription login is the
-  only allowed path (Issue #1831).
-- `Not logged in` / auth error: the user runs `! codex login` (ChatGPT) or
-  signs in to `agy`. Logins are per host; `~/.codex` is not synced.
+- Never pass an API key (subscription login only, Issue #1831). agent-mcp
+  strips the API-key variables itself; the fallback command does it with
+  `env -u`.
+- `Not logged in` / auth error: the user logs in to that CLI
+  (`codex login` for ChatGPT). Logins are per host.
 
 ## Troubleshooting
 

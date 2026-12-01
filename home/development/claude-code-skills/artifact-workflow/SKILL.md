@@ -122,8 +122,8 @@ How "done" is proven: eval, build, test, runtime check.
 status: draft
 issue: <n>
 spec: spec/<slug>.md
-# coders:      # optional: step number -> coder | agy | codex; unlisted steps use the default
-#   3: agy
+# coders:      # optional: step number -> coder | claude | codex | agy; unlisted steps use the default
+#   3: codex   # claude = Claude Code through agent-mcp; agy only when agyTarget is on
 # reviewers:   # optional: extra read-only reviews (codex, agy) on top of the Opus review
 #   - codex
 files:         # every path or glob this plan may change, the plan file included
