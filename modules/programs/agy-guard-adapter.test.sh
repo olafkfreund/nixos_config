@@ -26,7 +26,8 @@ payload() {
 
 t() {
   # $1 = AGY_CODER value ("" or "1"), $2 = payload json, $3 = want decision
-  got="$(printf '%s' "$2" | env AGY_CODER="$1" AGY_WORKTREE=/tmp/wt bash "$adapter" | jq -r .decision)"
+  # $4 optionally overrides the worktree.
+  got="$(printf '%s' "$2" | env AGY_CODER="$1" AGY_WORKTREE="${4-/tmp/wt}" bash "$adapter" | jq -r .decision)"
   if [ "$got" != "$3" ]; then
     echo "FAIL got=$got want=$3 AGY_CODER=$1: $2"
     fail=1
@@ -75,6 +76,7 @@ t 1 "$(jq -n '{toolCall:{name:"read_file",args:{Path:"/home/u/.gemini/config/hoo
 t 1 "$(jq -n '{toolCall:{name:"write_to_file",args:{TargetFile:"/tmp/wt/a",CodeContent:"x"}}}')" allow
 t 1 "$(jq -n '{toolCall:{name:"write_file",args:{Path:"/tmp/wt/a",Content:"x"}}}')" allow
 t 1 "$(jq -n '{toolCall:{name:"edit_file",args:{Path:"/tmp/wt/a",Target:"x",Replacement:"y"}}}')" allow
+t 1 "$(jq -n '{toolCall:{name:"edit_file",args:{Path:"/tmp/wt/a",Target:"x",Replacement:"y"}}}')" deny ""
 t 1 "$(jq -n '{toolCall:{name:"write_file",args:{Path:"/tmp/elsewhere/a",Content:"x"}}}')" deny
 t 1 "$(jq -n '{toolCall:{name:"edit_file",args:{Path:"/tmp/wt/../elsewhere/a",Target:"x",Replacement:"y"}}}')" deny
 t 1 "$(jq -n '{toolCall:{name:"write_file",args:{Content:"x"}}}')" deny

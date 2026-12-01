@@ -1,5 +1,5 @@
 # agent-mcp: package and config for cross-agent runs (#3316).
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, antigravityGuard, ... }:
 let
   dev = config.features.development;
   team = import ../../modules/programs/agent-team.nix;
@@ -31,7 +31,11 @@ let
     backends = {
       claude.allow_unverified = true;
       codex.allow_unverified = true;
-      agy = { enabled = team.agyTarget; allow_unverified = true; };
+      agy = {
+        enabled = team.agyTarget;
+        allow_unverified = true;
+        binary = "${antigravityGuard.binary}";
+      };
     };
     policy = {
       protected_paths = [ "~/.config/nixos" ];
@@ -41,6 +45,7 @@ let
         agy = guard "/etc/antigravity/hooks/coder-guard";
       };
       guard_probe.codex = [ "${pkgs.bash}/bin/sh" "-c" codexGuardProbe ];
+      guard_probe.agy = [ "${antigravityGuard.probe}" ];
       coder_markers = {
         codex.CODEX_CODER = "1";
         agy.AGY_CODER = "1";

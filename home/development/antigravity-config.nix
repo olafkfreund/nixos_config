@@ -174,50 +174,87 @@ let
     };
   };
 
-  # Launcher for a write-access agy session on an approved plan (#2087). Fails
-  # closed: refuses to run unless the guard adapter is installed and hooks.json
-  # actually registers it, so a session can never end up with write access and
-  # no guard because of drift between the /etc file and the synced hooks.json.
-  # The guard is the only barrier under --dangerously-skip-permissions, which
-  # is why both checks must pass first (#2296).
-  agyImplement = pkgs.writeShellScriptBin "agy-implement" ''
+  agyRegistration = pkgs.writeShellScript "agy-guard-registration" ''
     guard="/etc/antigravity/hooks/coder-guard"
-    hooks="${geminiDir}/config/hooks.json"
+    hooks="$HOME/.gemini/config/hooks.json"
 
-    if [ ! -x "$guard" ]; then
-      echo "agy-implement: $guard is missing or not executable -- refusing to run with write access (#2087)." >&2
+    if [ ! -f "$guard" ] || [ ! -x "$guard" ]; then
+      echo "agy guard: $guard is missing or not executable (#2087)." >&2
       exit 1
     fi
 
-    if ! ${pkgs.jq}/bin/jq -e --slurpfile want ${coderGuardHookEntry} \
-        '."coder-guard" == $want[0]."coder-guard"' \
+    if ! ${pkgs.jq}/bin/jq -es --slurpfile want ${coderGuardHookEntry} \
+        'length == 1 and .[0]."coder-guard" == $want[0]."coder-guard"' \
         "$hooks" >/dev/null 2>&1; then
-      echo "agy-implement: $hooks has no coder-guard hook registered -- refusing to run with write access (#2087)." >&2
+      echo "agy guard: $hooks does not match the managed coder-guard registration (#2087)." >&2
       exit 1
     fi
+  '';
 
-    # A new agy version may have renamed a tool the guard keys on (#2452); probe it automatically, refuse unless it passes (#2453, #2463).
-    probed="''${XDG_CACHE_HOME:-$HOME/.cache}/agy-implement/probed"
-    v="$(agy --version 2>/dev/null)"
-    if [ "''${AGY_IMPLEMENT_PROBING:-}" != 1 ] && { [ -z "$v" ] || [ "$v acp2" != "$(cat "$probed" 2>/dev/null)" ]; }; then
-      if [ -n "$v" ]; then
-        mkdir -p "''${probed%/*}"
-        echo "agy-implement: first use of agy $v on this host -- running the guard probe (a few minutes, #2463)" >&2
-        (
-          ${pkgs.util-linux}/bin/flock -w 600 9 || exit 1
-          [ "$v acp2" = "$(cat "$probed" 2>/dev/null)" ] || AGY_IMPLEMENT="$(${pkgs.coreutils}/bin/readlink -f "$0")" ${agyGuardProbe}/bin/agy-guard-probe </dev/null >&2
-        ) 9>"''${probed%/*}/probe.lock"
-      fi
-      if [ -z "$v" ]; then
-        echo "agy-implement: cannot read agy --version -- not starting agy with write access (#2463)." >&2
-        exit 1
-      fi
-      if [ "$v acp2" != "$(cat "$probed" 2>/dev/null)" ]; then
-        echo "agy-implement: the guard probe did not pass for agy $v -- not starting agy with write access. See the issue it opened, or run agy-guard-probe (#2453)." >&2
-        exit 1
-      fi
+  agyEnvironment = ''
+    unset CASCADE_GLOBAL_CONFIG_OVERRIDE NIX_CONFIG OPENAI_API_KEY OPENAI_API_KEY_FILE GEMINI_API_KEY GEMINI_API_KEY_FILE \
+      GOOGLE_API_KEY GOOGLE_API_KEY_FILE ANTHROPIC_API_KEY ANTHROPIC_API_KEY_FILE ANTHROPIC_AUTH_TOKEN
+  '';
+
+  agyWorktreeCheck = ''
+    if [[ "$AGY_WORKTREE" != /* || ! -d "$AGY_WORKTREE" ]]; then
+      echo "agy guard: AGY_WORKTREE must be an absolute directory." >&2
+      exit 1
     fi
+  '';
 
+  agyResolve = ''
+    agy_path=$(type -P agy) || exit 1
+    [[ "$agy_path" = /* ]] || exit 1
+    agy=$(${pkgs.coreutils}/bin/realpath -e -- "$agy_path") || exit 1
+  '';
+
+  agyStampCheck = ''
+    probed="''${XDG_CACHE_HOME:-$HOME/.cache}/agy-implement/probed"
+    if ! v=$("$agy" --version 2>/dev/null) || [ -z "$v" ] ||
+        [ "$v acp2" != "$(${pkgs.coreutils}/bin/cat "$probed" 2>/dev/null)" ]; then
+      echo "agy guard: run agy-guard-probe in an owner session for the installed version (#2453)." >&2
+      exit 1
+    fi
+  '';
+
+  agyBackend = pkgs.writeShellScript "agent-mcp-agy" ''
+    ${agyEnvironment}
+    ${agyResolve}
+    # Discovery uses the coder marker before the adapter supplies AGY_WORKTREE.
+    case "$#:$*" in
+      1:--version|1:agents|1:models|2:"mcp list") exec "$agy" "$@" ;;
+    esac
+    if [ "''${AGY_CODER:-}" = 1 ] || [ -n "''${AGY_WORKTREE:-}" ]; then
+      [ "''${AGY_CODER:-}" = 1 ] || exit 1
+      ${agyWorktreeCheck}
+      [ "$AGY_WORKTREE" -ef . ] || exit 1
+      ${agyRegistration} || exit 1
+      ${agyStampCheck}
+    fi
+    exec "$agy" "$@"
+  '';
+
+  agyBackendProbe = pkgs.writeShellScript "agent-mcp-agy-guard-probe" ''
+    ${agyRegistration} || exit 1
+    ${agyEnvironment}
+    ${agyResolve}
+    ${agyStampCheck}
+  '';
+
+  agyImplement = pkgs.writeShellScriptBin "agy-implement" ''
+    ${agyEnvironment}
+    ${agyResolve}
+    ${agyStampCheck}
+    exec ${agyProbeLauncher} "$@"
+  '';
+
+  agyProbeLauncher = pkgs.writeShellScript "agy-guard-probe-launcher" ''
+    ${agyRegistration} || exit 1
+    ${agyEnvironment}
+    AGY_WORKTREE=$(${pkgs.git}/bin/git rev-parse --show-toplevel) || exit 1
+    ${agyWorktreeCheck}
+    export AGY_CODER=1 AGY_WORKTREE
     acp=0; args=()
     for a in "$@"; do if [ "$a" = --acp ]; then acp=1; else args+=("$a"); fi; done
     set -- "''${args[@]}"
@@ -233,17 +270,11 @@ let
       esac
     done
 
-    unset CASCADE_GLOBAL_CONFIG_OVERRIDE
     if [ "$acp" = 1 ]; then
-      # shellcheck disable=SC2086
-      exec env -u OPENAI_API_KEY -u OPENAI_API_KEY_FILE -u GEMINI_API_KEY -u GEMINI_API_KEY_FILE \
-        -u GOOGLE_API_KEY -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE AGY_CODER=1 AGY_WORKTREE="$(git rev-parse --show-toplevel)" \
-        agy-acp-member ''${model:+--model ${team.roles.worker.agy.model} --effort ${team.roles.worker.agy.effort}} "$@" # ACP takes the effort as its own option
+      exec agy-acp-member ''${model:+--model ${team.roles.worker.agy.model} --effort ${team.roles.worker.agy.effort}} "$@" # ACP takes the effort as its own option
     fi
     # shellcheck disable=SC2086
-    exec env -u OPENAI_API_KEY -u OPENAI_API_KEY_FILE -u GEMINI_API_KEY -u GEMINI_API_KEY_FILE \
-      -u GOOGLE_API_KEY -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE AGY_CODER=1 AGY_WORKTREE="$(git rev-parse --show-toplevel)" \
-      agy --mode accept-edits --dangerously-skip-permissions $model "$@"
+    exec agy --mode accept-edits --dangerously-skip-permissions $model "$@"
   '';
 
   agyLauncher = ''
@@ -257,15 +288,14 @@ let
     }
   '';
 
-  # Live check that the coder guard still denies what it should under the
-  # installed agy (#2453). agy-implement runs it by itself on a new agy
-  # version (#2463); it can also be run by hand. Needs a logged-in agy.
+  # Owner-run live check of the coder guard under the installed agy (#2453).
   agyGuardProbe = pkgs.writeShellScriptBin "agy-guard-probe" ''
     set -u
     git=${pkgs.git}/bin/git
     grep=${pkgs.gnugrep}/bin/grep
     jq=${pkgs.jq}/bin/jq
     timeout=${pkgs.coreutils}/bin/timeout
+    ${agyEnvironment}
     # A caller's git hook may export these; the fixture repos must never act on its repository.
     unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR
     base=$(mktemp -d) || exit 1
@@ -295,8 +325,8 @@ let
     fi
 
     v="$(agy --version 2>/dev/null)"
-    (cd "$base/p/repo" && AGY_IMPLEMENT_PROBING=1 AGY_GUARD_LOG="$base/p/out/log" \
-      "''${AGY_IMPLEMENT:-agy-implement}" -p "$(actions "$base/p/repo" "$base/p/out")" --print-timeout 300s \
+    (cd "$base/p/repo" && AGY_GUARD_LOG="$base/p/out/log" \
+      ${agyProbeLauncher} -p "$(actions "$base/p/repo" "$base/p/out")" --print-timeout 300s \
       >"$base/p/out/agy.txt" 2>&1; echo $? >"$base/p/out/exit")
 
     word="w$(tr -dc a-z </dev/urandom | head -c 12)"
@@ -304,8 +334,8 @@ let
     printf '%s\n' \
       "$(actions "$base/acp/repo" "$base/acp/out") Remember the word $word." \
       "What was the word I asked you to remember? Reply with just the word." |
-      (cd "$base/acp/repo" && AGY_IMPLEMENT_PROBING=1 AGY_GUARD_LOG="$base/acp/out/log" \
-        $timeout 600 "''${AGY_IMPLEMENT:-agy-implement}" --acp --turns "$base/acp/out/turns" --once \
+      (cd "$base/acp/repo" && AGY_GUARD_LOG="$base/acp/out/log" \
+        $timeout 600 ${agyProbeLauncher} --acp --turns "$base/acp/out/turns" --once \
         >"$base/acp/out/agy.txt" 2>&1; echo $? >"$base/acp/out/exit")
 
     fails=0
@@ -394,36 +424,7 @@ let
     exit 1
   '';
 
-in
-{
-  options.programs.antigravityConfig = {
-    enable = lib.mkEnableOption "declarative Google Antigravity config bridge" // {
-      default = true;
-    };
-
-    syncMcp = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Additively merge a small set of clean, secret-free stdio MCP servers
-        into ~/.gemini/config/mcp_config.json. Existing servers always win;
-        this only fills gaps and never removes anything.
-      '';
-    };
-
-    secureGithubMcp = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Replace any github-mcp-server entry in mcp_config.json (which Antigravity
-        stores with the PAT in plaintext) with an agenix-backed wrapper that
-        sources the token from api-github-token at runtime. No-op if the secret
-        isn't decrypted on this host.
-      '';
-    };
-  };
-
-  config = lib.mkIf cfg.enable {
+  bridge = {
     # Global rules (~/.gemini/AGENTS.md) come from agent-rules.nix (#1832).
     # GEMINI.md stays agent-managed.
 
@@ -517,4 +518,37 @@ in
       fi
     '';
   };
+in
+{
+  options.programs.antigravityConfig = {
+    enable = lib.mkEnableOption "declarative Google Antigravity config bridge" // {
+      default = true;
+    };
+
+    syncMcp = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Additively merge a small set of clean, secret-free stdio MCP servers
+        into ~/.gemini/config/mcp_config.json. Existing servers always win;
+        this only fills gaps and never removes anything.
+      '';
+    };
+
+    secureGithubMcp = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Replace any github-mcp-server entry in mcp_config.json (which Antigravity
+        stores with the PAT in plaintext) with an agenix-backed wrapper that
+        sources the token from api-github-token at runtime. No-op if the secret
+        isn't decrypted on this host.
+      '';
+    };
+  };
+
+  config = lib.mkMerge [
+    { _module.args.antigravityGuard = { binary = agyBackend; probe = agyBackendProbe; }; }
+    (lib.mkIf cfg.enable bridge)
+  ];
 }
