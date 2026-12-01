@@ -53,11 +53,31 @@ install_item() {
       return 1
     fi
   else
-    temp="$app/layouts/.sync-$name.$$.json"
-    cp "$src" "$temp" || return 1
-    chmod u+w "$temp" || return 1
-    if ! jq -e 'type == "object" and (.id | type == "string") and (.type | type == "string")' "$temp" >/dev/null; then
+    if [[ $kind == themes ]]; then
+      temp=$(mktemp "$app/themes/.sync-$name.XXXXXX.json") || return 1
+    else
+      temp="$app/layouts/.sync-$name.$$.json"
+    fi
+    if ! cp "$src" "$temp" || ! chmod u+w "$temp"; then
+      rm -f "${temp:?}"
+      return 1
+    fi
+    if [[ $kind == themes ]]; then
+      if ! jq -es 'length == 1 and (.[0] | type == "object")' "$temp" >/dev/null; then
+        log "invalid theme: $src"
+        rm -f "${temp:?}"
+        return 1
+      fi
+    elif ! jq -e 'type == "object" and (.id | type == "string") and (.type | type == "string")' "$temp" >/dev/null; then
       log "invalid layout: $src"
+      rm -f "${temp:?}"
+      return 1
+    elif ! jq -e --argjson failed "$failed" '
+      (any(.theme | strings; . as $name | $failed.themes | index($name) != null)
+       or any(recurse(.children[]? | objects) | select(.type == "block") | .content | objects | .mod | strings;
+              . as $name | $failed.mods | index($name) != null)) | not
+    ' "$temp" >/dev/null; then
+      log "layout prerequisite failed: $src"
       rm -f "${temp:?}"
       return 1
     fi
@@ -66,11 +86,15 @@ install_item() {
   if [[ -e $dest ]]; then
     mkdir -p "$backup/$kind" || return 1
     backup_name=$name
-    [[ $kind == layouts ]] && backup_name+=.json
-    mv "$dest" "$backup/$kind/$backup_name" || return 1
+    [[ $kind != mods ]] && backup_name+=.json
+    if [[ $kind == themes ]]; then
+      cp -a "$dest" "$backup/$kind/$backup_name" || return 1
+    else
+      mv "$dest" "$backup/$kind/$backup_name" || return 1
+    fi
     log "backup: $backup/$kind/$backup_name"
   fi
-  if mv "$temp" "$dest"; then
+  if mv -T "$temp" "$dest"; then
     save_manifest "$kind" "$name" "$source_hash"
   else
     log "install failed: $dest"
@@ -112,18 +136,20 @@ main() {
   local source_dir=${1:-"$HOME/.config/herdr-app-sync/source"}
   local app=${HERDR_APP_HOME:-"$HOME/.config/herdr-app"}
   local state="$HOME/.local/state/herdr-app-sync"
-  local manifest="$state/manifest.json" backup name
+  local manifest="$state/manifest.json" backup kind name suffix
+  local failed='{"mods":[],"themes":[]}'
   [[ -d $app ]] || return 0
   [[ -f $source_dir/managed.json ]] || {
     log "missing managed.json: $source_dir"
     return 0
   }
   if ! jq -e '.mods | type == "array"' "$source_dir/managed.json" >/dev/null \
-    || ! jq -e '.layouts | type == "array"' "$source_dir/managed.json" >/dev/null; then
+    || ! jq -e '.layouts | type == "array"' "$source_dir/managed.json" >/dev/null \
+    || ! jq -e '(has("themes") | not) or (.themes | type == "array")' "$source_dir/managed.json" >/dev/null; then
     log "invalid managed.json: $source_dir/managed.json"
     return 0
   fi
-  mkdir -p "$app/mods" "$app/layouts" "$state" || return 1
+  mkdir -p "$app/mods" "$app/layouts" "$app/themes" "$state" || return 1
   # Activation, a window launch and the post-launch waiter can overlap.
   exec 8>"$state/.lock" || return 1
   if ! flock -w 60 8; then
@@ -137,9 +163,16 @@ main() {
   }
   backup="$state/backups/$(date -u +%Y%m%dT%H%M%S.%N)-$$"
 
-  while IFS= read -r name; do
-    install_item mods "$name" "$source_dir/mods/$name" "$app/mods/$name" || log "sync failed: mod $name"
-  done < <(jq -r '.mods[]' "$source_dir/managed.json")
+  for kind in mods themes; do
+    suffix=
+    [[ $kind == themes ]] && suffix=.json
+    while IFS= read -r name; do
+      if ! install_item "$kind" "$name" "$source_dir/$kind/$name$suffix" "$app/$kind/$name$suffix"; then
+        log "sync failed: ${kind%s} $name"
+        failed=$(jq --arg kind "$kind" --arg name "$name" '.[$kind] += [$name]' <<<"$failed") || return 1
+      fi
+    done < <(jq -r --arg kind "$kind" '.[$kind][]?' "$source_dir/managed.json")
+  done
   while IFS= read -r name; do
     install_item layouts "$name" "$source_dir/layouts/$name.json" "$app/layouts/$name.json" || log "sync failed: layout $name"
   done < <(jq -r '.layouts[]' "$source_dir/managed.json")

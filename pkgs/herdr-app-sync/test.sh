@@ -45,7 +45,7 @@ before=$(sha256sum "$state/manifest.json")
 [[ $(grep -c '^do layout.switch --name freund$' "$HOME/calls") -eq 1 ]]
 [[ $(find "$state/backups" -type f | wc -l) -eq 3 ]]
 
-# A changed source replaces an unchanged install without another backup.
+# A changed source replaces an unchanged install and backs up the previous version.
 printf 'upstream\n' >"$source_dir/mods/demo/mod.js"
 "$target" "$source_dir"
 [[ $(cat "$HERDR_APP_HOME/mods/demo/mod.js") == upstream ]]
@@ -76,6 +76,7 @@ before=$(sha256sum "$state/manifest.json")
 "$target" "$source_dir"
 [[ $(jq -r '.id' "$HERDR_APP_HOME/layouts/freund.json") == freund ]]
 [[ $(sha256sum "$state/manifest.json") == "$before" ]]
+cp "$HERDR_APP_HOME/layouts/freund.json" "$source_dir/layouts/freund.json"
 
 # Invalid installed JSON stays untouched; valid JSON gets a backup before merge.
 printf 'broken\n' >"$HERDR_APP_HOME/settings.json"
@@ -85,6 +86,64 @@ printf '{"local":true}\n' >"$HERDR_APP_HOME/settings.json"
 "$target" "$source_dir"
 [[ $(jq -r '.theme' "$HERDR_APP_HOME/settings.json") == omarchy ]]
 [[ $(jq -r '.local' "$state"/backups/*/settings.json | tail -1) == true ]]
+
+# Add themes and layouts to the existing source and state manifests.
+managed=$(jq '.themes = ["palette"] | .layouts += ["themed", "with-mod", "independent"]' "$source_dir/managed.json")
+printf '%s\n' "$managed" >"$source_dir/managed.json"
+mkdir -p "$source_dir/themes"
+printf '{"name":"managed"}\n' >"$source_dir/themes/palette.json"
+printf '{"name":"local"}\n' >"$HERDR_APP_HOME/themes/palette.json"
+printf '{"id":"themed","type":"row","theme":"palette"}\n' >"$source_dir/layouts/themed.json"
+cat >"$source_dir/layouts/with-mod.json" <<'EOF'
+{"id":"with-mod","type":"row","children":[{"type":"column","children":[{"type":"block","content":{"mod":"demo"}}]}]}
+EOF
+cat >"$source_dir/layouts/independent.json" <<'EOF'
+{"id":"independent","type":"row","theme":"builtin","children":[{"type":"block","theme":"palette","content":{"mod":"builtin","props":{"type":"block","content":{"mod":"demo"}}}}]}
+EOF
+printf '{"global":{"ours":"go"},"layout:tui":{"ctrl-b":"mod.open:tui"}}\n' >"$source_dir/keys.json"
+"$target" "$source_dir"
+cmp "$source_dir/themes/palette.json" "$HERDR_APP_HOME/themes/palette.json"
+[[ $(jq -r '.name' "$state"/backups/*/themes/palette.json) == local ]]
+jq -e '.themes.palette and .layouts.themed and .layouts["with-mod"] and .layouts.independent' "$state/manifest.json" >/dev/null
+jq -e '.global == {user:"keep",ours:"go"} and .["layout:tui"]["ctrl-b"] == "mod.open:tui"' "$HERDR_APP_HOME/keys.json" >/dev/null
+before=$(sha256sum "$state/manifest.json")
+backups=$(find "$state/backups" -type f | wc -l)
+"$target" "$source_dir"
+[[ $(sha256sum "$state/manifest.json") == "$before" ]]
+[[ $(find "$state/backups" -type f | wc -l) -eq $backups ]]
+
+# A failed theme and a failed mod each hold back only their dependent layout.
+printf '[]\n' >"$source_dir/themes/palette.json"
+printf 'rejected\n' >"$source_dir/mods/demo/mod.js"
+touch "$source_dir/mods/demo/BAD"
+for name in themed with-mod independent; do
+  layout=$(jq '.id += "-updated"' "$source_dir/layouts/$name.json")
+  printf '%s\n' "$layout" >"$source_dir/layouts/$name.json"
+done
+before=$(jq -c 'del(.layouts.independent)' "$state/manifest.json")
+"$target" "$source_dir"
+[[ $(jq -r '.name' "$HERDR_APP_HOME/themes/palette.json") == managed ]]
+[[ $(cat "$HERDR_APP_HOME/mods/demo/mod.js") == upstream ]]
+[[ $(jq -r '.id' "$HERDR_APP_HOME/layouts/themed.json") == themed ]]
+[[ $(jq -r '.id' "$HERDR_APP_HOME/layouts/with-mod.json") == with-mod ]]
+cmp "$source_dir/layouts/independent.json" "$HERDR_APP_HOME/layouts/independent.json"
+independent_hash=$(sha256sum "$source_dir/layouts/independent.json")
+[[ $(jq -r '.layouts.independent' "$state/manifest.json") == "${independent_hash%% *}" ]]
+[[ $(jq -c 'del(.layouts.independent)' "$state/manifest.json") == "$before" ]]
+
+printf '{"name":"updated"}\n' >"$source_dir/themes/palette.json"
+printf 'retried\n' >"$source_dir/mods/demo/mod.js"
+rm -f "$source_dir/mods/demo/BAD"
+"$target" "$source_dir"
+cmp "$source_dir/themes/palette.json" "$HERDR_APP_HOME/themes/palette.json"
+cmp "$source_dir/mods/demo/mod.js" "$HERDR_APP_HOME/mods/demo/mod.js"
+for name in themed with-mod; do
+  cmp "$source_dir/layouts/$name.json" "$HERDR_APP_HOME/layouts/$name.json"
+done
+jq -e --argjson before "$before" '
+  .mods.demo != $before.mods.demo and .themes.palette != $before.themes.palette
+  and .layouts.themed != $before.layouts.themed and .layouts["with-mod"] != $before.layouts["with-mod"]
+' "$state/manifest.json" >/dev/null
 
 [[ -f "$root/outside/sentinel" ]]
 [[ ! -e "$root/outside/manifest.json" ]]
