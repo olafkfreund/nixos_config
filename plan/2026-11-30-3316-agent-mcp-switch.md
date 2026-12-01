@@ -522,3 +522,8 @@ build and `nix flake check --no-build` passing.
     review path as well.
   - `mkdocs-full.yml` gets the `agent-mcp` page as well. The file is outside `files:`.
 - **Step 7 implemented by the manager.** The worker did not pick it up.
+- **agy needs an MCP allow rule (owner test, 2026-12-01).** In the owner's agy
+  1.5.20 session, `run_start` reported "not enabled for server agent-mcp", although
+  the other tools worked. The e2e test passed because it gave agy
+  `mcp(agent-mcp/*)`. `antigravity-config.nix` adds that rule to the allow list
+  it merges, gated on `agentMcp`.

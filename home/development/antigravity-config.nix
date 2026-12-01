@@ -111,7 +111,8 @@ let
     mcpServers = sharedMcpServers;
   };
 
-  # agy -p soft-denies any shell command without an allow rule (#2471).
+  # agy -p soft-denies any shell command without an allow rule (#2471). agy also
+  # disables agent-mcp's run_start without mcp(agent-mcp/*) (#3316).
   readOnlyAllow = map (c: "command(${c})") [
     "git diff"
     "git log"
@@ -498,7 +499,7 @@ in
 
       tmp=$(mktemp)
       if { cat "$settings" 2>/dev/null || echo '{}'; } | ${pkgs.jq}/bin/jq \
-          --argjson want '${builtins.toJSON readOnlyAllow}' \
+          --argjson want '${builtins.toJSON (readOnlyAllow ++ lib.optional (dev.enable && dev.agentMcp) "mcp(agent-mcp/*)")}' \
           --argjson remove '${builtins.toJSON readOnlyRemove}' \
           'if type == "object" then . else error("not an object") end
            | .permissions.allow = ((((.permissions.allow // []) + $want) - $remove) | unique)' \
