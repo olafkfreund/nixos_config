@@ -426,4 +426,19 @@ build and `nix flake check --no-build` passing.
 
 ## Deviations
 
-None yet.
+- **Worker permissions are options (owner request, 2026-12-01).** The
+  hard-coded unrestricted worker settings (A4) become two Home Manager
+  options, so each user picks their own level. They are declared next to
+  `agentMcp` in `Users/common/features.nix` and read by
+  `home/development/agent-mcp.nix` in step 2:
+  - `features.development.agentMcpClaudeWorker`: enum `acceptEdits` |
+    `bypassPermissions`, default `acceptEdits`. This becomes
+    `roles.worker.claude.permission_mode`.
+  - `features.development.agentMcpCodexWorker`: enum `workspace-write` |
+    `danger-full-access`, default `workspace-write`. This becomes
+    `roles.worker.codex.sandbox`.
+
+  The defaults are agent-mcp's safe ones. `Users/olafkfreund/profile.nix`
+  sets `bypassPermissions` and `danger-full-access`, the owner's #2812
+  decision. Step 2's `jq` check covers both values. Step 2 also builds once
+  with the defaults to confirm that config validates.
