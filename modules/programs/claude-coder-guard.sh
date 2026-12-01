@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # PreToolUse guard for coding agents (#2079, #2081). The coder edits files and
 # runs checks; deploys, activation, store GC, power, service state and git
-# history stay with the main session. Exit 2 denies and hands the reason back.
+# staging and history stay with the main session. Exit 2 hands the reason back.
 #
 # Splits the command into the simple commands that would run, strips wrappers
 # (sudo, env, timeout, bash -c, path prefixes) and judges each by its verb, so
@@ -125,6 +125,41 @@ while IFS= read -r seg; do
       verb="${1:-}"
       [ $# -gt 0 ] && shift
       case "$verb" in
+        add | rm | mv | update-index | read-tree)
+          block "git $verb can change the Git index"
+          ;;
+        apply)
+          index=0 cached=0 threeway=0 check=0 stat=0 numstat=0 summary=0 force_apply=0
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              --) break ;;
+              --index) index=1 ;;
+              --no-index) index=0 ;;
+              --cached) cached=1 ;;
+              --no-cached) cached=0 ;;
+              --3way | -3) threeway=1 ;;
+              --no-3way) threeway=0 ;;
+              --check) check=1 ;;
+              --no-check) check=0 ;;
+              --stat) stat=1 ;;
+              --no-stat) stat=0 ;;
+              --numstat) numstat=1 ;;
+              --no-numstat) numstat=0 ;;
+              --summary) summary=1 ;;
+              --no-summary) summary=0 ;;
+              --apply) force_apply=1 ;;
+              --no-apply) force_apply=0 ;;
+              --exclude | --include | --directory | --whitespace | --build-fake-ancestor | -p | -C)
+                [ $# -gt 1 ] && shift
+                ;;
+              -[qvRz3]*) [[ "$1" =~ ^-[qvRz]*3 ]] && threeway=1 ;;
+            esac
+            shift
+          done
+          if (((index || cached || threeway) && (force_apply || ! (check || stat || numstat || summary)))); then
+            block "git apply can change the Git index"
+          fi
+          ;;
         commit | push | checkout | switch | rebase | merge | cherry-pick | revert | am | \
           update-ref | restore | clean | reset)
           block "git $verb changes history or discards work"

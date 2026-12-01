@@ -91,6 +91,22 @@ git clean -fdx
 ./scripts/sync-remote-checkout.sh sync razer abc
 bash scripts/sync-remote-checkout.sh around razer -- true
 just status _x sync-remote-checkout
+git add -A
+git -C . add -- file
+git rm -- file
+git mv old new
+git update-index --assume-unchanged file
+git read-tree HEAD
+git apply --index patch.diff
+git apply --cached patch.diff
+git apply --3way patch.diff
+git apply -3 patch.diff
+git apply -v3 patch.diff
+git apply --check --apply --index patch.diff
+git apply --index --apply --check patch.diff
+git apply --check --no-check --index patch.diff
+git apply --exclude --check --index patch.diff
+git apply --summary --apply --cached patch.diff
 BLOCK
 
 while IFS= read -r c; do t 0 "$c"; done <<'ALLOW'
@@ -107,11 +123,19 @@ nix eval --raw .#x
 nix flake check
 git status
 git diff
+git diff --cached
 git diff HEAD -- switch.nix
 git log --oneline -3
 git log --grep commit
 git log -- stash.nix
-git add -A
+git apply patch.diff
+git apply --check --index patch.diff
+git apply --stat --cached patch.diff
+git apply --numstat --3way patch.diff
+git apply --summary --index patch.diff
+git apply --index --no-index patch.diff
+git apply -- --index
+git apply -p3 patch.diff
 git stash list
 git branch --show-current
 systemctl status foo
