@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3312
 spec: spec/2026-12-01-3312-worker-staging-guard.md
 coders:
