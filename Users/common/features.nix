@@ -69,6 +69,7 @@ let inherit (lib) mkEnableOption; in {
       workflow = mkEnableOption "Enable development workflow tools";
       productivity = mkEnableOption "Enable project management and productivity";
       graphify = mkEnableOption "graphify knowledge-graph CLI, skill and MCP (#3122)";
+      agentMcp = mkEnableOption "agent-mcp: cross-agent runs for Claude Code, Codex and agy (#3316)";
     };
   };
 }

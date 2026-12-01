@@ -134,6 +134,7 @@ in
       workflow = true;
       productivity = true;
       graphify = true;
+      agentMcp = true;
     };
   };
 

@@ -346,6 +346,14 @@
       inputs.rust-overlay.follows = "rust-overlay";
     };
 
+    # agent-mcp — local MCP server for cross-agent runs between Claude Code,
+    # Codex and agy (#3316). Our own flake, pinned by the lock; consumed via
+    # overlay as pkgs.agent-mcp. Bump with `nix flake update agent-mcp`.
+    agent-mcp = {
+      url = "github:olafkfreund/agent-mcp";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # The ArtCraft Crafting Apps (#2230): our own flake, prebuilt upstream
     # tarballs pinned by hash. Enabled by features.craftapps on p620 + razer.
     nix-craftapps = {
