@@ -22,8 +22,8 @@ let
       agy = { model = "gemini-4-hydrogen"; effort = "low"; };
     };
   };
-  # Off: Google's Antigravity terms bar third-party tools from driving agy (#3316).
-  agyTarget = false;
+  # Google permits calling the official, unmodified agy CLI from another harness.
+  agyTarget = true;
   tiers = builtins.mapAttrs (_: role: if agyTarget then role else builtins.removeAttrs role [ "agy" ]) {
     light = roles.explorer;
     standard = roles.worker;
