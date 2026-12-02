@@ -85,7 +85,7 @@ let
   }
   # Shipped by the package (#3316).
   // lib.optionalAttrs (dev.enable && dev.agentMcp)
-    (lib.genAttrs [ "agent-mcp-delegate" "agent-mcp-review" ]
+    (lib.genAttrs [ "agent-mcp-delegate" "agent-mcp-review" "agent-mcp-configure" ]
       (name: { src = "${agentMcpSkills}/${name}"; to = everyAgent; }));
   # Not here on purpose: parr-run and run-aws-demo describe private
   # infrastructure (this repo is public), and the `skills` CLI owns its own.

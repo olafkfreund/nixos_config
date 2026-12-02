@@ -102,7 +102,7 @@ let
       args = [ "serve" ];
       timeoutSeconds = 300;
       tools = lib.genAttrs
-        [ "agents_list" "run_start" "run_status" "run_result" "run_send" "run_cancel" ]
+        [ "agents_list" "run_start" "run_status" "run_result" "run_send" "run_cancel" "config_preview" "config_apply" ]
         (_: { eager = true; });
     };
   };
