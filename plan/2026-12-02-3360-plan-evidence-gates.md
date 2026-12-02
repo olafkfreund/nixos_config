@@ -311,8 +311,9 @@ Each problem prints one line.
    sections. Do these in order:
    1. Run `just check-syntax`, `just test-guards`,
       `python3 -I scripts/test_check_plan_evidence.py` and
-      `just test-host p620`, and write each result into `## Evidence` for
-      steps 1, 3 and 4.
+      `just test-host p620`, and write each result into `## Evidence`. That
+      covers steps 1 to 4, including step 2's `actionlint` pass and its local
+      red run.
    2. Run the `agy (diff)` review with `agy-review`. Write its round and its
       findings into `## Review triage`, and fix or answer each one. Add the
       plan reviews' rounds (`codex-plan`, `agy-plan`) too.
