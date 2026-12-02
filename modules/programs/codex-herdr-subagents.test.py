@@ -126,6 +126,17 @@ esac
         self.event("SubagentStart", root=replacement)
         self.assertEqual((self.tmp / "published").read_text(), before)
 
+    def test_vscode_parent_tracks_subagents(self):
+        self.db.execute(
+            "UPDATE threads SET source = 'vscode' WHERE id = ?", (self.root,)
+        )
+        self.db.commit()
+        self.event("SessionStart")
+        self.event("SubagentStart")
+        self.assertEqual(self.token(), ["--token", "agents=1"])
+        self.event("SessionEnd")
+        self.assertEqual(self.token(), ["--clear-token", "agents"])
+
     def test_observable_followup_and_cancel(self):
         self.event("SessionStart")
         self.event("SubagentStart")
