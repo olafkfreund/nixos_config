@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3360
 intent: intent/2026-12-02-3360-plan-evidence-gates.md
 ---
