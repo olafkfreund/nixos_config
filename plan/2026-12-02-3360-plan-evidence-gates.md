@@ -4,17 +4,17 @@ issue: 3360
 spec: spec/2026-12-02-3360-plan-evidence-gates.md
 coders:
   1: "codex — small tricky parsing and git logic, the default route for it"
-  2: "claude — two short workflow files, routine"
+  2: "claude — two short workflow files"
   3: "claude — skill text, routine"
 tiers:
   1: "heavy — a CI gate that reads untrusted PR bodies from forks; the gate itself is the critical invariant"
-  2: "standard — two new workflow files, with no existing check except their first run"
+  2: "heavy — sets the event boundary and token permissions for fork PRs"
   3: "standard — three skill files, more than the light limit of two"
   4: "standard — manager verification: builds and runs every check, edits no file"
 reviewers:
   - "codex (plan) — default plan reviewer"
   - "agy (plan) — second plan read, at the owner's request for two views"
-  - "agy (diff) — a provider that implements no step; through agy-review until agent-mcp#23 is fixed"
+  - "agy (diff) — a provider that implements no step; through agy-review until agent-mcp 23 is fixed"
 files:
   - plan/2026-12-02-3360-plan-evidence-gates.md
   - scripts/check_plan_evidence.py
@@ -24,6 +24,7 @@ files:
   - home/development/claude-code-skills/artifact-workflow/SKILL.md
   - home/development/claude-code-skills/second-opinion/SKILL.md
   - home/development/claude-code-skills/handoff/SKILL.md
+  - Justfile   # only if a guard test needs the host (fallback in step 2)
 dependencies:
   - .github/workflows/plan-gates.yml   # new uses: actions/checkout@v5
   - .github/workflows/guard-tests.yml  # new uses: actions/checkout@v5, cachix/install-nix-action@v31.11.1
@@ -31,163 +32,297 @@ dependencies:
 
 # Plan: Evidence and triage gates for plan/ in CI
 
-Implements approved spec revision 3. The decisions it carries over:
+Implements approved spec revision 3. Everything a coder needs is below; the
+spec is background only.
 
-- **Covered plans.** A plan is covered when the issue number in its file name
-  is 3360 or higher. `issue:` in its frontmatter must end in that number.
-  Plans for older issues are never checked, so open PRs (such as 3306) stay
-  green.
-- **Two kinds of check.** Structure checks always apply to a covered plan.
-  Completion checks (evidence, red lines, triage, the PR block) apply only
-  when the PR changes a file outside `intent/`, `spec/` and `plan/`.
-- **Plan shape.** `## Post-merge` holds the approved steps that cannot run on
-  a branch (deploys). The record sections `## Evidence` and `## Review triage`
-  follow `## Deviations`. The approval digest ignores all three record
-  sections.
-- **Evidence:** one item per line, `- <n>: <item>`, where the item is one
-  of:
-  - a commit (`git cat-file -t` = commit);
-  - a file that exists in the head commit;
-  - `` `cmd` → result ``, with a non-empty result.
-  Heavy steps also need `- <n> red: `` `cmd` → result ``. The checker never
-  runs commands.
-- **Triage:**
-  - A round line looks like `- <key> r<k>: <m> finding(s)` or
-    `- <key> r<k>: not obtained (<reason>)`.
-  - A finding line looks like `- <key> r<k> F<i> [blocker]? <text> => <outcome>`.
-    The outcome is `fixed (<evidence>)`, `rejected: <reason>` or
-    `deferred: #<n>`. A deferred blocker fails.
-  - A key is the provider, plus `-<gate>` when the `reviewers:` entry names
-    `(<gate>)`. A key listed N times needs N distinct rounds.
-- **Selection:** read the PR event (`--event`), and run
-  `git diff --name-status -M base...head` once.
-  - Plans are read with `git show head:path`.
-  - The branch's plan (from `<type>/<issue>-…`) is checked even when this PR
-    does not change it.
-  - A covered plan deleted or renamed out next to implementation fails.
-  - A malformed changed plan name exits 2.
-  - A draft plan next to implementation fails.
-- **Step format:** top-level `<n>.` items under `## Steps`, numbered
-  1 to n, outside fenced code. Tiers come from `tiers:`, with quotes of
-  either kind stripped, kept apart from `coders:`. Each step has exactly one
-  tier.
-- **PR body:**
-  - `--pr-body <plan>` prints a block marked
-    `<!-- plan-gate:start <slug> -->` and `<!-- plan-gate:end <slug> -->`.
-  - The body needs exactly one current block per checked plan. A stale,
-    duplicated or unknown-slug block fails.
-  - The body is compared after CRLF becomes LF and trailing whitespace is
-    trimmed.
-- **CI:**
-  - `plan-gates.yml` runs on opened, synchronize, reopened and edited, with
-    `contents: read`. It runs the tests, then the checker on the event file.
-  - `guard-tests.yml` runs on opened, synchronize, reopened and push to
-    main. It checks out, installs Nix with `ci.yml`'s pin and
-    `extra_nix_config`, then runs
-    `nix shell nixpkgs#just nixpkgs#jq nixpkgs#gawk -c just test-guards`.
-- **Exit codes:** 0 means pass, 1 means a refusal, 2 means malformed input.
+## Rules the checker enforces
 
-This plan is covered by its own gate (issue 3360). Its PR must carry
-`## Evidence` for steps 1 to 4, a red line for step 1, triage for every
-review, and a current PR block.
+`scripts/check_plan_evidence.py`, standard library only, run as `python3 -I`.
+The exit codes are 0 for a pass, 1 for a refusal, and 2 for malformed input.
+Each problem prints one line.
+
+**R1. Input.**
+
+- **CI:** `--event <path>` reads the event JSON. It takes
+  `pull_request.body` (null counts as empty), `pull_request.base.sha`,
+  `pull_request.head.sha` and `pull_request.head.ref`.
+- **Local:** `--base <rev> --head <rev> [--body-file <file>] [--branch <name>]`.
+  Without `--body-file`, the body check is skipped and the output says so.
+- **Plan paths given as arguments:** only those plans are checked, with the
+  same rules.
+- **Git:** every call goes through `subprocess.run([...])` with a list,
+  never `shell=True`. Text from a plan or a body is never run or evaluated.
+
+**R2. Selection.**
+
+- Run `git diff --name-status -M <base>...<head>` once.
+- **Changed files** are all of its paths: `A`, `M` and `D`, and both the old
+  and the new side of `R<score>`.
+- **Changed plans** are `plan/*.md` paths that exist at head: an `A` or `M`
+  path, or the new side of an `R`.
+- **The branch's plan:** when the head ref matches `<type>/<n>-…` and a file
+  `plan/*-<n>-*.md` exists at head, that plan is checked even if it did not
+  change.
+  - If n ≥ 3360 and no plan exists for it, print the warning
+    `no plan for #<n>` and do not fail.
+- **Reading:** plans are read with `git show <head>:<path>`, never from the
+  working tree.
+- **Implementation:** the PR implements something when any changed file lies
+  outside `intent/`, `spec/` and `plan/`.
+
+**R3. Scope.**
+
+- A changed plan's name must match `^\d{4}-\d{2}-\d{2}-(\d+)-[a-z0-9-]+\.md$`.
+  Otherwise the checker exits 2.
+- A plan is **covered** when that number is 3360 or higher. Uncovered plans
+  are skipped and named as skipped.
+- In a covered plan, `issue:` must end in the same number. Otherwise the
+  checker exits 2.
+- **Fails (1):** a covered plan that is deleted (`D`), or renamed to an
+  uncovered name, while the PR implements something. An artifact-only PR may
+  delete a plan.
+
+**R4. Structure, for every covered plan.**
+
+- **`status:`** must be `draft` or `approved`. Otherwise the checker exits 2.
+- **Draft plans:** a draft plan in a PR that implements something fails (1)
+  with `implementation with a draft plan`.
+- **Steps** are top-level `^(\d+)\.` lines under `## Steps`, up to the next
+  `##` heading, outside fenced code.
+  - They must be numbered 1 to n, with no gaps or repeats, and n ≥ 1.
+  - Anything else exits 2 with `unsupported step format`. That includes
+    `### 1.` steps, `- **Step 1:**` steps, and zero steps.
+- **Tiers** come from the frontmatter block `tiers:`. Each line is
+  `<n>: "<v>"`, `<n>: '<v>'` or `<n>: <v>`, with the quotes stripped. The
+  `coders:` block is a separate block with the same keys, and must never be
+  read as tiers.
+  - The first word of a tier must be `light`, `standard` or `heavy`.
+    Otherwise the checker exits 2.
+  - A missing `tiers:` fails (1).
+  - A step with no tier, or a tier key with no step, exits 2.
+- **`## Post-merge`** is never read. Tiers and evidence cover `## Steps`
+  only.
+
+**R5. Evidence.** This applies only when the PR implements something.
+
+- **Format:** the `## Evidence` section holds lines `- <n>: <item>` and
+  `- <n> red: <item>`. A step may have several lines.
+- **Items:** one item per line, in one of these forms:
+  - **commit:** 7 to 40 hex characters, where `git cat-file -t` prints
+    `commit` (a tree or blob fails);
+  - **file:** a repository-relative path with no `..`, where
+    `git cat-file -e <head>:<path>` succeeds;
+  - **command:** `` `<cmd>` → <result> ``, with a non-empty result, which may
+    contain commas and colons.
+- **Fails (1):**
+  - a step with no evidence line;
+  - an item that matches no form, or does not resolve;
+  - a heavy step with no `red` line;
+  - a `red` line that is not a command form.
+
+**R6. Triage.** This applies only when the PR implements something.
+
+- **Review keys:** each `reviewers:` entry becomes a key.
+  - Remove a `#` comment only when it falls outside quotes, then strip the
+    quotes.
+  - The provider is the first word. A `(<gate>)` right after it adds
+    `-<gate>`. So `"agy (diff) — …"` becomes `agy-diff`, and `- codex`
+    becomes `codex`.
+  - A key that is listed N times needs N distinct round numbers.
+- **Round lines:** `- <key> r<k>: <m> finding` or `- <key> r<k>: <m> findings`,
+  or `- <key> r<k>: not obtained (<reason>)`.
+- **Finding lines:** `- <key> r<k> F<i> <text> => <outcome>`.
+  - The outcome follows the **last** `=>`.
+  - A `[blocker]` tag before the text marks a blocker.
+  - Outcomes are:
+    - `fixed (<item>)`, where the item must pass R5;
+    - `rejected: <reason>`, with a non-empty reason;
+    - `deferred: #<n>`.
+- **Fails (1):**
+  - a key with fewer rounds than required, including when the
+    `## Review triage` section is missing or empty;
+  - a finding whose round has no round line;
+  - a round whose `F` IDs are not exactly 1 to m;
+  - an outcome that is missing, `open`, or malformed;
+  - a deferred blocker.
+- A plan with no `reviewers:` needs no triage.
+
+**R7. PR block.**
+
+- `--pr-body <plan>` prints:
+
+  ```text
+  <!-- plan-gate:start <slug> -->
+  Intent: intent/<slug>.md · Spec: spec/<slug>.md · Plan: plan/<slug>.md
+  Steps:
+  1. <first line of step 1> — evidence: <items>; red: <items>
+  ...
+  Review triage:
+  <each round and finding line, verbatim>
+  <!-- plan-gate:end <slug> -->
+  ```
+
+- When the PR implements something and a body was given, the body must
+  contain exactly one block per checked plan, equal to what `--pr-body`
+  prints for the head revision. Both are compared after CRLF becomes LF and
+  trailing whitespace is trimmed on each line.
+- **Fails (1):** a block that is missing, stale or duplicated, or a block
+  whose slug names no checked plan.
+- Text outside the markers is never read.
 
 ## Steps
 
-1. New `scripts/check_plan_evidence.py` and
-   `scripts/test_check_plan_evidence.py` (unittest, standard library only).
+1. New `scripts/check_plan_evidence.py`, implementing R1 to R7, and
+   `scripts/test_check_plan_evidence.py` (unittest).
    → verify by `python3 -I scripts/test_check_plan_evidence.py`.
-   - **The checker:** `argparse` with `--event`, `--base`/`--head`,
-     `--body-file`, `--pr-body`, and plan paths. Git runs through
-     `subprocess.run([...], check=False)`, as a list and never through a
-     shell. A `THRESHOLD = 3360` constant sets the scope.
-   - **The tests:** each builds a throwaway git repo in a temp dir and
-     covers every case in the spec's Verification list:
-     - scope: 3306 not covered, an old issue with a new date not covered, a
-       name that does not match `issue:`;
-     - draft alone and next to code;
-     - an artifact-only approved plan, the branch's plan left unchanged,
-       delete or rename-out next to code and alone, a malformed name;
-     - missing `tiers:`, quoted tiers, keys repeated in `coders:`;
-     - a tree SHA as a commit, a command with no result, file evidence
-       present in the checkout but absent at head;
-     - triage: a missing finding, a missing round, `agy-plan`/`agy-diff`, two
-       bare `codex` entries, `0 findings`, `not obtained`, `1 finding`, `=>`
-       inside text with colons, a finding with no round line, a deferred
-       blocker;
-     - unsupported step formats, using excerpts from
+   - **Test setup:** each test builds a throwaway git repo in a temp dir.
+     Event files are written as JSON.
+   - **Cases, with their expected exit codes:**
+     - **Passing:** an implementation plan that passes everything (0), with
+       several evidence lines for one step, a result containing commas and
+       colons, and unquoted, single-quoted and double-quoted tiers.
+     - **Scope:**
+       - issue 3360 (covered);
+       - an old issue with a new date (skipped, 0);
+       - an old plan added by a PR, like 3306 (skipped, 0);
+       - a name that does not match `issue:` (2);
+       - a malformed name (2).
+     - **The branch's plan:** an implementation PR on `feat/3400-x` whose
+       approved plan is unchanged and has no evidence (1), and a branch with
+       no plan (warning, 0).
+     - **Drafts and deletions:**
+       - a draft plan alone (0) and next to code (1);
+       - an approved plan in an artifact-only PR (0, structure only);
+       - a covered plan deleted next to code (1) and alone (0);
+       - a covered plan renamed to an old name next to code (1).
+     - **Tiers:** a missing `tiers:` (1); a bad tier word (2); a step with
+       no tier (2); keys repeated in `coders:` (0).
+     - **Status:** a status other than `draft` or `approved` (2).
+     - **Steps:** unsupported formats (2), using excerpts from
        `plan/2026-11-16-2973-t3code-theme.md:85` (`###` steps) and
-       `plan/2026-11-17-3047-deploy-guard-gaps.md:62` (`- **Step n:**`);
-     - the body: missing, stale, duplicated, unknown slug, CRLF, null, and
-       shell metacharacters read from an event file.
-   - **Red runs (heavy):** for each refusal rule, the manager comments the
-     rule out in a scratch copy, runs the tests and records the failing test
-     name.
+       `plan/2026-11-17-3047-deploy-guard-gaps.md:62` (`- **Step n:**`),
+       plus gapped numbering and zero steps.
+     - **Evidence:** a tree SHA given as a commit (1); a command with no
+       result (1); a file present in the working tree but absent at head
+       (1); a heavy step with no red line (1).
+     - **Triage:**
+       - a finding missing from a round (1);
+       - a whole round missing (1);
+       - `agy-plan` and `agy-diff` with one missing (1);
+       - two bare `codex` entries with one round (1);
+       - a `#` inside a quoted entry (key parsed correctly, 0);
+       - `0 findings` and `not obtained` rounds (0);
+       - `1 finding` (0);
+       - `=>` inside text with colons (0);
+       - a finding with no round line (1);
+       - a deferred blocker (1).
+     - **Body:**
+       - a current block (0); missing (1); stale (1); duplicated (1);
+       - an unknown slug (1);
+       - a CRLF copy of a current block (0);
+       - a null body (1 when implementing);
+       - a multiline body with backticks, `$(…)` and `;`, read from an
+         event file, and treated as data.
+   - **Red runs (heavy):** the manager disables each fail rule in a scratch
+     copy, one at a time, runs the tests, and records in `## Evidence` the
+     command and the failing test it shows, as `- 1 red:`…`→ <output>`.
    - **Traps:**
-     - Run Python with `-I`, as `scripts/check_edge_promotion.py` does.
      - No dependency outside the standard library.
-     - Never use `shell=True`, and never evaluate text from a plan or body.
+     - `scripts/check_edge_promotion.py` is not a model for `-I`, because
+       CI runs it without `-I`. Use `-I` anyway.
 
 2. New `.github/workflows/plan-gates.yml` and
-   `.github/workflows/guard-tests.yml`, as in the spec's CI section.
-   → verify by `actionlint` through the pre-commit hook ("Lint GitHub
-   Actions") on commit, and by both workflows passing on this task's PR.
-   - Copy the `cachix/install-nix-action@v31.11.1` step and its
-     `extra_nix_config` block from `.github/workflows/ci.yml:37-44`.
-   - `plan-gates`: `permissions: contents: read`, `actions/checkout@v5` with
-     `fetch-depth: 0`, then two `run:` lines. Neither line interpolates
-     `${{ }}` into a shell; the checker reads `$GITHUB_EVENT_PATH` itself.
+   `.github/workflows/guard-tests.yml`.
+   → verify by `actionlint` (the pre-commit hook "Lint GitHub Actions"), and
+   by both workflows on this task's PR.
+   - **`plan-gates.yml`:**
+     - `on: pull_request` with `branches: [ main ]` and
+       `types: [opened, synchronize, reopened, edited]`;
+       `permissions: contents: read`; one job on `ubuntu-latest`.
+     - Steps: `actions/checkout@v5` with `fetch-depth: 0`; then
+       `run: python3 -I scripts/test_check_plan_evidence.py`; then
+       `run: python3 -I scripts/check_plan_evidence.py --event "$GITHUB_EVENT_PATH"`.
+     - No `${{ }}` expression appears inside any `run:`, and there is no
+       `pull_request_target`.
+   - **`guard-tests.yml`:**
+     - `on: pull_request` with `branches: [ main ]` and
+       `types: [opened, synchronize, reopened]`, plus `push` to `main`;
+       `permissions: contents: read`.
+     - Steps: `actions/checkout@v5`; the Nix install step copied verbatim
+       from `.github/workflows/ci.yml:37-44` (`cachix/install-nix-action@v31.11.1`,
+       `nix_path`, and `extra_nix_config` with the `access-tokens` line);
+       then `run: nix shell nixpkgs#just nixpkgs#jq nixpkgs#gawk -c just test-guards`.
+   - **Red run (heavy):** the first push of the PR, before its body holds the
+     block, must show `plan-gates` failing on a missing block. Record that run
+     as `- 2 red: …`.
+   - **Fallback:** if a guard test fails on the runner because it needs the
+     host, name the dependency. Then move that script from `test-guards` to
+     a new `test-guards-local` recipe in the `Justfile`, and record it in
+     `## Deviations`.
    - **Traps:**
+     - `ci.yml` is not edited.
      - The bus guard matches command text, so commit prose goes in a file
        passed with `-F`.
-     - `ci.yml` is not edited.
 
-3. Skill text. → verify by `npx --no-install markdownlint-cli2` on the three
-   files, and by `just test-host p620`, which runs the `default.nix`
-   assertions and the `AGENTS.md` size assert.
+3. Skill text.
+   → verify by `markdownlint` on the three files (as `.pre-commit-config.yaml`
+   does), and by `just test-host p620` for the `default.nix` and
+   `AGENTS.md` asserts.
    - **`artifact-workflow/SKILL.md`:**
      - In the plan template (lines 129-168), add `## Post-merge` after
        `## Steps`, and `## Evidence` and `## Review triage` after
        `## Deviations`, each with a one-line example.
      - Line 46: name the three record sections where it says the digest
        ignores `## Deviations`.
-     - After line 67, add one rule block: the step format, `tiers:` covering
-       `## Steps` only, the evidence forms, red lines for heavy steps, the
-       triage grammar with review keys, covered issue ≥ 3360, and
+     - After line 67, add one rule block: covered plans (issue ≥ 3360), the
+       step format and tiers (R4), the evidence forms and red lines (R5),
+       the triage grammar and review keys (R6), and the PR block, made with
        `python3 -I scripts/check_plan_evidence.py --pr-body plan/<slug>.md`
-       for the PR body.
+       (R7). Keep it to about 3 kB.
    - **`second-opinion/SKILL.md`,** `## Handle the result` (line 146): after
-     each review, write the round line and one triage line per finding into
-     the plan, and mark blockers.
+     each review, write the round line and one finding line per finding into
+     the plan's `## Review triage`, and mark blockers.
    - **`handoff/SKILL.md`,** `## After` (line 116): the manager writes the
      step's evidence from checks the manager ran. A heavy step's prompt asks
      for the red run, and the manager reruns it.
    - **Traps:**
-     - `default.nix:94-98` asserts that `run_start`, `kind: review` and
+     - `default.nix:93-98` asserts that `run_start`, `kind: review` and
        `kind: implement` stay in those skills.
      - `artifact-workflow` is inlined into the Codex and agy `AGENTS.md`
-       (`agent-rules.nix:24-34`), whose text must stay under 32,768 B. It is
-       about 17.7 kB now, so keep the addition near 3 kB.
-     - Keep the house prose style, and never begin a line with `#<number>`.
+       (`agent-rules.nix:24-33`, with the assert at line 53), which must stay
+       under 32,768 B.
+     - Never begin a line with `#<number>`.
 
-4. The manager verifies; this step edits no files.
-   - Run `just check-syntax`, `just test-guards`, and
-     `python3 -I scripts/test_check_plan_evidence.py`.
-   - Run `python3 -I scripts/check_plan_evidence.py --base origin/main --head HEAD plan/2026-12-02-3360-plan-evidence-gates.md`.
-     It must report this plan as covered.
-   - Run `just test-host p620`.
-   - Push, open the PR with the `--pr-body` block, and confirm that
-     `plan-gates` and `guard-tests` pass. Edit the body once and confirm that
-     only `plan-gates` re-runs.
-   - **Traps:**
-     - Pushing is outward-facing, so ask the owner before the first push.
-     - Run the diff review (`agy (diff)`) before marking the PR ready.
+4. The manager verifies and records. This step edits only this plan's record
+   sections. Do these in order:
+   1. Run `just check-syntax`, `just test-guards`,
+      `python3 -I scripts/test_check_plan_evidence.py` and
+      `just test-host p620`, and write each result into `## Evidence` for
+      steps 1, 3 and 4.
+   2. Run the `agy (diff)` review with `agy-review`. Write its round and its
+      findings into `## Review triage`, and fix or answer each one. Add the
+      plan reviews' rounds (`codex-plan`, `agy-plan`) too.
+   3. Commit the records. Then run
+      `python3 -I scripts/check_plan_evidence.py --pr-body plan/2026-12-02-3360-plan-evidence-gates.md > body-block.md`
+      (in the scratchpad), and run the checker locally with
+      `--base origin/main --head HEAD --branch feat/3360-plan-evidence-gates --body-file <block plus PR text>`.
+      It must report this plan as covered and exit 0.
+   4. Ask the owner before the first push. Push, then open the PR **without**
+      the block. Record `plan-gates` failing as the step 2 red run, then edit
+      the body to add the block.
+   5. Observe both workflows green. Confirm the body edit re-ran
+      `plan-gates` only, and note it in the PR. These observations go in the
+      PR, not the plan, so they don't change the block.
 
 ## Post-merge
 
-1. Deploy p620 (`just p620`), and razer via `just deploy-via-p620 razer`,
-   after the agent bus announcement. Then confirm that
-   `~/.claude/skills/artifact-workflow/SKILL.md` and `~/.codex/AGENTS.md`
-   contain `## Review triage`.
+1. On `main`, run `just validate` and `just test-host p620`, announce on the
+   agent bus, then deploy p620 (`just p620`) and razer
+   (`just deploy-via-p620 razer`).
+   - Confirm that `~/.claude/skills/artifact-workflow/SKILL.md`,
+     `~/.codex/AGENTS.md` and `~/.gemini/AGENTS.md` each contain
+     `## Post-merge`, `## Evidence` and `## Review triage`, and report the
+     result in the PR.
    - p510 is not deployed without the owner's OK.
 2. The owner decides whether `plan-gates` and `guard-tests` become required
    checks on `main`.
@@ -197,10 +332,11 @@ review, and a current PR block.
 | Command | Expected |
 |---|---|
 | `python3 -I scripts/test_check_plan_evidence.py` | All tests pass |
-| `just test-guards` | `ALL PASSED`, exit 0 |
+| `just test-guards` | Exit 0 |
 | `just check-syntax` | Clean |
 | `just test-host p620` | Builds, and the skill and `AGENTS.md` asserts hold |
-| PR checks | `plan-gates` and `guard-tests` green, with this plan reported as covered |
+| Local checker with `--body-file` | This plan covered, exit 0 |
+| PR checks | `plan-gates` red before the block and green after it; `guard-tests` green |
 
 ## Rollback
 
