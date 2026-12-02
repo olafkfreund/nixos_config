@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3352
 intent: intent/2026-12-02-3352-herdr-worker-visibility.md
 ---
