@@ -159,4 +159,10 @@ original lifecycle and can still be inspected through agent-mcp and Codex.
 
 ## Deviations
 
-None yet.
+- The Codex 0.173.0 live fixture emitted no start hook for an existing
+  child's follow-up and no stop hook when a child was interrupted. Step 1
+  keeps the verified hooks and adds one read-only, pane-scoped observer.
+  It uses Codex's recorded child relationships and turn lifecycle events
+  to reconcile activity, expires its Herdr token if observation stops, and
+  retires on root replacement or pane loss. The fixture exercises follow-up
+  and interruption without their missing hooks.

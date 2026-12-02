@@ -966,8 +966,9 @@ in
       type = lib.types.bool;
       default = false;
       description = ''
-        Also count Codex subagents (managed SubagentStart/SubagentStop hooks)
-        into the same herdr `agents` token, source `codex-subagents`.
+        Publish observed Codex worker turns to Herdr's agents token. Codex
+        0.173 omits the start of a follow-up and the stop of an interrupted
+        worker. Ending or replacing the root session clears its count.
       '';
     };
 
@@ -1214,22 +1215,16 @@ in
       type = "command"
       command = "/etc/codex/hooks/p510-deploy"
       timeout = 10
-    '' + lib.optionalString cfg.subagentMetadata.codex ''
+    '' + lib.optionalString cfg.subagentMetadata.codex (lib.concatMapStrings
+      (event: ''
 
-      [[hooks.SubagentStart]]
+      [[hooks.${event}]]
 
-      [[hooks.SubagentStart.hooks]]
+      [[hooks.${event}.hooks]]
       type = "command"
-      command = "/etc/codex/hooks/subagent-inc"
+      command = "/etc/codex/hooks/herdr-subagents"
       timeout = 5
-
-      [[hooks.SubagentStop]]
-
-      [[hooks.SubagentStop.hooks]]
-      type = "command"
-      command = "/etc/codex/hooks/subagent-dec"
-      timeout = 5
-    '' + ''
+    '') [ "SessionStart" "SessionEnd" "SubagentStart" "SubagentStop" ]) + ''
 
       [[hooks.Stop]]
 
@@ -1254,13 +1249,10 @@ in
       timeout = 5
     '';
 
-    # Managed Codex commands must sit under managed_dir and are run without
-    # arguments, so each action gets its own wrapper.
-    environment.etc."codex/hooks/subagent-inc" = lib.mkIf cfg.subagentMetadata.codex {
-      source = pkgs.writeShellScript "codex-subagent-inc" "exec ${subagentScript} inc codex-subagents";
-    };
-    environment.etc."codex/hooks/subagent-dec" = lib.mkIf cfg.subagentMetadata.codex {
-      source = pkgs.writeShellScript "codex-subagent-dec" "exec ${subagentScript} dec codex-subagents";
+    environment.etc."codex/hooks/herdr-subagents" = lib.mkIf cfg.subagentMetadata.codex {
+      source = pkgs.writeShellScript "codex-herdr-subagents" ''
+        exec ${pkgs.python3}/bin/python3 -I ${./codex-herdr-subagents.py}
+      '';
     };
 
     environment.etc."codex/hooks/agent-plans".source = agentPlansHook "codex";
