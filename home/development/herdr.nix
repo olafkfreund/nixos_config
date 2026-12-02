@@ -20,6 +20,7 @@
 { config, lib, pkgs, ... }:
 let
   cfg = config.programs.herdrSkill;
+  zoetropePlugin = "herdr/plugins/nixarchy.zoetrope";
   herdrSkill = pkgs.runCommand "herdr-skill" { } ''
     mkdir -p $out
     ${pkgs.herdr}/bin/herdr --skill > $out/SKILL.md
@@ -290,26 +291,16 @@ in
       command = "ramarivera.pretty-which.open"
       description = "binding reference"
 
-      # zoetrope: the session as a live flow graph. This is the only way to see
-      # Claude Code's Task subagents — they run in-process with no PTY, so herdr
-      # (one agent per pane) can never give them rows of their own. zoetrope reads
-      # the transcript JSONL under ~/.claude/projects instead of the terminal, so
-      # subagents show up as nested nodes with their tool calls beneath them.
-      #
-      # prefix+shift+z is upstream's own default. Do NOT run the plugin's
-      # setup-keys action to get it: that writes a block into config.toml, which
-      # here is a read-only /nix/store symlink. Bind it from this file instead.
-      #     herdr plugin install furkankly/zoetrope/herdr-plugin
-      # Note the manifest is in a subdirectory, so the bare repo name fails.
+      # Zoetrope reads Claude Code and Codex transcripts to show the live agent tree.
       [[keys.command]]
       key = "prefix+shift+z"
       type = "plugin_action"
-      command = "furkankly.zoetrope.open"
+      command = "nixarchy.zoetrope.open"
 
       [[keys.command]]
       key = "prefix+alt+z"
       type = "plugin_action"
-      command = "furkankly.zoetrope.open-tab"
+      command = "nixarchy.zoetrope.open-tab"
 
       # reviewr: diff sidebar whose point is the round trip — select lines with v,
       # comment with c, send with s, and the comments land in the agent's input
@@ -379,6 +370,22 @@ in
       # Keeps pane screens across herdr server restarts.
       [experimental]
       pane_history = true
+    '';
+
+    xdg.configFile.${zoetropePlugin}.source = "${pkgs.customPkgs.zoetrope}/share/${zoetropePlugin}";
+
+    home.activation.herdrZoetrope = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      (
+        export XDG_CONFIG_HOME=${lib.escapeShellArg config.xdg.configHome}
+        plugin="$XDG_CONFIG_HOME/${zoetropePlugin}"
+        herdr=(${pkgs.coreutils}/bin/env -u HERDR_SOCKET_PATH -u HERDR_SESSION ${pkgs.herdr}/bin/herdr)
+        # Herdr stores the canonical manifest path, so relink when the package changes.
+        if ! "''${herdr[@]}" plugin list --plugin nixarchy.zoetrope --json \
+            | ${lib.getExe pkgs.jq} -e --arg manifest "${pkgs.customPkgs.zoetrope}/share/${zoetropePlugin}/herdr-plugin.toml" \
+                '.result.plugins[]? | select(.enabled and .source.kind == "local" and .manifest_path == $manifest)' >/dev/null; then
+          run "''${herdr[@]}" plugin link "$plugin"
+        fi
+      )
     '';
 
     # radar's own settings. follow_appearance would drive [theme] name and
