@@ -49,31 +49,42 @@ Use p620 and razer only. Keep Handoff, review, cancellation and guard behavior.
 1. In `modules/programs/claude-code-managed.nix` (managed Codex hook entries
    and executable wrappers around lines 1217–1265), route Codex's
    SubagentStart, SubagentStop, SessionStart and SessionEnd to the dedicated
-   `codex-herdr-subagents.py`. Decode only event, parent identity and child
-   ID from the hook envelope. Use the installed Codex payload and a live
-   hook fixture to verify the parent's identity, using Herdr's current pane
-   agent-session value to prevent misattribution if the hook session ID is
-   the child's. Validate the pane and its terminal/session identity, keep
-   membership per parent, lock the read/modify/write, and make repeated
-   or reordered start/stop events idempotent by child ID. Retain terminal
-   child IDs for the lifetime of the parent so a late start cannot resurrect
-   a stopped child. Reconcile on session start, remove any old pane token on
-   verified parent replacement or end, and leave membership in place on a
-   turn end or client detach. Fail quietly if the event or Herdr pane cannot
-   be associated safely. Restore the `$agents` token on a Codex-specific
-   row under `rows_by_agent` in `home/development/herdr.nix`, preserving the
-   look of the existing Codex row, and restore it on the Claude row that
-   already emits a count. Leave Claude's hook logic and ordinary panes
-   alone. Run the Python regression fixtures for concurrent and duplicate
-   events, stop-before-start, cancellation, reconnect and reuse.
+   `codex-herdr-subagents.py`. First capture the event kinds and identity
+   fields from a harmless native worker in an isolated pane on the installed
+   Codex version. Include a child completing, cancelling and receiving
+   follow-up work. Confirm which parent, child and turn fields are stable
+   before using them. Use the validated root thread identity and Herdr's
+   terminal ID to bind each generation of the pane. The pane's mutable
+   agent-session value is corroborating evidence only. Reject child
+   SessionStart and SessionEnd as parent lifecycle events, including when
+   the child has overwritten that mutable value.
+   Decode only event type and the needed IDs. Lock membership updates per
+   verified parent and use child/execution identity to make duplicate and
+   reordered events harmless without suppressing a legitimate new turn.
+   Reconcile on verified root-session replacement or end. Keep active work
+   across a parent turn ending or a TUI client detaching. The hook emits
+   no stdout and ignores events it cannot associate safely. Restore the
+   `$agents` token on a Codex row based on the default Herdr Radar layout
+   in `home/development/herdr.nix` and on the existing Claude row. Keep the
+   Claude hooks and ordinary panes intact. Check the rendered TOML for both
+   tokens so regenerating the Radar block cannot silently drop them.
+   Run fixtures for child session start/end in the parent pane, duplicate
+   and concurrent events, stop-before-start, follow-up, cancellation,
+   silence on stdout, reconnect and pane reuse.
 
 2. Package the Zoetrope source pinned at the installed plugin's
    `b1f31dd26bd4e9e513885e39edb78d0850a5d1fe` revision in
    `pkgs/zoetrope/default.nix` and register it in `pkgs/default.nix`. Use
    `buildRustPackage` with the source and Cargo dependency hashes. Wire the
    two existing Zoetrope shortcuts in `home/development/herdr.nix` to the
-   declarative plugin launchers and absolute store executable, using a
-   small launcher patch if needed. Preserve overlay and tab behavior.
+   declaratively installed plugin launchers and absolute store executable.
+   Provide a patched copy of the pinned plugin in the same package output,
+   with its own managed plugin ID and a stable Home Manager link. Register
+   that link idempotently in the per-user Herdr plugin registry and target it
+   from the existing bindings. Retain the user's existing plugin entry.
+   Verify the registry and both bindings use the managed copy even if
+   `~/.cargo/bin/zoe` precedes the system profile. Preserve overlay and tab
+   behavior.
    Test the real package and plugin against a Codex parent plus children
    transcript fixture, and verify that the live graph opens from a Codex
    pane without relying on a Cargo-installed binary. Codex's native
@@ -84,24 +95,38 @@ Use p620 and razer only. Keep Handoff, review, cancellation and guard behavior.
    metadata at run creation, from the server's inherited Herdr context,
    after validating owner, host, Herdr session and live pane/terminal
    identity. Keep origin out of the worker environment and policy.
-   Expose optional origin through existing list/show projections and expose
-   a metadata-only event cursor for the local CLI using the same projection
-   as `run_status`. Retain compatibility with old records. Pass the exact
+   Add a dedicated `runs observe` CLI read path that reads existing run
+   files directly, shares the metadata projection of `run_status`, and
+   provides list and per-run event cursor views. Never instantiate the
+   run manager for this path: it creates/chmods directories and its
+   default reconciliation can reap a worker. Treat an absent store as an
+   empty view. Keep the existing CLI and MCP operations unchanged.
+   Retain compatibility with old records. Pass the exact
    needed Herdr context on managed Codex and Claude MCP launches. Update
    the Codex registration and its shell test for a narrow migration of the
-   existing managed stanza, preserving custom entries. Reuse existing
-   same-user run list/state and event data in a stdlib terminal view
+   existing managed stanza, preserving custom entries. Use only the
+   observation interface in a stdlib terminal view
    (`home/development/herdr-runs.py`), opened on demand by a Herdr binding.
    Compute the active count from queued, running and cancelling runs.
    Render one row per run with backend, kind, role, elapsed time and state.
    Support opening the timestamp/type timeline and retain terminal status in
-   recent history. Show unmatched origins at host level. Run the view on the
-   owning workspace host and refresh on reopen or reconnect. Do not include
+   recent history. At display time recheck the recorded Herdr instance,
+   terminal and parent identity against live pane ownership. Show unmatched
+   origins at host level. Verify that the binding launches on the owning
+   workspace host with a hostname probe. If a client-side binding cannot
+   do so, use a terminal command in an owned pane on the selected server
+   and expose the command in the docs. Refresh on reopen or reconnect.
+   Do not include
    prompt, transcript, cwd or environment contents in the UI. Document
    both entry points, what is visible, and how to verify them. Test
    simultaneous runs, original and stale owners, older records, lifecycle and
-   cursor replay, privacy filtering, and missing Herdr. Verify that guard,
-   worker process group, run routing and cancellation tests still pass.
+   cursor replay, privacy filtering, and missing Herdr. Test pane reuse
+   after a run is recorded. Check that observing a missing store or a
+   simulated orphan leaves run metadata, directory modes, locks and running
+   process groups unchanged. Run the pinned package's `npm run check`
+   against the patched source through the package's check phase to exercise
+   the new observer along with guard, worker process group, routing and
+   cancellation regressions.
 
 4. The manager runs `just validate` and builds p620 and razer. Before host
    activation, check and announce on the agent bus and use the fleet
@@ -116,7 +141,8 @@ Use p620 and razer only. Keep Handoff, review, cancellation and guard behavior.
 ## Tests
 
 Run the two new Python test files with `python3 -I`, the Codex registration
-test with Bash, the patched agent-mcp tests and the Zoetrope fixture test.
+test with Bash, agent-mcp's `npm run check` in the patched package and the
+Zoetrope fixture test.
 Then run `just validate`, the p620 and razer host builds, and the live
 visibility checks in steps 2 and 4. Record the model versions, which host
 owned the pane, and start/finish/cancel observations without saving prompts.
@@ -125,6 +151,9 @@ owned the pane, and start/finish/cancel observations without saving prompts.
 
 Revert the integration and reactivate the previous host configuration.
 The optional origin field remains readable as ordinary run history.
+Restore the previous environment-name list in the exact managed Codex MCP
+stanza if rolling back the registration migration. Remove the added managed
+Zoetrope plugin registry entry if it persists after activation.
 If a display problem occurs, close the viewer. Worker runs retain their
 original lifecycle and can still be inspected through agent-mcp and Codex.
 
