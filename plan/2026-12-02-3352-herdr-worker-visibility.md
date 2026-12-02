@@ -173,3 +173,7 @@ original lifecycle and can still be inspected through agent-mcp and Codex.
   A live Codex MCP request carried its origin ID in per-call metadata
   and did not inherit the thread ID through stdio. Verify the per-call
   identity against the live pane. Keep unmatched runs at host level.
+- P620's existing managed stanza had been serialized by Codex with reordered
+  fields and a floating-point timeout. Match the existing settings after
+  parsing, amend only the environment list, and check that the resulting
+  settings differ only in that list.
