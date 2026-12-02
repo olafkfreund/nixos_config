@@ -164,5 +164,7 @@ original lifecycle and can still be inspected through agent-mcp and Codex.
   keeps the verified hooks and adds one read-only, pane-scoped observer.
   It uses Codex's recorded child relationships and turn lifecycle events
   to reconcile activity, expires its Herdr token if observation stops, and
-  retires on root replacement or pane loss. The fixture exercises follow-up
-  and interruption without their missing hooks.
+  retires on root replacement or pane loss. A live Codex 0.173.0 fixture
+  with a local test provider and disposable Herdr 0.9.5 server measured
+  counts of 0, 2, 1, 0, 1, 0 across spawn, interrupt, completion and
+  follow-up.

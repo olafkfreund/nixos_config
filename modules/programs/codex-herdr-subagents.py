@@ -186,7 +186,15 @@ def watch(pane, terminal, path, root):
             details = pane_details(pane)
             if details["pane_id"] != pane or details["terminal_id"] != terminal:
                 return
-            misses = 0 if details.get("agent") == "codex" else misses + 1
+            session = details.get("agent_session")
+            matching_session = (
+                isinstance(session, dict)
+                and session.get("agent") == "codex"
+                and session.get("value") == root
+            )
+            misses = (
+                0 if details.get("agent") == "codex" or matching_session else misses + 1
+            )
             if misses > 3:
                 # Without a running Codex pane published counts expire.
                 return
