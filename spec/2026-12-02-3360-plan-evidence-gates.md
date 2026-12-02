@@ -10,8 +10,11 @@ Revision 3. The approved revision 1 was reopened after Codex and agy reviews
 (both NOT READY, cause: spec). Revision 2 added a post-merge section, closed
 the draft, cutoff and missing-tier loopholes, required one step format,
 tightened evidence, counted triage findings, checked the PR body, and ran the
-checker's tests and GNU awk in CI. Revision 3 answers the Codex review of
-revision 2:
+checker's tests and GNU awk in CI. Revision 3 answers the Codex and agy
+reviews of revision 2:
+
+- the event file supplies the PR body, base and head, with CRLF normalised;
+- each evidence item gets its own line, and triage outcomes follow `=>`;
 
 - the plan scope is decided by the plan's name alone;
 - the guard tests live in a workflow that a body edit cannot re-run;
@@ -44,26 +47,30 @@ gains one approved section and two record sections:
   which `_require-main` refuses from a branch (`Justfile:10`), switches, and
   issue closing. The checker ignores this section. The manager reports their
   outcome in the PR after merge.
-- **`## Evidence`** has one line per step, `- <n>: <evidence>`. A step on the
-  `heavy` tier also has `- <n> red: <evidence>`, showing how its check failed
-  before the fix.
+- **`## Evidence`** has one item per line, `- <n>: <item>`, and a step may
+  have several lines. A step on the `heavy` tier also has
+  `- <n> red: <item>`, showing how its check failed before the fix. Tier and
+  evidence keys cover `## Steps` only, never `## Post-merge`.
 - **`## Review triage`** records each review round, then each finding in it:
 
 ```markdown
 ## Review triage
 
 - codex r1: 2 findings
-- codex r1 F1 [blocker] scripts/x.py:12 missing guard: fixed (a1b2c3d)
-- codex r1 F2 the path is unchecked: rejected: checked on line 11
-- agy r1: 1 findings
-- agy r1 F1 docs typo: deferred: #3361
+- codex r1 F1 [blocker] scripts/x.py:12 missing guard => fixed (a1b2c3d)
+- codex r1 F2 the path is unchecked => rejected: checked on line 11
+- agy r1: 1 finding
+- agy r1 F1 docs typo => deferred: #3361
 - claude r1: 0 findings
 - agy r2: not obtained (denied_actions, agent-mcp#23)
 ```
 
-  A round line ends in `<m> findings`, `0 findings`, or
+  A round line ends in `<m> finding` or `<m> findings`, or in
   `not obtained (<reason>)`. The last one is how the `second-opinion` skill
-  already reports a failed review. Each reviewer named in the plan's
+  already reports a failed review. A finding line names its round, and the
+  outcome follows the last `=>`, so colons inside the finding text
+  (`file:line`) never confuse the parser. A finding with no round line, or a
+  missing or empty section, follows the rules below. Each reviewer named in the plan's
   `reviewers:` frontmatter needs at least one round line, so a whole round
   cannot go missing unnoticed. A plan with no `reviewers:` needs none.
 
@@ -73,8 +80,7 @@ The `artifact-workflow` skill says that the approval digest ignores
 
 ### What counts as evidence
 
-A line counts only when every item in it can be checked. Each line needs at
-least one item.
+Each line holds exactly one item, and it must have one of these forms:
 
 - **Commit:** 7 to 40 hex characters where
   `git cat-file -t <sha>` prints `commit`. A tree or blob does not count.
@@ -82,8 +88,9 @@ least one item.
   checkout.
 - **Command with its result:** `` `<command>` → <result> `` with a non-empty
   result. The checker never runs the command: command text stays inert.
-- **Red line:** must be a command with its result, and the result describes
-  the failure.
+- **Red line:** must be a command with its result. The checker enforces only
+  that form. Whether the result really shows a failure is the diff review's
+  call.
 
 The checker proves only that evidence points at something real. A result
 typed by hand can still lie, and the diff review judges that.
@@ -92,9 +99,12 @@ typed by hand can still lie, and the diff review judges that.
 
 Standard library only, run with `python3 -I`.
 
-**One selection, shared by every check.** CI calls the checker once:
-`--base <sha> --head <sha> --body-file <file>`, with the base and head SHAs
-from the pull request event. The checker runs
+**One selection, shared by every check.** CI calls the checker once, as
+`--event "$GITHUB_EVENT_PATH"`. Python reads the PR body and the base and head
+SHAs from that JSON file. No body text passes through the shell or an
+environment variable. A null body counts as empty. For local use,
+`--base <sha> --head <sha> [--body-file <file>]` does the same. The checker
+runs
 `git diff --name-status -M <base>...<head>` once. The three-dot diff leaves out
 work merged on main after the branch began.
 
@@ -138,7 +148,8 @@ or later.**
   steps, `- **Step n:**` steps, or bad numbering exit 2 with "unsupported
   step format".
 - **Tiers** come from the `tiers:` block in the frontmatter, read as
-  `<n>: "<value>"` or `<n>: <value>`, with the quotes stripped. The first word
+  `<n>: "<value>"`, `<n>: '<value>'` or `<n>: <value>`, with the quotes
+  stripped. The first word
   must be `light`, `standard` or `heavy`. Every step needs a tier, and every
   tier key needs a step. A missing `tiers:` exits 1 and a mismatch exits 2.
   The `coders:` block repeats the same keys, so it is read separately and
@@ -152,7 +163,9 @@ or later.**
 - a heavy step has no red line;
 - the triage findings of a review round do not match its stated count, or
   their IDs repeat or skip;
-- a reviewer in `reviewers:` has no round line;
+- a reviewer in `reviewers:` has no round line, including when
+  `## Review triage` is missing or empty;
+- a finding line names a round that has no round line;
 - a finding has no outcome or is `open`;
 - a `[blocker]` finding is deferred;
 - a draft plan sits next to implementation;
@@ -161,7 +174,7 @@ or later.**
 - the PR body is missing the block for a plan, holds a stale one, or holds
   more than one.
 
-**Outcomes** are `fixed (<evidence>)` with checkable evidence,
+**Outcomes**, after the last `=>`, are `fixed (<evidence>)` with checkable evidence,
 `rejected: <reason>` with a non-empty reason, or `deferred: #<issue>`. The
 manager marks a finding `[blocker]` when the reviewer called it blocking or
 severe. The count line catches a finding that was left out by accident. It
@@ -176,8 +189,10 @@ who did which step).
 
 **`--body-file`** checks the body once completion checks apply. Each covered,
 changed plan needs exactly one block with its slug, and that block must equal
-what `--pr-body` prints now. A stale block, a second block, or a block whose
-slug names no changed plan fails. Text outside the markers is never read.
+what `--pr-body` prints now, compared after turning CRLF into LF and trimming
+trailing whitespace on each line. A web edit stores CRLF. A stale block, a
+second block, or a block whose slug names no changed plan fails. Text outside
+the markers is never read.
 
 Exit codes: 0 means pass, 1 means a refusal, and 2 means a malformed plan or
 bad arguments.
@@ -188,23 +203,17 @@ bad arguments.
 their triggers apart, so a body edit can never re-run (and skip) the guard
 tests.
 
-- **`.github/workflows/plan-gates.yml`** runs on `pull_request` types
-  `opened`, `synchronize`, `reopened` and `edited`. It needs read permission
-  only, and never uses `pull_request_target`.
+- **`.github/workflows/plan-gates.yml`** runs on `pull_request` to `main`,
+  with types `opened`, `synchronize`, `reopened` and `edited`. It needs
+  `contents: read` only, and never uses `pull_request_target`.
   1. Check out with `fetch-depth: 0`.
   2. Run `python3 -I scripts/test_check_plan_evidence.py`, the checker's own
      tests, on every run.
-  3. Write the PR body as data with
-     `printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"`, where
-     `env: BODY: ${{ github.event.pull_request.body }}`. The body is never
-     placed in the script's text.
-  4. Run `python3 -I scripts/check_plan_evidence.py --base "$BASE" --head "$HEAD" --body-file "$RUNNER_TEMP/body.md"`,
-     with `BASE` and `HEAD` from `github.event.pull_request.base.sha` and
-     `.head.sha`, passed through `env:` in the same way.
-- **`.github/workflows/guard-tests.yml`** runs on `pull_request` types
-  `opened`, `synchronize` and `reopened`, and on `push` to `main`.
-  1. Install Nix with the same `cachix/install-nix-action@v31.11.1` pin as
-     `ci.yml`.
+  3. Run `python3 -I scripts/check_plan_evidence.py --event "$GITHUB_EVENT_PATH"`.
+- **`.github/workflows/guard-tests.yml`** runs on `pull_request` to `main`,
+  with types `opened`, `synchronize` and `reopened`, and on `push` to `main`.
+  1. Install Nix with the same `cachix/install-nix-action@v31.11.1` pin and
+     `extra_nix_config` (flakes and the `access-tokens` line) as `ci.yml`.
   2. Run `nix shell nixpkgs#just nixpkgs#jq nixpkgs#gawk -c just test-guards`.
 
 GNU awk makes CI match the hosts. A local run of the three awk-dependent tests
@@ -273,8 +282,9 @@ only after its host dependency is named, and the plan's Deviations record it.
   purpose.** Comparing against the reviewer's raw output stays out of scope.
 - **The stricter skill text grows the inlined `AGENTS.md`** toward its cap.
   The build check in `agent-rules.nix` fails if it crosses.
-- **A PR body from a fork is untrusted input.** It reaches the script only as
-  file data through `env:`, and is only compared, never run.
+- **A PR body from a fork is untrusted input.** Python reads it from the event
+  file and only compares it. It never runs, and it never passes through a
+  shell.
 - **Skill text reaches agents on the next Home Manager switch** on p620 and
   razer. p510 is not deployed without the owner's OK, and keeping the old text
   there breaks nothing.
@@ -298,8 +308,11 @@ only after its host dependency is named, and the plan's Deviations record it.
     blocker;
   - unsupported step formats, using excerpts from real plans (exit 2);
   - the body: the block missing, stale, duplicated, or carrying an unknown
-    slug, and a multiline body with shell metacharacters, which is read as
-    data.
+    slug; a CRLF body (passes); a null body; and a multiline body with shell
+    metacharacters, read from an event file as data;
+  - evidence: several lines for one step, and a result containing commas and
+    colons; triage: `1 finding`, `=>` inside text with colons, and a finding
+    with no round line.
 - Red run: each refusal test is shown failing against the checker with that
   rule removed, and the output is recorded in this task's own `## Evidence`.
 - This task's PR: the `plan-gates` log shows this plan as covered, and
