@@ -74,8 +74,8 @@ Each problem prints one line.
 
 - A changed plan's name must match `^\d{4}-\d{2}-\d{2}-(\d+)-[a-z0-9-]+\.md$`.
   Otherwise the checker exits 2.
-- A plan is **covered** when that number is 3360 or higher. Uncovered plans
-  are skipped and named as skipped.
+- A plan is **covered** when that number is 3360 or higher. The checker
+  prints `covered: <path>` or `skipped: <path>` for every plan it selects.
 - In a covered plan, `issue:` must end in the same number. Otherwise the
   checker exits 2.
 - **Fails (1):** a covered plan that is deleted (`D`), or renamed to an
@@ -153,7 +153,7 @@ Each problem prints one line.
 
   ```text
   <!-- plan-gate:start <slug> -->
-  Intent: intent/<slug>.md · Spec: spec/<slug>.md · Plan: plan/<slug>.md
+  [Intent](<base>/intent/<slug>.md) · [Spec](<base>/spec/<slug>.md) · [Plan](<base>/plan/<slug>.md)
   Steps:
   1. <first line of step 1> — evidence: <items>; red: <items>
   ...
@@ -162,6 +162,10 @@ Each problem prints one line.
   <!-- plan-gate:end <slug> -->
   ```
 
+- `<base>` is `https://github.com/<repo>/blob/<head ref>`. The repository
+  name comes from `repository.full_name` in the event, or from `--repo`
+  locally (default: the `origin` remote). Links use the branch name, not the
+  SHA, so the block stays stable across pushes.
 - When the PR implements something and a body was given, the body must
   contain exactly one block per checked plan, equal to what `--pr-body`
   prints for the head revision. Both are compared after CRLF becomes LF and
@@ -194,7 +198,8 @@ Each problem prints one line.
        - a draft plan alone (0) and next to code (1);
        - an approved plan in an artifact-only PR (0, structure only);
        - a covered plan deleted next to code (1) and alone (0);
-       - a covered plan renamed to an old name next to code (1).
+       - a covered plan renamed to an old name next to code (1) and alone
+         (0).
      - **Tiers:** a missing `tiers:` (1); a bad tier word (2); a step with
        no tier (2); keys repeated in `coders:` (0).
      - **Status:** a status other than `draft` or `approved` (2).
@@ -204,7 +209,8 @@ Each problem prints one line.
        plus gapped numbering and zero steps.
      - **Evidence:** a tree SHA given as a commit (1); a command with no
        result (1); a file present in the working tree but absent at head
-       (1); a heavy step with no red line (1).
+       (1); a heavy step with no red line (1); a red line that is a commit,
+       not a command (1).
      - **Triage:**
        - a finding missing from a round (1);
        - a whole round missing (1);
@@ -215,9 +221,12 @@ Each problem prints one line.
        - `1 finding` (0);
        - `=>` inside text with colons (0);
        - a finding with no round line (1);
+       - two findings both numbered `F1` in a round of 2 (1);
+       - a finding with no outcome (1), and one marked `open` (1);
        - a deferred blocker (1).
      - **Body:**
-       - a current block (0); missing (1); stale (1); duplicated (1);
+       - a current block whose links name the repository, branch and three
+         paths (0); missing (1); stale (1); duplicated (1);
        - an unknown slug (1);
        - a CRLF copy of a current block (0);
        - a null body (1 when implementing);
@@ -252,9 +261,12 @@ Each problem prints one line.
        from `.github/workflows/ci.yml:37-44` (`cachix/install-nix-action@v31.11.1`,
        `nix_path`, and `extra_nix_config` with the `access-tokens` line);
        then `run: nix shell nixpkgs#just nixpkgs#jq nixpkgs#gawk -c just test-guards`.
-   - **Red run (heavy):** the first push of the PR, before its body holds the
-     block, must show `plan-gates` failing on a missing block. Record that run
-     as `- 2 red: …`.
+   - **Red run (heavy), local:** write an event file shaped like GitHub's,
+     with this branch's base, head and ref and an empty body. Run the
+     workflow's own command on it,
+     `python3 -I scripts/check_plan_evidence.py --event <file>`, and record
+     its exit 1 and the `missing block` line as `- 2 red: …`. This needs no
+     push.
    - **Fallback:** if a guard test fails on the runner because it needs the
      host, name the dependency. Then move that script from `test-guards` to
      a new `test-guards-local` recipe in the `Justfile`, and record it in
@@ -281,7 +293,9 @@ Each problem prints one line.
        (R7). Keep it to about 3 kB.
    - **`second-opinion/SKILL.md`,** `## Handle the result` (line 146): after
      each review, write the round line and one finding line per finding into
-     the plan's `## Review triage`, and mark blockers.
+     the plan's `## Review triage`. Tag a finding `[blocker]` whenever the
+     reviewer called it blocking or severe, whatever its wording, because a
+     deferred blocker is the only deferral that fails.
    - **`handoff/SKILL.md`,** `## After` (line 116): the manager writes the
      step's evidence from checks the manager ran. A heavy step's prompt asks
      for the red run, and the manager reruns it.
@@ -302,17 +316,20 @@ Each problem prints one line.
    2. Run the `agy (diff)` review with `agy-review`. Write its round and its
       findings into `## Review triage`, and fix or answer each one. Add the
       plan reviews' rounds (`codex-plan`, `agy-plan`) too.
-   3. Commit the records. Then run
-      `python3 -I scripts/check_plan_evidence.py --pr-body plan/2026-12-02-3360-plan-evidence-gates.md > body-block.md`
-      (in the scratchpad), and run the checker locally with
-      `--base origin/main --head HEAD --branch feat/3360-plan-evidence-gates --body-file <block plus PR text>`.
-      It must report this plan as covered and exit 0.
-   4. Ask the owner before the first push. Push, then open the PR **without**
-      the block. Record `plan-gates` failing as the step 2 red run, then edit
-      the body to add the block.
-   5. Observe both workflows green. Confirm the body edit re-ran
-      `plan-gates` only, and note it in the PR. These observations go in the
-      PR, not the plan, so they don't change the block.
+   3. Commit the records, including step 2's local red run. Then run
+      `python3 -I scripts/check_plan_evidence.py --pr-body plan/2026-12-02-3360-plan-evidence-gates.md`
+      into a scratchpad file, add the PR prose around it, and run the checker
+      locally with
+      `--base origin/main --head HEAD --branch feat/3360-plan-evidence-gates --body-file <that file>`.
+      It must print `covered: plan/2026-12-02-3360-plan-evidence-gates.md`
+      and exit 0.
+   4. Ask the owner before the first push. Push, and open the PR with that
+      body.
+   5. Observe both workflows green, and confirm that the `plan-gates` log
+      prints `covered: plan/2026-12-02-3360-plan-evidence-gates.md`. Then
+      make one prose-only body edit and confirm that it re-ran `plan-gates`
+      only. These observations go in the PR, not the plan, so the block does
+      not change.
 
 ## Post-merge
 
@@ -336,7 +353,8 @@ Each problem prints one line.
 | `just check-syntax` | Clean |
 | `just test-host p620` | Builds, and the skill and `AGENTS.md` asserts hold |
 | Local checker with `--body-file` | This plan covered, exit 0 |
-| PR checks | `plan-gates` red before the block and green after it; `guard-tests` green |
+| Local `--event` with an empty body | Exit 1, `missing block` (step 2 red) |
+| PR checks | `plan-gates` and `guard-tests` green; the log shows this plan covered |
 
 ## Rollback
 
