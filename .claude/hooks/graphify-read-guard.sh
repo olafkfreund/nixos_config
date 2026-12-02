@@ -27,7 +27,8 @@ unquote() {
 # shortcut: whole literal words only, use a shell parser if expansion or mixed quoting is needed.
 single="'[^']*'"
 double='"[^"$\\]*"'
-word="([[:alnum:]_./+,:=@%-]+|$single|$double)"
+# # is literal inside a word; a word starting with # is a comment and stops the match.
+word="([[:alnum:]_./+,:=@%-][[:alnum:]_./+,:=@%#-]*|$single|$double)"
 prefix="^[[:blank:]]*cd[[:blank:]]+${word}[[:blank:]]*&&"
 base=$cwd
 if [[ $command_text =~ $prefix ]]; then

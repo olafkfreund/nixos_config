@@ -69,11 +69,12 @@ check_read 'tail -n +5 f' "$cwd/f"
 check_read "sed -n '2,5p' f" "$cwd/f"
 check_read 'cd x && cat f' "$cwd/x/f"
 check_read "cd 'x y' && cat 'a b' /absolute" "$cwd/x y/a b" /absolute
+check_read 'cat note#1.py' "$cwd/note#1.py"
 
 # shellcheck disable=SC2016  # The shell syntax is literal fixture input.
 for command_text in 'sed -i 1p f' 'cat f | grep' 'cat > f' 'cat < f' 'git status' \
   'sed -n 1p f; rm g' 'cd x && cat f && cat g' 'cat $(printf f)' \
-  'cat `printf f`' 'cat "$file"' 'cat *.py' $'cat f\n'; do
+  'cat `printf f`' 'cat "$file"' 'cat *.py' $'cat f\n' 'cat f # why'; do
   check_read "$command_text"
 done
 

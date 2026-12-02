@@ -169,7 +169,8 @@ graphify cannot parse.
 - Claude Code enforces this with two PreToolUse hooks (`.claude/settings.json`, #3126):
   - `Read|Glob` is strict. The first Read or Glob of an indexed file per session is denied, unless a `graphify query`
     ran in the last 30 minutes.
-  - `Bash|Grep` only adds a nudge to grep and rg searches.
+  - `Bash|Grep` nudges grep and rg searches, and applies the same strict rule to a plain `cat`, `head`, `tail` or
+    `sed -n` of an indexed file (#3361).
 - To drop the deny and keep the nudges, export `GRAPHIFY_HOOK_STRICT=0` before starting Claude Code. Both hooks do
   nothing where graphify isn't installed (p510).
 

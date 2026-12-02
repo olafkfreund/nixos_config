@@ -35,9 +35,9 @@ output on disk, and leaves `nix build` untouched. Codex, agy and Claude reviewed
 
 | Setting | Where | Effect |
 | --- | --- | --- |
-| Guidance | `AGENTS.md:176` (`## Command output`) | tells agents to read ranges and use short git and gh forms |
-| Read gate | `.claude/hooks/graphify-read-guard.sh`, registered in `.claude/settings.json:5` (`Bash\|Grep`) | a plain `cat`, `head`, `tail` or `sed -n` of an indexed file is denied until a `graphify query` ran |
-| Output cap | `modules/programs/claude-code-managed.nix:853` (`BASH_MAX_OUTPUT_LENGTH = "20000"` in `env = {`) | a Bash result over 20,000 characters is middle-truncated; the head and the trailing error stay |
+| Guidance | `AGENTS.md:177` (`## Command output`) | tells agents to read ranges and use short git and gh forms |
+| Read gate | `.claude/hooks/graphify-read-guard.sh`, registered in `.claude/settings.json:5` (`Bash\|Grep`) | a plain `cat`, `head`, `tail` or `sed -n` of an indexed file is denied once per session, unless a `graphify query` ran in the last 30 minutes |
+| Output cap | `modules/programs/claude-code-managed.nix:859` (`BASH_MAX_OUTPUT_LENGTH = "20000"` in `env = {`) | a Bash result over 20,000 characters is middle-truncated; the head and the trailing error stay |
 
 How to change or disable each:
 
