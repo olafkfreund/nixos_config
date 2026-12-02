@@ -16,7 +16,10 @@ reviews of revision 2:
 - the event file supplies the PR body, base and head, with CRLF normalised;
 - each evidence item gets its own line, and triage outcomes follow `=>`;
 
-- the plan scope is decided by the plan's name alone;
+- the plan scope is decided by the issue number in the plan's name;
+- an implementation PR is held to its branch's plan, even if unchanged;
+- review keys separate plan and diff reviews by one provider;
+- plans and file evidence are read from the head commit;
 - the guard tests live in a workflow that a body edit cannot re-run;
 - `reviewers:` says which review rounds must be recorded;
 - one shared selection uses the event's base and head;
@@ -70,9 +73,14 @@ gains one approved section and two record sections:
   already reports a failed review. A finding line names its round, and the
   outcome follows the last `=>`, so colons inside the finding text
   (`file:line`) never confuse the parser. A finding with no round line, or a
-  missing or empty section, follows the rules below. Each reviewer named in the plan's
-  `reviewers:` frontmatter needs at least one round line, so a whole round
-  cannot go missing unnoticed. A plan with no `reviewers:` needs none.
+  missing or empty section, follows the rules below.
+
+  Each review in the plan's `reviewers:` frontmatter needs at least one round
+  line, so a whole round cannot go missing unnoticed. A plan with no
+  `reviewers:` needs none. A review's key is its provider, plus its gate when
+  the entry names one. `"agy (plan) — …"` is `agy-plan` and `- codex` is
+  `codex`. Round lines use that key, as in `- agy-diff r1: 3 findings`, so two
+  reviews by one provider are counted separately.
 
 The `artifact-workflow` skill says that the approval digest ignores
 `## Deviations`. It will name all three record sections. This repo has no
@@ -85,7 +93,8 @@ Each line holds exactly one item, and it must have one of these forms:
 - **Commit:** 7 to 40 hex characters where
   `git cat-file -t <sha>` prints `commit`. A tree or blob does not count.
 - **File:** a path relative to the repository with no `..`, existing in the
-  checkout.
+  head commit (`git cat-file -e <head>:<path>`). CI's default checkout is a
+  merge with main, which may hold files the branch does not.
 - **Command with its result:** `` `<command>` → <result> `` with a non-empty
   result. The checker never runs the command: command text stays inert.
 - **Red line:** must be a command with its result. The checker enforces only
@@ -106,27 +115,35 @@ environment variable. A null body counts as empty. For local use,
 `--base <sha> --head <sha> [--body-file <file>]` does the same. The checker
 runs
 `git diff --name-status -M <base>...<head>` once. The three-dot diff leaves out
-work merged on main after the branch began.
+work merged on main after the branch began. Plans are read from the head
+commit (`git show <head>:<path>`), never from the working tree.
 
 - **Changed files** are every path in that diff: added, modified and deleted,
   and both sides of a rename. They decide whether the PR implements anything.
 - **Changed plans** are the `plan/*.md` paths that exist at head: added,
   modified, or the new side of a rename.
+- **The branch's plan:** the PR's head branch follows `<type>/<issue>-…`. When
+  that issue is covered and a plan for it exists at head, that plan is checked
+  even if this PR does not change it. An implementation PR that follows an
+  artifact-only PR is still held to its plan.
 
-**Which plans fall under the gate** is decided by the plan's name alone, so
-the answer is the same on every PR and for every later edit. A plan is
-covered when **its issue number is 3360 or higher, or its date is 2026-12-03
-or later.**
+**Which plans fall under the gate** is decided by one number in the plan's
+name, so the answer is the same on every PR and for every later edit. A plan
+is covered when **its issue number is 3360 or higher.**
 
 - Issue numbers only grow, and 185 of the 186 current plans carry one in
-  their name. Plans for older issues, including open PRs that add one (such as
-  `plan/2026-11-30-3306-remove-pocket.md`), stay outside, so they stay green.
-- The date clause covers new work picked up on an old issue.
-- In a covered plan, the issue in the name must match `issue:` in the
-  frontmatter. Otherwise it exits 2.
-- What stays open: a new plan given both an old issue number and an old date
-  would escape. That is a deliberate lie in a file name, and the diff review
-  sees it.
+  their name. Plans for older issues stay outside, so they stay green, however
+  late they are written. That includes open PRs that add one, such as
+  `plan/2026-11-30-3306-remove-pocket.md`.
+- `issue:` in a covered plan's frontmatter must end in the name's number.
+  Otherwise the checker exits 2. A cross-repository reference such as
+  `nixarchy#1967` needs its own issue in this repository.
+- What stays open:
+  - New work on an issue below 3360 is not covered. That set only shrinks as
+    old issues close.
+  - A branch that drops its plan before the PR opens shows no plan at all.
+    The checker prints `no plan for #<n>` as a warning, not a failure,
+    because exempt tasks (a typo, a lock bump) have no plan either.
 
 **What a covered plan must pass:**
 
@@ -212,9 +229,10 @@ tests.
   3. Run `python3 -I scripts/check_plan_evidence.py --event "$GITHUB_EVENT_PATH"`.
 - **`.github/workflows/guard-tests.yml`** runs on `pull_request` to `main`,
   with types `opened`, `synchronize` and `reopened`, and on `push` to `main`.
-  1. Install Nix with the same `cachix/install-nix-action@v31.11.1` pin and
+  1. Check out the repository.
+  2. Install Nix with the same `cachix/install-nix-action@v31.11.1` pin and
      `extra_nix_config` (flakes and the `access-tokens` line) as `ci.yml`.
-  2. Run `nix shell nixpkgs#just nixpkgs#jq nixpkgs#gawk -c just test-guards`.
+  3. Run `nix shell nixpkgs#just nixpkgs#jq nixpkgs#gawk -c just test-guards`.
 
 GNU awk makes CI match the hosts. A local run of the three awk-dependent tests
 with mawk 1.3.4, Ubuntu's default awk, also passed (2026-12-02), so mawk is
@@ -257,10 +275,12 @@ only after its host dependency is named, and the plan's Deviations record it.
 - **Deciding the scope by added or modified (revision 2).** Existing PRs that
   add an old plan show it as added and would turn red, and a plan's scope
   would change between PRs.
-- **A cutoff of "the day after merge".** The date cannot be known before
-  merge. Issue 3360 and 2026-12-03 are fixed values.
+- **A date cutoff, either "the day after merge" or a fixed date.** The first
+  cannot be known before merge. With the second, a genuine plan for an old
+  issue written before the merge would turn red. The issue number is fixed and
+  never moves.
 - **A frontmatter opt-in flag.** It is a field to forget. The name already
-  carries the issue and the date.
+  carries the issue.
 - **Adding the gates to `ci.yml`, or one workflow with a skipped job on
   `edited`.** The first re-runs the three host evaluations on every body
   edit. The second lets a body edit replace a failed guard run with a skipped
@@ -276,8 +296,9 @@ only after its host dependency is named, and the plan's Deviations record it.
   paths). CI shows it. This affects CI only, no host.
 - **The `edited` trigger runs on every body edit.** Only the fast
   `plan-gates` workflow runs then.
-- **A new plan that fakes both an old issue number and an old date escapes
-  the gate.** The diff review sees the mismatch.
+- **New work on an issue below 3360 is not covered,** and neither is a branch
+  that drops its plan before the PR. The checker warns on the second. The set
+  of old issues only shrinks.
 - **The count line catches a finding lost by accident, not one left out on
   purpose.** Comparing against the reviewer's raw output stays out of scope.
 - **The stricter skill text grows the inlined `AGENTS.md`** toward its cap.
@@ -293,10 +314,14 @@ only after its host dependency is named, and the plan's Deviations record it.
 
 - `python3 -I scripts/test_check_plan_evidence.py` covers:
   - each refusal, and a passing plan;
-  - scope: issue 3360 or later (covered); an old issue with a date of
-    2026-12-03 or later (covered); an old issue and an old date, added by a
-    PR, like 3306 (not covered); a name that does not match `issue:`
-    (exit 2);
+  - scope: issue 3360 or later (covered); an old issue with a new date
+    (not covered); an old plan added by a PR, like 3306 (not covered); a
+    name that does not match `issue:` (exit 2);
+  - the branch's plan: an implementation PR on `feat/<n>-x` that does not
+    change its approved plan (checked), and a branch with no plan (warning);
+  - two reviews by one provider (`agy-plan`, `agy-diff`), with one missing
+    (fails);
+  - file evidence present in the merge checkout but absent at head (fails);
   - a draft plan, alone (passes) and next to code (fails);
   - an approved plan in an artifact-only PR (structure checks only);
   - a covered plan deleted, or renamed to an old name, next to code (fails);
