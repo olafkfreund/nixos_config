@@ -282,7 +282,7 @@ in
         [[keys.command]]
         key = "prefix+alt+r"
         type = "pane"
-        command = "herdr-runs"
+        command = "${runViewer}/bin/herdr-runs"
         description = "managed agent runs"
       ''}
 

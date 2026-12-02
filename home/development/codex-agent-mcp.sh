@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Register agent-mcp in Codex's config.toml, preserving custom stanzas (#3316).
 # Usage: codex-agent-mcp.sh <config.toml> <agent-mcp>. Needs codex, python3 and jq on PATH.
-# A non-empty DRY_RUN_CMD prints what would happen and writes nothing.
+# A non-empty DRY_RUN_CMD prints what would happen and leaves config.toml untouched.
 set -euo pipefail
 
 config=$1 server=$2

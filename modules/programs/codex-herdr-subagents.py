@@ -174,10 +174,24 @@ def open_children(root):
         ).fetchall()
 
 
+def watch_lock(path, root):
+    return path.with_suffix(f".{root}.watch").open("a")
+
+
+def has_observer(path, root):
+    with watch_lock(path, root) as owner:
+        try:
+            fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        return False
+
+
 def watch(pane, terminal, path, root):
     # One observer per pane generation. Each update rechecks the root under
     # the same lock used by the hooks, so an old observer cannot clear a new row.
-    with path.with_suffix(f".{root}.watch").open("a") as owner:
+    open_children(root)  # Verify this Codex version exposes the relationship data.
+    with watch_lock(path, root) as owner:
         fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
         seen = {}
         misses = 0
@@ -274,7 +288,8 @@ def main():
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(state))
         tmp.replace(path)
-        publish(pane, sum(any(turns.values()) for turns in state["turns"].values()))
+        if kind in LIFECYCLE or not has_observer(path, root):
+            publish(pane, sum(any(turns.values()) for turns in state["turns"].values()))
     if kind == "SessionStart":
         subprocess.Popen(
             [

@@ -1,8 +1,11 @@
+import json
 import os
 from pathlib import Path
 import runpy
 import socket
+import subprocess
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import Mock, patch
 
@@ -10,6 +13,39 @@ viewer = runpy.run_path(str(Path(__file__).with_name("herdr-runs.py")))
 
 
 class ViewerTests(unittest.TestCase):
+    def test_managed_binding_is_valid(self):
+        root = Path(__file__).resolve().parents[2]
+        expr = """
+          let pkgs = import <nixpkgs> {}; lib = pkgs.lib;
+              home = import ./home/development/herdr.nix {
+                inherit lib;
+                pkgs = pkgs // { agent-mcp = pkgs.hello; herdr = pkgs.hello; };
+                config.features.development = { enable = true; agentMcp = true; };
+              };
+          in home.config.xdg.configFile."herdr/config.toml".text
+        """
+        rendered = json.loads(
+            subprocess.check_output(
+                ["nix-instantiate", "--eval", "--strict", "--json", "-E", expr],
+                cwd=root,
+                text=True,
+            )
+        )
+        commands = tomllib.loads(rendered)["keys"]["command"]
+        (binding,) = (entry for entry in commands if entry["key"] == "prefix+alt+r")
+        self.assertEqual(binding["type"], "pane")
+        self.assertTrue(binding["command"].endswith("/bin/herdr-runs"))
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "config.toml"
+            config.write_text(rendered)
+            subprocess.run(
+                ["herdr", "config", "check"],
+                check=True,
+                capture_output=True,
+                text=True,
+                env=os.environ | {"HERDR_CONFIG_PATH": str(config)},
+            )
+
     def test_live_origin_and_reused_pane(self):
         host = socket.gethostname()
         with (
