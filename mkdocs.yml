@@ -219,5 +219,6 @@ nav:
       - Nix LSP for agents: tooling/nix-lsp-agents.md
       - "agy coder guard": tooling/agy-coder-guard.md
       - "agent-mcp": tooling/agent-mcp.md
+      - "token budget": tooling/token-budget.md
   - Design Notes:
       - "Ollama / LiteLLM (p620)": plans/2026-05-22-ollama-p620-litellm-design.md
