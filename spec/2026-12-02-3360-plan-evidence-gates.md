@@ -6,11 +6,19 @@ intent: intent/2026-12-02-3360-plan-evidence-gates.md
 
 # Spec: Evidence and triage gates for plan/ in CI
 
-Revision 2. The approved revision 1 was reopened after Codex and agy reviews
-(both NOT READY, cause: spec). Changes: post-merge steps get their own section;
-the draft, cutoff and missing-tier loopholes are closed; one step format is
-required; evidence rules are tighter; triage counts its findings; the PR body
-is checked; CI runs the checker's tests and uses GNU awk.
+Revision 3. The approved revision 1 was reopened after Codex and agy reviews
+(both NOT READY, cause: spec). Revision 2 added a post-merge section, closed
+the draft, cutoff and missing-tier loopholes, required one step format,
+tightened evidence, counted triage findings, checked the PR body, and ran the
+checker's tests and GNU awk in CI. Revision 3 answers the Codex review of
+revision 2:
+
+- the plan scope is decided by the plan's name alone;
+- the guard tests live in a workflow that a body edit cannot re-run;
+- `reviewers:` says which review rounds must be recorded;
+- one shared selection uses the event's base and head;
+- drafts and plans with nothing implemented get structure checks only;
+- the PR body holds exactly one current block per plan.
 
 ## Design
 
@@ -49,7 +57,15 @@ gains one approved section and two record sections:
 - codex r1 F2 the path is unchecked: rejected: checked on line 11
 - agy r1: 1 findings
 - agy r1 F1 docs typo: deferred: #3361
+- claude r1: 0 findings
+- agy r2: not obtained (denied_actions, agent-mcp#23)
 ```
+
+  A round line ends in `<m> findings`, `0 findings`, or
+  `not obtained (<reason>)`. The last one is how the `second-opinion` skill
+  already reports a failed review. Each reviewer named in the plan's
+  `reviewers:` frontmatter needs at least one round line, so a whole round
+  cannot go missing unnoticed. A plan with no `reviewers:` needs none.
 
 The `artifact-workflow` skill says that the approval digest ignores
 `## Deviations`. It will name all three record sections. This repo has no
@@ -76,21 +92,44 @@ typed by hand can still lie, and the diff review judges that.
 
 Standard library only, run with `python3 -I`.
 
-**Which plans it checks.** With `--changed <base>`, the plans come from
-`git diff --name-only --diff-filter=AM <base>...HEAD -- 'plan/*.md'`. The
-three-dot diff leaves out plans merged on main after the branch began, and the
-filter leaves out deleted plans. Plans can also be named as arguments.
+**One selection, shared by every check.** CI calls the checker once:
+`--base <sha> --head <sha> --body-file <file>`, with the base and head SHAs
+from the pull request event. The checker runs
+`git diff --name-status -M <base>...<head>` once. The three-dot diff leaves out
+work merged on main after the branch began.
 
-- A plan **added** by the branch is always checked, whatever date its name
-  carries. Dating a new plan in the past does not dodge the check.
-- A plan **modified** by the branch is checked when the date in its name is on
-  or after `CUTOFF`. `CUTOFF` is one constant: the day after this change
-  merges. Older plans keep their own formats, and open PRs built on them stay
-  green. This task's plan is added by its own PR, so it is checked.
+- **Changed files** are every path in that diff: added, modified and deleted,
+  and both sides of a rename. They decide whether the PR implements anything.
+- **Changed plans** are the `plan/*.md` paths that exist at head: added,
+  modified, or the new side of a rename.
 
-**Draft plans.** A checked plan with `status: draft` passes only when every
-file the branch changes is under `intent/`, `spec/` or `plan/`. A draft plan
-next to implementation fails: "implementation with a draft plan".
+**Which plans fall under the gate** is decided by the plan's name alone, so
+the answer is the same on every PR and for every later edit. A plan is
+covered when **its issue number is 3360 or higher, or its date is 2026-12-03
+or later.**
+
+- Issue numbers only grow, and 185 of the 186 current plans carry one in
+  their name. Plans for older issues, including open PRs that add one (such as
+  `plan/2026-11-30-3306-remove-pocket.md`), stay outside, so they stay green.
+- The date clause covers new work picked up on an old issue.
+- In a covered plan, the issue in the name must match `issue:` in the
+  frontmatter. Otherwise it exits 2.
+- What stays open: a new plan given both an old issue number and an old date
+  would escape. That is a deliberate lie in a file name, and the diff review
+  sees it.
+
+**What a covered plan must pass:**
+
+- **Structure, always:** the step format, `tiers:` and `status:` rules below.
+- **Completion: evidence, red lines, triage and the PR block.** These apply
+  only when the PR implements something, meaning it changes a file outside
+  `intent/`, `spec/` and `plan/`. A PR that changes artifacts only, such as a
+  plan opened for review, gets structure checks alone. Nothing is built yet,
+  so there is nothing to prove.
+- **A draft plan next to implementation fails:** "implementation with a draft
+  plan".
+- **Deleting a covered plan, or renaming it to a name outside the gate,
+  fails.** Otherwise removing the plan would dodge its checks.
 
 **One step format for checked plans:**
 
@@ -113,10 +152,14 @@ next to implementation fails: "implementation with a draft plan".
 - a heavy step has no red line;
 - the triage findings of a review round do not match its stated count, or
   their IDs repeat or skip;
+- a reviewer in `reviewers:` has no round line;
 - a finding has no outcome or is `open`;
 - a `[blocker]` finding is deferred;
 - a draft plan sits next to implementation;
-- a checked plan has no `tiers:`.
+- a covered plan is deleted or renamed out of the gate;
+- a covered plan has no `tiers:`;
+- the PR body is missing the block for a plan, holds a stale one, or holds
+  more than one.
 
 **Outcomes** are `fixed (<evidence>)` with checkable evidence,
 `rejected: <reason>` with a non-empty reason, or `deferred: #<issue>`. The
@@ -125,41 +168,50 @@ severe. The count line catches a finding that was left out by accident. It
 does not stop the manager from leaving one out on purpose, and the diff review
 covers that.
 
-**`--pr-body <plan>`** prints a block between `<!-- plan-gate:start -->` and
-`<!-- plan-gate:end -->`. It holds links to the intent, spec and plan, then
-each step with its evidence and red line, then the triage. The PR keeps its
-own text around the block (`Closes #`, who did which step).
+**`--pr-body <plan>`** prints a block between
+`<!-- plan-gate:start <slug> -->` and `<!-- plan-gate:end <slug> -->`. It holds
+links to the intent, spec and plan, then each step with its evidence and red
+line, then the triage. The PR keeps its own text around the block (`Closes #`,
+who did which step).
 
-**`--check-body <file> <plan>...`** fails when the PR body does not contain
-the current block for each checked plan.
+**`--body-file`** checks the body once completion checks apply. Each covered,
+changed plan needs exactly one block with its slug, and that block must equal
+what `--pr-body` prints now. A stale block, a second block, or a block whose
+slug names no changed plan fails. Text outside the markers is never read.
 
 Exit codes: 0 means pass, 1 means a refusal, and 2 means a malformed plan or
 bad arguments.
 
-### CI: `.github/workflows/plan-gates.yml`
+### CI: two new workflow files
 
-The gates get a new workflow file, so `ci.yml` and its three host evaluations
-are untouched. It runs on `pull_request` with types `opened`, `synchronize`,
-`reopened` and `edited`, so an edit to the PR body re-checks the block.
+`ci.yml` and its three host evaluations stay untouched. Two workflows keep
+their triggers apart, so a body edit can never re-run (and skip) the guard
+tests.
 
-- **`plan-evidence` job:**
+- **`.github/workflows/plan-gates.yml`** runs on `pull_request` types
+  `opened`, `synchronize`, `reopened` and `edited`. It needs read permission
+  only, and never uses `pull_request_target`.
   1. Check out with `fetch-depth: 0`.
   2. Run `python3 -I scripts/test_check_plan_evidence.py`, the checker's own
-     tests, on every PR.
-  3. Run `python3 -I scripts/check_plan_evidence.py --changed origin/main`.
-  4. Write the PR body to a file from `env: BODY: ${{ github.event.pull_request.body }}`,
-     never interpolated into the script, then run `--check-body` on it.
-- **`guard-tests` job,** skipped when the action is `edited`:
+     tests, on every run.
+  3. Write the PR body as data with
+     `printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"`, where
+     `env: BODY: ${{ github.event.pull_request.body }}`. The body is never
+     placed in the script's text.
+  4. Run `python3 -I scripts/check_plan_evidence.py --base "$BASE" --head "$HEAD" --body-file "$RUNNER_TEMP/body.md"`,
+     with `BASE` and `HEAD` from `github.event.pull_request.base.sha` and
+     `.head.sha`, passed through `env:` in the same way.
+- **`.github/workflows/guard-tests.yml`** runs on `pull_request` types
+  `opened`, `synchronize` and `reopened`, and on `push` to `main`.
   1. Install Nix with the same `cachix/install-nix-action@v31.11.1` pin as
      `ci.yml`.
   2. Run `nix shell nixpkgs#just nixpkgs#jq nixpkgs#gawk -c just test-guards`.
-     GNU awk is needed because `claude-guard-prepare.sh` uses `RS = "^$"` and
-     the tests remove the Nix awk path (`scripts/test-p510-deploy-guard.py:31`).
-     Ubuntu's default awk is mawk.
 
-All 12 `test-guards` scripts pass locally in 46 s. A script that still fails
-on the runner moves to a `test-guards-local` recipe only after its host
-dependency is named, and the plan's Deviations record it.
+GNU awk makes CI match the hosts. A local run of the three awk-dependent tests
+with mawk 1.3.4, Ubuntu's default awk, also passed (2026-12-02), so mawk is
+not a known failure. All 12 `test-guards` scripts pass locally in 46 s. A
+script that still fails on the runner moves to a `test-guards-local` recipe
+only after its host dependency is named, and the plan's Deviations record it.
 
 ### Skill text
 
@@ -170,8 +222,9 @@ dependency is named, and the plan's Deviations record it.
   into the Codex and agy `AGENTS.md` (`home/development/agent-rules.nix`),
   which must stay under its 32,768 B cap.
 - **`second-opinion/SKILL.md`:** after each review, the manager writes the
-  round's count line and one triage line per finding before the PR is ready.
-  Review output stays advice.
+  round's line (`<m> findings`, `0 findings` or `not obtained (<reason>)`) and
+  one triage line per finding before the PR is ready. Review output stays
+  advice.
 - **`handoff/SKILL.md`, `## After`:** the manager writes the step's evidence
   line from checks the manager ran, not from the worker's report. A heavy
   step's prompt asks the worker for the red run, and the manager reruns it.
@@ -192,10 +245,17 @@ dependency is named, and the plan's Deviations record it.
 - **Saving raw review output and comparing finding IDs** (Codex's stronger
   option). It adds a file per review. The count line catches accidental loss,
   and deliberate loss is the diff reviewer's to catch.
-- **An allow-list for this one plan.** "Added plans are always checked" covers
-  it with no special case.
-- **Adding the gates to `ci.yml`.** Re-running on PR body edits would also
-  re-run the three host evaluations.
+- **Deciding the scope by added or modified (revision 2).** Existing PRs that
+  add an old plan show it as added and would turn red, and a plan's scope
+  would change between PRs.
+- **A cutoff of "the day after merge".** The date cannot be known before
+  merge. Issue 3360 and 2026-12-03 are fixed values.
+- **A frontmatter opt-in flag.** It is a field to forget. The name already
+  carries the issue and the date.
+- **Adding the gates to `ci.yml`, or one workflow with a skipped job on
+  `edited`.** The first re-runs the three host evaluations on every body
+  edit. The second lets a body edit replace a failed guard run with a skipped
+  one, which counts as a pass.
 - **A red run on `standard` steps.** The intent scoped it to `heavy`.
 
 ## Risks
@@ -206,7 +266,11 @@ dependency is named, and the plan's Deviations record it.
 - **`test-guards` may differ on a GitHub runner** (another user, no NixOS
   paths). CI shows it. This affects CI only, no host.
 - **The `edited` trigger runs on every body edit.** Only the fast
-  `plan-evidence` job runs then.
+  `plan-gates` workflow runs then.
+- **A new plan that fakes both an old issue number and an old date escapes
+  the gate.** The diff review sees the mismatch.
+- **The count line catches a finding lost by accident, not one left out on
+  purpose.** Comparing against the reviewer's raw output stays out of scope.
 - **The stricter skill text grows the inlined `AGENTS.md`** toward its cap.
   The build check in `agent-rules.nix` fails if it crosses.
 - **A PR body from a fork is untrusted input.** It reaches the script only as
@@ -219,19 +283,28 @@ dependency is named, and the plan's Deviations record it.
 
 - `python3 -I scripts/test_check_plan_evidence.py` covers:
   - each refusal, and a passing plan;
-  - an added plan with an old date (checked);
-  - a modified plan from before the cutoff (skipped);
+  - scope: issue 3360 or later (covered); an old issue with a date of
+    2026-12-03 or later (covered); an old issue and an old date, added by a
+    PR, like 3306 (not covered); a name that does not match `issue:`
+    (exit 2);
   - a draft plan, alone (passes) and next to code (fails);
+  - an approved plan in an artifact-only PR (structure checks only);
+  - a covered plan deleted, or renamed to an old name, next to code (fails);
   - a missing `tiers:`, and tier values with and without quotes;
   - the `coders:` block repeating the step keys;
   - a tree SHA given as a commit, and a command with no result;
-  - a triage round with one finding missing, and a deferred blocker;
+  - triage: one finding missing from a round, a whole round missing for a
+    listed reviewer, `0 findings` and `not obtained` rounds, and a deferred
+    blocker;
   - unsupported step formats, using excerpts from real plans (exit 2);
-  - `--pr-body` output, and `--check-body` with the block stale or missing.
+  - the body: the block missing, stale, duplicated, or carrying an unknown
+    slug, and a multiline body with shell metacharacters, which is read as
+    data.
 - Red run: each refusal test is shown failing against the checker with that
   rule removed, and the output is recorded in this task's own `## Evidence`.
-- This task's PR: the `plan-evidence` job log shows this plan as checked, not
-  skipped. `guard-tests` passes. The PR body holds a current block.
+- This task's PR: the `plan-gates` log shows this plan as covered, and
+  `guard-tests` passes. The PR body holds a current block. Editing the body
+  re-runs `plan-gates` only, and the `guard-tests` result stays.
 - `just check-syntax` passes, markdownlint passes on the changed skill files,
   and p620's Home Manager build passes, which covers the `AGENTS.md` size cap.
 - After the deploy to p620 (a post-merge step), the deployed
