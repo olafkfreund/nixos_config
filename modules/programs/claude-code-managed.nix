@@ -856,6 +856,7 @@ let
         PONYTAIL_DEFAULT_MODE = "lite";
         CLAUDE_CODE_SUBAGENT_MODEL = team.roles.worker.claude.model; # subagents with no model: (#2831)
         CLAUDE_CODE_EXPERIMENTAL_CODE_MODE = "1"; # (#3141)
+        BASH_MAX_OUTPUT_LENGTH = "20000"; # middle-truncated; head and trailing error stay (#3361)
       } // (cfg.settings.env or { });
       enabledPlugins = (cfg.settings.enabledPlugins or { }) // disabledPlugins;
       # Per-event list concatenation (NOT shallow //) so hook sets that share
