@@ -42,6 +42,7 @@ nix eval --impure --json --expr '
         customPkgs.zoetrope = builtins.getEnv "ZOE_SMOKE_PACKAGE";
       };
       config.xdg.configHome = builtins.getEnv "XDG_CONFIG_HOME";
+      config.features.development.enable = false;
     };
   in {
     inherit (module.config.xdg.configFile."herdr/plugins/nixarchy.zoetrope") source;

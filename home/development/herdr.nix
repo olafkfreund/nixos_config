@@ -21,6 +21,11 @@
 let
   cfg = config.programs.herdrSkill;
   zoetropePlugin = "herdr/plugins/nixarchy.zoetrope";
+  managedRuns = config.features.development.enable && config.features.development.agentMcp;
+  runViewer = pkgs.writeShellScriptBin "herdr-runs" ''
+    export PATH="${lib.makeBinPath [ pkgs.agent-mcp pkgs.herdr ]}:$PATH"
+    exec ${pkgs.python3}/bin/python3 -I ${./herdr-runs.py} "$@"
+  '';
   herdrSkill = pkgs.runCommand "herdr-skill" { } ''
     mkdir -p $out
     ${pkgs.herdr}/bin/herdr --skill > $out/SKILL.md
@@ -90,7 +95,8 @@ in
     '');
 
     home.packages = [ pkgs.customPkgs.herdr-claude-teams ]
-      ++ lib.optional cfg.enable pkgs.customPkgs.hc-core-ensure;
+      ++ lib.optional cfg.enable pkgs.customPkgs.hc-core-ensure
+      ++ lib.optional managedRuns runViewer;
 
     # A user oneshot that must act on the user's own hc state, so no system-service hardening applies.
     systemd.user.services.hc-core-ensure = lib.mkIf cfg.enable {
@@ -271,6 +277,14 @@ in
       command = "lazygit"
       width = "90%"
       height = "90%"
+
+      ${lib.optionalString managedRuns ''
+        [[keys.command]]
+        key = "prefix+alt+r"
+        type = "pane"
+        command = "herdr-runs"
+        description = "managed agent runs"
+      ''}
 
       # hintr: which-key style popup listing every binding here by its
       # description; pressing a listed key runs it. prefix+? stays herdr's

@@ -64,9 +64,9 @@ installer — `ldd <binary> | grep "not found"` should be empty.
 
 ## Seeing what subagents are doing
 
-Claude Code's `Task` subagents **run in-process with no PTY**. herdr detects one
-agent per pane, so no amount of configuration will give a subagent its own row,
-tab or pane. There are exactly two honest approaches.
+Native Claude Code and Codex subagents share their parent pane. The sidebar
+shows how many are active. In Codex, `/subagents` opens the native thread
+switcher. Open the graph to see individual workers and their activity.
 
 ### Read the session graph (zoetrope)
 
@@ -80,10 +80,26 @@ live, and scrubs back through a finished session.
 ```bash
 # inside herdr: open the graph over the current pane, following live
 prefix+shift+z
-
-# standalone, on any transcript
-zoe ~/.claude/projects/<project>/<session>.jsonl
+# or open it in its own tab
+prefix+alt+z
 ```
+
+The Nix-managed graph bindings use the packaged Zoetrope binary.
+
+### Inspect managed workers
+
+Press **prefix+alt+r** to open the managed run view in a temporary pane. You
+can also run `herdr-runs` in a shell on the workspace host. The header shows
+the hostname. Compare it with `hostname` in the selected workspace when
+attached remotely.
+
+The view groups runs under a parent pane while its host, socket owner, Herdr
+session, terminal and agent session still match. Older records, calls made
+outside Herdr and runs whose parent has left appear under the hostname.
+Queued, running and cancelling runs count as active. Finished runs retain
+their final state. Select a run with the arrows and press Enter for its
+timestamped event types. Press **b** for the list or **q** to close the pane.
+Reopening the view reads the current history on that host.
 
 ### Or stop using in-process subagents for work you want to watch
 
@@ -175,8 +191,8 @@ then its background tab closes. The tab streams the run's live progress.
 
 The rows come from `herdr-run <codex|agy> <command…>`, which the
 fallback commands of the `second-opinion` skill put in front of themselves.
-Outside herdr it just runs the command. agent-mcp runs get no row, because herdr
-is off in its config ([agent-mcp](../tooling/agent-mcp.md)).
+Outside Herdr it runs the command directly. Managed agent-mcp runs appear in
+the **prefix+alt+r** view. [agent-mcp](../tooling/agent-mcp.md)
 
 - Ctrl-C and a timeout stop the run and close the tab.
 - A run herdr loses exits 1 and is never re-run.

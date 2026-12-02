@@ -168,3 +168,8 @@ original lifecycle and can still be inspected through agent-mcp and Codex.
   with a local test provider and disposable Herdr 0.9.5 server measured
   counts of 0, 2, 1, 0, 1, 0 across spawn, interrupt, completion and
   follow-up.
+- Step 3 also updates `home/development/codex-cli.nix` to supply the
+  pinned Python interpreter to the managed registration migration.
+  A live Codex MCP request carried its origin ID in per-call metadata
+  and did not inherit the thread ID through stdio. Verify the per-call
+  identity against the live pane. Keep unmatched runs at host level.

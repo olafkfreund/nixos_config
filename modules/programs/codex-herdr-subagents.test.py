@@ -192,7 +192,10 @@ class RenderedConfig(unittest.TestCase):
     def test_sidebar_and_managed_hooks(self):
         expr = """
           let pkgs = import <nixpkgs> {}; lib = pkgs.lib;
-              home = import ./home/development/herdr.nix { inherit pkgs lib; config = {}; };
+              home = import ./home/development/herdr.nix {
+                inherit pkgs lib;
+                config.features.development.enable = false;
+              };
               system = import ./modules/programs/claude-code-managed.nix {
                 inherit pkgs lib;
                 config.modules.programs.claude-code-managed = {
