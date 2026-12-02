@@ -37,22 +37,37 @@ elif grep -qxF '[mcp_servers.agent_mcp]' "$config"; then
     tmp=$(mktemp "$config.XXXXXX")
     cp -p "$config" "$tmp"
     if python3 -I - "$tmp" "$table" <<'PYTHON'
+import re
 import sys
 import tomllib
 from pathlib import Path
 
 path, table = sys.argv[1:]
 target = Path(path)
-data = target.read_bytes()
+data = target.read_bytes().decode()
 old = table.rsplit("\n", 1)[0] + '\nenv_vars = ["AGENT_MCP_DEPTH"]'
 previous = tomllib.loads(old)["mcp_servers"]["agent_mcp"]
-current = tomllib.loads(data.decode())["mcp_servers"]["agent_mcp"]
-if current != previous or data.count(old.encode()) != 1:
+desired = tomllib.loads(table)["mcp_servers"]["agent_mcp"]
+settings = tomllib.loads(data)
+if settings["mcp_servers"]["agent_mcp"] != previous:
     sys.exit(1)
-updated = data.replace(old.encode(), table.encode())
-if tomllib.loads(updated.decode())["mcp_servers"]["agent_mcp"] != tomllib.loads(table)["mcp_servers"]["agent_mcp"]:
+header = re.search(r"(?m)^\[mcp_servers\.agent_mcp\]$", data)
+if header is None:
     sys.exit(1)
-target.write_bytes(updated)
+start = header.end()
+next_table = re.search(r"(?m)^[ \t]*\[", data[start:])
+end = start + next_table.start() if next_table else len(data)
+value = table.rsplit(" = ", 1)[1]
+body, count = re.subn(
+    r"(?m)^([ \t]*env_vars[ \t]*=[ \t]*)\[[^\]\r\n]*\]",
+    lambda match: match[1] + value,
+    data[start:end],
+)
+updated = data[:start] + body + data[end:]
+settings["mcp_servers"]["agent_mcp"] = desired
+if count != 1 or tomllib.loads(updated) != settings:
+    sys.exit(1)
+target.write_bytes(updated.encode())
 PYTHON
     then
       if [ -n "${DRY_RUN_CMD:-}" ]; then

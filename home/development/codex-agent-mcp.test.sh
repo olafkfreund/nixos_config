@@ -134,6 +134,13 @@ run
 [[ $(cat "$config") == "$expected"$'\n[other]\nx = 1' && $(stat -c %a "$config") == 640 ]]
 unchanged
 new_case
+reordered="${old%tool_timeout_sec*}"$'env_vars = ["AGENT_MCP_DEPTH"] # keep\ntool_timeout_sec = 60.0'
+printf '%s\n[other]\nenv_vars = ["unrelated"]\n' "$reordered" >"$config"
+run
+reordered_expected="${old%tool_timeout_sec*}env_vars = ${expected##*env_vars = }"$' # keep\ntool_timeout_sec = 60.0\n[other]\nenv_vars = ["unrelated"]'
+[[ $(cat "$config") == "$reordered_expected" ]]
+unchanged
+new_case
 printf '%s\ncustom = true\n' "$old" >"$config"
 unchanged
 
