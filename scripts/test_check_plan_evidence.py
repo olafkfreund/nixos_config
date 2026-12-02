@@ -1,0 +1,328 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+CHECKER = Path(__file__).resolve().with_name("check_plan_evidence.py")
+BRANCH = "feat/3360-example"
+SLUG = "2026-12-02-3360-example"
+PLAN = f"plan/{SLUG}.md"
+STEPS = """1. First step.
+2. Second step.
+3. Third step."""
+TIERS = """tiers:
+  1: light
+  2: 'standard — some logic'
+  3: "heavy — a gate"
+"""
+REVIEWS = """reviewers:
+  - "agy (plan) — issue #100" # external review
+  - 'agy (diff) — independent'
+  - codex # second view
+"""
+RESULT = "`check` → pass, counts: 1"
+RED = "`check` → failed"
+EVIDENCE = f"""- 1: code
+- 1: {RESULT}
+- 2: COMMIT
+- 3 red: {RED}
+- 3: code"""
+TRIAGE = """- agy-plan r1: 1 finding
+- agy-plan r1 F1 [blocker] script:10 => corner case: missing => fixed (code)
+- agy-diff r1: 0 findings
+- codex r1: not obtained (unavailable)"""
+TEMPLATE = f"""---
+issue: 3360
+status: approved
+coders:
+  1: codex
+  2: claude
+  3: codex
+{TIERS}{REVIEWS}---
+## Steps
+
+{STEPS}
+   ```md
+## Ignored
+42. Fenced example
+   ```
+
+## Post-merge
+
+1. Deploy.
+
+## Evidence
+
+{EVIDENCE}
+
+## Review triage
+
+{TRIAGE}
+"""
+
+
+class PlanGate(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.env.update(
+            GIT_CONFIG_GLOBAL=os.devnull,
+            GIT_CONFIG_NOSYSTEM="1",
+            GIT_AUTHOR_NAME="Tester",
+            GIT_COMMITTER_NAME="Tester",
+            GIT_AUTHOR_EMAIL="test@example.org",
+            GIT_COMMITTER_EMAIL="test@example.org",
+        )
+        self.git("init", "--template=", "-b", BRANCH)
+        self.git("remote", "add", "origin", "git@github.com:owner/project.git")
+        self.base = self.commit()
+        self.plan = TEMPLATE.replace("COMMIT", self.base[:10])
+
+    def git(self, *args):
+        return subprocess.run(
+            [
+                "git",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+                *args,
+            ],
+            cwd=self.root,
+            env=self.env,
+            capture_output=True,
+            check=True,
+            text=True,
+        ).stdout.strip()
+
+    def write(self, path, content):
+        dest = self.root / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(content)
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "--allow-empty", "-m", "fixture")
+        return self.git("rev-parse", "HEAD")
+
+    def record(self, source=None, code=True, path=PLAN):
+        self.write(path, self.plan if source is None else source)
+        if code:
+            self.write("code", "implementation")
+        return self.commit()
+
+    def cli(self, expected, *args):
+        result = subprocess.run(
+            [sys.executable, "-I", CHECKER, *args],
+            cwd=self.root,
+            env=self.env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+        return result.stdout + result.stderr
+
+    def check(self, expected, *args):
+        return self.cli(expected, "--base", self.base, "--head", "HEAD", *args)
+
+    def test_implementation(self):
+        self.record()
+        output = self.check(0)
+        self.assertIn("covered: " + PLAN, output)
+        self.assertIn("body check skipped", output)
+
+    def test_explicit_selection_reads_head(self):
+        self.record()
+        self.record(
+            self.plan.replace("3360", "3361").replace("approved", "draft"),
+            path=PLAN.replace("3360", "3361"),
+        )
+        self.write(PLAN, "uncommitted edit")
+        self.check(1)
+        self.check(0, PLAN)
+
+    def test_scope(self):
+        for path, expected in [
+            (PLAN.replace("3360", "3359"), 0),
+            ("plan/2026-11-30-3306-remove-pocket.md", 0),
+            (PLAN.replace("3360", "3361"), 2),
+            ("plan/bad-name.md", 2),
+        ]:
+            with self.subTest(path=path):
+                self.record(path=path)
+                output = self.check(expected, "--branch", "maintenance")
+                (self.root / path).unlink()
+                if not expected:
+                    self.assertIn("skipped: " + path, output)
+
+    def test_branch_plan(self):
+        path = PLAN.replace("3360", "3400")
+        self.base = self.record(
+            self.plan.replace("3360", "3400").split("## Evidence")[0],
+            code=False,
+            path=path,
+        )
+        self.write("code", "implementation")
+        self.commit()
+        self.assertIn("missing evidence", self.check(1, "--branch", "feat/3400-x"))
+        self.assertIn("no plan for #3401", self.check(0, "--branch", "feat/3401-x"))
+
+    def test_draft(self):
+        draft = self.plan.replace("approved", "draft")
+        self.record(draft, code=False)
+        self.check(0)
+        self.record(draft)
+        self.assertIn("implementation with a draft plan", self.check(1))
+
+    def test_artifacts_only(self):
+        self.record(self.plan.split("## Evidence")[0], code=False)
+        self.check(0)
+
+    def removal(self, rename):
+        self.base = self.record(code=False)
+        path = self.root / PLAN
+        if rename:
+            path.rename(self.root / PLAN.replace("3360", "3359"))
+        else:
+            path.unlink()
+        self.commit()
+        self.check(0)
+        self.write("code", "implementation")
+        self.commit()
+        self.assertIn("removed covered plan", self.check(1))
+
+    def test_deleted(self):
+        self.removal(False)
+
+    def test_renamed(self):
+        self.removal(True)
+
+    def test_structure(self):
+        for old, new, code in [
+            (TIERS, "", 1),
+            ("1: light", "1: lightweight", 2),
+            ("  1: light\n", "", 2),
+            ("1: light", "1: light\n  4: heavy", 2),
+            ("approved", "done", 2),
+            (STEPS, "### 1. Script builder (codex)", 2),
+            (STEPS, "- **Step 1:** `modules/programs/claude-guard-prepare.sh`", 2),
+            (STEPS, "1. First\n3. Third", 2),
+            (STEPS, "1. First\n1. Again", 2),
+            (STEPS, "", 2),
+        ]:
+            with self.subTest(old=old, new=new):
+                self.record(self.plan.replace(old, new), code=False)
+                output = self.check(code)
+                if old == STEPS:
+                    self.assertIn("unsupported step format", output)
+
+    def test_bad_evidence(self):
+        for old, new in [
+            (self.base[:10], self.git("rev-parse", "HEAD^{tree}")),
+            (RESULT, "`test` → "),
+            ("- 1: code", "- 1: untracked"),
+            ("- 1: code", "- 1: /code"),
+            ("- 1: code", "- 1: ../code"),
+            ("- 3 red: " + RED, ""),
+            (RED, self.base[:10]),
+        ]:
+            with self.subTest(old=old, new=new):
+                self.record(self.plan.replace(old, new))
+                self.write("untracked", "worktree only")
+                self.check(1)
+                (self.root / "untracked").unlink()
+
+    def test_triage(self):
+        finding = TRIAGE.splitlines()[1]
+        for reviewers, lines, expected in [
+            (REVIEWS, TRIAGE.replace(finding, ""), 1),
+            (REVIEWS, "", 1),
+            (REVIEWS, TRIAGE.replace("- agy-diff r1: 0 findings", ""), 1),
+            (REVIEWS, TRIAGE.replace("- agy-plan r1: 1 finding", ""), 1),
+            (REVIEWS, TRIAGE.replace("1 finding", "2 findings") + "\n" + finding, 1),
+            (REVIEWS, TRIAGE.replace(finding, "- agy-plan r1 F1 missing guard"), 1),
+            (REVIEWS, TRIAGE.replace(" => fixed (code)", ""), 1),
+            (REVIEWS, TRIAGE.replace("fixed (code)", "open"), 1),
+            (REVIEWS, TRIAGE.replace("fixed (code)", "deferred: #7"), 1),
+            (REVIEWS, TRIAGE.replace("fixed (code)", "fixed (missing)"), 1),
+            (REVIEWS, TRIAGE.replace("fixed (code)", "rejected: verified"), 0),
+            (
+                REVIEWS,
+                TRIAGE.replace("[blocker] ", "").replace(
+                    "fixed (code)", "deferred: #7"
+                ),
+                0,
+            ),
+            (REVIEWS + "  - codex\n", TRIAGE, 1),
+            (REVIEWS + "  - codex\n", TRIAGE + "\n- codex r2: 0 findings", 0),
+            ("", "", 0),
+        ]:
+            with self.subTest(reviewers=reviewers, lines=lines):
+                self.record(
+                    self.plan.replace(REVIEWS, reviewers).replace(TRIAGE, lines)
+                )
+                self.check(expected)
+
+    def test_pr_body(self):
+        head = self.record()
+        block = self.cli(0, "--pr-body", PLAN)
+        base = f"https://github.com/owner/project/blob/{BRANCH}"
+        links = " · ".join(
+            f"[{kind.title()}]({base}/{kind}/{SLUG}.md)"
+            for kind in ("intent", "spec", "plan")
+        )
+        self.assertEqual(
+            block,
+            f"""<!-- plan-gate:start {SLUG} -->
+{links}
+Steps:
+1. First step. — evidence: code, {RESULT}; red:
+2. Second step. — evidence: {self.base[:10]}; red:
+3. Third step. — evidence: code; red: {RED}
+Review triage:
+{TRIAGE}
+<!-- plan-gate:end {SLUG} -->
+""",
+        )
+        self.write("body", block)
+        self.check(
+            0, "--repo", "owner/project", "--branch", BRANCH, "--body-file", "body"
+        )
+        for body, expected in [
+            (block, 0),
+            ("", 1),
+            (None, 1),
+            (block.replace("First step.", "Old step."), 1),
+            (block + block, 1),
+            (block + block.replace(SLUG, "unknown"), 1),
+            (block.replace("\n", "  \r\n"), 0),
+            ("`touch injected`\n$(touch injected);\n" + block + "after", 0),
+        ]:
+            with self.subTest(body=body):
+                self.write(
+                    "event.json",
+                    json.dumps(
+                        {
+                            "repository": {"full_name": "owner/project"},
+                            "pull_request": {
+                                "base": {"sha": self.base},
+                                "head": {"sha": head, "ref": BRANCH},
+                                "body": body,
+                            },
+                        }
+                    ),
+                )
+                output = self.cli(expected, "--event", "event.json")
+                self.assertFalse((self.root / "injected").exists())
+                if body and "unknown" in body:
+                    self.assertIn("unknown block: unknown", output)
+
+
+if __name__ == "__main__":
+    unittest.main()
