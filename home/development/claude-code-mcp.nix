@@ -101,6 +101,10 @@ let
           type = "stdio";
           command = "${config.home.profileDirectory}/bin/agent-mcp";
           args = [ "serve" ];
+          # Claude expands these from the launching pane. Empty defaults also work outside Herdr.
+          env = lib.genAttrs
+            [ "HERDR_ENV" "HERDR_SESSION" "HERDR_SOCKET_PATH" "HERDR_PANE_ID" "CLAUDE_CODE_SESSION_ID" ]
+            (name: "\${" + name + ":-}");
         };
       };
     });

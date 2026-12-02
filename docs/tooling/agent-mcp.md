@@ -72,12 +72,16 @@ and `~/.gemini` sync between hosts.
 | Client | Declared in | Written to | On each switch |
 | --- | --- | --- | --- |
 | Claude Code | `home/development/claude-code-mcp.nix` | `~/.claude.json`, user scope | the entry is replaced |
-| Codex | `home/development/codex-agent-mcp.sh` | `~/.codex/config.toml` | the table is appended once |
+| Codex | `home/development/codex-agent-mcp.sh` | `~/.codex/config.toml` | appends or migrates the exact managed table |
 | agy | `home/development/antigravity-config.nix` | `~/.gemini/config/mcp_config.json` | an existing entry wins |
 
-The Codex table is `[mcp_servers.agent_mcp]`, with `tool_timeout_sec = 60` and `env_vars = ["AGENT_MCP_DEPTH"]`.
+The Codex table is `[mcp_servers.agent_mcp]`, with `tool_timeout_sec = 60`. It passes
+`AGENT_MCP_DEPTH` and the Herdr environment, session, socket and pane identifiers.
+For Codex, the server matches the calling thread in MCP request metadata to
+the live pane session. A shared daemon with absent or stale pane context
+produces a host-level entry.
 The agy entry sets `timeoutSeconds = 300` and marks six tools as eager. `codex-cli.nix` runs the Codex script,
-which never rewrites an existing table.
+which upgrades the original depth-only managed stanza and preserves custom entries.
 
 Turning the flag off does not remove every registration:
 
@@ -135,3 +139,16 @@ The Codex script warns and leaves the file alone in three cases:
 - `codex mcp list` fails, usually because the file does not parse. Fix it first.
 
 `agent-mcp runs list` shows recent runs. Their logs are under `~/.local/state/agent-mcp/runs/`.
+
+### Observe managed runs
+
+Run `agent-mcp runs observe` on the workspace host to list metadata for
+existing runs. Use `agent-mcp runs observe <id> --after-event 0` for a run's
+timestamp/type timeline. Pass the returned `after_event` on the next call to
+continue. Each page contains up to 100 complete events. An empty store
+returns `[]`. These commands only read the store.
+
+In Herdr, **prefix+alt+r** or the `herdr-runs` shell command opens the same
+history. Verify a run by matching its ID and state with the CLI, then press
+Enter to inspect events. After its parent exits, refreshing groups the run
+under the host. [Herdr run view](../applications/herdr.md#inspect-managed-workers)

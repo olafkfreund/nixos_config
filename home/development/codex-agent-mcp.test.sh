@@ -33,7 +33,7 @@ expected='[mcp_servers.agent_mcp]
 command = "/profile/bin/agent-mcp"
 args = ["serve"]
 tool_timeout_sec = 60
-env_vars = ["AGENT_MCP_DEPTH"]'
+env_vars = ["AGENT_MCP_DEPTH", "HERDR_ENV", "HERDR_SESSION", "HERDR_SOCKET_PATH", "HERDR_PANE_ID"]'
 
 total=0
 new_case() {
@@ -123,5 +123,18 @@ new_case
 printf 'mcp_servers = { nixd = { command = "x" } }\n' >"$config"
 unchanged
 grep -q 'unreadable' "$tmp/err"
+
+# Only migrate the exact legacy table, preserving adjacent settings and permissions.
+old="${expected%env_vars*}"'env_vars = ["AGENT_MCP_DEPTH"]'
+new_case
+printf '%s\n[other]\nx = 1\n' "$old" >"$config"
+chmod 0640 "$config"
+unchanged echo
+run
+[[ $(cat "$config") == "$expected"$'\n[other]\nx = 1' && $(stat -c %a "$config") == 640 ]]
+unchanged
+new_case
+printf '%s\ncustom = true\n' "$old" >"$config"
+unchanged
 
 echo "codex-agent-mcp: $total cases passed"

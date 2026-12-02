@@ -90,7 +90,7 @@ in
     # After codexNixdMcp, so the two never edit config.toml at once (#3316).
     codexAgentMcp = lib.mkIf (dev.enable && dev.agentMcp) (lib.hm.dag.entryAfter [ "codexNixdMcp" ] ''
       if [ -x "${bin}/codex" ]; then
-        PATH="${bin}:${pkgs.jq}/bin:$PATH" DRY_RUN_CMD="$DRY_RUN_CMD" \
+        PATH="${bin}:${lib.makeBinPath [ pkgs.jq pkgs.python3 ]}:$PATH" DRY_RUN_CMD="$DRY_RUN_CMD" \
           ${pkgs.bash}/bin/bash ${./codex-agent-mcp.sh} "$HOME/.codex/config.toml" "${bin}/agent-mcp"
       fi
     '');

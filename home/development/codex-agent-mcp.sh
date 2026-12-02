@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Register agent-mcp in Codex's config.toml, appending only (#3316).
-# Usage: codex-agent-mcp.sh <config.toml> <agent-mcp>. Needs codex and jq on PATH.
-# A non-empty DRY_RUN_CMD prints what would happen and writes nothing.
+# Register agent-mcp in Codex's config.toml, preserving custom stanzas (#3316).
+# Usage: codex-agent-mcp.sh <config.toml> <agent-mcp>. Needs codex, python3 and jq on PATH.
+# A non-empty DRY_RUN_CMD prints what would happen and leaves config.toml untouched.
 set -euo pipefail
 
 config=$1 server=$2
@@ -13,7 +13,7 @@ table="[mcp_servers.agent_mcp]
 command = \"$server\"
 args = [\"serve\"]
 tool_timeout_sec = 60
-env_vars = [\"AGENT_MCP_DEPTH\"]"
+env_vars = [\"AGENT_MCP_DEPTH\", \"HERDR_ENV\", \"HERDR_SESSION\", \"HERDR_SOCKET_PATH\", \"HERDR_PANE_ID\"]"
 
 warn() { echo "WARNING: codex agent-mcp: $*" >&2; }
 
@@ -33,6 +33,34 @@ elif grep -qxF '[mcp_servers.agent_mcp]' "$config"; then
   if ! codex mcp get agent_mcp --json 2>/dev/null \
     | jq -e --arg c "$server" '.transport.command == $c and .tool_timeout_sec != null' >/dev/null 2>&1; then
     warn "$config has its own agent_mcp table (other command, no tool_timeout_sec, or unreadable); left unchanged"
+  else
+    tmp=$(mktemp "$config.XXXXXX")
+    cp -p "$config" "$tmp"
+    if python3 -I - "$tmp" "$table" <<'PYTHON'
+import sys
+import tomllib
+from pathlib import Path
+
+path, table = sys.argv[1:]
+target = Path(path)
+data = target.read_bytes()
+old = table.rsplit("\n", 1)[0] + '\nenv_vars = ["AGENT_MCP_DEPTH"]'
+previous = tomllib.loads(old)["mcp_servers"]["agent_mcp"]
+current = tomllib.loads(data.decode())["mcp_servers"]["agent_mcp"]
+if current != previous or data.count(old.encode()) != 1:
+    sys.exit(1)
+updated = data.replace(old.encode(), table.encode())
+if tomllib.loads(updated.decode())["mcp_servers"]["agent_mcp"] != tomllib.loads(table)["mcp_servers"]["agent_mcp"]:
+    sys.exit(1)
+target.write_bytes(updated)
+PYTHON
+    then
+      if [ -n "${DRY_RUN_CMD:-}" ]; then
+        echo "would migrate the managed agent_mcp table in $config"
+      else
+        mv "$tmp" "$config"
+      fi
+    fi
   fi
 elif ! codex mcp list >/dev/null 2>&1; then
   warn "'codex mcp list' failed on $config; left unchanged"

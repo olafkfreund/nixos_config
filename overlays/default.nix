@@ -24,7 +24,17 @@
 
   # agent-mcp — cross-agent MCP server (see flake input).
   (_final: prev: {
-    agent-mcp = inputs.agent-mcp.packages.${prev.stdenv.hostPlatform.system}.default;
+    agent-mcp = inputs.agent-mcp.packages.${prev.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ../pkgs/agent-mcp/herdr-observation.patch ];
+      nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ prev.git ];
+      doCheck = true;
+      checkPhase = ''
+        runHook preCheck
+        patchShebangs test/fake-backend.ts
+        npm_config_cache="$TMPDIR/check-cache" npm run check
+        runHook postCheck
+      '';
+    });
   })
 
   # flyline — Bash loadable builtin replacing readline (see flake input).
