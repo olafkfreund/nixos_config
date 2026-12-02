@@ -18,7 +18,10 @@ reviews of revision 2:
 
 - the plan scope is decided by the issue number in the plan's name;
 - an implementation PR is held to its branch's plan, even if unchanged;
-- review keys separate plan and diff reviews by one provider;
+- review keys separate plan and diff reviews by one provider, and repeated
+  entries need as many rounds;
+- deleting a plan fails only next to implementation, and a malformed plan
+  name fails;
 - plans and file evidence are read from the head commit;
 - the guard tests live in a workflow that a body edit cannot re-run;
 - `reviewers:` says which review rounds must be recorded;
@@ -28,7 +31,7 @@ reviews of revision 2:
 
 ## Design
 
-One offline Python script with a test, one new workflow file, and text in three
+One offline Python script with a test, two new workflow files, and text in three
 skills. No MCP server, no service, no new dependency.
 
 ### The plan's shape
@@ -81,6 +84,11 @@ gains one approved section and two record sections:
   the entry names one. `"agy (plan) — …"` is `agy-plan` and `- codex` is
   `codex`. Round lines use that key, as in `- agy-diff r1: 3 findings`, so two
   reviews by one provider are counted separately.
+
+  The checker reads an entry by dropping a `#` comment, stripping quotes,
+  taking the first word as the provider, and taking a `(<gate>)` that
+  follows it as the gate. A key listed N times, such as two bare `- codex`
+  entries, needs N distinct round numbers.
 
 The `artifact-workflow` skill says that the approval digest ignores
 `## Deviations`. It will name all three record sections. This repo has no
@@ -156,7 +164,14 @@ is covered when **its issue number is 3360 or higher.**
 - **A draft plan next to implementation fails:** "implementation with a draft
   plan".
 - **Deleting a covered plan, or renaming it to a name outside the gate,
-  fails.** Otherwise removing the plan would dodge its checks.
+  fails when the PR also implements something.** Otherwise removing the plan
+  would dodge its checks. The checker reads the `D` paths and the old side of
+  `R` paths from the raw diff. An artifact-only PR may still delete or
+  archive a plan.
+- **A changed plan whose name does not match
+  `YYYY-MM-DD-<issue>-<slug>.md` exits 2,** so a mistyped name cannot slip
+  out of the gate. Unchanged legacy names such as
+  `2026-09-22-tbd-local-skills-all-agents.md` are never read.
 
 **One step format for checked plans:**
 
@@ -324,7 +339,9 @@ only after its host dependency is named, and the plan's Deviations record it.
   - file evidence present in the merge checkout but absent at head (fails);
   - a draft plan, alone (passes) and next to code (fails);
   - an approved plan in an artifact-only PR (structure checks only);
-  - a covered plan deleted, or renamed to an old name, next to code (fails);
+  - a covered plan deleted, or renamed to an old name, next to code (fails), and alone (passes);
+  - a changed plan with a malformed name (exit 2); two bare `- codex`
+    entries with one round recorded (fails);
   - a missing `tiers:`, and tier values with and without quotes;
   - the `coders:` block repeating the step keys;
   - a tree SHA given as a commit, and a command with no result;
