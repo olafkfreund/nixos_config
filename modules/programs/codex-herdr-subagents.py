@@ -49,7 +49,7 @@ def root_event(event, root):
     with database() as db:
         return (
             db.execute(
-                "SELECT 1 FROM threads WHERE id=? AND source IN ('cli', 'exec')",
+                "SELECT 1 FROM threads WHERE id=? AND source IN ('cli', 'exec', 'vscode')",
                 (root,),
             ).fetchone()
             is not None
