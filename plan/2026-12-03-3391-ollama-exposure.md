@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3391
 spec: spec/2026-12-03-3391-ollama-exposure.md
 # No coders: step 2 depends on step 1, and both are small, so the manager does them in one session.
