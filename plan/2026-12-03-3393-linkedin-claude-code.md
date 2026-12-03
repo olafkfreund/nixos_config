@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3393
 spec: spec/2026-12-03-3393-linkedin-claude-code.md
 # No coders: one small step, done by the manager.
