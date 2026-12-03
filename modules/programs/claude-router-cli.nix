@@ -180,8 +180,8 @@ let
       done
 
       if [[ "$url" == *:4000* ]] || [[ "$url" == *p620.*ts.net/router* ]]; then
-        if [[ -f "/run/agenix/api-router-$(hostname)" ]]; then
-          tr -d '\n' < "/run/agenix/api-router-$(hostname)"
+        if [[ -f "${config.age.secrets.${cfg.routerHostKey}.path}" ]]; then
+          tr -d '\n' < "${config.age.secrets.${cfg.routerHostKey}.path}"
         else
           echo "Error: Router key secret not found" >&2
           exit 1
