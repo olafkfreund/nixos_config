@@ -25,6 +25,8 @@ Pin the tested companion once for the two desktop hosts. Expose the existing
 picker in the managed Omarchy menu and install CI Watch and Night Shift for
 local opt-in. Keep host and user settings intact. MeetingAI stays opt-in.
 
+[application]: https://github.com/olafkfreund/nixoarchy-snowflake/pull/162
+
 ## Steps
 
 1. Update `flake.lock` at `nodes.root.inputs.nixi-companion` (currently
@@ -149,10 +151,26 @@ upgrades.
   generated `apps` row executes the app launcher, so rows below it cannot be
   reached by browsing. The label, action, and stock launcher are unchanged.
   Use the revised ID for the evaluations and guest menu check.
+- Step 3 checks the Skull's tie and rain in Cue Preview. The preview has no
+  calendar control, so calendar clearance was verified by the application's
+  `test_weather_fit.py` live overlay fixture on the same source tree.
 
 ## Evidence
 
-Pending implementation.
+- 1: 050cbf975
+- 1: `nix flake update nixi-companion` → root companion locked to `fed3395082daa9ea080d95daf555fea2b9cb1d77`.
+- 1: `jq` → the lock diff changes only the selected node's locked fields, and Nixarchy follows the root input.
+- 2: 4dfb74417
+- 2: `nix eval --json` → both host configurations have one Nixi Actions row and both example packages.
+- 2: `rg -Fx 'Exec=nixi-companion actions'` → packaged stock launcher and managed row invoke the same command.
+- 3: `just validate` → all checks passed.
+- 3: `just test-host p620` → built the revised menu and p620 system closure.
+- 3: `just test-host razer` → built the revised menu and razer system closure.
+- 3: `nix-store -qR` → both closures include both plugins and retain the bridge and status packages.
+- 3: `mirror-vm nixi-rollout-3404` → the generated menu opened the picker and Foot accepted keyboard input after Escape.
+- 3: `mirror-vm nixi-rollout-3404` → Skull tie cleared the teeth with rain and MeetingAI started off.
+- 3: `mirror-vm nixi-rollout-3404` → both plugins started off and toggled on and back off.
+- 3: `nixarchy vm rm nixi-rollout-3404` → disposable guest removed after saving evidence.
 
 ## Review triage
 
@@ -162,5 +180,7 @@ Pending implementation.
 - claude-plan r1 F3 A moving application main needs a way to lock the merge SHA => fixed (plan/2026-12-03-3404-nixi-workflow-rollout.md)
 - claude-plan r1 F4 Automatic upgrades can race the manual canary => fixed (plan/2026-12-03-3404-nixi-workflow-rollout.md)
 - claude-plan r1 F5 The menu and plugin evaluations need repeatable commands => fixed (plan/2026-12-03-3404-nixi-workflow-rollout.md)
-
-[application]: https://github.com/olafkfreund/nixoarchy-snowflake/pull/162
+- claude-diff r1: 2 findings
+- claude-diff r1 F1 Lock and evaluation evidence was pending => fixed (plan/2026-12-03-3404-nixi-workflow-rollout.md)
+- claude-diff r1 F2 [blocker] Builds and guest acceptance were pending => fixed (plan/2026-12-03-3404-nixi-workflow-rollout.md)
+- claude-diff r2: not obtained (timed_out)
