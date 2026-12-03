@@ -25,11 +25,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796284632,
-        "narHash": "sha256-YZDBBvnik8/LX4eEei+rvcJ71DstWfknNMDAxaCLIz0=",
+        "lastModified": 1796301435,
+        "narHash": "sha256-GmribgFst6aX6JLOlHTfAybB+GO3n+JpY0wanx1mxfs=",
         "owner": "olafkfreund",
         "repo": "agent-mcp",
-        "rev": "fcb8da2cb54bb5b8f8cb24f070bb2079879bd85a",
+        "rev": "a9ab2c583dcbd69cf84d3f2f33220bf91b1f7c87",
         "type": "github"
       },
       "original": {
@@ -45,11 +45,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796220054,
-        "narHash": "sha256-q1yN/PTdszlbgyXlnYJZpWQ6D3S1VOcmZ42h20rs+tY=",
+        "lastModified": 1796301470,
+        "narHash": "sha256-P+4w0ccgThujK6qmrR4IDbK4kWrDvWzQVBaThcyu2zA=",
         "owner": "olafkfreund",
         "repo": "ai-mirror",
-        "rev": "77133d333339c18edadb5361f8a1788ac0ab1982",
+        "rev": "3a514e1f4ef1623c681a4d86386096da8e0e7dca",
         "type": "github"
       },
       "original": {
@@ -2278,11 +2278,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796117473,
-        "narHash": "sha256-YL6aAd88wBDWF59YpGIJJQUEQy2iFBk4B7lnEaAFl+4=",
+        "lastModified": 1796298247,
+        "narHash": "sha256-Y5nn0INBvCeX1hRe4mwK7c2I6TA2mi5fSOSWeixc/hE=",
         "owner": "olafkfreund",
         "repo": "nixarchy",
-        "rev": "df0d62cbdff6ef686d0ae41b8480f2696b04a801",
+        "rev": "c8f6730ef62e652c39d09bff1c42340a9ec6932c",
         "type": "github"
       },
       "original": {
@@ -2827,17 +2827,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1795093926,
-        "narHash": "sha256-Dl+ASCNQorooRLg9UgJ8dHU/73i3FEvVdBbm8GWHRBQ=",
+        "lastModified": 1796307275,
+        "narHash": "sha256-ilp0fUgPK3227Y2TajgmAp/eupp5MttD2A3R2JcVVWE=",
         "owner": "olafkfreund",
         "repo": "nixarchy-microvm",
-        "rev": "60456c6ecde973e4f3bea6ea0d673e31fecd3d8a",
+        "rev": "226ef179e03168de0dc247140ce47788124a885c",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
         "repo": "nixarchy-microvm",
-        "rev": "60456c6ecde973e4f3bea6ea0d673e31fecd3d8a",
+        "rev": "226ef179e03168de0dc247140ce47788124a885c",
         "type": "github"
       }
     },

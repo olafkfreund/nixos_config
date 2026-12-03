@@ -198,6 +198,15 @@ nav:
       - "tfm (file manager)": applications/tfm.md
       - "Flux (phone link)": applications/flux.md
       - "omaPOD (podcasts)": applications/omapod.md
+      - "Guarded upgrade": applications/guarded-upgrade.md
+  - AI and agents:
+      - Overview: ai/index.md
+      - Configuration reference: ai/configuration.md
+      - Working with agents: ai/working-with-agents.md
+      - Claude Code: ai/claude-code.md
+      - Codex: ai/codex.md
+      - "agy (Antigravity) and Gemini": ai/agy.md
+      - Local models: ai/local-models.md
   - Command System:
       - Overview: Nixos/README.md
       - Commands Index: Nixos/COMMANDS-INDEX.md

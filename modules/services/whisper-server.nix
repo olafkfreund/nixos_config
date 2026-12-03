@@ -19,6 +19,25 @@
 let
   cfg = config.features.whisper-server;
   pkg = if cfg.vulkan then pkgs.whisper-cpp-vulkan else pkgs.whisper-cpp;
+
+  # Shared by the server and the model fetch, so both own /var/lib/whisper.
+  hardening = {
+    DynamicUser = true;
+    User = "whisper";
+    StateDirectory = "whisper";
+    StateDirectoryMode = "0750";
+    ProtectSystem = "strict";
+    ProtectHome = true;
+    PrivateTmp = true;
+    ProtectKernelTunables = true;
+    ProtectKernelModules = true;
+    ProtectControlGroups = true;
+    RestrictAddressFamilies = [ "AF_INET" "AF_INET6" "AF_UNIX" ];
+    RestrictNamespaces = true;
+    LockPersonality = true;
+    NoNewPrivileges = true;
+    SystemCallFilter = [ "@system-service" "~@privileged" ];
+  };
 in
 {
   options.features.whisper-server = {
@@ -46,7 +65,18 @@ in
     openFirewallOnTailscale = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Open the service port on the tailscale0 interface only.";
+      description = ''
+        Open the service port in the firewall on tailscale0. The unit's own
+        address filter still limits peers to loopback, the tailnet and
+        `allowedSubnets`.
+      '';
+    };
+
+    allowedSubnets = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "192.168.1.0/24" ];
+      description = "Extra CIDR ranges the server answers, beyond loopback and the tailnet.";
     };
 
     vulkan = lib.mkOption {
@@ -60,69 +90,90 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    systemd.services.whisper-server = {
-      description = "whisper.cpp HTTP inference server";
-      wantedBy = [ "multi-user.target" ];
+    # The server's address filter would block the download, so it runs here.
+    # No RemainAfterExit: it reruns on every server start; the file check keeps that cheap.
+    systemd.services.whisper-model-fetch = {
+      description = "Download the whisper.cpp model";
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
 
-      # Download the model into StateDirectory on first run; subsequent
-      # starts are zero-cost.
-      preStart = ''
+      # A failed fetch fails the server's start job, so the retry lives here.
+      # Downloads into a scratch directory and renames into place, so an
+      # interrupted transfer never leaves a partial model that looks present.
+      script = ''
         cd /var/lib/whisper
-        if [ ! -f ggml-${cfg.model}.bin ]; then
-          ${pkg}/bin/whisper-cpp-download-ggml-model ${cfg.model} .
-        fi
+        model=${lib.escapeShellArg cfg.model}
+        file="ggml-$model.bin"
+        rm -rf .fetch.*
+        for try in $(seq 1 10); do
+          if [ -f "$file" ]; then
+            exit 0
+          fi
+          tmp=$(mktemp -d -p . .fetch.XXXXXX)
+          if ${pkg}/bin/whisper-cpp-download-ggml-model "$model" "$tmp" && [ -s "$tmp/$file" ]; then
+            mv "$tmp/$file" "$file"
+            rm -rf "$tmp"
+            exit 0
+          fi
+          rm -rf "$tmp"
+          echo "model download failed (try $try of 10)"
+          [ "$try" -lt 10 ] && sleep 30
+        done
+        exit 1
       '';
+
+      serviceConfig = hardening // {
+        Type = "oneshot";
+        TimeoutStartSec = "15min";
+        PrivateDevices = true;
+      };
+    };
+
+    systemd.services.whisper-server = {
+      description = "whisper.cpp HTTP inference server";
+      wantedBy = [ "multi-user.target" ];
+      requires = [ "whisper-model-fetch.service" ];
+      after = [ "whisper-model-fetch.service" ];
 
       environment = lib.mkIf cfg.vulkan {
         MESA_SHADER_CACHE_DIR = "/var/cache/whisper";
       };
 
-      serviceConfig = lib.mkMerge [{
-        ExecStart = ''
-          ${pkg}/bin/whisper-server \
-            --model /var/lib/whisper/ggml-${cfg.model}.bin \
-            --host 0.0.0.0 \
-            --port ${toString cfg.port} \
-            --threads 4
-        '';
+      serviceConfig = lib.mkMerge [
+        (hardening // {
+          ExecStart = ''
+            ${pkg}/bin/whisper-server \
+              --model /var/lib/whisper/ggml-${cfg.model}.bin \
+              --host 0.0.0.0 \
+              --port ${toString cfg.port} \
+              --threads 4
+          '';
 
-        # Hardening — typical NixOS-best-practices defaults.
-        DynamicUser = true;
-        StateDirectory = "whisper";
-        StateDirectoryMode = "0750";
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        PrivateTmp = true;
-        PrivateDevices = !cfg.vulkan;
-        ProtectKernelTunables = true;
-        ProtectKernelModules = true;
-        ProtectControlGroups = true;
-        RestrictAddressFamilies = [ "AF_INET" "AF_INET6" "AF_UNIX" ];
-        RestrictNamespaces = true;
-        LockPersonality = true;
-        MemoryDenyWriteExecute = false; # whisper-cpp JITs
-        NoNewPrivileges = true;
-        SystemCallFilter = [ "@system-service" "~@privileged" ];
+          PrivateDevices = !cfg.vulkan;
+          MemoryDenyWriteExecute = false; # whisper-cpp JITs
 
-        # Sized for base.en — bump MemoryMax if you switch to small/medium.
-        # TasksMax needs to be generous: whisper-server spawns a thread
-        # pool for HTTP serving plus worker threads; a tight cap (e.g. 64)
-        # causes std::terminate("Resource temporarily unavailable") when
-        # pthread_create returns EAGAIN.
-        MemoryMax = "1G";
-        TasksMax = 256;
+          # Loopback, the Tailscale IPv4 and IPv6 ranges, and any extra subnets.
+          IPAddressDeny = "any";
+          IPAddressAllow = [ "localhost" "100.64.0.0/10" "fd7a:115c:a1e0::/48" ] ++ cfg.allowedSubnets;
 
-        Restart = "on-failure";
-        RestartSec = 5;
-      }
+          # Sized for base.en — bump MemoryMax if you switch to small/medium.
+          # TasksMax needs to be generous: whisper-server spawns a thread
+          # pool for HTTP serving plus worker threads; a tight cap (e.g. 64)
+          # causes std::terminate("Resource temporarily unavailable") when
+          # pthread_create returns EAGAIN.
+          MemoryMax = "1G";
+          TasksMax = 256;
+
+          Restart = "on-failure";
+          RestartSec = 5;
+        })
         (lib.mkIf cfg.vulkan {
           DevicePolicy = "closed";
           DeviceAllow = [ "char-drm rw" ];
           SupplementaryGroups = [ "render" ];
           CacheDirectory = "whisper";
-        })];
+        })
+      ];
     };
 
     networking.firewall.interfaces.tailscale0 = lib.mkIf cfg.openFirewallOnTailscale {

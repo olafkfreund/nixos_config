@@ -86,12 +86,12 @@
       # ghtui v1.1.1 ahead of edge; remove once nixarchy pins 53b1b0a or later.
       inputs.nixarchy-ghtui.url = "github:olafkfreund/nixarchy-ghtui/cdc49acdd1f3ed51ffb75a745962661c9a10761a";
       inputs.nixarchy-ghtui.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
-      # #3107 no keepLoaded / no launcher-entry rescans, ahead of edge; remove each once nixarchy pins its rev or later.
+      # #3107 no keepLoaded / no launcher-entry rescans; nixarchy-microvm also has #59 (shares, secrets, restart). Ahead of edge; remove each once nixarchy pins its rev or later.
       inputs.nixarchy-devenv.url = "github:olafkfreund/nixarchy-devenv/0d56f9c4556361bf6289455e823ab02a3d8af683";
       inputs.nixarchy-devenv.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
       inputs.nixarchy-distrobox.url = "github:olafkfreund/nixarchy-distrobox/431b3b215bd743f2dab4abba47287b9f728fec6c";
       inputs.nixarchy-distrobox.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
-      inputs.nixarchy-microvm.url = "github:olafkfreund/nixarchy-microvm/60456c6ecde973e4f3bea6ea0d673e31fecd3d8a";
+      inputs.nixarchy-microvm.url = "github:olafkfreund/nixarchy-microvm/226ef179e03168de0dc247140ce47788124a885c";
       inputs.nixarchy-microvm.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
       inputs.nixarchy-hyprsettngs.url = "github:olafkfreund/nixarchy-hyprsettngs/e5d86e9ef270aa90813ca3bc1ab296f4c8fac7c5";
       inputs.nixarchy-hyprsettngs.flake = false;
@@ -601,7 +601,8 @@
         {
           default = import ./tools/dev.nix { inherit pkgs inputs; };
           testing = import ./tools/testing.nix { inherit pkgs; };
-          docs = import ./tools/docs.nix { inherit pkgs; };
+          # The overlays carry upstream test fixes the docs tools need (mkdocs-literate-nav, #3381).
+          docs = import ./tools/docs.nix { pkgs = import nixpkgs { system = "x86_64-linux"; inherit overlays; }; };
         };
 
       # ========================================

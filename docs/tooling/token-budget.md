@@ -25,6 +25,18 @@ Re-run it with `python3 -I scripts/measure-bash-output.py --days 30`. Options: `
 `~/.claude/projects/*/*.jsonl`) and `--top`. It is read-only and prints sizes and command keys, never transcript
 content.
 
+## Weekly usage review
+
+Run `agent-usage --stdout` to read the review without writing anything. A normal run writes two files to
+`~/.local/state/agent-usage`: `<date>.json` with the numbers and `report-<date>.md` with the top five per signal and
+the change since the last snapshot. A signal is flagged when it is in the top five in both snapshots and is at least
+10% of its total or at least 10 events.
+
+Pick a fix by the kind of mistake. A mistake a hook can detect gets a hook. A repeated sequence of commands gets a
+command or recipe. A judgment call gets a skill. An intent for a flagged finding records its baseline and target from
+the report. Judge the fix on its own signal, and check retries and errors too, so a drop in one place does not hide a
+rise in another.
+
 ## Why rtk-ai/rtk was rejected
 
 rtk compresses `git`, `gh` and `rg` output, which is about 9% of the total. It cuts `just` to 50 lines, stores raw

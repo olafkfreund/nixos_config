@@ -41,12 +41,13 @@ in
     ../../modules/scrcpy/default.nix
     ../../modules/services/ollama.nix # local Ollama coding-model server (RX 7900 XTX, ROCm)
     ../../modules/services/litellm-router.nix # Anthropic-compat proxy → Ollama (Phase 2)
-    ../../modules/services/whisper-server.nix # voice-input transcription HTTP API (port 9300, tailnet only)
+    ../../modules/services/whisper-server.nix # voice-input transcription HTTP API (port 9300, loopback + tailnet)
     ../../modules/services/meeting-transcribe.nix # meet CLI: record → whisperX → Ollama summary
     ../../modules/services/audible-sync.nix # audible-sync: download + decrypt Audible library to .m4b
     ../../modules/services/nixarchy-runner.nix # Self-hosted CI for nixarchy's VM checks
     ../../modules/nix/guarded-upgrade.nix
     ../../modules/programs/agent-voice.nix
+    ../../modules/programs/agent-usage.nix
     ../../modules/programs/claude-swarm-reaper.nix
   ];
   host.class = "workstation";
@@ -164,7 +165,7 @@ in
   };
 
   # LiteLLM router — Anthropic-compat proxy fronting Ollama (Phase 2).
-  # Loopback + tailscale0 + enp1s0 (LAN) reachable; global :4000 closed.
+  # Loopback + tailnet only (unit address filter); global :4000 closed.
   # Master key stored in agenix (secrets/litellm-master-key.age).
   #
   # Off since 2026-08-28: litellm cannot boot under the fastapi nixpkgs now
@@ -184,14 +185,12 @@ in
   # burning about half a core, and its exit 4 masked genuine unit failures on
   # every p620 deploy. tailscale-serve is mkIf'd on this flag and goes with it.
   # Re-enable once nixpkgs carries a litellm containing PR 38080.
-  features.litellm-router = {
-    enable = false;
-    listenLanInterface = "enp1s0";
-  };
+  features.litellm-router.enable = false;
 
   # Whisper.cpp HTTP transcription server — backend for the `voice-input`
-  # client on razer + p620. Reachable on tailnet only (port 9300).
-  # First-start downloads ggml-base.en (~150MB) into /var/lib/whisper.
+  # client on razer + p620. Port 9300 answers loopback and the tailnet only
+  # (unit address filter). whisper-model-fetch downloads ggml-base.en
+  # (~150MB) into /var/lib/whisper before the first start.
   features.whisper-server = {
     enable = true;
     model = "base.en";
@@ -327,6 +326,7 @@ in
   };
 
   features.flux.enable = true; # phone link, #2905
+  features.agent-usage.enable = true; # weekly agent usage review, #3376 (timer off: two manual weeks first)
   features.logging.enableFiltering = true; # Enable logging configuration for noise reduction
 
   scrcpyWifi.enable = true;
