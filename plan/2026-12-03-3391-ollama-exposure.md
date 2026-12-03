@@ -30,8 +30,13 @@ Implements the approved spec. Decisions carried over:
   Every other packet to 11434 gets `reject with tcp reset`. Ollama's outbound pulls and cloud requests are not
   filtered.
 - **Unit:** `ollama-ingress-guard.service`.
-  - **Lifecycle:** a oneshot with `RemainAfterExit`. `ExecStart` is `nft -f <file>`; the file first deletes any old
-    copy of the table, so starts are idempotent. `ExecStop` deletes the table.
+  - **Lifecycle:**
+    - a oneshot with `RemainAfterExit`;
+    - `ExecStart` is `nft -f <file>`. The file opens with `destroy table inet ollama_guard` and then defines the
+      table, in one transaction. `destroy` succeeds when the table is absent, so the first start, a restart and a
+      start after a stop all work, and no moment without the table is ever committed;
+    - `ExecStop` is `nft destroy table inet ollama_guard`, which also tolerates an absent table. This refines the
+      spec's "delete", which fails on an absent table (Codex plan review r1).
   - **Ordering:** `ollama.service` has `requires` and `after` on it.
   - **Hardening:**
     - `DynamicUser = true`, `ProtectSystem = "strict"`, `ProtectHome = true`, `NoNewPrivileges = true`;
@@ -46,7 +51,10 @@ Implements the approved spec. Decisions carried over:
   - New `features.ollama-server.allowedSubnets` (list of CIDR strings, default `[]`).
   - p620 sets `[ "172.18.0.0/16" ]`, the `k3d-factory` bridge.
   - The `host` description says the filter decides who connects.
-- **Clients:** none change. p510 has no client of `p620:11434`; razer resolves `p620` to the tailnet.
+- **Clients:** none change.
+  - p510's `audiobook-import` and `audiobook-mcp` call `http://100.69.100.115:11434` (`fleet.p620.tailnet`), which
+    the tailnet rule allows. The spec's "p510 has no client" means no client that uses p620's LAN address.
+  - razer resolves `p620` to the tailnet.
 
 ## Steps
 
@@ -54,6 +62,7 @@ Implements the approved spec. Decisions carried over:
    - `ollama.nix` options, after `host` (lines 132-141):
      - Add `allowedSubnets`.
      - Reword `host`'s description to say the bind address is not the access control; the filter is.
+     - Reword `origins`' description (lines 143-151), which says exposure "is controlled by `host`".
    - `ollama.nix` config (`config = lib.mkIf cfg.enable`, after the model-loader block, line 215):
      - A `let` binding splits `allowedSubnets` into IPv4 and IPv6 lists by whether the entry contains `:`.
      - It renders the rule file with `pkgs.writeText`. An empty set is left out, since nftables rejects `{ }`.
@@ -100,35 +109,80 @@ Implements the approved spec. Decisions carried over:
 
 ## Tests
 
-- **T1 (eval):** on p620 the rule file holds:
-  - the tailnet ranges and `172.18.0.0/16`;
-  - one `reject with tcp reset` as the last rule;
-  - no empty set.
+- **T1 (eval, exact):** the rendered rule file is compared in full, not searched, for three configurations:
+  - p620 as configured (`[ "172.18.0.0/16" ]`);
+  - a p620 fixture with `allowedSubnets = [ ]`;
+  - a p620 fixture with `[ "10.9.0.0/16" "fd00:1::/64" ]`.
 
-  The guard unit has `DynamicUser`, `ProtectSystem=strict`, `ProtectHome`, `NoNewPrivileges` and `CAP_NET_ADMIN`
-  only. `ollama.service` requires and comes after it. razer's and p510's configs have no `ollama-ingress-guard`.
-- **T2 (syntax and build):**
-  - `nix shell nixpkgs#nftables -c sudo nft -c -f <the p620 rule file>` exits 0. `-c` only checks; nothing is
-    loaded.
+  Each must equal this text, with the `allowedSubnets` lines present only for a non-empty family:
+
+  ```text
+  destroy table inet ollama_guard
+  table inet ollama_guard {
+    chain input {
+      type filter hook input priority filter; policy accept;
+      tcp dport 11434 ip saddr 127.0.0.0/8 accept
+      tcp dport 11434 ip6 saddr ::1 accept
+      tcp dport 11434 ip saddr 100.64.0.0/10 accept
+      tcp dport 11434 ip6 saddr fd7a:115c:a1e0::/48 accept
+      tcp dport 11434 ip saddr { <IPv4 allowedSubnets> } accept
+      tcp dport 11434 ip6 saddr { <IPv6 allowedSubnets> } accept
+      tcp dport 11434 reject with tcp reset
+    }
+  }
+  ```
+
+  The guard unit has these exact values:
+  - `Type=oneshot`, `RemainAfterExit=true`;
+  - `DynamicUser=true`, `ProtectSystem=strict`, `ProtectHome=true`, `NoNewPrivileges=true`;
+  - `AmbientCapabilities` and `CapabilityBoundingSet` both exactly `CAP_NET_ADMIN`;
+  - `RestrictAddressFamilies=AF_NETLINK`;
+  - `ExecStart` and `ExecStop` use the store path of `pkgs.nftables`.
+
+  `ollama.service` has the guard in `requires` and `after`. razer's and p510's configs have no
+  `ollama-ingress-guard`.
+- **T2 (syntax under the unit's own sandbox, and build):**
+  - `sudo systemd-run --wait --pipe -p DynamicUser=yes -p AmbientCapabilities=CAP_NET_ADMIN
+    -p CapabilityBoundingSet=CAP_NET_ADMIN -p NoNewPrivileges=yes -p RestrictAddressFamilies=AF_NETLINK
+    <store nft> -c -f <p620 rule file>` exits 0. It uses the store binary the unit uses, and the same identity and
+    capabilities; `-c` checks without loading anything.
   - `just check-syntax`, `just validate`, `just test-host p620` and `just test-host razer` exit 0.
 - **T3 (runtime, after the switch):**
   - **On p620:**
     - `curl -m 5 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:11434/api/version` returns 200;
     - `docker exec k3d-factory-server-0 wget -qO- -T 5 http://172.18.0.1:11434/api/version` prints a version;
-    - `ollama pull all-minilm` completes, then `ollama rm all-minilm`;
+    - Outbound pulls work. Confirm with `ollama list` that `smollm2:135m` is absent, run
+      `ollama pull smollm2:135m`, then `ollama rm smollm2:135m`. The removal runs only because this test added the
+      model.
     - `systemctl is-active ollama-ingress-guard ollama` prints `active` twice.
-  - **From p510:** `curl -m 5 http://192.168.1.222:11434/api/version` returns `000`. It returned `200` before step 1
-    (red).
-  - **From razer:** `curl -m 5 http://p620:11434/api/version` returns 200 over the tailnet.
+    - `nft list table inet ollama_guard` shows the rules from T1.
+    - `ss -ltn 'sport = :11434'` shows the listener.
+    - **Lifecycle:** `systemctl restart ollama-ingress-guard` restarts Ollama too (`requires`). Afterwards the table
+      is present exactly once and both units are active. A failed guard start blocking Ollama is systemd's
+      documented `requires` behaviour; it is not forced at runtime, because that would take Ollama down.
+  - **From p510** (proxy-free, read-only):
+    - `curl -sS -m 5 --noproxy '*' http://192.168.1.222:11434/api/version` exits 7 with "Connection refused", not
+      28 (timeout);
+    - `curl -s -m 5 --noproxy '*' -o /dev/null -w '%{http_code}' http://100.69.100.115:11434/api/version` returns
+      200, the path its audiobook clients use.
+    - **Red,** before step 1: the LAN request returned 200.
+  - **From razer:** `curl -s -m 5 -o /dev/null -w '%{remote_ip} %{http_code}' http://p620:11434/api/version` prints
+    `100.69.100.115 200`.
   - Ollama's request log shows `172.18.0.x` and loopback requests after the switch.
 - **T4 (docs):**
+  - `grep -F 'features.ollama-server.allowedSubnets' docs/ai/configuration.md` finds the new row;
+  - `grep -F ollama-ingress-guard docs/ai/local-models.md` and `grep -F 'ollama_guard' docs/ai/local-models.md`
+    find the paragraph and its check commands;
   - `markdownlint docs/ai/configuration.md docs/ai/local-models.md`;
   - `nix develop .#docs --command mkdocs build --strict -f mkdocs-full.yml` with 0 warnings.
 
 ## Rollback
 
-- **Quick:** `nix shell nixpkgs#nftables -c sudo nft delete table inet ollama_guard` removes the filter at once, and
-  Ollama keeps running. Do not stop the guard unit: `requires` stops Ollama with it.
+- **Quick:** `nix shell nixpkgs#nftables -c sudo nft destroy table inet ollama_guard` removes the filter at once,
+  and Ollama keeps running. Do not stop the guard unit: `requires` stops Ollama with it.
+  - Afterwards the guard unit still reports `active` while Ollama is open. Check the real state with
+    `nft list table inet ollama_guard`.
+  - To re-arm, run `systemctl restart ollama-ingress-guard`, which also restarts Ollama, then check the table again.
 - **Full:** revert the merge commit and switch p620 again.
 
 ## Deviations
