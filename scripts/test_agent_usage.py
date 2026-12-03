@@ -13,6 +13,7 @@ from datetime import date, datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "agent-usage.py")
+sys.dont_write_bytecode = True  # no __pycache__ beside the scripts
 _spec = importlib.util.spec_from_file_location("agent_usage", SCRIPT)
 au = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(au)
@@ -184,7 +185,6 @@ class T(unittest.TestCase):
             hook + "deploy guard: activate a new generation on p510",
             "<tool_use_error>" + hook + "shared-checkout guard: x</tool_use_error>",
             hook + "graphify query first",
-            hook + "graphify nudge",
             hook + "something new",
             "Permission to use Bash has been denied",
             "Exit code 2\nboom",
@@ -201,8 +201,7 @@ class T(unittest.TestCase):
                 "hook bus guard",
                 "hook p510 guard",
                 "hook worktree guard",
-                "hook read gate",
-                "hook graphify guard",
+                "hook graphify gate",
                 "other hook",
                 "permission denial",
                 "exit 2",
@@ -394,6 +393,52 @@ class FamilyTest(unittest.TestCase):
         self.assertNotIn("envcanary", au.family("A=envcanary ls", au.SUB))
         self.assertEqual(au.family("cd /x/cdcanary && A=1 git log", au.SUB), "git log")
         self.assertEqual(au.family("cd /x", au.SUB), "cd")
+
+
+class ReviewRound2Test(unittest.TestCase):
+    """Codex diff review round 2 (#3376)."""
+
+    scan = lambda self, entries: ReviewFixesTest.scan(self, entries)  # noqa: E731
+
+    def test_same_graphify_text_split_by_tool(self):
+        deny = "PreToolUse:Read hook error: run graphify query first"
+        entries = [use("1", "Read", file_path="x"), res("1", deny, True)]
+        entries += bash("2", "ls")
+        entries += bash("3", "cat x", deny.replace("Read", "Bash"), True)
+        errors = set(self.scan(entries)["errors"])
+        self.assertEqual(
+            errors, {"Read: hook graphify gate", "Bash:cat: hook graphify gate"}
+        )
+
+    def test_malformed_linked_result_then_valid_counts(self):
+        entries = [use("1", "Read", file_path="x"), res("1", [{"text": 3}])]
+        entries += [use("2", "Read", file_path="y"), res("2", "12345678")]
+        tools = self.scan(entries)["tools"]
+        self.assertEqual(tools["Read"], [2.0, 2])
+
+    def test_tied_runs_rank_once(self):
+        run = {"runs": 1, "failed": 10, "minutes": 5}
+        cur = {k: {} for k, _ in au.SIGNALS}
+        cur["runs"] = {f"b{i}/k": dict(run, runs=i) for i in range(6)}
+        prev = {"runs": cur["runs"]}
+        n = au.all_flags(cur, prev)
+        report = au.render(cur, prev, TODAY, 0, 0, n)
+        self.assertEqual(n, 5)
+        self.assertEqual(report.count("FLAGGED"), 5)
+
+    def test_cd_prefix_and_stdin_rereads(self):
+        entries = []
+        for n in range(3):
+            entries += bash(str(n), "cd src && cat example")
+        self.assertEqual(self.scan(entries)["rereads"]["Bash"][0], 1)
+        entries = []
+        for n, d in enumerate("abc"):
+            entries += bash(str(n), f"cd {d} && cat example")
+        self.assertEqual(dict(self.scan(entries)["rereads"]), {})
+        entries = []
+        for n in range(3):
+            entries += bash(str(n), "cat -")
+        self.assertEqual(dict(self.scan(entries)["rereads"]), {})
 
 
 class ReviewFixesTest(unittest.TestCase):

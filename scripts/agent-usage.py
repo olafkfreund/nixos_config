@@ -18,6 +18,7 @@ from collections import Counter, defaultdict
 from datetime import date
 
 # The helper's file name has a hyphen, so import it by path.
+sys.dont_write_bytecode = True  # no __pycache__ beside the scripts
 _spec = importlib.util.spec_from_file_location(
     "measure_bash_output",
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "measure-bash-output.py"),
@@ -51,8 +52,9 @@ HOOKS = [
     ("disrupt a host", "bus guard"),
     ("activate a new generation on p510", "p510 guard"),
     ("shared-checkout guard", "worktree guard"),
-    ("graphify query", "read gate"),
-    ("graphify", "graphify guard"),
+    # The Read/Glob guard and the Bash read gate print the same graphify text;
+    # the error key's tool label (Read vs Bash:cat) tells them apart.
+    ("graphify", "graphify gate"),
 ]
 READERS = {"cat", "sed", "head", "tail"}
 TOKEN_KEYS = (
@@ -76,8 +78,16 @@ def read_operands(cmd, cwd):
     import shlex
 
     try:
-        words = shlex.split(re.split(r"\|\||&&|[|;]", cmd, maxsplit=1)[0])
-    except ValueError:
+        segs = re.split(r"&&", cmd)
+        while len(segs) > 1 and re.fullmatch(r"\s*cd\s+\S+\s*", segs[0]):
+            d = shlex.split(segs.pop(0))[1]
+            if SHELL_META & set(d):
+                return []
+            cwd = os.path.join(cwd, d) if cwd else d
+        words = shlex.split(
+            re.split(r"\|\||[|;]", "&&".join(segs), maxsplit=1)[0].split("&&")[0]
+        )
+    except (ValueError, IndexError):
         return []
     tool = os.path.basename(words[0]) if words else ""
     if tool not in VALUE_OPTS:
@@ -95,6 +105,8 @@ def read_operands(cmd, cwd):
             continue
         if script:
             script = False
+            continue
+        if w == "-":  # standard input, not a file
             continue
         if SHELL_META & set(w):
             return []
@@ -199,7 +211,10 @@ def scan(path, cutoff, subs, S):
                     and b["tool_use_id"] in calls
                 ):
                     label = calls[b["tool_use_id"]]
-                    S["tools"][label][0] += size(b.get("content")) / 4
+                    try:
+                        S["tools"][label][0] += size(b.get("content")) / 4
+                    except (TypeError, ValueError):
+                        continue  # a malformed result must not cost the whole report
                     if b.get("is_error") is True:
                         text = (
                             b["content"]
@@ -302,10 +317,8 @@ def render(cur, prev, day, files, calls, nflag):
     out += ["", "## Delegated runs", ""]
     sig, old = runs_sig(cur["runs"]), runs_sig(prev.get("runs", {}))
     fl = flagged(sig, {"runs": old}, "runs")
-    runs = sorted(
-        cur["runs"].items(),
-        key=lambda kv: (-kv[1].get("minutes", 0), -kv[1]["runs"], kv[0]),
-    )[:5]
+    # Same ranking as flagged() and the notice count.
+    runs = [(k, cur["runs"][k]) for k, _ in top(sig)]
     for k, r in runs:
         chg = "new" if k not in old else f"{sig[k][0] - old[k][0]:+.0f}"
         out.append(
