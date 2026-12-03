@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3376
 spec: spec/2026-12-03-3376-agent-usage-review.md
 coders:
