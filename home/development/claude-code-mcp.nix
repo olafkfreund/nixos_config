@@ -141,12 +141,13 @@ let
           command = "${pkgs.customPkgs.obsidian-mcp}/bin/obsidian-mcp";
           args = [ mcpCfg.obsidian.vaultPath ];
         } else {
-          # The pinned client defaults to HTTPS; 27123 is the plugin's plain-HTTP port.
+          # The pinned client defaults to HTTPS and sends the key as a bearer header,
+          # so plain HTTP (the plugin's port 27123) is only used on loopback.
           command = "${mkWrapper "obsidian-mcp-rest-wrapper" ''
             export OBSIDIAN_API_KEY_FILE=${lib.escapeShellArg (toString mcpCfg.obsidian.restApi.apiKeyFile)}
             export OBSIDIAN_HOST=${lib.escapeShellArg mcpCfg.obsidian.restApi.host}
             export OBSIDIAN_PORT=${toString mcpCfg.obsidian.restApi.port}
-            export OBSIDIAN_PROTOCOL=http
+            export OBSIDIAN_PROTOCOL=${if builtins.elem mcpCfg.obsidian.restApi.host [ "localhost" "127.0.0.1" "::1" ] then "http" else "https"}
             exec ${pkgs.customPkgs.obsidian-mcp-rest}/bin/obsidian-mcp-rest "$@"
           ''}";
           args = [ ];
@@ -428,7 +429,7 @@ in
       ${lib.optionalString notebooklmEnabled ''
       #### NotebookLM
       - Google NotebookLM: query notebooks, add sources, generate and download artifacts
-      - Unofficial; needs a one-time `nlm auth` per host
+      - Unofficial; needs a one-time `nlm login` per host
       - Check the login with `nlm login --check`
       ''}
 
