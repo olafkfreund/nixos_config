@@ -32,6 +32,13 @@ Run `agent-usage --stdout` to read the review without writing anything. A normal
 the change since the last snapshot. A signal is flagged when it is in the top five in both snapshots and is at least
 10% of its total or at least 10 events.
 
+The `## Routing` section (#3378) reads the agent-mcp run records. Its rows group runs by tier, backend and kind, with
+tier `none` for untiered runs. Each row shows the runs, the succeeded share, and the median tokens and minutes of
+succeeded runs, with the change since the last snapshot. Escalations, acceptance and rework are not in the run
+records, so they are judged from the PRs. To judge a routing change, run the repository's `scripts/agent-usage.py
+--days 28 --no-post --state <dir>` before the rollout and again four weeks after, each with its own state directory
+so the weekly snapshots stay apart.
+
 Pick a fix by the kind of mistake. A mistake a hook can detect gets a hook. A repeated sequence of commands gets a
 command or recipe. A judgment call gets a skill. An intent for a flagged finding records its baseline and target from
 the report. Judge the fix on its own signal, and check retries and errors too, so a drop in one place does not hide a

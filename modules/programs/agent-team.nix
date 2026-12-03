@@ -32,11 +32,13 @@ let
   # Who implements and reviews; fills @agent_routing@ in the managed policy.
   routing =
     if agyTarget then ''
-      - Default routing: large mechanical edits → agy (`handoff`); small tricky
-        logic → Codex (`handoff`); the rest → the manager's own worker; builds,
-        reviews, deploys and commits stay with the manager. Plan reviewer: Codex
-        (agy when Codex is the manager). Diff reviewer: a provider other than the
-        one that implemented the steps.''
+      - Default routing: large mechanical edits → the manager's own worker or
+        Codex (`handoff`); small tricky logic → Codex (`handoff`); the rest → the
+        manager's own worker; builds, reviews, deploys and commits stay with the
+        manager. Plan reviewer: Codex (Claude Code when Codex is the manager).
+        Diff reviewer: a provider other than the one that implemented the steps.
+        agy runs only when the owner asks for it or a plan's `coders:` or
+        `reviewers:` names it.''
     else ''
       - Default routing: large mechanical edits → the manager's own worker or
         Codex (`handoff`); small tricky logic → Codex (`handoff`); the rest → the
