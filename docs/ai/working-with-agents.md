@@ -56,8 +56,9 @@ and the policy and agent-mcp's configuration are generated from it.
 | worker | `sonnet` (medium) | `gpt-6.2-sol` (medium) | `gemini-4-hydrogen-medium` |
 | explorer | `haiku` (low) | `gpt-6-luna` (low) | `gemini-4-hydrogen-low` |
 
-The agy column is present because `agyTarget` is `true` in the module. With it `false`, the column and the agy
-routing text disappear from the generated policy.
+The role table always lists agy. `agyTarget` decides the rest: while it is `true`, the worker tiers include agy
+models and the routing text sends large mechanical edits to agy; with it `false`, both drop agy and agent-mcp
+disables the agy backend.
 
 A plan names who implements each step (`coders:`) and which extra read-only reviewers run (`reviewers:`). It records a
 starting tier for every implementation step (`tiers:`), including the steps the manager does itself. The tier is graded
@@ -82,13 +83,18 @@ backend (`claude`, `codex` or `agy`) and a role.
 | Skill | Run kind | Role | Writes files? |
 | ----- | -------- | ---- | ------------- |
 | `handoff` | `implement` | `worker` | yes, in the task's linked worktree only |
-| `second-opinion` | `review` for a diff, `ask` for a plan or question | `reviewer` | no; a run that changes the repository fails |
+| `second-opinion` | `review` for a diff, `ask` for a plan or question | `reviewer` | no; through agent-mcp a run that changes the repository fails |
+
+Inside herdr, Codex reviews go through `herdr-team ask` instead of agent-mcp. Those team members run unrestricted,
+so the manager checks `git status --porcelain` before and after each review itself.
 
 `handoff` hands one step of an approved plan to another agent. It refuses the shared checkout, `main`, a detached
 HEAD and a staged index. For a step touching several files it can first run a read-only scout (`ask`, role
 `explorer`). After the run, the manager reviews the diff, reruns the step's checks itself, writes the evidence and
-commits. A tiered step that fails with an empty diff, or fails its acceptance check, gets one retry at the next tier;
-anything else returns to the manager. The prompt it sends tells the worker never to stage, commit, push, deploy,
+commits. A tiered step gets one retry at the next tier on the same backend only when the workspace was verified, the
+index is clean and either the verdict was `empty_diff` for a step that should edit files, or the approved check failed
+after a `succeeded` verdict and fails again on a rerun. A heavy step, a second failure and every other outcome return
+to the manager. The prompt it sends tells the worker never to stage, commit, push, deploy,
 restart or reboot.
 
 `second-opinion` asks another provider than the author for an independent, read-only review. The prompt carries the
@@ -96,8 +102,11 @@ reviewer contract verbatim, the plan path and the exact scope. The manager check
 records every round and finding in the plan's `## Review triage`. A review is advice: it never approves an intent, a
 spec or a plan.
 
-A refused or failed run, an authentication error or a quota error means the review or handoff was not obtained. The
-manager reports the reason verbatim and carries on without it; it does not swap in another provider.
+Some refusals are recoverable. On `backend_unverified` (and, for a handoff, `guard_unprobed`) the manager runs
+`agent-mcp doctor --probe --backend <x>` once and retries once; preflight refusals such as `staged_changes` or
+`protected_path` are fixed and rerun. A run that still fails, or an authentication or quota error, means the review or
+handoff was not obtained: the manager reports the reason verbatim and carries on without it, without swapping in
+another provider.
 
 ## Agent-team mode
 
@@ -117,8 +126,10 @@ mode off, one fresh agent on the manager's reviewer model reviews the diff inste
 
 ## Guards
 
-Agents started by `handoff` or `second-opinion` run without a sandbox, by owner decision (Issue #2812). For them these
-rules are instructions, backed by the guards on the [Claude Code page](claude-code.md#what-it-is).
+Through agent-mcp, reviews and asks are read-only. A worker's permissions are per-user options
+(`features.development.agentMcpClaudeWorker` and `agentMcpCodexWorker`); this repository's owner sets them to
+unrestricted (Issue #2812), and herdr team members and the fallback commands also run unrestricted. For those agents
+the rules below are instructions, backed by the guards on the [Claude Code page](claude-code.md#what-it-is).
 
 - **Bus announcement.** Before a deploy, garbage collection, store optimise, service restart or reboot, read the
   `#agents` room on the [agent bus](../applications/agent-bus.md), post what is about to happen and roughly how long

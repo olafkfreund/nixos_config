@@ -38,10 +38,10 @@ Each role can be filled by any of the three providers. The role models are set i
 | Worker | sonnet (medium) | gpt-6.2-sol (medium) | gemini-4-hydrogen (medium) |
 | Explorer | haiku (low) | gpt-6-luna (low) | gemini-4-hydrogen (low) |
 
-agy is a delegation target while `agyTarget = true` in that file. A run on agy also needs a passing guard
-probe for the installed agy version; see [agy coder guard](../tooling/agy-coder-guard.md). How a task
-moves through intent, spec, plan, handoff and review is described in
-[Working with agents](working-with-agents.md).
+agy is a delegation target while `agyTarget = true` in that file. agent-mcp also checks each backend version once
+(`agent-mcp doctor --probe`). An agy *implementation* run additionally needs the owner's guard probe for the installed
+agy version; read-only reviews do not. See [agy coder guard](../tooling/agy-coder-guard.md). How a task moves through
+intent, spec, plan, handoff and review is described in [Working with agents](working-with-agents.md).
 
 ## What runs where
 
@@ -57,9 +57,10 @@ that host.
 | agy (Antigravity) config | on | on | on |
 | agent-mcp | on | on | off |
 | herdr agent skill | on | on | off |
-| MCP servers | on | on | off |
+| Desktop MCP servers (`features.ai.mcp`) | on | on | off |
+| Media MCP services (Plex, arr-suite, audiobook) | — | — | on |
 | Agent voice | on | on | — |
-| Weekly usage review | on | — | — |
+| Usage review (`agent-usage`, run by hand; weekly timer off) | on | — | — |
 | Ollama | on | — | off |
 | whisper server | on | — | — |
 | LiteLLM router | off | — | — |

@@ -12,19 +12,22 @@ Three services run models on the owner's own hardware. The design is in
 | whisper.cpp | Speech to text: `POST /inference` with an audio file | `9300` | [`whisper-server.nix`](https://github.com/olafkfreund/nixos_config/blob/main/modules/services/whisper-server.nix) |
 
 **Ollama.** One model is loaded at a time (`OLLAMA_MAX_LOADED_MODELS=1`), so switching evicts the loaded model first.
-`persistentModels` are pulled at activation and used as the default coding model; `onDemandModels` are pulled too but
-loaded only when asked for. After `keepAlive` of idle time a model is unloaded, so the GPU is free for desktop work.
-The default package is `pkgs.ollama-rocm`, the ROCm build for AMD GPUs such as the one in p620; an NVIDIA host sets
-`pkgs.ollama-cuda` instead. The model files go to `modelsDir`. The cloud key, when set, is read at service start from a
-runtime file and never enters the Nix store.
+`persistentModels` and `onDemandModels` are both pulled by the model loader at activation; neither picks a default, so
+the client names the model it wants. The loader does not rerun on a switch (`restartIfChanged = false`), so a model
+added to a list on an existing install arrives on the next boot or a manual start of `ollama-model-loader`. After
+`keepAlive` of idle time a model is unloaded, so the GPU is free for desktop work. The default package is
+`pkgs.ollama-rocm`, the ROCm build for AMD GPUs such as the one in p620; an NVIDIA host sets `pkgs.ollama-cuda`
+instead. The model files go to `modelsDir`. The cloud key, when set, is read at service start from a runtime file and
+never enters the Nix store.
 
 **LiteLLM router.** Claude Code speaks the Anthropic API, so setting `ANTHROPIC_BASE_URL` per repository (the
 `claude-router` CLI does it) sends it to the router, which maps the Claude model names to local Ollama models. A
 single master bearer key is loaded at run time from the agenix secret `litellm-master-key`; each client host holds its
 own copy as `api-router-<host>`. The port is opened only on the tailnet interface and, if set, one LAN interface.
 
-**whisper.cpp.** The `voice-input` clients on p620 and razer send audio here. The port is opened on the tailnet
-interface only.
+**whisper.cpp.** The `voice-input` clients on p620 and razer send audio here. The server listens on all interfaces
+(`0.0.0.0`); the module only adds a firewall allow rule for the tailnet interface. p620 runs with its host firewall
+off, so there the port is reachable from any network that can reach p620.
 
 Ollama has no authentication of its own. Bind it wider than loopback only behind a firewall or tailnet ACLs.
 
@@ -67,5 +70,11 @@ curl -s localhost:9300/inference -F file=@sample.wav      # any short WAV file
 systemctl status litellm-router                           # only where the router is enabled
 ```
 
-The router answers only requests with the bearer key, so check it from a client with `claude-router status` rather than
-with `curl`.
+`claude-router status` shows which backend a repository is configured to use; it does not contact the router. To
+check that the router answers, send an authenticated request from a client holding the key:
+
+```bash
+curl -s -H "Authorization: Bearer $(cat "$KEY_FILE")" http://<router-host>:4000/v1/models
+```
+
+where `KEY_FILE` is the runtime path of that host's `api-router-<host>` secret.
