@@ -180,8 +180,8 @@ let
       done
 
       if [[ "$url" == *:4000* ]] || [[ "$url" == *p620.*ts.net/router* ]]; then
-        if [[ -f "${config.age.secrets.${cfg.routerHostKey}.path}" ]]; then
-          tr -d '\n' < "${config.age.secrets.${cfg.routerHostKey}.path}"
+        if [[ -f ${lib.escapeShellArg config.age.secrets.${cfg.routerHostKey}.path} ]]; then
+          tr -d '\n' < ${lib.escapeShellArg config.age.secrets.${cfg.routerHostKey}.path}
         else
           echo "Error: Router key secret not found" >&2
           exit 1

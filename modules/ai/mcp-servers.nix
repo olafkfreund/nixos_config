@@ -141,11 +141,11 @@ in
   };
 
   config = lib.mkMerge [
-    # The wrappers check linkedin.enable alone, so this check must not hang off cfg.enable.
+    # Same condition as the wrappers: features.ai.mcp.enable and linkedin.enable.
     {
       assertions = [
         {
-          assertion = !cfg.linkedin.enable || cfg.linkedin.cookieFile != null;
+          assertion = !(cfg.enable && cfg.linkedin.enable) || cfg.linkedin.cookieFile != null;
           message = "features.ai.mcp.linkedin.cookieFile must not be null when LinkedIn is enabled";
         }
       ];

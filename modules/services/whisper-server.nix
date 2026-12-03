@@ -98,16 +98,24 @@ in
       wants = [ "network-online.target" ];
 
       # A failed fetch fails the server's start job, so the retry lives here.
+      # Downloads into a scratch directory and renames into place, so an
+      # interrupted transfer never leaves a partial model that looks present.
       script = ''
         cd /var/lib/whisper
+        model=${lib.escapeShellArg cfg.model}
+        file="ggml-$model.bin"
+        rm -rf .fetch.*
         for try in $(seq 1 10); do
-          if [ -f ggml-${cfg.model}.bin ]; then
+          if [ -f "$file" ]; then
             exit 0
           fi
-          if ${pkg}/bin/whisper-cpp-download-ggml-model ${cfg.model} .; then
+          tmp=$(mktemp -d -p . .fetch.XXXXXX)
+          if ${pkg}/bin/whisper-cpp-download-ggml-model "$model" "$tmp" && [ -s "$tmp/$file" ]; then
+            mv "$tmp/$file" "$file"
+            rm -rf "$tmp"
             exit 0
           fi
-          rm -f ggml-${cfg.model}.bin # wget -O leaves a partial file
+          rm -rf "$tmp"
           echo "model download failed (try $try of 10)"
           [ "$try" -lt 10 ] && sleep 30
         done
