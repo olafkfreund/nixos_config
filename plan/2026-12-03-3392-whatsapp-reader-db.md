@@ -4,7 +4,7 @@ issue: 3392
 spec: spec/2026-12-03-3392-whatsapp-reader-db.md
 # No coders: the steps are sequential and small, so the manager does them in one session.
 tiers:
-  1: "standard — deletions across seven code files, with eval and host builds as the regression check"
+  1: "standard — deletions across seven code files and a generalised retire test, with eval and host builds as the check"
   2: "light — documentation in two files, checked by markdownlint and the strict docs build"
 reviewers:
   - codex (plan)  # step 1 is standard, so the plan review runs
@@ -19,6 +19,7 @@ files:
   - hosts/common/nixos/dev-workstation.nix
   - home/development/claude-code-mcp.nix
   - home/development/claude-desktop/mcp-config.nix
+  - home/development/claude-code-mcp-retire-test.sh
   - docs/ai/configuration.md
   - docs/MCP-GUIDE.md
 dependencies: []
@@ -47,14 +48,22 @@ Implements the approved spec. Decisions carried over:
    - Delete `modules/services/whatsapp-bridge.nix` and its import in `modules/services/default.nix:25`.
    - `modules/ai/mcp-servers.nix`:
      - delete the `whatsapp` option block (lines 99-121);
-     - delete the `whatsapp-mcp` package line under `enableAll` (line 176);
+     - delete the `whatsapp-mcp` package line under `enableAll` (line 176), and move its terminating `;` to the
+       LinkedIn line above (175);
      - delete the info line (line 201).
    - `hosts/common/nixos/dev-workstation.nix:75-78`: delete the `whatsapp = { ... };` block.
    - `home/development/claude-code-mcp.nix`:
-     - delete `whatsappEnabled` (line 22), the seed entry (lines 334-347) and the info text (lines 496-506);
+     - delete `whatsappEnabled` (line 22), the seed entry (the whole `//` operand with its comment, lines 333-351)
+       and the info text (lines 496-506);
      - change line 25 to `retiredMcpServers = [ "atlassian" "whatsapp" ];`.
-   - `home/development/claude-desktop/mcp-config.nix`: delete the entry (lines 105-118) and the info text
-     (lines 186-196).
+   - `home/development/claude-desktop/mcp-config.nix`: delete the entry (the whole `//` operand with its comment,
+     lines 104-122, keeping the `;` that closes the attribute set, so it ends after the LinkedIn operand) and the info
+     text (lines 186-200).
+   - `home/development/claude-code-mcp-retire-test.sh`: seed and check **every** retired name, not only `atlassian`.
+     - Read the list from the activation script's `retired='[...]'` line.
+     - Add each name as a stale entry to both fixture files, and expect all of them removed. Keep the unrelated-entry,
+       idempotence and dry-run assertions.
+     - A reconcile that handled only the first retired name now fails the build.
 
    → verify by T1 and T2.
 
@@ -65,7 +74,8 @@ Implements the approved spec. Decisions carried over:
    - The nixi `services.nixi.companion.whatsapp` options are a different module and stay.
    - p510 is evaluated only, never built or switched.
 2. Docs:
-   - `docs/ai/configuration.md:217-219`: delete the three `features.ai.mcp.whatsapp.*` rows.
+   - `docs/ai/configuration.md:217-219`: delete the three `features.ai.mcp.whatsapp.*` rows. Line 205 (the
+     `enableAll` row): drop "WhatsApp" from the list of servers with their own flag.
    - `docs/MCP-GUIDE.md`: delete the "WhatsApp Messaging" section (lines 75-93) and the example prompt
      "Send a WhatsApp message to Z" (line 149).
 
@@ -82,9 +92,17 @@ Implements the approved spec. Decisions carried over:
 
 ## Tests
 
-- **T1 (no references):**
-  `git grep -nE "whatsapp-mcp|whatsapp-bridge|mcp\.whatsapp|whatsappEnabled|whatsappMcpServer|whatsappBridge" -- .
-  ':!intent' ':!spec' ':!plan' ':!.gemini'` prints nothing.
+- **T1 (no references):** this prints nothing:
+
+  ```bash
+  git grep -nE 'whatsapp-mcp|(^|[^[:alnum:]_-])whatsapp-bridge|mcp\.whatsapp|whatsappEnabled|whatsappMcpServer|whatsappBridge' \
+    -- . ':!intent' ':!spec' ':!plan' ':!.gemini'
+  ```
+
+  The pattern does not match `nixi-whatsapp-bridge`. This
+  refines the spec's grep, which would have matched the kept nixi bridge (Codex plan review r1).
+- **T1 (kept):** `git grep -c nixi-whatsapp-bridge hosts/p620/nixos/nixarchy.nix hosts/razer/nixos/nixarchy.nix`
+  prints 1 for each.
 - **T1 (eval):** on p620, razer and p510:
   - `config.features.ai.mcp ? whatsapp` is `false`;
   - `config.systemd.services ? whatsapp-bridge` is `false`.
@@ -97,7 +115,7 @@ Implements the approved spec. Decisions carried over:
   - `nix eval --raw .#nixosConfigurations.p510.config.system.build.toplevel.drvPath` succeeds.
 - **T3 (docs):**
   - `grep -ci whatsapp docs/ai/configuration.md` prints 0;
-  - `grep -c "WhatsApp Messaging" docs/MCP-GUIDE.md` prints 0;
+  - `grep -ci whatsapp docs/MCP-GUIDE.md` prints 0;
   - `markdownlint docs/ai/configuration.md docs/MCP-GUIDE.md` exits 0;
   - `nix develop .#docs --command mkdocs build --strict -f mkdocs-full.yml` has 0 warnings.
 - **T4 (after the switch):**
@@ -106,8 +124,8 @@ Implements the approved spec. Decisions carried over:
 
 ## Rollback
 
-Revert the merge commit and switch p620 and razer again. No state is lost: the bridge was never enabled, so
-`/var/lib/whatsapp-mcp` does not exist.
+Revert the merge commit and switch p620 and razer again. The change has no step that deletes state, so anything a
+bridge once wrote under `/var/lib/whatsapp-mcp` stays where it is.
 
 ## Deviations
 
@@ -116,3 +134,9 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 4 findings
+- codex-plan r1 F1 [blocker] the T1 grep matched the kept nixi WhatsApp bridge => fixed (plan/2026-12-03-3392-whatsapp-reader-db.md)
+- codex-plan r1 F2 [blocker] step 2 missed the enableAll row, and T3 missed the example prompt => fixed (plan/2026-12-03-3392-whatsapp-reader-db.md)
+- codex-plan r1 F3 the deletion ranges ended inside Nix expressions => fixed (plan/2026-12-03-3392-whatsapp-reader-db.md)
+- codex-plan r1 F4 the retire test checked only atlassian => fixed (plan/2026-12-03-3392-whatsapp-reader-db.md)
