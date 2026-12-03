@@ -371,6 +371,46 @@ the previous generation restores the old skill text.
   `YYYY-MM-DD-<n>-*.md`, so a short issue number cannot match the date
   (agy diff review F2).
 
+<!-- markdownlint-disable MD013 -->
+
 ## Evidence
 
+- 1: cf90b108c
+- 1: 36f0d4301
+- 1: `python3 -I scripts/test_check_plan_evidence.py` → OK, 12 tests
+- 1 red: `python3 -I red/test_check_plan_evidence.py` → FAILED (failures=2): the new tests against the checker at f1cd80fd7
+- 2: 4753de90f
+- 2: `actionlint .github/workflows/plan-gates.yml .github/workflows/guard-tests.yml` → exit 0, no findings
+- 2: `just test-guards` → ALL PASSED, safe recipe arities passed (10)
+- 2 red: `python3 -I scripts/check_plan_evidence.py --base origin/main --head HEAD --branch feat/3360-plan-evidence-gates --body-file /dev/null` → exit 1, missing block: 2026-12-02-3360-plan-evidence-gates
+- 3: f1cd80fd7
+- 3: `markdownlint-cli2 home/development/claude-code-skills/*/SKILL.md` → 0 errors on the three changed files
+- 4: `just check-syntax` → All Nix files have valid syntax
+- 4: `just test-host p620` → nixos-system-p620 built, exit 0 (skill size asserts hold)
+
 ## Review triage
+
+- codex-plan r1: 6 findings
+- codex-plan r1 F1 [blocker] empty PR block accepted as current => fixed (4b1385459)
+- codex-plan r1 F2 [blocker] step 1 dropped rules that decide acceptance => fixed (4b1385459)
+- codex-plan r1 F3 [blocker] selection and test cases left undecided => fixed (4b1385459)
+- codex-plan r1 F4 [blocker] step 4 sequence the gate could not pass => fixed (4b1385459)
+- codex-plan r1 F5 step 2 omitted CI decisions and understated its tier => fixed (4b1385459)
+- codex-plan r1 F6 post-merge missed one consumer and two headings => fixed (4b1385459)
+- codex-plan r2: 4 findings
+- codex-plan r2 F1 [blocker] step 4 needed evidence from a future CI run => fixed (e3d7208f0)
+- codex-plan r2 F2 test matrix left required refusals unproven => fixed (e3d7208f0)
+- codex-plan r2 F3 generated PR block lacked artifact links => fixed (e3d7208f0)
+- codex-plan r2 F4 skills omitted who tags a finding as blocker => fixed (e3d7208f0)
+- agy-plan r1: 4 findings
+- agy-plan r1 F1 [blocker] plan not self-contained => fixed (4b1385459)
+- agy-plan r1 F2 step 3 verified with npx --no-install => fixed (4b1385459)
+- agy-plan r1 F3 reviewers entry carried a hash => fixed (4b1385459)
+- agy-plan r1 F4 post-merge checked one skill path only => fixed (4b1385459)
+- agy-plan r2: 2 findings
+- agy-plan r2 F1 [blocker] step 4 sequence still open => fixed (0edba3b29)
+- agy-plan r2 F2 three R5 and R6 refusals partly open => fixed (e3d7208f0)
+- agy-diff r1: 3 findings
+- agy-diff r1 F1 [blocker] a red line alone satisfied R5 => fixed (36f0d4301)
+- agy-diff r1 F2 short issue number matched the slug date => fixed (36f0d4301)
+- agy-diff r1 F3 yamllint line length warning in plan-gates.yml => rejected: the repo lints workflows with actionlint, which passes; yamllint is not a repo check and exits 0
