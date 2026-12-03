@@ -365,7 +365,11 @@ the previous generation restores the old skill text.
 
 ## Deviations
 
-None yet.
+- R5 is read strictly: each step needs at least one plain `- <n>: <item>`
+  line; a `red` line alone no longer counts (agy diff review F1).
+- R2 matches the branch's plan by the slug form
+  `YYYY-MM-DD-<n>-*.md`, so a short issue number cannot match the date
+  (agy diff review F2).
 
 ## Evidence
 

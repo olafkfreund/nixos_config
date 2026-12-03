@@ -172,6 +172,7 @@ class PlanGate(unittest.TestCase):
         self.commit()
         self.assertIn("missing evidence", self.check(1, "--branch", "feat/3400-x"))
         self.assertIn("no plan for #3401", self.check(0, "--branch", "feat/3401-x"))
+        self.check(0, "--branch", "feat/12-x")  # "-12-" in the date is not issue 12
 
     def test_draft(self):
         draft = self.plan.replace("approved", "draft")
@@ -230,6 +231,7 @@ class PlanGate(unittest.TestCase):
             ("- 1: code", "- 1: /code"),
             ("- 1: code", "- 1: ../code"),
             ("- 3 red: " + RED, ""),
+            ("\n- 3: code", ""),
             (RED, self.base[:10]),
         ]:
             with self.subTest(old=old, new=new):

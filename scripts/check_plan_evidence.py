@@ -56,7 +56,7 @@ def selection(base, head, branch, paths):
         branch_plans = {
             "plan/" + p
             for p in names.split("\0")
-            if re.fullmatch(rf"[^/]*-{number}-[^/]*\.md", p)
+            if re.fullmatch(rf"\d{{4}}-\d\d-\d\d-{number}-[^/]*\.md", p)
         }
         plans.update(branch_plans)
         if not branch_plans and int(number) >= 3360:
@@ -165,7 +165,7 @@ def evidence(lines, steps, tiers, head, errors):
         if not valid_item(item, head) or (red and not COMMAND.fullmatch(item)):
             errors.append(f"invalid evidence for step {n}")
     for n in range(1, len(steps) + 1):
-        if not (items[n, False] or items[n, True]):
+        if not items[n, False]:  # a red run alone proves nothing passed
             errors.append(f"missing evidence for step {n}")
         if tiers.get(n) == "heavy" and not items[n, True]:
             errors.append(f"missing red evidence for step {n}")
