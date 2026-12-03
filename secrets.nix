@@ -4,10 +4,8 @@ let
   # User public keys
   olafkfreund = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILeccj+vW/qyKepgXK0oXZfVFMf1kwmqj4uBHmjU2fz8 olafkfreund";
 
-  # Host public keys - extract with: ssh-keyscan <hostname>
-  p620 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID2qbg0iSYU7x4k0tJcGdy7Nu8mSWqU0dg7WBv0lH7Zk";
-  razer = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMaUdl4g8muVf0AUZDq9toM+I7q9Y8dYoPJMZDocfZLd root@nixos";
-  p510 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILeaICX13Cw/ErM1Wag3P2letYRGXf3zIiuzPBQMlPAL root@nixos";
+  # Host public keys, kept in hosts/common/fleet-ssh-host-keys.nix
+  inherit (import ./hosts/common/fleet-ssh-host-keys.nix) p620 razer p510;
 
   # Key groups
   allUsers = [ olafkfreund ];
