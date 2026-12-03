@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3404
 spec: spec/2026-12-03-3404-nixi-workflow-rollout.md
 coders: {}
