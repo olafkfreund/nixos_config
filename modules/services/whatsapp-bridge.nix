@@ -13,6 +13,13 @@ in
   # This module only provides the systemd service implementation
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = builtins.match "/var/lib/[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*" (toString cfg.dataDir) != null;
+        message = "features.ai.mcp.whatsapp.dataDir must be a path under /var/lib (systemd StateDirectory), got ${toString cfg.dataDir}";
+      }
+    ];
+
     # Systemd service for persistent WhatsApp bridge
     systemd.services.whatsapp-bridge = {
       description = "WhatsApp Bridge for MCP Integration";
@@ -34,11 +41,11 @@ in
         DynamicUser = true;
 
         # Persistent data directory with proper permissions
-        StateDirectory = "whatsapp-mcp";
+        StateDirectory = lib.removePrefix "/var/lib/" (toString cfg.dataDir);
         StateDirectoryMode = "0700";
 
         # Working directory for database
-        WorkingDirectory = "/var/lib/whatsapp-mcp";
+        WorkingDirectory = toString cfg.dataDir;
 
         # Filesystem protection
         ProtectSystem = "strict";
