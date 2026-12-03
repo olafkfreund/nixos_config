@@ -157,6 +157,12 @@ your own recommendation separately.
   you, and why.
 - **Your recommendation:** give it separately, based on the evidence.
   Agreement between models is not proof.
+- **Record in the plan:** after each review, write a round line
+  (`- <key> r<k>: <m> findings`, or `not obtained (<reason>)`) and one finding
+  line (`- <key> r<k> F<i> <text> => <outcome>`) per finding into the plan's
+  `## Review triage` (grammar in `artifact-workflow`). Tag a finding
+  `[blocker]` whenever the reviewer called it blocking or severe, whatever its
+  wording: a deferred blocker is the only deferral that fails the gate.
 
 ## Fallback: agy target on, or no agent-mcp
 

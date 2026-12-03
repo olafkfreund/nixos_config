@@ -43,7 +43,8 @@ Rules:
   stays where it is.
 - During implementation, cite the plan step being executed. A deviation is
   recorded under a `## Deviations` section at the end of the plan, in the same
-  commit as the code. The approval digest ignores that section. Any other edit
+  commit as the code. The approval digest ignores that section and the other
+  two record sections, `## Evidence` and `## Review triage`. Any other edit
   to an approved plan needs re-approval.
 - A plan may name who implements a step (`coders:`) and extra read-only
   reviewers (`reviewers:`), each with a one-line reason in the plan. Only
@@ -65,6 +66,27 @@ Rules:
   fills `coders:` and `reviewers:`; the user opts out by deleting
   entries before approval.
 - Open the PR linking all three files. Review compares the diff to `plan/`.
+- **Covered plans** (issue 3360 or higher) are checked in CI by
+  `scripts/check_plan_evidence.py`:
+  - `status:` is `draft` or `approved`. A draft plan next to code fails.
+  - Steps are top-level `1.` to `n.` lines under `## Steps`, no gaps. Each has
+    a `tiers:` entry whose first word is `light`, `standard` or `heavy`.
+    `## Post-merge` is never read.
+  - When the PR implements something, each step needs `- <n>: <item>` lines
+    in `## Evidence`. An item is a commit SHA (7-40 hex, a commit, not a
+    tree), a repo path present at head, or `` `<cmd>` → <result> `` with a
+    non-empty result. A heavy step also needs a `- <n> red:` line in the
+    same command form, for a command that failed before the fix.
+  - `## Review triage` has, per `reviewers:` entry, one round per listing:
+    `- <key> r<k>: <m> findings` or `- <key> r<k>: not obtained (<reason>)`,
+    then `- <key> r<k> F<i> <text> => <outcome>` for i = 1 to m. The key is
+    the provider plus its gate: `agy (diff)` is `agy-diff`, bare `codex` is
+    `codex`. A `[blocker]` tag precedes the text of a blocking finding. The
+    outcome is `fixed (<item>)`, `rejected: <reason>` or `deferred: #<n>`;
+    a deferred blocker fails.
+  - The PR body holds one block per plan, made with
+    `python3 -I scripts/check_plan_evidence.py --pr-body plan/<slug>.md` and
+    pasted verbatim. Regenerate it after any plan change.
 
 ## Intent template
 
@@ -154,6 +176,10 @@ Self-contained summary of the approved decisions.
 1. <file>:<lines>: <change> → verify by <command>
    Traps: <repo rules that apply, or "none">
 
+## Post-merge
+
+1. <what to do on main after the merge, e.g. deploy and confirm>
+
 ## Tests
 
 Commands to run and the expected result.
@@ -165,4 +191,14 @@ How to undo it.
 ## Deviations
 
 None yet.
+
+## Evidence
+
+- 1: `<check command>` → <result>
+- 1 red: `<command that failed before the fix>` → <failing output>
+
+## Review triage
+
+- codex r1: 1 finding
+- codex r1 F1 [blocker] <text> => fixed (<commit>)
 ```

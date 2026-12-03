@@ -119,6 +119,10 @@ manager. The preflight probe above is separate from a tier retry.
   the run events for guard blocks, including on `succeeded`.
 - Rerun the step's checks and, for Nix changes, the builds yourself after every handoff. Do not trust the
   implementer's report: the run's verdict does not see check results.
+- Write the step's `## Evidence` lines in the plan yourself, from checks you
+  ran, not from the implementer's report. A heavy step's prompt asks for the
+  red run (a command that fails before the fix); rerun it yourself and record
+  it as `- <n> red: ...`.
 - Stage and commit yourself. The implementer is instructed not to stage, commit
   or deploy, and the coder guard blocks commits and deploys.
 - Record in the PR which steps each agent did.
