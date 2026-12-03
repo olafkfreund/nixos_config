@@ -81,4 +81,12 @@ None yet.
 
 ## Evidence
 
+- 1: ebb9123fc
+- 1: `T1, nix eval on p620 and razer as configured` → no linkedin in the desired set or seed; retired ["atlassian","linkedin"]
+- 1: `T1, p620 fixture with linkedin forced on` → stdio wrapper naming the agenix path; retired ["atlassian"]
+- 1: `T2, check-syntax, validate, test-host p620 and razer, p510 drvPath eval` → all exit 0
+
 ## Review triage
+
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 the plan had no evidence or triage recorded => fixed (plan/2026-12-03-3393-linkedin-claude-code.md)
