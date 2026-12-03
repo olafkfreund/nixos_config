@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3391
 intent: intent/2026-12-03-3391-ollama-exposure.md
 ---
