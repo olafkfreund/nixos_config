@@ -38,10 +38,10 @@ Each role can be filled by any of the three providers. The role models are set i
 | Worker | sonnet (medium) | gpt-6.2-sol (medium) | gemini-4-hydrogen (medium) |
 | Explorer | haiku (low) | gpt-6-luna (low) | gemini-4-hydrogen (low) |
 
-agy is a delegation target while `agyTarget = true` in that file. agent-mcp also checks each backend version once
-(`agent-mcp doctor --probe`). An agy *implementation* run additionally needs the owner's guard probe for the installed
-agy version; read-only reviews do not. See [agy coder guard](../tooling/agy-coder-guard.md). How a task moves through
-intent, spec, plan, handoff and review is described in [Working with agents](working-with-agents.md).
+agy is a delegation target while `agyTarget = true` in that file. Reviews and asks run on any backend version.
+Implementation runs are stricter: agent-mcp wants a passing `agent-mcp doctor --probe` for the installed version of the
+backend, and agy also needs the owner's guard probe. See [agy coder guard](../tooling/agy-coder-guard.md). How a task
+moves through intent, spec, plan, handoff and review is described in [Working with agents](working-with-agents.md).
 
 ## What runs where
 

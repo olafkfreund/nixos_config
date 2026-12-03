@@ -46,7 +46,8 @@ deviation is recorded in the plan in the same commit as the code. The pull reque
 
 One manager owns a task: the session the owner drives, whichever tool it is. It writes the intent, spec and plan,
 reviews, commits and deploys. Workers implement the steps of an approved plan. Explorers only read. The models come
-from [`modules/programs/agent-team.nix`](https://github.com/olafkfreund/nixos_config/blob/main/modules/programs/agent-team.nix),
+from
+[`modules/programs/agent-team.nix`](https://github.com/olafkfreund/nixos_config/blob/main/modules/programs/agent-team.nix),
 and the policy and agent-mcp's configuration are generated from it.
 
 | Role | Claude Code | Codex | agy |
@@ -89,13 +90,13 @@ Inside herdr, Codex reviews go through `herdr-team ask` instead of agent-mcp. Th
 so the manager checks `git status --porcelain` before and after each review itself.
 
 `handoff` hands one step of an approved plan to another agent. It refuses the shared checkout, `main`, a detached
-HEAD and a staged index. For a step touching several files it can first run a read-only scout (`ask`, role
-`explorer`). After the run, the manager reviews the diff, reruns the step's checks itself, writes the evidence and
-commits. A tiered step gets one retry at the next tier on the same backend only when the workspace was verified, the
-index is clean and either the verdict was `empty_diff` for a step that should edit files, or the approved check failed
-after a `succeeded` verdict and fails again on a rerun. A heavy step, a second failure and every other outcome return
-to the manager. The prompt it sends tells the worker never to stage, commit, push, deploy,
-restart or reboot.
+HEAD and a staged index. A tiered step that touches at least three files, about 100 lines or several components
+first gets a read-only scout (`ask`, role `explorer`). After the run, the manager reviews the diff, reruns the step's
+checks itself, writes the evidence and commits. A tiered step gets one retry at the next tier on the same backend only
+when the workspace was verified, the index is clean and either the verdict was `empty_diff` for a step that should
+edit files, or the approved check failed after a `succeeded` verdict and fails again on a rerun. A heavy step, a
+second failure and every other outcome return to the manager. The prompt it sends tells the worker never to stage,
+commit, push, deploy, restart or reboot.
 
 `second-opinion` asks another provider than the author for an independent, read-only review. The prompt carries the
 reviewer contract verbatim, the plan path and the exact scope. The manager checks each claim against the code and

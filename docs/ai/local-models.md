@@ -23,7 +23,8 @@ never enters the Nix store.
 **LiteLLM router.** Claude Code speaks the Anthropic API, so setting `ANTHROPIC_BASE_URL` per repository (the
 `claude-router` CLI does it) sends it to the router, which maps the Claude model names to local Ollama models. A
 single master bearer key is loaded at run time from the agenix secret `litellm-master-key`; each client host holds its
-own copy as `api-router-<host>`. The port is opened only on the tailnet interface and, if set, one LAN interface.
+own copy as `api-router-<host>`. The router binds `0.0.0.0`; the module opens the port in the firewall on the tailnet
+interface and, if set, one LAN interface, so on a host with its firewall off it is reachable on every interface.
 
 **whisper.cpp.** The `voice-input` clients on p620 and razer send audio here. The server listens on all interfaces
 (`0.0.0.0`); the module only adds a firewall allow rule for the tailnet interface. p620 runs with its host firewall
@@ -74,7 +75,8 @@ systemctl status litellm-router                           # only where the route
 check that the router answers, send an authenticated request from a client holding the key:
 
 ```bash
-curl -s -H "Authorization: Bearer $(cat "$KEY_FILE")" http://<router-host>:4000/v1/models
+curl -s -H "Authorization: Bearer $(cat "$KEY_FILE")" "http://$ROUTER_HOST:4000/v1/models"
 ```
 
-where `KEY_FILE` is the runtime path of that host's `api-router-<host>` secret.
+where `ROUTER_HOST` is the router's host name and `KEY_FILE` is the runtime path of the client's
+`api-router-<host>` secret.

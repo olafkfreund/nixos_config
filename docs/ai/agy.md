@@ -28,7 +28,8 @@ Four pieces make up the setup:
   [agy coder guard](../tooling/agy-coder-guard.md).
 
 `agyTarget`, in [`modules/programs/agent-team.nix`](https://github.com/olafkfreund/nixos_config/blob/main/modules/programs/agent-team.nix),
-decides whether agy is an agent-mcp backend and whether the routing text and the role tables mention it. The module
+decides whether agy is an agent-mcp backend, whether the routing text sends work to it and whether the worker-tier
+table lists it; the role table always lists agy. The module
 sets it to `true` at the time of writing, so agy has a model per role and `backends.agy.enabled` follows it. Some
 older pages still describe it as off; the module is authoritative. Even with the target on, an agy implementation run
 is refused until two checks pass for the installed agy version: `agy-guard-probe`, run by the owner in an agy
