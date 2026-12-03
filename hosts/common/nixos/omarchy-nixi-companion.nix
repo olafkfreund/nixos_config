@@ -9,7 +9,8 @@ let
   companionLauncher = "${config.home-manager.users.olafkfreund.home.profileDirectory}/bin/nixi-companion";
   actionLauncher = ''nixi_launcher=$(readlink -f ${lib.escapeShellArg companionLauncher}) && test -x "$nixi_launcher" && test -f "$(dirname "$nixi_launcher")/../share/nixi-companion/app/desktop-actions-v1"'';
   actionRow = id: label: icon: aliases: shortcut: {
-    inherit label icon aliases;
+    inherit icon aliases;
+    label = "${label} · ${shortcut}";
     description = "In Nixi: ${shortcut}";
     when = ''${actionLauncher} && "$nixi_launcher" action --available'';
     action = ''${actionLauncher} && "$nixi_launcher" action ${id}'';
