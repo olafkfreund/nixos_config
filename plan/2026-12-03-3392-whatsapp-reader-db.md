@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3392
 spec: spec/2026-12-03-3392-whatsapp-reader-db.md
 # No coders: the steps are sequential and small, so the manager does them in one session.
