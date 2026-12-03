@@ -1,0 +1,380 @@
+"""Check plan structure, implementation evidence and its copy in a PR body."""
+
+import argparse
+from collections import Counter, defaultdict
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import subprocess
+import sys
+
+
+NAME = re.compile(r"plan/\d{4}-\d{2}-\d{2}-(\d+)-[a-z0-9-]+\.md")
+PLAN = re.compile(r"plan/[^/]*\.md")
+COMMAND = re.compile(r"`([^\n]+)` → (.+)")
+MARKER = re.compile(r"<!-- plan-gate:(start|end) (\S+) -->")
+
+
+def git(*args, check=True):
+    return subprocess.run(["git", *args], capture_output=True, check=check)
+
+
+def revision(rev):
+    return (
+        git("rev-parse", "--verify", "--end-of-options", rev + "^{commit}")
+        .stdout.decode()
+        .strip()
+    )
+
+
+def selection(base, head, branch, paths):
+    fields = iter(
+        os.fsdecode(
+            git("diff", "--name-status", "-z", "-M", base + "..." + head, "--").stdout
+        ).split("\0")[:-1]
+    )
+    changed, plans, removed = set(), set(), set()
+    for status in fields:
+        path = next(fields)
+        changed.add(path)
+        if status.startswith("R"):
+            old, path = path, next(fields)
+            changed.add(path)
+            if covered(old) and not covered(path):
+                removed.add(old)
+        if status == "D":
+            if covered(path):
+                removed.add(path)
+        elif PLAN.fullmatch(path):
+            plans.add(path)
+    if not paths and (match := re.fullmatch(r"[^/]+/(\d+)-.+", branch)):
+        number = match[1]
+        names = os.fsdecode(
+            git("ls-tree", "-z", "--name-only", head + ":plan", check=False).stdout
+        )
+        branch_plans = {
+            "plan/" + p
+            for p in names.split("\0")
+            if re.fullmatch(rf"\d{{4}}-\d\d-\d\d-{number}-[^/]*\.md", p)
+        }
+        plans.update(branch_plans)
+        if not branch_plans and int(number) >= 3360:
+            print(f"no plan for #{number}", file=sys.stderr)
+    implementing = any(not p.startswith(("intent/", "spec/", "plan/")) for p in changed)
+    if paths:
+        removed.intersection_update(paths)
+        plans = set(paths) - removed
+    return sorted(plans), removed, implementing
+
+
+def covered(path):
+    match = NAME.fullmatch(path)
+    return bool(match and int(match[1]) >= 3360)
+
+
+def scalar(raw):
+    raw = raw.strip()
+    if raw.startswith(('"', "'")):
+        value, closed, comment = raw[1:].partition(raw[0])
+        if not closed or (comment.strip() and not comment.lstrip().startswith("#")):
+            raise ValueError("invalid quoted frontmatter value")
+        return value.strip()
+    return raw.partition("#")[0].strip()
+
+
+def parse_plan(source):
+    lines = source.splitlines()
+    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+        raise ValueError("missing frontmatter")
+    end = lines.index("---", 1)
+    fields, tiers, reviewers = {}, {}, Counter()
+    key = None
+    for line in lines[1:end]:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if match := re.match(r"^([\w-]+):(.*)$", line):
+            key = match[1]
+            fields[key] = match[2]
+        elif key == "tiers":
+            match = re.fullmatch(r"\s+(\d+):\s*(.*)", line)
+            if not match or int(match[1]) in tiers:
+                raise ValueError("invalid tier entry")
+            words = scalar(match[2]).split()
+            if not words or words[0] not in {"light", "standard", "heavy"}:
+                raise ValueError("invalid tier word")
+            tiers[int(match[1])] = words[0]
+        elif key == "reviewers":
+            match = re.fullmatch(r"\s*-\s+(.+)", line)
+            entry = scalar(match[1]) if match else ""
+            review = re.match(r"([\w-]+)(?:\s+\(([\w-]+)\))?(?=\s|$)", entry)
+            if not review:
+                raise ValueError("invalid reviewer")
+            reviewers["-".join(s for s in review.groups() if s)] += 1
+
+    sections = defaultdict(list)
+    section = fence = ""
+    for line in lines[end + 1 :]:
+        if fence:
+            if re.fullmatch(r" *" + fence[0] + "{" + str(len(fence)) + r",}\s*", line):
+                fence = ""
+        elif match := re.match(r" *(`{3,}|~{3,})", line):
+            fence = match[1]
+        elif line.startswith("## "):
+            section = line[3:].strip()
+        elif line.strip():
+            sections[section].append(line)
+    steps = []
+    for line in sections["Steps"]:
+        if match := re.match(r"^(\d+)\.\s*(.*)", line):
+            if int(match[1]) != len(steps) + 1:
+                raise ValueError("unsupported step format")
+            steps.append(line.rstrip())
+        elif re.match(r"^(?:###\s+\d+\.|- \*\*Step \d+:)", line):
+            raise ValueError("unsupported step format")
+    if not steps:
+        raise ValueError("unsupported step format")
+    if "tiers" in fields and set(tiers) != set(range(1, len(steps) + 1)):
+        raise ValueError("tier keys do not match steps")
+    return fields, steps, tiers, reviewers, sections
+
+
+def valid_item(item, head):
+    if match := COMMAND.fullmatch(item):
+        return bool(match[1].strip() and match[2].strip())
+    if re.fullmatch(r"[0-9a-fA-F]{7,40}", item):
+        return git("cat-file", "-t", item, check=False).stdout == b"commit\n"
+    path = PurePosixPath(item)
+    return bool(
+        item
+        and not path.is_absolute()
+        and ".." not in path.parts
+        and git("cat-file", "-e", head + ":" + item, check=False).returncode == 0
+    )
+
+
+def evidence(lines, steps, tiers, head, errors):
+    items = defaultdict(list)
+    for line in lines:
+        match = re.fullmatch(r"- (\d+)( red)?:\s*(.*)", line.rstrip())
+        if not match or not 1 <= int(match[1]) <= len(steps):
+            errors.append("invalid evidence line")
+            continue
+        n, red, item = int(match[1]), bool(match[2]), match[3].strip()
+        items[n, red].append(item)
+        if not valid_item(item, head) or (red and not COMMAND.fullmatch(item)):
+            errors.append(f"invalid evidence for step {n}")
+    for n in range(1, len(steps) + 1):
+        if not items[n, False]:  # a red run alone proves nothing passed
+            errors.append(f"missing evidence for step {n}")
+        if tiers.get(n) == "heavy" and not items[n, True]:
+            errors.append(f"missing red evidence for step {n}")
+    return items
+
+
+def triage(lines, reviewers, head, errors):
+    rounds, findings = {}, defaultdict(list)
+    prefix = r"- ([\w-]+) r(\d+)"
+    for line in lines:
+        if match := re.fullmatch(
+            prefix + r": (?:(\d+) findings?|not obtained \((.*\S.*)\))", line.rstrip()
+        ):
+            key = match[1], int(match[2])
+            if key in rounds:
+                errors.append("duplicate review round")
+            rounds[key] = int(match[3] or 0)
+            continue
+        match = re.fullmatch(prefix + r" F(\d+) (.+)", line.rstrip())
+        if not match:
+            errors.append("invalid triage line")
+            continue
+        findings[match[1], int(match[2])].append(int(match[3]))
+        description, separator, outcome = match[4].rpartition("=>")
+        description, outcome = description.strip(), outcome.strip()
+        blocker = description.startswith("[blocker]")
+        if not separator or not description.removeprefix("[blocker]").strip():
+            errors.append("incomplete finding")
+        elif fixed := re.fullmatch(r"fixed \((.+)\)", outcome):
+            if not valid_item(fixed[1], head):
+                errors.append("invalid fixed evidence")
+        elif not (
+            re.fullmatch(r"rejected: \S.*", outcome)
+            or (not blocker and re.fullmatch(r"deferred: #\d+", outcome))
+        ):
+            errors.append("invalid finding outcome")
+    for key in reviewers - Counter(provider for provider, _ in rounds):
+        errors.append(f"missing round for {key}")
+    for key in findings.keys() | rounds.keys():
+        ids = sorted(findings[key])
+        if len(ids) != rounds.get(key) or any(i != n for n, i in enumerate(ids, 1)):
+            errors.append(f"invalid findings for {key[0]} r{key[1]}")
+
+
+def render(path, repo, branch, steps, items, lines):
+    slug = Path(path).stem
+    base = f"https://github.com/{repo}/blob/{branch}"
+    links = " · ".join(
+        f"[{kind.title()}]({base}/{kind}/{slug}.md)"
+        for kind in ("intent", "spec", "plan")
+    )
+    summary = [f"<!-- plan-gate:start {slug} -->", links, "Steps:"]
+    for n, step in enumerate(steps, 1):
+        summary.append(
+            f"{step} — evidence: {', '.join(items[n, False])}; red: {', '.join(items[n, True])}".rstrip()
+        )
+    return "\n".join(
+        [*summary, "Review triage:", *lines, f"<!-- plan-gate:end {slug} -->"]
+    )
+
+
+def check_body(body, blocks, errors):
+    seen = Counter()
+    start = None
+    lines = [line.rstrip() for line in body.replace("\r\n", "\n").split("\n")]
+    for i, line in enumerate(lines):
+        if not (match := MARKER.fullmatch(line)):
+            continue
+        kind, slug = match.groups()
+        if kind == "start":
+            if start is not None:
+                errors.append("overlapping block")
+            start = i
+            seen[slug] += 1
+            if slug not in blocks:
+                errors.append(f"unknown block: {slug}")
+        else:
+            if start is None or "\n".join(lines[start : i + 1]) != blocks.get(slug):
+                errors.append(f"stale block: {slug}")
+            start = None
+    if start is not None:
+        errors.append("unterminated block")
+    for slug in blocks:
+        if seen[slug] != 1:
+            errors.append(f"{'duplicated' if seen[slug] else 'missing'} block: {slug}")
+
+
+def origin():
+    url = (
+        git("remote", "get-url", "origin").stdout.decode().strip().removesuffix(".git")
+    )
+    match = re.search(r"github\.com[/:]([^/]+/[^/]+)$", url)
+    if not match:
+        raise ValueError("use --repo to specify the GitHub repository")
+    return match[1]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for option in ("event", "body-file", "pr-body", "base", "head", "branch", "repo"):
+        parser.add_argument("--" + option)
+    parser.add_argument("plans", nargs="*")
+    args = parser.parse_args()
+    base, head, branch, repo = args.base, args.head, args.branch, args.repo
+    body = None
+    if args.event:
+        event = json.loads(Path(args.event).read_text())
+        pr = event["pull_request"]
+        base, head, branch = pr["base"]["sha"], pr["head"]["sha"], pr["head"]["ref"]
+        body = "" if pr["body"] is None else pr["body"]
+        repo = event["repository"]["full_name"]
+        if not all(isinstance(x, str) for x in (base, head, branch, repo, body)):
+            raise ValueError("invalid event fields")
+    elif args.body_file:
+        body = Path(args.body_file).read_text()
+    if branch is None:
+        ref = (
+            git(
+                "rev-parse",
+                "--symbolic-full-name",
+                "--verify",
+                "--end-of-options",
+                head or "HEAD",
+            )
+            .stdout.decode()
+            .strip()
+        )
+        branch = (
+            ref.removeprefix("refs/heads/")
+            if ref
+            else git("rev-parse", "--abbrev-ref", "HEAD").stdout.decode().strip()
+        )
+    head = revision(head or "HEAD")
+    errors = []
+    if args.pr_body:
+        paths, implementing = [args.pr_body], True
+    else:
+        if not base or not (args.head or args.event):
+            parser.error("supply --base and --head or --event")
+        paths, removed, implementing = selection(
+            revision(base), head, branch, args.plans
+        )
+        if implementing:
+            errors.extend(f"removed covered plan: {p}" for p in sorted(removed))
+        if body is None:
+            print("body check skipped (no --body-file)")
+    blocks = {}
+    malformed = False
+    for path in paths:
+        try:
+            if not (match := NAME.fullmatch(path)):
+                raise ValueError("malformed plan name")
+            if not args.pr_body:
+                print(f"{'covered' if covered(path) else 'skipped'}: {path}")
+            if not covered(path):
+                continue
+            fields, steps, tiers, reviewers, sections = parse_plan(
+                git("show", head + ":" + path).stdout.decode()
+            )
+            issue_value = re.split(
+                r"\s+#", fields.get("issue", "").strip(), maxsplit=1
+            )[0]
+            issue = re.search(r"(\d+)$", issue_value.strip("\"'"))
+            if not issue or int(issue[1]) != int(match[1]):
+                raise ValueError("issue does not match name")
+            status = scalar(fields.get("status", ""))
+            if status not in {"draft", "approved"}:
+                raise ValueError("invalid status")
+            if "tiers" not in fields:
+                errors.append("missing tiers")
+            if implementing:
+                if status == "draft":
+                    errors.append("implementation with a draft plan")
+                items = evidence(sections["Evidence"], steps, tiers, head, errors)
+                lines = sections["Review triage"]
+                triage(lines, reviewers, head, errors)
+                if args.pr_body or body is not None:
+                    block = render(
+                        path,
+                        repo or origin(),
+                        branch,
+                        steps,
+                        items,
+                        lines,
+                    )
+                    blocks[Path(path).stem] = "\n".join(
+                        line.rstrip() for line in block.split("\n")
+                    )
+                    if args.pr_body:
+                        print(block)
+        except ValueError as exc:
+            errors.append(f"{path}: {exc}")
+            malformed = True
+    if implementing and body is not None and not args.pr_body:
+        check_body(body, blocks, errors)
+    for error in errors:
+        print(error, file=sys.stderr)
+    return 2 if malformed else int(bool(errors))
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (
+        ValueError,
+        OSError,
+        KeyError,
+        TypeError,
+        subprocess.CalledProcessError,
+    ) as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(2)

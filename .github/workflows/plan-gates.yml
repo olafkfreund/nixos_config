@@ -1,0 +1,23 @@
+name: Plan gates
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  plan-evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Test the plan evidence checker
+        run: python3 -I scripts/test_check_plan_evidence.py
+
+      - name: Check plan evidence, triage and PR block
+        run: python3 -I scripts/check_plan_evidence.py --event "$GITHUB_EVENT_PATH"
