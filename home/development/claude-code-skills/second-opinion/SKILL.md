@@ -86,8 +86,10 @@ tokens, passwords or private keys. Encrypted `*.age` files are fine.
      under Failures applies to reviews only;
    - **quick look outside the contract only:** `kind: review` with
      `review_target` (`uncommitted`, `base:<ref>` or `commit:<sha>`).
-2. `run_status`, passing `after_event` back, until the state is final.
-3. `run_result`: read `verdict`, `reason`, `error` and `final_text`.
+2. `run_status` with `until: "terminal"` and `wait_s: 50`, passing
+   `after_event` back, until the state is final.
+3. The terminal status carries `result` (call `run_result` only when it is
+   missing): read `verdict`, `reason`, `error` and `final_text`.
    `verdict.workspace_unverified: true` means nothing checked for changes.
 
 Check `git status --porcelain` before `run_start` and after the final state,
