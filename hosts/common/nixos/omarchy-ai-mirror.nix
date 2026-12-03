@@ -18,10 +18,23 @@
 #   2. omarchy plugin enable olafkfreund.ai-mirror --section right
 #      (nixarchy installs plugins but leaves enabling to the shell config).
 # Then connect an agent:  claude mcp add ai-mirror -- ai-mirror mcp
-{ inputs, ... }:
+#
+# Remote MCP (#3364): this host's own p620 client key may run only the
+# unattended launcher, which still refuses control until the owner arms it.
+{ config, inputs, ... }:
+let
+  clientKeys = import ./ai-mirror-ssh-client-keys.nix;
+in
 {
   home-manager.users.olafkfreund = {
     imports = [ inputs.ai-mirror.homeManagerModules.default ];
     programs.ai-mirror.enable = true;
+    programs.ai-mirror.remote.unattended.enable = true;
   };
+
+  users.users.olafkfreund.openssh.authorizedKeys.keys = [
+    ''restrict,command="/etc/profiles/per-user/olafkfreund/bin/ai-mirror-mcp-unattended" ${
+      clientKeys.${config.networking.hostName}
+    }''
+  ];
 }
