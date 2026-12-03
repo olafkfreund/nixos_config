@@ -53,9 +53,11 @@ the report with the worker. Map the step yourself if the scout fails.
    - `prompt`: the step number and text and the plan path (template below).
 
    One `implement` run per worktree at a time.
-2. `run_status` with the `run_id`, passing `after_event` back, until `state`
-   is `succeeded`, `failed`, `cancelled` or `timed_out`.
-3. `run_result`. Report `verdict.status`, `reason` (and `error` if set) and
+2. `run_status` with the `run_id`, `until: "terminal"` and `wait_s: 50`,
+   passing `after_event` back, until `state` is `succeeded`, `failed`,
+   `cancelled` or `timed_out`.
+3. The terminal status carries `result`; call `run_result` only when it is
+   missing. Report `verdict.status`, `reason` (and `error` if set) and
    `changed_files`.
 
 On `backend_unverified` or `guard_unprobed`, run
