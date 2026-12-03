@@ -513,9 +513,10 @@ docs-serve:
     @echo "📚 Serving docs at http://127.0.0.1:8000 (Ctrl+C to stop)..."
     nix develop .#docs --command mkdocs serve
 
-# Strict build to catch broken links / nav issues (used as a quality gate)
+# Strict build of the published site (mkdocs-full.yml) to catch broken links / nav issues.
+# mkdocs.yml (TechDocs) has no generated reference/ section, so its links there are expected to warn.
 [group('docs')]
 docs-check:
     @echo "🔍 Strict documentation build (fails on warnings)..."
-    nix develop .#docs --command mkdocs build --strict --site-dir /tmp/nixos-docs-check
+    nix develop .#docs --command mkdocs build --strict -f mkdocs-full.yml --site-dir /tmp/nixos-docs-check
     @echo "✅ Strict build passed."
