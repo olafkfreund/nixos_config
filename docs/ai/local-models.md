@@ -73,14 +73,23 @@ a TCP reset. Ollama's own model pulls and cloud requests go out unfiltered. p620
 `k3d-factory` cluster's Docker bridge. A new client on another network needs its range added there; clients on other
 hosts should use p620's tailnet address.
 
+p620 has no `nft` on its `PATH` (its firewall is off), so the commands take it from nixpkgs:
+
 ```bash
+# On p620
 systemctl is-active ollama-ingress-guard ollama
-sudo nft list table inet ollama_guard
-curl -sS -m 5 http://192.168.1.222:11434/api/version   # from another LAN host: "Connection refused"
+nix shell nixpkgs#nftables -c sudo nft list table inet ollama_guard
+curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://127.0.0.1:11434/api/version              # 200
+docker exec k3d-factory-server-0 wget -qO- -T 5 http://172.18.0.1:11434/api/version            # a version
+
+# From another host
+curl -sS -m 5 --noproxy '*' http://192.168.1.222:11434/api/version                           # LAN: "Connection refused"
+curl -s -m 5 --noproxy '*' -o /dev/null -w '%{http_code}\n' http://100.69.100.115:11434/api/version   # tailnet: 200
 ```
 
 Ollama `requires` the guard, so stopping the guard stops Ollama too. To drop the filter while Ollama keeps running,
-run `sudo nft destroy table inet ollama_guard`; `sudo systemctl restart ollama-ingress-guard` puts it back.
+run `nix shell nixpkgs#nftables -c sudo nft destroy table inet ollama_guard`; afterwards the guard unit still reports
+`active`. `sudo systemctl restart ollama-ingress-guard` puts the filter back and restarts Ollama.
 
 ## Check it works
 

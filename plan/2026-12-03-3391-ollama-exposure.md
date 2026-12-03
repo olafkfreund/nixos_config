@@ -191,4 +191,26 @@ None yet.
 
 ## Evidence
 
+- 1: 8fa1b09d3
+- 1: `T1, rendered rule file for p620, [ ] and [ "10.9.0.0/16" "fd00:1::/64" ]` → all three equal the plan text
+- 1: `T1, nix eval of the guard unit and ollama requires/after` → exact values; no guard on razer or p510
+- 1: `T2, systemd-run DynamicUser CAP_NET_ADMIN AF_NETLINK store nft -c -f, three rule files` → exit 0, no table loaded
+- 1: `T2, just check-syntax, just validate, just test-host p620, just test-host razer` → all exit 0
+- 1 red: `curl from p510 to http://192.168.1.222:11434/api/version before step 1` → 200
+- 1 red: `T2 negative control, an empty set under the same sandbox` → exit 1
+- 2: 01c5cad6f
+- 2: docs/ai/local-models.md
+- 2: `T4, grep checks, markdownlint, mkdocs build --strict` → found, exit 0, 0 warnings
+
 ## Review triage
+
+- codex-plan r1: 6 findings
+- codex-plan r1 F1 [blocker] start and the quick undo failed on an absent table => fixed (c7b5c2e88)
+- codex-plan r1 F2 [blocker] T3 could not tell a refusal from a timeout => fixed (c7b5c2e88)
+- codex-plan r1 F3 [blocker] T1 and T2 could pass a wrong guard => fixed (c7b5c2e88)
+- codex-plan r1 F4 the spec missed p510's two tailnet clients => fixed (c7b5c2e88)
+- codex-plan r1 F5 the pull test could drop an existing model => fixed (c7b5c2e88)
+- codex-plan r1 F6 T4 checked format only, and origins still named host => fixed (c7b5c2e88)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 the docs used nft, which p620 does not have on PATH => fixed (docs/ai/local-models.md)
+- codex-diff r1 F2 the docs checked only the refused path, without --noproxy => fixed (docs/ai/local-models.md)
