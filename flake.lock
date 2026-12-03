@@ -25,11 +25,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796310031,
-        "narHash": "sha256-zh8rh5KcdUIXFB+cnvSvuQfyg/2VlYJ0NK0tzKP2m8w=",
+        "lastModified": 1796314217,
+        "narHash": "sha256-RG9/P64NX8C1oxm1Swaan8lxiyC0I+DICx5Nn5KyQw4=",
         "owner": "olafkfreund",
         "repo": "agent-mcp",
-        "rev": "e0808dc3e3db2aa5fdedd537191942e6ea04068d",
+        "rev": "e4810a8185a772fa6cb164d8e8c23e13830b39d7",
         "type": "github"
       },
       "original": {
@@ -3305,11 +3305,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795702509,
-        "narHash": "sha256-gStgzsRD78efq66qYs66uBTIpHjennVDDjLtY2q2uk0=",
+        "lastModified": 1796313564,
+        "narHash": "sha256-wlq/NgT3aymhbgieC5n7Xnz0lTwroYGlwpVApdH9ezY=",
         "owner": "olafkfreund",
         "repo": "nixi-nixarchy",
-        "rev": "681993d3c24e9e03b5bb9bb9d72f20e373807ccc",
+        "rev": "a7774efbe07b4f9e2e86686b8d0f9f061bacc186",
         "type": "github"
       },
       "original": {
