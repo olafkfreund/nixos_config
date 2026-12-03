@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3393
 author: olafkfreund
 ---
@@ -44,6 +44,8 @@ or not at all by choice. Others are gated like LinkedIn (`notebooklm`, `obsidian
 - `~/.claude` is synced between hosts by Syncthing, so the change must hold when two hosts reconcile the same file.
 
 ## Open questions
+
+Decided by the owner at approval (2026-12-03), on the recommendations below.
 
 1. Removal when LinkedIn is turned off. The reconcile keeps entries it no longer declares. Recommendation: put
    `linkedin` on the retire list whenever it is disabled, so an old entry is removed.
