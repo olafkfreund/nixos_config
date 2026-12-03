@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3392
 author: olafkfreund
 ---
@@ -46,6 +46,8 @@ stays readable by the bridge only.
   database.
 
 ## Open questions
+
+Decided by the owner at approval (2026-12-03): option (a), remove WhatsApp MCP.
 
 1. **Approach.** Keeping `DynamicUser` and sharing a directory is not possible: systemd puts every state directory of
    a dynamic user under `/var/lib/private` (0700 root), whatever the directory's own mode. Two real choices:
