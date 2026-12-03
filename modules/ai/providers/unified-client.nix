@@ -60,7 +60,7 @@ let
     }
 
     # Logging functions
-    log_info() { [[ "$VERBOSE" == "true" ]] && echo "INFO: $*" >&2; }
+    log_info() { if [[ "$VERBOSE" == "true" ]]; then echo "INFO: $*" >&2; fi; }
     log_error() { echo "ERROR: $*" >&2; }
     log_warn() { echo "WARN: $*" >&2; }
 
@@ -264,7 +264,7 @@ let
                     return 0
                 fi
 
-                ((retry++))
+                retry=$((retry + 1))
                 log_warn "Attempt $retry failed for provider: $provider"
 
                 if [[ $retry -lt $max_retries ]]; then

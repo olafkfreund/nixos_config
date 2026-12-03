@@ -86,8 +86,8 @@ in
 
       cookieFile = lib.mkOption {
         type = lib.types.nullOr lib.types.path;
-        default = null;
-        example = lib.literalExpression "config.age.secrets.\"api-linkedin-cookie\".path";
+        default = config.age.secrets."api-linkedin-cookie".path;
+        defaultText = lib.literalExpression "config.age.secrets.\"api-linkedin-cookie\".path";
         description = ''
           Path to LinkedIn li_at cookie file (runtime loading only).
           Cookie expires approximately every 30 days and requires refresh.
@@ -140,90 +140,101 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    environment = {
-      # Always include core MCP servers when enabled
-      systemPackages = (with pkgs;
-        # Core MCP servers (essential for AI-assisted development)
-        [
-          playwright-driver.browsers-chromium # chromium only: the full bundle ships a webkit that fails auto-patchelf (libmanette)
-          github-mcp-server # GitHub integration
-        ])
-      ++ [
-        mcp-nixos-pkg # NixOS package/option queries (v2.1.0 from flake - conflict resolved)
-      ]
+  config = lib.mkMerge [
+    # Same condition as the wrappers: features.ai.mcp.enable and linkedin.enable.
+    {
+      assertions = [
+        {
+          assertion = !(cfg.enable && cfg.linkedin.enable) || cfg.linkedin.cookieFile != null;
+          message = "features.ai.mcp.linkedin.cookieFile must not be null when LinkedIn is enabled";
+        }
+      ];
+    }
+    (lib.mkIf cfg.enable {
+      environment = {
+        # Always include core MCP servers when enabled
+        systemPackages = (with pkgs;
+          # Core MCP servers (essential for AI-assisted development)
+          [
+            playwright-driver.browsers-chromium # chromium only: the full bundle ships a webkit that fails auto-patchelf (libmanette)
+            github-mcp-server # GitHub integration
+          ])
+        ++ [
+          mcp-nixos-pkg # NixOS package/option queries (v2.1.0 from flake - conflict resolved)
+        ]
 
-      # Optional MCP servers based on configuration
-      ++ lib.optionals (cfg.servers.browsermcp or cfg.enableAll) [ pkgs.customPkgs.browser-mcp ]
-      ++ lib.optionals (cfg.servers.grafana or cfg.enableAll) [ pkgs.mcp-grafana ]
-      ++ lib.optionals (cfg.servers.kubernetes or cfg.enableAll) [ pkgs.mcp-k8s-go ]
-      ++ lib.optionals (cfg.servers.terraform or cfg.enableAll) [ pkgs.terraform-mcp-server ]
-      ++ lib.optionals (cfg.servers.gitea or cfg.enableAll) [ pkgs.gitea-mcp-server ]
-      ++ lib.optionals (cfg.servers.proxy or cfg.enableAll) [ pkgs.mcp-proxy ]
-      ++ lib.optionals ((cfg.obsidian.enable or cfg.enableAll) && cfg.obsidian.implementation == "zero-dependency") [ pkgs.customPkgs.obsidian-mcp ]
-      ++ lib.optionals ((cfg.obsidian.enable or cfg.enableAll) && cfg.obsidian.implementation == "rest-api") [ pkgs.customPkgs.obsidian-mcp-rest ]
-      ++ lib.optionals (cfg.linkedin.enable or cfg.enableAll) [ pkgs.customPkgs.linkedin-mcp ]
-      ++ lib.optionals (cfg.whatsapp.enable or cfg.enableAll) [ pkgs.customPkgs.whatsapp-mcp ];
+        # Optional MCP servers based on configuration
+        ++ lib.optionals (cfg.servers.browsermcp or cfg.enableAll) [ pkgs.customPkgs.browser-mcp ]
+        ++ lib.optionals (cfg.servers.grafana or cfg.enableAll) [ pkgs.mcp-grafana ]
+        ++ lib.optionals (cfg.servers.kubernetes or cfg.enableAll) [ pkgs.mcp-k8s-go ]
+        ++ lib.optionals (cfg.servers.terraform or cfg.enableAll) [ pkgs.terraform-mcp-server ]
+        ++ lib.optionals (cfg.servers.gitea or cfg.enableAll) [ pkgs.gitea-mcp-server ]
+        ++ lib.optionals (cfg.servers.proxy or cfg.enableAll) [ pkgs.mcp-proxy ]
+        ++ lib.optionals ((cfg.obsidian.enable or cfg.enableAll) && cfg.obsidian.implementation == "zero-dependency") [ pkgs.customPkgs.obsidian-mcp ]
+        ++ lib.optionals ((cfg.obsidian.enable or cfg.enableAll) && cfg.obsidian.implementation == "rest-api") [ pkgs.customPkgs.obsidian-mcp-rest ]
+        ++ lib.optionals (cfg.linkedin.enable or cfg.enableAll) [ pkgs.customPkgs.linkedin-mcp ]
+        ++ lib.optionals (cfg.whatsapp.enable or cfg.enableAll) [ pkgs.customPkgs.whatsapp-mcp ];
 
-      # NixOS-specific Playwright environment variables
-      # These are required because Playwright expects browsers in ~/.cache/ms-playwright
-      # but NixOS stores them in the Nix store
-      sessionVariables = {
-        PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers-chromium}";
-        PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+        # NixOS-specific Playwright environment variables
+        # These are required because Playwright expects browsers in ~/.cache/ms-playwright
+        # but NixOS stores them in the Nix store
+        sessionVariables = {
+          PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers-chromium}";
+          PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+        };
+
+        # MCP servers documentation and usage information
+        etc."mcp-servers-info.txt".text = ''
+          MCP (Model Context Protocol) Servers Installed
+          ================================================
+
+          Core Servers (Always Enabled):
+          - playwright: Browser automation, run via npx @playwright/mcp
+            (browsers come from PLAYWRIGHT_BROWSERS_PATH, chromium only)
+          - github-mcp-server: GitHub repository integration
+          - mcp-nixos: NixOS packages and configuration options queries
+
+          Optional Servers (Configured):
+          ${lib.optionalString (cfg.servers.browsermcp or cfg.enableAll) "- browser-mcp: Browser automation with privacy (requires Chrome extension)"}
+          ${lib.optionalString (cfg.obsidian.enable or cfg.enableAll) "- obsidian-mcp: Obsidian vault knowledge base integration"}
+          ${lib.optionalString (cfg.linkedin.enable or cfg.enableAll) "- linkedin-mcp: LinkedIn professional networking and job search"}
+          ${lib.optionalString (cfg.whatsapp.enable or cfg.enableAll) "- whatsapp-mcp: WhatsApp messaging integration with AI-assisted interaction"}
+          ${lib.optionalString (cfg.servers.grafana or cfg.enableAll) "- mcp-grafana: Grafana dashboard and metrics integration"}
+          ${lib.optionalString (cfg.servers.kubernetes or cfg.enableAll) "- mcp-k8s-go: Kubernetes cluster management"}
+          ${lib.optionalString (cfg.servers.terraform or cfg.enableAll) "- terraform-mcp-server: Infrastructure as Code automation"}
+          ${lib.optionalString (cfg.servers.gitea or cfg.enableAll) "- gitea-mcp-server: Gitea repository management"}
+          ${lib.optionalString (cfg.servers.proxy or cfg.enableAll) "- mcp-proxy: Protocol proxy (stdio <-> SSE)"}
+
+          Usage:
+          Configure these servers in your AI client's MCP configuration.
+          For Claude Code, add to .claude/settings.local.json or use claude-code CLI.
+
+          Documentation:
+          - MCP Protocol: https://modelcontextprotocol.io/
+          - Server List: nix search nixpkgs mcp
+          - Configuration: cat /etc/mcp-servers-info.txt
+        '';
       };
 
-      # MCP servers documentation and usage information
-      etc."mcp-servers-info.txt".text = ''
-        MCP (Model Context Protocol) Servers Installed
-        ================================================
+      # Agenix secrets for MCP servers
+      # Group all age.secrets together to avoid repeated key warnings
+      age.secrets = {
+        # Obsidian REST API mode secret
+        "obsidian-api-key" = lib.mkIf (cfg.obsidian.enable && cfg.obsidian.implementation == "rest-api") {
+          file = ../../secrets/obsidian-api-key.age;
+          mode = "0400";
+          owner = username;
+          group = "users";
+        };
 
-        Core Servers (Always Enabled):
-        - playwright: Browser automation, run via npx @playwright/mcp
-          (browsers come from PLAYWRIGHT_BROWSERS_PATH, chromium only)
-        - github-mcp-server: GitHub repository integration
-        - mcp-nixos: NixOS packages and configuration options queries
-
-        Optional Servers (Configured):
-        ${lib.optionalString (cfg.servers.browsermcp or cfg.enableAll) "- browser-mcp: Browser automation with privacy (requires Chrome extension)"}
-        ${lib.optionalString (cfg.obsidian.enable or cfg.enableAll) "- obsidian-mcp: Obsidian vault knowledge base integration"}
-        ${lib.optionalString (cfg.linkedin.enable or cfg.enableAll) "- linkedin-mcp: LinkedIn professional networking and job search"}
-        ${lib.optionalString (cfg.whatsapp.enable or cfg.enableAll) "- whatsapp-mcp: WhatsApp messaging integration with AI-assisted interaction"}
-        ${lib.optionalString (cfg.servers.grafana or cfg.enableAll) "- mcp-grafana: Grafana dashboard and metrics integration"}
-        ${lib.optionalString (cfg.servers.kubernetes or cfg.enableAll) "- mcp-k8s-go: Kubernetes cluster management"}
-        ${lib.optionalString (cfg.servers.terraform or cfg.enableAll) "- terraform-mcp-server: Infrastructure as Code automation"}
-        ${lib.optionalString (cfg.servers.gitea or cfg.enableAll) "- gitea-mcp-server: Gitea repository management"}
-        ${lib.optionalString (cfg.servers.proxy or cfg.enableAll) "- mcp-proxy: Protocol proxy (stdio <-> SSE)"}
-
-        Usage:
-        Configure these servers in your AI client's MCP configuration.
-        For Claude Code, add to .claude/settings.local.json or use claude-code CLI.
-
-        Documentation:
-        - MCP Protocol: https://modelcontextprotocol.io/
-        - Server List: nix search nixpkgs mcp
-        - Configuration: cat /etc/mcp-servers-info.txt
-      '';
-    };
-
-    # Agenix secrets for MCP servers
-    # Group all age.secrets together to avoid repeated key warnings
-    age.secrets = {
-      # Obsidian REST API mode secret
-      "obsidian-api-key" = lib.mkIf (cfg.obsidian.enable && cfg.obsidian.implementation == "rest-api") {
-        file = ../../secrets/obsidian-api-key.age;
-        mode = "0400";
-        owner = username;
-        group = "users";
+        # LinkedIn cookie (li_at) - expires approximately every 30 days
+        "api-linkedin-cookie" = lib.mkIf cfg.linkedin.enable {
+          file = ../../secrets/api-linkedin-cookie.age;
+          mode = "0400";
+          owner = username;
+          group = "users";
+        };
       };
-
-      # LinkedIn cookie (li_at) - expires approximately every 30 days
-      "api-linkedin-cookie" = lib.mkIf cfg.linkedin.enable {
-        file = ../../secrets/api-linkedin-cookie.age;
-        mode = "0400";
-        owner = username;
-        group = "users";
-      };
-    };
-  };
+    })
+  ];
 }

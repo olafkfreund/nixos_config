@@ -180,8 +180,10 @@ let
       done
 
       if [[ "$url" == *:4000* ]] || [[ "$url" == *p620.*ts.net/router* ]]; then
-        if [[ -f "/run/agenix/api-router-$(hostname)" ]]; then
-          tr -d '\n' < "/run/agenix/api-router-$(hostname)"
+        # shellcheck disable=SC2016 # a literal path; single quotes are intended
+        key_file=${lib.escapeShellArg config.age.secrets.${cfg.routerHostKey}.path}
+        if [[ -f "$key_file" ]]; then
+          tr -d '\n' < "$key_file"
         else
           echo "Error: Router key secret not found" >&2
           exit 1

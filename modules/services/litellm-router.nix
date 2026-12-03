@@ -22,8 +22,9 @@
 # (/run/agenix/litellm-master-key). Per-host clients hold the same plaintext
 # under their own .age files (api-router-p620, api-router-razer — Phase 3).
 #
-# Network: binds 0.0.0.0:4000 but firewall opens it only on tailscale0 and
-# the configured LAN interface — never globally reachable.
+# Network: binds 0.0.0.0:4000. The unit's address filter answers only
+# loopback, the tailnet and `allowedSubnets`; the firewall opens the port on
+# tailscale0 and the optional LAN interface, never globally.
 #
 # See docs/plans/2026-05-22-ollama-p620-litellm-design.md §5 for full design.
 { config
@@ -130,12 +131,27 @@ in
       description = ''
         LAN interface to open the port on (in addition to tailscale0 and
         loopback). Set to the host's actual LAN NIC; confirm with `ip link`.
-        Set to null to expose only via Tailscale.
+        Set to null to expose only via Tailscale. Needs the LAN's range in
+        `allowedSubnets`, or the address filter refuses those clients.
       '';
+    };
+
+    allowedSubnets = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "192.168.1.0/24" ];
+      description = "Extra CIDR ranges the router answers, beyond loopback and the tailnet.";
     };
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = cfg.listenLanInterface == null || cfg.allowedSubnets != [ ];
+        message = "features.litellm-router.listenLanInterface needs features.litellm-router.allowedSubnets, or the address filter refuses the LAN clients the firewall lets in.";
+      }
+    ];
+
     age.secrets."litellm-master-key" = {
       file = ../../secrets/litellm-master-key.age;
       mode = "0400";
@@ -177,6 +193,10 @@ in
         LockPersonality = true;
         MemoryDenyWriteExecute = false; # python JITs (some deps) need this
         SystemCallFilter = [ "@system-service" "~@privileged" ];
+
+        # Loopback (also Ollama upstream), the Tailscale ranges, and any extra subnets.
+        IPAddressDeny = "any";
+        IPAddressAllow = [ "localhost" "100.64.0.0/10" "fd7a:115c:a1e0::/48" ] ++ cfg.allowedSubnets;
 
         # Resource limits
         MemoryMax = "2G";

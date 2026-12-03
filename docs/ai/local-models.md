@@ -23,12 +23,15 @@ never enters the Nix store.
 **LiteLLM router.** Claude Code speaks the Anthropic API, so setting `ANTHROPIC_BASE_URL` per repository (the
 `claude-router` CLI does it) sends it to the router, which maps the Claude model names to local Ollama models. A
 single master bearer key is loaded at run time from the agenix secret `litellm-master-key`; each client host holds its
-own copy as `api-router-<host>`. The router binds `0.0.0.0`; the module opens the port in the firewall on the tailnet
-interface and, if set, one LAN interface, so on a host with its firewall off it is reachable on every interface.
+own copy as `api-router-<host>`. The module opens the port in the firewall on the tailnet interface and, if set, one
+LAN interface. The unit's own address filter answers only loopback, the tailnet and `allowedSubnets`, whatever the
+host firewall does, so a LAN client needs its range listed there.
 
-**whisper.cpp.** The `voice-input` clients on p620 and razer send audio here. The server listens on all interfaces
-(`0.0.0.0`); the module only adds a firewall allow rule for the tailnet interface. p620 runs with its host firewall
-off, so there the port is reachable from any network that can reach p620.
+**whisper.cpp.** The `local` backend of the `voice-input` client sends audio here; p620 and razer use the `groq`
+backend at the time of writing. The unit's address filter answers only loopback, the tailnet and `allowedSubnets`,
+whatever the host firewall does (p620 runs with it off); the module also adds a firewall allow rule for the tailnet
+interface. The model download runs in a separate `whisper-model-fetch` unit that retries up to 10 times, 30 seconds
+apart, before the server starts.
 
 Ollama has no authentication of its own. Bind it wider than loopback only behind a firewall or tailnet ACLs.
 

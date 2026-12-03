@@ -318,12 +318,12 @@ let
         // (lib.optionalAttrs linkedinEnabled {
           linkedin = {
             command = "${mkWrapper "linkedin-mcp-wrapper" ''
-              export LINKEDIN_COOKIE_FILE=${osConfig.age.secrets."api-linkedin-cookie".path}
+              export LINKEDIN_COOKIE_FILE=${lib.escapeShellArg (toString mcpCfg.linkedin.cookieFile)}
               exec ${pkgs.docker}/bin/docker run --rm -i \
                 --read-only \
                 --security-opt=no-new-privileges \
                 --cap-drop=ALL \
-                -e LINKEDIN_COOKIE="$(cat $LINKEDIN_COOKIE_FILE)" \
+                -e LINKEDIN_COOKIE="$(cat "$LINKEDIN_COOKIE_FILE")" \
                 stickerdaniel/linkedin-mcp-server:latest "$@"
             ''}";
             args = [ ];
