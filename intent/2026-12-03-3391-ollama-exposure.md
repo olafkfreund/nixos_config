@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3391
 author: olafkfreund
 ---
@@ -60,14 +60,7 @@ Two constraints come from the configuration:
 
 ## Open questions
 
-- **p510's LAN path to `p620`.** Options:
-  - allow p510's LAN address;
-  - point p510's clients at p620's tailnet name;
-  - leave them refused, since none called in 30 days.
+Decided by the owner at approval (2026-12-03), on the recommendations:
 
-  Recommendation: point them at the tailnet name, which keeps the LAN closed.
-- **Docker bridge range.** Options:
-  - allow only `k3d-factory`'s `172.18.0.0/16`;
-  - allow all Docker bridges (`172.16.0.0/12`).
-
-  Recommendation: only `172.18.0.0/16`, set per host, because a new bridge is a new exposure.
+- p510 clients that use `http://p620:11434` move to p620's tailnet name; the LAN stays closed.
+- Only the `k3d-factory` bridge (`172.18.0.0/16`) is allowed, set per host.
