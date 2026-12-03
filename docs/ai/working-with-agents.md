@@ -120,7 +120,8 @@ Some refusals are recoverable. On `backend_unverified` (and, for a handoff, `gua
 `agent-mcp doctor --probe --backend <x>` once and retries once; preflight refusals such as `staged_changes` or
 `protected_path` are fixed and rerun. A run that still fails, or an authentication or quota error, means the review or
 handoff was not obtained: the manager reports the reason verbatim and carries on without it, without swapping in
-another provider. A research question is the exception: when Codex fails, the manager's own Claude agent takes it.
+another provider. Research questions and explorer scouts are the exception: when Codex fails, the manager's own
+Claude agent takes them.
 
 ## Agent-team mode
 

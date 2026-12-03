@@ -503,11 +503,24 @@ class T(unittest.TestCase):
         os.makedirs(e.state)
         old = {"runs": 1, "succeeded": 1, "tokens": 20, "minutes": 2}
         with open(os.path.join(e.state, "2000-01-01.json"), "w") as f:
-            json.dump({"routing": {"heavy/codex/implement": old}}, f)
+            json.dump(
+                {
+                    "routing": {
+                        "heavy/codex/implement": old,
+                        "none/codex/ask": {
+                            "runs": 1,
+                            "succeeded": 0,
+                            "tokens": None,
+                            "minutes": None,
+                        },
+                    }
+                },
+                f,
+            )
         r = e.run("--no-post")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("median tokens 25.0 (+5.0), median minutes 3.00", e.report())
-        self.assertIn("median tokens n/a (new), median minutes n/a", e.report())
+        self.assertIn("median tokens n/a (n/a), median minutes n/a", e.report())
 
         with open(os.path.join(e.state, "2000-01-02.json"), "w") as f:
             json.dump({}, f)

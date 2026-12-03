@@ -163,7 +163,7 @@ How "done" is proven: eval, build, test, runtime check.
 status: draft
 issue: <n>
 spec: spec/<slug>.md
-# coders:      # optional: step number -> coder | claude | codex | agy; unlisted steps use the default
+# coders:      # handed-off steps only: step number -> coder | claude | codex | agy; unlisted steps stay with the manager
 #   3: codex   # coder and claude both use Claude Code through agent-mcp for tiered steps; agy only when agyTarget is on
 tiers:         # every implementation step
   1: "light — mechanical edit with an existing check"
