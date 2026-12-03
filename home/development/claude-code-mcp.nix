@@ -19,10 +19,9 @@ let
   enabled = mcpCfg.enable or false;
   obsidianEnabled = mcpCfg.obsidian.enable or false;
   linkedinEnabled = mcpCfg.linkedin.enable or false;
-  whatsappEnabled = mcpCfg.whatsapp.enable or false;
   notebooklmEnabled = mcpCfg.notebooklm.enable or false;
   dev = config.features.development;
-  retiredMcpServers = [ "atlassian" ] ++ lib.optional (!linkedinEnabled) "linkedin";
+  retiredMcpServers = [ "atlassian" "whatsapp" ] ++ lib.optional (!linkedinEnabled) "linkedin";
 
   reconcileJq = ''
     .mcpServers as $m
@@ -330,25 +329,6 @@ let
             description = "GitHub repository integration - PR automation, issue management, repository queries";
           };
         })
-        # WhatsApp MCP server
-        // (lib.optionalAttrs whatsappEnabled {
-          whatsapp = {
-            command = "${mkWrapper "whatsapp-mcp-wrapper" ''
-              # Ensure WhatsApp bridge service is running
-              if ! systemctl is-active --quiet whatsapp-bridge; then
-                echo "ERROR: WhatsApp bridge service is not running" >&2
-                echo "Start service: systemctl start whatsapp-bridge" >&2
-                echo "View QR code for authentication: journalctl -u whatsapp-bridge -f" >&2
-                exit 1
-              fi
-
-              # Launch MCP server
-              exec ${pkgs.customPkgs.whatsapp-mcp.whatsappMcpServer}/bin/whatsapp-mcp-server "$@"
-            ''}";
-            args = [ ];
-            description = "WhatsApp messaging integration - AI-assisted WhatsApp send/receive, message history queries (requires bridge service + QR auth)";
-          };
-        })
         # Grafana MCP server (if enabled in servers configuration)
         // (lib.optionalAttrs (mcpCfg.servers.grafana or false) {
           grafana = {
@@ -491,18 +471,6 @@ in
       - Profile scraping and company research
       - Job searches with keyword/location filters
       - Note: Cookie expires ~30 days, requires periodic refresh
-      ''}
-
-      ${lib.optionalString whatsappEnabled ''
-      #### WhatsApp
-      - AI-assisted WhatsApp messaging
-      - Send/receive messages via natural language
-      - Query message history and conversations
-      - Group chat support
-      - Media file support${lib.optionalString mcpCfg.whatsapp.enableVoiceMessages " (voice messages enabled)"}
-      - Requires: whatsapp-bridge service running
-      - Authentication: QR code scan (expires ~20 days)
-      - View QR: journalctl -u whatsapp-bridge -f
       ''}
 
       ${lib.optionalString (mcpCfg.servers.grafana or false) ''

@@ -4,7 +4,6 @@
   obsidian-mcp = pkgs.callPackage ./obsidian-mcp { nodejs = pkgs.nodejs_24; };
   obsidian-mcp-rest = pkgs.callPackage ./obsidian-mcp-rest { nodejs = pkgs.nodejs_24; };
   browser-mcp = pkgs.callPackage ./browser-mcp { nodejs = pkgs.nodejs_24; };
-  whatsapp-mcp = pkgs.callPackage ./whatsapp-mcp { };
   plex-mcp-server = pkgs.callPackage ./plex-mcp-server { };
   arr-suite-mcp = pkgs.callPackage ./arr-suite-mcp { };
   audiobookbay-automated = pkgs.callPackage ./audiobookbay-automated { };

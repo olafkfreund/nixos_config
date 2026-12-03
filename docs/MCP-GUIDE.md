@@ -72,25 +72,6 @@ Access LinkedIn data for professional networking tasks.
 - OAuth authentication
 - API access tokens
 
-### WhatsApp Messaging
-
-AI-assisted WhatsApp integration for messaging automation.
-
-**Deployment Status**: P620, Razer
-
-**Features:**
-
-- Send/receive messages
-- Query message history
-- Search conversations
-- Automated workflows
-
-**Setup Requirements:**
-
-- WhatsApp account
-- QR code authentication
-- Mobile device pairing
-
 ### Obsidian Knowledge Base
 
 Direct interaction with Obsidian vaults through REST API.
@@ -146,7 +127,6 @@ The infrastructure provides NixOS-compatible configurations for all MCP servers:
 Ask Claude naturally:
 
 - "Search for NixOS packages related to X"
-- "Send a WhatsApp message to Z"
 - "Find Obsidian notes about A"
 - "Analyze LinkedIn profile for B"
 

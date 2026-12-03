@@ -72,10 +72,6 @@
         enable = false;
         cookieFile = config.age.secrets."api-linkedin-cookie".path;
       };
-      whatsapp = {
-        enable = false;
-        enableVoiceMessages = false;
-      };
       servers = {
         browsermcp = true;
         terraform = true;

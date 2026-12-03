@@ -22,7 +22,6 @@ _: {
     ./http-time-fallback.nix
 
     # AI/MCP services
-    ./whatsapp-bridge.nix
 
     # CI/CD services
 
