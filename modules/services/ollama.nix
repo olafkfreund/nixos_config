@@ -31,6 +31,31 @@
 }:
 let
   cfg = config.features.ollama-server;
+
+  # Incoming-only filter for port 11434 (#3391). An input hook never sees Ollama's own outbound pulls or cloud
+  # requests, unlike systemd's IPAddressDeny, which filters both directions. `destroy` tolerates an absent table, so
+  # every start replaces the table in one transaction.
+  v6 = builtins.filter (lib.hasInfix ":") cfg.allowedSubnets;
+  v4 = lib.subtractLists v6 cfg.allowedSubnets;
+  # nftables rejects an empty anonymous set, so a family with no entries gets no rule.
+  extra = fam: nets:
+    lib.optionalString (nets != [ ])
+      "    tcp dport 11434 ${fam} saddr { ${lib.concatStringsSep ", " nets} } accept\n";
+  guardRules = pkgs.writeText "ollama-guard.nft" (''
+    destroy table inet ollama_guard
+    table inet ollama_guard {
+      chain input {
+        type filter hook input priority filter; policy accept;
+        tcp dport 11434 ip saddr 127.0.0.0/8 accept
+        tcp dport 11434 ip6 saddr ::1 accept
+        tcp dport 11434 ip saddr 100.64.0.0/10 accept
+        tcp dport 11434 ip6 saddr fd7a:115c:a1e0::/48 accept
+  '' + extra "ip" v4 + extra "ip6" v6 + ''
+        tcp dport 11434 reject with tcp reset
+      }
+    }
+  '');
+  nft = "${pkgs.nftables}/bin/nft";
 in
 {
   options.features.ollama-server = {
@@ -135,8 +160,19 @@ in
       example = "0.0.0.0";
       description = ''
         Bind address for Ollama's HTTP API. Default 127.0.0.1 (loopback
-        only). Set to "0.0.0.0" to expose on all interfaces — Ollama has
-        no auth, so combine with firewall / tailnet ACLs when widening.
+        only). The bind address is not the access control: whatever it is,
+        ollama-ingress-guard lets only loopback, the tailnet and
+        `allowedSubnets` reach port 11434.
+      '';
+    };
+
+    allowedSubnets = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "172.18.0.0/16" ];
+      description = ''
+        Extra source ranges (IPv4 or IPv6 CIDR) allowed to reach port 11434,
+        on top of loopback and the tailnet. Ollama has no authentication.
       '';
     };
 
@@ -147,7 +183,8 @@ in
         Value for OLLAMA_ORIGINS — comma-separated list of allowed
         browser origins for CORS. Defaults to "*" so any local or remote
         web UI can call the API. Tighten if you want browser-origin
-        restriction (network exposure is controlled by `host`, not this).
+        restriction (network exposure is controlled by ollama-ingress-guard
+        and `allowedSubnets`, not this).
       '';
     };
 
@@ -213,6 +250,27 @@ in
       done
       exit 0
     '';
+
+    systemd.services.ollama-ingress-guard = {
+      description = "Limit who can reach Ollama on port 11434";
+      before = [ "ollama.service" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${nft} -f ${guardRules}";
+        ExecStop = "${nft} destroy table inet ollama_guard";
+        DynamicUser = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        NoNewPrivileges = true;
+        AmbientCapabilities = [ "CAP_NET_ADMIN" ];
+        CapabilityBoundingSet = [ "CAP_NET_ADMIN" ];
+        RestrictAddressFamilies = [ "AF_NETLINK" ];
+      };
+    };
+    # Ollama never listens without the filter; a failed guard keeps it down.
+    systemd.services.ollama.requires = [ "ollama-ingress-guard.service" ];
+    systemd.services.ollama.after = [ "ollama-ingress-guard.service" ];
 
     # Lower priority + higher OOM score: the user's interactive desktop
     # wins tiebreaks under contention.
