@@ -35,7 +35,8 @@ Per-host user files in `Users/<user>/` compose the Home Manager config. Home Man
    omaPOD's `omapod-refresh` and `omapod-settings` user units, see `docs/applications/omapod.md`; the
    `hc-core-ensure` user unit, which must act on the user's own hc core, see `docs/applications/herdr.md`; the guarded upgrade's
    `guarded-idle-report` and `guarded-idle-beat` user units, the `guarded-upgrade-recover` unit and the `nixos-upgrade`
-   unit it runs as, see `docs/applications/guarded-upgrade.md`).
+   unit it runs as, see `docs/applications/guarded-upgrade.md`; the `agent-usage` user unit, see
+   `docs/tooling/token-budget.md#weekly-usage-review`).
 3. **Secrets load at runtime only** — `passwordFile` / agenix paths. Never
    `builtins.readFile` a secret; that puts it in the Nix store.
 4. **No `mkIf cond true`** — assign the boolean directly.
