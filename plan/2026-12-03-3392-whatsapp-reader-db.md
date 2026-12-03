@@ -133,6 +133,15 @@ None yet.
 
 ## Evidence
 
+- 1: f88aebe8f
+- 1: f8dbca58a
+- 1: `T1 git grep for the removed names` → nothing; nixi-whatsapp-bridge kept once on p620 and razer
+- 1: `T1 nix eval on p620, razer and p510` → no mcp.whatsapp, no whatsapp-bridge; retired ["atlassian","whatsapp"]
+- 1: `T2, check-syntax, validate, test-host p620 and razer, p510 drvPath eval` → all exit 0
+- 1: `retire test against the real reconcile, and against a delete-first-only and a detect-first-only one` → 0, 1, 1
+- 2: dbb901c8c
+- 2: `T3, grep -ci whatsapp on both docs, markdownlint, mkdocs build --strict` → 0 and 0, exit 0, 0 warnings
+
 ## Review triage
 
 - codex-plan r1: 4 findings
@@ -140,3 +149,5 @@ None yet.
 - codex-plan r1 F2 [blocker] step 2 missed the enableAll row, and T3 missed the example prompt => fixed (plan/2026-12-03-3392-whatsapp-reader-db.md)
 - codex-plan r1 F3 the deletion ranges ended inside Nix expressions => fixed (plan/2026-12-03-3392-whatsapp-reader-db.md)
 - codex-plan r1 F4 the retire test checked only atlassian => fixed (plan/2026-12-03-3392-whatsapp-reader-db.md)
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 a guard that detected only the first retired name passed the test => fixed (f8dbca58a)
