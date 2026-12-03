@@ -4,7 +4,7 @@ issue: 3376
 spec: spec/2026-12-03-3376-agent-usage-review.md
 coders:
   1: "claude — new stdlib parsing logic with fixture tests; the manager's own worker"
-  2: "claude — a Home Manager module and p620's home flag, following home/shell/gogcli"
+  2: "claude — a NixOS feature module writing the owner's Home Manager units, following modules/desktop/flux.nix"
   3: "claude — documentation and one AGENTS.md exception line"
   4: "claude — the manager; verification and records only"
 tiers:
@@ -19,9 +19,8 @@ files:
   - plan/2026-12-03-3376-agent-usage-review.md
   - scripts/agent-usage.py
   - scripts/test_agent_usage.py
-  - home/development/agent-usage.nix
-  - home/development/default.nix
-  - Users/olafkfreund/p620_home.nix
+  - modules/programs/agent-usage.nix
+  - hosts/p620/configuration.nix
   - AGENTS.md
   - docs/tooling/token-budget.md
 dependencies: []
@@ -43,10 +42,11 @@ Self-contained summary of the approved spec.
   session id. Arguments, paths and result text are never kept in output or
   printed. Paths are compared in memory only. A Bash family label is
   emitted only when it is on an allowlist: the first word of `key()` from a
-  fixed set of command names, plus the second word only for `git`, `nix`,
-  `gh`, `systemctl` and `just` when it is in a fixed subcommand set (for
-  `just`, the recipe names in this repository's `Justfile`); anything else
-  becomes `<first word>` or `other`.
+  fixed set of command names (an unlisted first word becomes `other`), plus
+  the second word only for `git`, `nix`, `gh` and `just` (the helper's
+  `TWO_WORD` set, `nh` too) when it is in a fixed subcommand set (for
+  `just`, the recipe names in this repository's `Justfile`); an unlisted
+  second word leaves the first word alone. `systemctl` stays one family.
 - **Signals:**
   1. output tokens by tool and Bash family (`size()` / 4) and share of total;
   2. errors: tool results with `is_error`. A hook denial starts with
@@ -68,20 +68,23 @@ Self-contained summary of the approved spec.
   events. Directory 0700, files 0600. `--stdout` prints the report and writes
   nothing.
 - **Notice:** one line, `agent-usage: report-<date>.md, <n> flagged`, posted
-  with `post()` from `agent_bus_mcp`. The script runs as `python3 -I`, which
+  with `post()` from `agent_bus_mcp`. The script itself imports only the
+  standard library; it runs under `python3.withPackages (ps: [ ps.mcp
+  ps.httpx ])` (as `modules/nix/guarded-upgrade.nix:4`) with `-I`, which
   ignores `PYTHONPATH`, so the wrapper passes `--bus-module <store path of
   agent-bus-mcp>/share/agent-bus-mcp` and the script inserts that one
-  directory into `sys.path` before importing. `AGENT_BUS_NAME=agent-usage`
+  directory into `sys.path` before importing it. `AGENT_BUS_NAME=agent-usage`
   and the `MATRIX_*` paths as in `modules/nix/guarded-upgrade.nix:77-80`.
   Skipped with `--stdout` or `--no-post` (no import, no post attempt); a
   failed post is logged on stderr without its text and the run still
   succeeds.
-- **Module:** a Home Manager module (the spec's "Home Manager user timer"),
-  `programs.agentUsage.enable` installs an `agent-usage` command and a user
-  service for the owner only; `programs.agentUsage.timer` (default false)
-  adds a weekly timer (`OnCalendar = "Mon 08:00"`, `Persistent = true`).
-  The owner's p620 home sets `enable = true`, `timer = false` (two weeks by
-  hand first).
+- **Module:** `modules/programs/agent-usage.nix`, the spec's interface:
+  `features.agent-usage.enable` installs an `agent-usage` command and a
+  Home Manager user service for the owner only
+  (`home-manager.users.${username}`, as `modules/desktop/flux.nix:37`);
+  `features.agent-usage.timer` (default false) adds a weekly timer
+  (`OnCalendar = "Mon 08:00"`, `Persistent = true`). p620 sets
+  `enable = true`, `timer = false` (two weeks by hand first).
 - **Docs:** a section in `docs/tooling/token-budget.md`; the `DynamicUser`
   exception for the user unit in `AGENTS.md` rule 2.
 - **Rejected:** a GitHub issue (public repo), an LLM summary, Codex/agy log
@@ -102,13 +105,22 @@ Self-contained summary of the approved spec.
    - Tests, stdlib `unittest`, fixtures written to a temp dir, a fake
      `agent_bus_mcp` module (given with `--bus-module`) that records posts
      or raises:
-     (a) canary: one unique string placed in a Bash first argument, a second
-     word (`just <canary>`, `git <canary>`), a Read path, a tool result and
-     a session's cwd appears in none of: the report, the JSON, stdout,
-     stderr, the recorded post, and stderr of a failed post;
-     (b) a hook denial, a permission denial and `Exit code 2` counted under
-     the right keys;
-     (c) one retry and one re-read (three reads) counted, two reads not;
+     (a) canary: unique strings that match the helper's `NAME` pattern
+     (so `key()` keeps them) placed as a command name (`privatecmdcanary`,
+     family must be `other`), a second word (`just recipecanary`,
+     `git subcanary`), a Bash argument, a Read path, a tool result and a
+     session's cwd appear in none of: the report, the JSON, stdout, stderr,
+     the recorded post, and stderr of a failed post;
+     (b) one hook denial per class in the table, one unknown hook text
+     (`other hook`), a permission denial and `Exit code 2`, each under its
+     key;
+     (c) retries: an error then the same tool and family next → 1; the same
+     after an intervening other call → 0; in another session → 0; a
+     different Bash family → 0. Re-reads: three Read calls and three Bash
+     `cat` of one path in one session → counted per tool; two reads → not;
+     the reads split across two sessions → not;
+     (c2) transcript files on either side of the modification-time cutoff:
+     only the newer one counts;
      (d) exact token totals and shares, six ranked items with only five
      shown, and the change against a previous snapshot;
      (e) flags: recurring and at 10% exactly → flagged; recurring and at
@@ -123,36 +135,40 @@ Self-contained summary of the approved spec.
    → verify: `python3 -I scripts/test_agent_usage.py` exits 0.
    Traps: no output may contain arguments, paths or result text; stdlib only;
    no line in the plan or a commit body may start with `#<number>`.
-2. `home/development/agent-usage.nix`, `home/development/default.nix`,
-   `Users/olafkfreund/p620_home.nix`:
+2. `modules/programs/agent-usage.nix` and `hosts/p620/configuration.nix`:
    - A `stdenvNoCC` package with three sources, `agent-usage.py`,
      `measure-bash-output.py` (both installed side by side in
      `$out/share/agent-usage/`) and `test_agent_usage.py` (check only), and
-     `bin/agent-usage` (`makeWrapper` around `python3 -I`, adding
+     `bin/agent-usage` (`makeWrapper` around
+     `python3.withPackages (ps: [ ps.mcp ps.httpx ])` with `-I`, adding
      `--bus-module ${pkgs.customPkgs.agent-bus-mcp}/share/agent-bus-mcp`
      and `--justfile` of this repository's `Justfile` from the store).
-     `doCheck = true` runs the tests; `doInstallCheck = true` runs the
+     `doCheck = true` runs the tests. `doInstallCheck = true` (a) runs the
      installed `bin/agent-usage --stdout --no-post` against a fixture and
-     requires exit 0 and a report heading.
-   - Options `programs.agentUsage.enable` (`mkEnableOption`) and
-     `programs.agentUsage.timer` (bool, default false).
-   - `home.packages` gets the package; `systemd.user.services.agent-usage`
-     (`Type = oneshot`) runs it with `AGENT_BUS_NAME = "agent-usage"`,
-     `MATRIX_HOMESERVER`, `MATRIX_SERVER_NAME` and the two `MATRIX_*_FILE`
-     paths from `osConfig.age.secrets` (as `home/development/claude-code-mcp.nix`
-     reads them); `NoNewPrivileges = true`; no `ProtectHome`, as it reads
-     `~/.claude`. `systemd.user.timers.agent-usage` only when `timer`, with
+     requires exit 0 and a report heading, and (b) under the same
+     interpreter and `-I`, inserts the bus module directory and imports the
+     real `post` callable (no network), requiring exit 0.
+   - Options `features.agent-usage.enable` (`mkEnableOption`) and
+     `features.agent-usage.timer` (bool, default false), taking `username`
+     from the module arguments as `modules/desktop/flux.nix:2` does.
+   - Under `home-manager.users.${username}`: `home.packages` gets the
+     package; `systemd.user.services.agent-usage` (`Type = oneshot`) runs it
+     with `AGENT_BUS_NAME = "agent-usage"`, `MATRIX_HOMESERVER`,
+     `MATRIX_SERVER_NAME` and the two `MATRIX_*_FILE` paths from
+     `config.age.secrets` (as `modules/nix/guarded-upgrade.nix:77-80`); no
+     `ProtectHome`, as it reads `~/.claude`.
+     `systemd.user.timers.agent-usage` only when `timer`, with
      `OnCalendar = "Mon 08:00"`, `Persistent = true`,
      `WantedBy = [ "timers.target" ]`.
-   - Import it in `home/development/default.nix` beside `./herdr.nix`
-     (line 25); set `programs.agentUsage.enable = true;` in
-     `Users/olafkfreund/p620_home.nix`.
-   → verify: `just check-syntax`; `nix eval` on p620 of
+   - p620: import `../../modules/programs/agent-usage.nix` beside
+     `agent-voice.nix` (line 49) and set `features.agent-usage.enable = true;`.
+   → verify: `just check-syntax`; `nix eval` on p620:
    `home-manager.users.olafkfreund.systemd.user.services.agent-usage`
-   exists and `...systemd.user.timers` has no `agent-usage`; the same eval
-   with `timer = true` (a throwaway local edit, reverted) shows
-   `Mon 08:00`, `Persistent = true` and `timers.target`; `nix build` of
-   the package runs both checks.
+   exists, `...systemd.user.timers` has no `agent-usage`, and no other
+   `home-manager.users.<name>` on p620 has the service; the same eval with
+   `features.agent-usage.timer = true` (a throwaway local edit, reverted)
+   shows `Mon 08:00`, `Persistent = true` and `timers.target`; `nix build`
+   of the package runs both checks.
    Traps: explicit imports only; no `mkIf cond true`; secrets only as paths.
 3. `docs/tooling/token-budget.md` and `AGENTS.md`:
    - New section `## Weekly usage review` after `## Measurement`: running
@@ -188,7 +204,7 @@ Self-contained summary of the approved spec.
    appear (directory 0700, files 0600), and exactly one
    `agent-usage: report-<date>.md, <n> flagged` line appears on the bus.
 2. After two weeks of manual runs, a one-line follow-up sets
-   `features.agent-usage.timer = true` on p620.
+   `features.agent-usage.timer = true` in `hosts/p620/configuration.nix`.
 
 ## Tests
 
