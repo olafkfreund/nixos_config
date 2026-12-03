@@ -62,9 +62,17 @@ Rules:
   Write an acceptance check before handing off an ordinary step that lacks one.
   Manager-executed tiers only record the rubric decision. Planning and review
   still use their role models.
+- A step with an open question does not get a higher tier: the plan goes
+  back to the spec, or to the owner, until the question is settled.
+- `coders:` lists only steps handed to a worker, each with its condition
+  as the reason: independent (its `Deps:` steps are done and it passes its
+  own check alone), `heavy` and long, or another provider named. Sequential
+  steps stay with the manager.
 - When agent-team mode is on (managed CLAUDE.md), every draft plan
-  fills `coders:` and `reviewers:`; the user opts out by deleting
-  entries before approval.
+  fills `coders:` for handed-off steps and `reviewers:` with the reviews
+  it gets; the user opts out by deleting entries before approval. A plan
+  whose steps are all `light`, each with a check, gets no plan review;
+  the diff review still runs.
 - Open the PR linking all three files. Review compares the diff to `plan/`.
 - **Covered plans** (issue 3360 or higher) are checked in CI by
   `scripts/check_plan_evidence.py`:
@@ -174,6 +182,7 @@ Self-contained summary of the approved decisions.
 ## Steps
 
 1. <file>:<lines>: <change> → verify by <command>
+   Deps: <step numbers this step needs first, or "none">
    Traps: <repo rules that apply, or "none">
 
 ## Post-merge

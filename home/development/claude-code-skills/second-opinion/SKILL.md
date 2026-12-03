@@ -80,7 +80,10 @@ tokens, passwords or private keys. Encrypted `*.age` files are fine.
    - **diff review under the contract:** `kind: review` and **no**
      `review_target` (on Codex it starts the native review, which ignores the
      prompt, so the contract would be lost);
-   - **plan review or question:** `kind: ask`;
+   - **plan review or question:** `kind: ask`. A research question that
+     is not a review goes to Codex by default; if Codex fails, report it
+     verbatim and ask your own Claude agent instead. The no-swap rule
+     under Failures applies to reviews only;
    - **quick look outside the contract only:** `kind: review` with
      `review_target` (`uncommitted`, `base:<ref>` or `commit:<sha>`).
 2. `run_status`, passing `after_event` back, until the state is final.
@@ -200,7 +203,7 @@ A refused or failed run, a non-zero exit, a timeout, an auth or quota error,
 or empty output means that review was **not obtained**. Report the `reason`
 and `error` text to the user verbatim, and carry on without it.
 
-- Do not retry with the other provider in its place.
+- Do not retry a review with the other provider in its place.
 - Never pass an API key (subscription login only, Issue #1831). agent-mcp
   strips the API-key variables itself; the fallback command does it with
   `env -u`.
