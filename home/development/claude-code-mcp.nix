@@ -22,7 +22,7 @@ let
   whatsappEnabled = mcpCfg.whatsapp.enable or false;
   notebooklmEnabled = mcpCfg.notebooklm.enable or false;
   dev = config.features.development;
-  retiredMcpServers = [ "atlassian" ];
+  retiredMcpServers = [ "atlassian" ] ++ lib.optional (!linkedinEnabled) "linkedin";
 
   reconcileJq = ''
     .mcpServers as $m
@@ -105,6 +105,22 @@ let
           env = lib.genAttrs
             [ "HERDR_ENV" "HERDR_SESSION" "HERDR_SOCKET_PATH" "HERDR_PANE_ID" "CLAUDE_CODE_SESSION_ID" ]
             (name: "\${" + name + ":-}");
+        };
+      }
+      # Retired while off, so an entry from an older seed is removed (#3393).
+      // lib.optionalAttrs linkedinEnabled {
+        linkedin = {
+          type = "stdio";
+          command = "${mkWrapper "linkedin-mcp-wrapper" ''
+            export LINKEDIN_COOKIE_FILE=${lib.escapeShellArg (toString mcpCfg.linkedin.cookieFile)}
+            exec ${pkgs.docker}/bin/docker run --rm -i \
+              --read-only \
+              --security-opt=no-new-privileges \
+              --cap-drop=ALL \
+              -e LINKEDIN_COOKIE="$(cat "$LINKEDIN_COOKIE_FILE")" \
+              stickerdaniel/linkedin-mcp-server:latest "$@"
+          ''}";
+          args = [ ];
         };
       };
     });
@@ -312,22 +328,6 @@ let
             ''}";
             args = [ ];
             description = "GitHub repository integration - PR automation, issue management, repository queries";
-          };
-        })
-        # LinkedIn MCP server (if LinkedIn cookie available)
-        // (lib.optionalAttrs linkedinEnabled {
-          linkedin = {
-            command = "${mkWrapper "linkedin-mcp-wrapper" ''
-              export LINKEDIN_COOKIE_FILE=${lib.escapeShellArg (toString mcpCfg.linkedin.cookieFile)}
-              exec ${pkgs.docker}/bin/docker run --rm -i \
-                --read-only \
-                --security-opt=no-new-privileges \
-                --cap-drop=ALL \
-                -e LINKEDIN_COOKIE="$(cat "$LINKEDIN_COOKIE_FILE")" \
-                stickerdaniel/linkedin-mcp-server:latest "$@"
-            ''}";
-            args = [ ];
-            description = "LinkedIn professional networking and job search";
           };
         })
         # WhatsApp MCP server
