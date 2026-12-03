@@ -230,4 +230,54 @@ Revert the merge commit and deploy p620; delete
 
 ## Evidence
 
+- 1: 1ce1f4435
+- 1: `python3 -I scripts/test_agent_usage.py` → Ran 30 tests, OK
+- 2: b1a4650cc
+- 2: `just test-host p620` → exit 0; the agent-usage package ran its tests and install check
+- 3: 800700e54
+- 3: `markdownlint docs/tooling/token-budget.md AGENTS.md` → exit 0
+- 4: 7c77febce
+- 4: `python3 -I scripts/agent-usage.py --stdout --no-post --days 30` → exit 0, empty stderr, no /home or /tmp in the report, cat and sed lead the token families, delegated-run counts match the run records
+
 ## Review triage
+
+- codex-plan r1: 5 findings
+- codex-plan r1 F1 [blocker] privacy canary misses the second word of a command => fixed (18a173bed)
+- codex-plan r1 F2 [blocker] bus import cannot rely on PYTHONPATH under python3 -I => fixed (18a173bed)
+- codex-plan r1 F3 unit declared for the wrong users and a missing timer would pass => fixed (18a173bed)
+- codex-plan r1 F4 a passing build does not prove the package tests ran => fixed (18a173bed)
+- codex-plan r1 F5 fixture checks let incorrect reports pass => fixed (18a173bed)
+- codex-plan r2: 5 findings
+- codex-plan r2 F1 [blocker] the installed command could pass checks and still fail to post => fixed (b9dd074d9)
+- codex-plan r2 F2 [blocker] timer follow-up used an undeclared option => fixed (b9dd074d9)
+- codex-plan r2 F3 privacy test left the executable name untested => fixed (b9dd074d9)
+- codex-plan r2 F4 counting fixtures admitted incorrect implementations => fixed (b9dd074d9)
+- codex-plan r2 F5 systemctl subcommand label not obtainable from key() => fixed (b9dd074d9)
+- codex-diff r1: 10 findings
+- codex-diff r1 F1 [blocker] httpx logged Matrix request paths to stderr => fixed (0ba5b449e)
+- codex-diff r1 F2 [blocker] transcript I/O errors printed private paths => fixed (0ba5b449e)
+- codex-diff r1 F3 [blocker] zero-token signals divided by zero => fixed (0ba5b449e)
+- codex-diff r1 F4 delegated runs were not compared or flagged => fixed (0ba5b449e)
+- codex-diff r1 F5 re-reads used the last shell word, not reader operands => fixed (0ba5b449e)
+- codex-diff r1 F6 session ranking left out cache tokens => fixed (0ba5b449e)
+- codex-diff r1 F7 parallel pending error families were lost => fixed (0ba5b449e)
+- codex-diff r1 F8 malformed transcript fields could abort the scan => fixed (0ba5b449e)
+- codex-diff r1 F9 manual command lacked the unit's bus settings => fixed (0ba5b449e)
+- codex-diff r1 F10 install check did not prove the fixture was processed => fixed (0ba5b449e)
+- codex-diff r2: 6 findings
+- codex-diff r2 F1 [blocker] a malformed linked result could abort the report => fixed (4e6b56bed)
+- codex-diff r2 F2 runs table and flags ranked ties differently => fixed (4e6b56bed)
+- codex-diff r2 F3 re-reads behind a cd prefix were missed => fixed (4e6b56bed)
+- codex-diff r2 F4 cat - counted standard input as a file => fixed (4e6b56bed)
+- codex-diff r2 F5 the two graphify guards were told apart by text they share => fixed (4e6b56bed)
+- codex-diff r2 F6 evidence and triage records were empty => fixed (plan/2026-12-03-3376-agent-usage-review.md)
+- codex-diff r3: 6 findings
+- codex-diff r3 F1 [blocker] session key used the transcript file name => fixed (d4261e412)
+- codex-diff r3 F2 non-text error content could abort the report => fixed (d4261e412)
+- codex-diff r3 F3 later commands and comments counted as operands => fixed (d4261e412)
+- codex-diff r3 F4 denied reads counted as re-reads => fixed (d4261e412)
+- codex-diff r3 F5 prefix match scanned the whole command => fixed (d4261e412)
+- codex-diff r3 F6 notice sender and room followed the caller's environment => fixed (d4261e412)
+- codex-diff r4: 2 findings
+- codex-diff r4 F1 [blocker] default Justfile followed the working directory => fixed (7c77febce)
+- codex-diff r4 F2 [blocker] a stderr redirect dropped reader operands => fixed (7c77febce)
