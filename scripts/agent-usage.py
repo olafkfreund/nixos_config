@@ -110,6 +110,9 @@ def read_operands(cmd, cwd):
             continue
         if w == "-":  # standard input, not a file
             continue
+        if re.fullmatch(r"2>>?(&1|/dev/null)?", w):  # stderr redirect, not an operand
+            skip = w in ("2>", "2>>")
+            continue
         if SHELL_META & set(w):
             return []
         ops.append(os.path.normpath(os.path.join(cwd, w)) if cwd else w)
@@ -355,7 +358,13 @@ def main():
     ap.add_argument("--glob", default="~/.claude/projects/*/*.jsonl")
     ap.add_argument("--runs", default="~/.local/state/agent-mcp/runs")
     ap.add_argument("--state", default="~/.local/state/agent-usage")
-    ap.add_argument("--justfile", default="Justfile")
+    # The repo's own Justfile, wherever the script is run from.
+    ap.add_argument(
+        "--justfile",
+        default=os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "Justfile"
+        ),
+    )
     ap.add_argument("--bus-module")
     ap.add_argument("--stdout", action="store_true")
     ap.add_argument("--no-post", action="store_true")

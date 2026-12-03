@@ -407,6 +407,41 @@ class FamilyTest(unittest.TestCase):
         self.assertEqual(au.family("cd /x", au.SUB), "cd")
 
 
+class ReviewRound4Test(unittest.TestCase):
+    """Codex diff review round 4 (#3376)."""
+
+    def test_stderr_redirect_keeps_operands(self):
+        for c in ("cat data 2>/dev/null", "cat data 2> /dev/null", "cat data 2>&1"):
+            self.assertEqual(au.read_operands(c, ""), ["data"], c)
+
+    def test_default_justfile_is_the_repo_one(self):
+        e = Env(self)
+        with open(os.path.join(e.d, "Justfile"), "w") as f:
+            f.write("privaterecipe:\n\techo hi\n")
+        e.session("s", bash("1", "just privaterecipe"))
+        r = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                SCRIPT,
+                "--stdout",
+                "--no-post",
+                "--glob",
+                os.path.join(e.d, "proj", "*.jsonl"),
+                "--runs",
+                e.runs,
+                "--state",
+                e.state,
+            ],
+            cwd=e.d,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("Bash:just", r.stdout)
+        self.assertNotIn("privaterecipe", r.stdout)
+
+
 class ReviewRound3Test(unittest.TestCase):
     """Codex diff review round 3 (#3376)."""
 
