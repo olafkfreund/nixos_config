@@ -237,7 +237,7 @@ class T(unittest.TestCase):
         )
         self.assertEqual(self.retries({"s": err, "t": bash("b", "echo y")}), {})
         self.assertEqual(self.retries({"s": err + bash("b", "ls")}), {})
-        reads = lambda p, n, k: [
+        reads = lambda p, n, k: [  # noqa: E731
             x
             for i in range(n)
             for x in (
@@ -283,7 +283,7 @@ class T(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         sec = r.stdout.split("## Output tokens by tool")[1].split("##")[0]
         self.assertEqual(
-            [l.split(":")[0] for l in sec.strip().splitlines()],
+            [line.split(":")[0] for line in sec.strip().splitlines()],
             [f"- T{n}" for n in (6, 5, 4, 3, 2)],
         )
         self.assertIn("- T6: 60 (29%, -140)", sec)
@@ -339,7 +339,7 @@ class T(unittest.TestCase):
         meta("3", "succeeded", now_ms, tok=50)
         meta("4", "cancelled", now_ms)
         meta("5", "failed", now_ms - 30 * 86400000, 0, 600000)
-        usage = lambda s, i, a, b: {
+        usage = lambda s, i, a, b: {  # noqa: E731
             "timestamp": NOW,
             "sessionId": s,
             "message": {"id": i, "usage": {"input_tokens": a, "output_tokens": b}},
