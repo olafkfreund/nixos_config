@@ -285,7 +285,7 @@ in
         aliases = [ "distrobox" "box" "boxes" "containers" ];
         action = "nixarchy-plugin nixarchy.distrobox";
       };
-      "apps.nixi-actions" = {
+      "nixarchy.nixi-actions" = {
         icon = "❄";
         label = "Nixi Actions";
         description = "Open the Nixi action picker";

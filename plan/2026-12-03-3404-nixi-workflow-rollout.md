@@ -145,7 +145,10 @@ upgrades.
 
 ## Deviations
 
-None yet.
+- Step 2 uses `nixarchy.nixi-actions` in the existing Nixarchy submenu. The
+  generated `apps` row executes the app launcher, so rows below it cannot be
+  reached by browsing. The label, action, and stock launcher are unchanged.
+  Use the revised ID for the evaluations and guest menu check.
 
 ## Evidence
 
