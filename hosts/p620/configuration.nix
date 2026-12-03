@@ -128,12 +128,15 @@ in
   # Phase 1 of docs/plans/2026-05-22-ollama-p620-litellm-design.md.
   # Defaults: qwen3.6:27b persistent + gemma4:26b on-demand (5min unload).
   # Bound to 0.0.0.0:11434 (all interfaces) with OLLAMA_ORIGINS=* so other
-  # hosts on the LAN/tailnet can hit it. p620's firewall is disabled —
-  # exposure is controlled at the network edge, not on the host.
+  # hosts on the tailnet can hit it. p620's firewall is disabled, so
+  # ollama-ingress-guard (#3391) refuses port 11434 to anything but loopback,
+  # the tailnet and allowedSubnets.
   # Model blobs land on /mnt/data (938GB ext4 disk) instead of root /.
   features.ollama-server = {
     enable = true;
     host = "0.0.0.0";
+    # The k3d-factory cluster's Docker bridge; update it if the cluster is recreated on another subnet.
+    allowedSubnets = [ "172.18.0.0/16" ];
     modelsDir = "/mnt/data/ollama/models";
     # The card is an RX 7900 XT with 20 GB, not 24. qwen3.8:27b (~18GB Q4) plus
     # its 32K KV cache filled it on 2026-11-17 and Hyprland crashed (amdgpu
