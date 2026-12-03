@@ -86,6 +86,17 @@ class Env:
         t = time.time() - age_days * 86400
         os.utime(p, (t, t))
 
+    def meta(self, name, **fields):
+        directory = os.path.join(self.runs, name)
+        os.makedirs(directory)
+        record = {
+            "created_at": int(time.time() * 1000),
+            "request": {"backend": "codex", "kind": "implement"},
+            **fields,
+        }
+        with open(os.path.join(directory, "meta.json"), "w") as f:
+            json.dump(record, f)
+
     def run(self, *args, fail=False):
         env = {"FAKE_POSTS": self.posts, **({"FAKE_FAIL": "1"} if fail else {})}
         return subprocess.run(
@@ -396,6 +407,129 @@ class T(unittest.TestCase):
             self.assertEqual(
                 stat.S_IMODE(os.stat(os.path.join(e.state, n)).st_mode), 0o600
             )
+
+    def test_i_routing(self):
+        e = Env(self)
+        for name, status, tokens, minutes in (
+            ("first", "succeeded", 10, 1),
+            ("second", "succeeded", 20, 2),
+            ("third", "succeeded", 90, 9),
+            ("fourth", "failed", 10000, 100),
+        ):
+            e.meta(
+                name,
+                tier="heavy",
+                verdict={"status": status},
+                started_at=60000,
+                finished_at=(minutes + 1) * 60000,
+                result={"usage": {"total_tokens": tokens}},
+            )
+        e.meta("ask", state="succeeded", request={"backend": "codex", "kind": "ask"})
+        e.meta(
+            "disagreement",
+            tier="light",
+            state="failed",
+            verdict={"status": "succeeded"},
+            started_at="0",
+            finished_at=60000,
+            result={"usage": {"total_tokens": 12}},
+        )
+        e.meta(
+            "malformed-tier",
+            tier="/pathcanary",
+            verdict={"status": "succeeded"},
+            started_at=60000,
+            finished_at=210000,
+        )
+        e.meta("old", tier="old", created_at=0, verdict={"status": "succeeded"})
+        r = e.run("--no-post")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        report = e.report()
+        self.assertIn("## Routing\n", report)
+        preceding, routing = report.split("## Routing\n", 1)
+        self.assertIn("## Delegated runs", preceding)
+        self.assertEqual(
+            routing.strip().splitlines(),
+            [
+                "- heavy/codex/implement: runs 4, succeeded 3 (75%), median tokens 20.0 (new), median minutes 2.00",
+                "- light/codex/implement: runs 1, succeeded 1 (100%), median tokens 12.0 (new), median minutes n/a",
+                "- none/codex/ask: runs 1, succeeded 0 (0%), median tokens n/a (new), median minutes n/a",
+                "- other/codex/implement: runs 1, succeeded 1 (100%), median tokens n/a (new), median minutes 2.50",
+                "",
+                "Escalations, acceptance and rework are not in the run records; judge them from the PRs.",
+            ],
+        )
+        self.assertEqual(
+            e.data()["routing"],
+            {
+                "heavy/codex/implement": {
+                    "runs": 4,
+                    "succeeded": 3,
+                    "tokens": 20,
+                    "minutes": 2,
+                },
+                "light/codex/implement": {
+                    "runs": 1,
+                    "succeeded": 1,
+                    "tokens": 12,
+                    "minutes": None,
+                },
+                "none/codex/ask": {
+                    "runs": 1,
+                    "succeeded": 0,
+                    "tokens": None,
+                    "minutes": None,
+                },
+                "other/codex/implement": {
+                    "runs": 1,
+                    "succeeded": 1,
+                    "tokens": None,
+                    "minutes": 2.5,
+                },
+            },
+        )
+
+    def test_j_routing_change(self):
+        e = Env(self)
+        e.meta(
+            "implementation",
+            tier="heavy",
+            verdict={"status": "succeeded"},
+            started_at=0,
+            finished_at=180000,
+            result={"usage": {"total_tokens": 25}},
+        )
+        e.meta("ask", request={"backend": "codex", "kind": "ask"})
+        os.makedirs(e.state)
+        old = {"runs": 1, "succeeded": 1, "tokens": 20, "minutes": 2}
+        with open(os.path.join(e.state, "2000-01-01.json"), "w") as f:
+            json.dump(
+                {
+                    "routing": {
+                        "heavy/codex/implement": old,
+                        "none/codex/ask": {
+                            "runs": 1,
+                            "succeeded": 0,
+                            "tokens": None,
+                            "minutes": None,
+                        },
+                    }
+                },
+                f,
+            )
+        r = e.run("--no-post")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("median tokens 25.0 (+5.0), median minutes 3.00", e.report())
+        self.assertIn("median tokens n/a (n/a), median minutes n/a", e.report())
+
+        with open(os.path.join(e.state, "2000-01-02.json"), "w") as f:
+            json.dump({}, f)
+        r = e.run("--no-post")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        routing = e.report().split("## Routing\n", 1)[1]
+        rows = [line for line in routing.splitlines() if line.startswith("- ")]
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all("(new)" in row for row in rows), rows)
 
 
 class FamilyTest(unittest.TestCase):

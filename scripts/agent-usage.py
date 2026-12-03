@@ -16,6 +16,8 @@ import sys
 import time
 from collections import Counter, defaultdict
 from datetime import date
+from math import isfinite
+from statistics import median
 
 # The helper's file name has a hyphen, so import it by path.
 sys.dont_write_bytecode = True  # no __pycache__ beside the scripts
@@ -247,8 +249,15 @@ def scan(path, cutoff, subs, S):
         S["sessions"][sid or "unknown"][0] += sum(usage.values())
 
 
+def numeric(value):
+    return type(value) is int or (type(value) is float and isfinite(value))
+
+
 def scan_runs(runs, cutoff):
     R = defaultdict(lambda: defaultdict(float))
+    routing = defaultdict(
+        lambda: {"runs": 0, "succeeded": 0, "tokens": [], "minutes": []}
+    )
     for f in glob.glob(os.path.join(os.path.expanduser(runs), "*", "meta.json")):
         try:
             with open(f, encoding="utf-8") as fh:
@@ -274,9 +283,29 @@ def scan_runs(runs, cutoff):
                 pass
         res = m.get("result") if isinstance(m.get("result"), dict) else {}
         usage = res.get("usage") if isinstance(res.get("usage"), dict) else {}
-        if isinstance(usage.get("total_tokens"), (int, float)):
-            r["tokens"] += usage["total_tokens"]
-    return {k: dict(v) for k, v in R.items()}
+        tokens = usage.get("total_tokens")
+        if isinstance(tokens, (int, float)):
+            r["tokens"] += tokens
+
+        tier = m.get("tier", "none")
+        if not isinstance(tier, str) or not NAME.fullmatch(tier):
+            tier = "other"
+        route = routing["/".join([tier, *part])]
+        route["runs"] += 1
+        verdict = m.get("verdict")
+        if not isinstance(verdict, dict) or verdict.get("status") != "succeeded":
+            continue
+        route["succeeded"] += 1
+        if numeric(tokens):
+            route["tokens"].append(tokens)
+        start, finish = m.get("started_at"), m.get("finished_at")
+        if numeric(start) and numeric(finish):
+            route["minutes"].append((finish - start) / 60000)
+    for route in routing.values():
+        for metric in ("tokens", "minutes"):
+            samples = route[metric]
+            route[metric] = median(samples) if samples else None
+    return {k: dict(v) for k, v in R.items()}, dict(routing)
 
 
 def top(sig):
@@ -340,6 +369,30 @@ def render(cur, prev, day, files, calls, nflag):
         )
     if not runs:
         out.append("- none")
+    out += ["", "## Routing", ""]
+    routing = cur.get("routing", {})
+    old_routing = prev.get("routing", {})
+    for k, r in sorted(routing.items(), key=lambda kv: (-kv[1]["runs"], kv[0])):
+        tokens, minutes = r["tokens"], r["minutes"]
+        old = old_routing.get(k)
+        if old is None:
+            change = "new"
+        elif tokens is None or old["tokens"] is None:
+            change = "n/a"
+        else:
+            change = f"{tokens - old['tokens']:+.1f}"
+        token_text = "n/a" if tokens is None else f"{tokens:.1f}"
+        minute_text = "n/a" if minutes is None else f"{minutes:.2f}"
+        out.append(
+            f"- {k}: runs {r['runs']}, succeeded {r['succeeded']} ({r['succeeded'] / r['runs']:.0%}), "
+            f"median tokens {token_text} ({change}), median minutes {minute_text}"
+        )
+    if not routing:
+        out.append("- none")
+    out += [
+        "",
+        "Escalations, acceptance and rework are not in the run records; judge them from the PRs.",
+    ]
     return "\n".join(out) + "\n"
 
 
@@ -390,7 +443,7 @@ def main():
             v[1] = v[0]
     S["tools"] = {k: list(v) for k, v in S["tools"].items()}
     cur = {k: {n: list(v) for n, v in S[k].items()} for k in S}
-    cur["runs"] = scan_runs(a.runs, cutoff)
+    cur["runs"], cur["routing"] = scan_runs(a.runs, cutoff)
     calls = sum(v[1] for v in cur["tools"].values())
 
     day = date.today().isoformat()

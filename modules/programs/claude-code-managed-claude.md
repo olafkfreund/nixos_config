@@ -45,12 +45,18 @@ read. Models per role:
 
 @team_table@
 
-- Hand off when an approved `plan/` has three or more steps that edit
-  files, or touches three or more files. Below that, implement it
-  yourself: a handoff costs a fresh cache and a re-read that a small
-  task does not repay.
-- An approved `plan/` names implementers per step (`coders:`) and extra
-  read-only reviewers (`reviewers:`).
+- Hand a step to a worker only when one of these holds; otherwise do it
+  yourself in the same session, because a fresh agent re-reads the
+  repository (0.2-1M tokens):
+  - it is independent: the steps its `Deps:` line names are done, and it
+    can pass its own check while other work runs;
+  - it is `heavy` and long enough that a fresh read (about 1M tokens) costs
+    less than carrying it in your context;
+  - the plan's `coders:` names a provider other than yours for it.
+  Sequential steps stay with the manager in one session.
+- An approved `plan/` names implementers (`coders:`) only for handed-off
+  steps, each with the condition above as its reason, and extra read-only
+  reviewers (`reviewers:`).
 - Record a starting tier and a one-line reason in `tiers:` for every
   implementation step, including steps the manager does. Grade risk before size:
   - `light`: mechanical edits or documentation, at most two code or config
@@ -62,14 +68,23 @@ read. Models per role:
   Write an acceptance check before handing off an ordinary step that lacks one.
   A manager-executed step's tier records the decision only. Planning, review
   and the manager's own implementation use their existing role models.
+- A step with an open question does not get a higher tier: the plan goes
+  back to the spec, or to the owner, until the question is settled.
 - Delegate tiered steps through `handoff` on agent-mcp even inside Herdr,
   including Claude steps named `coder`. Use the skill's scout and retry rules.
   Approved plans without `tiers:` keep their worker defaults.
 @agent_routing@
+- Research questions and explorer scouts (an agent-mcp `kind: ask` that is
+  not a review) go to Codex by default. If Codex fails or is out of quota,
+  report the failure verbatim and give the ask to your own Claude agent
+  (Claude Code's `Explore` agent; in Codex or agy, an agent-mcp `claude`
+  ask).
+  Formal plan and diff reviews keep the `second-opinion` rules.
 - When agent-team mode is on (Claude Code's prompt hook says
   `agent-team: on`; in Codex or agy, run `agent-team status`, which
   prints `agent-team: on` or `agent-team: off`), each task under the artifact workflow (not
-  exempt ones) gets two reviews:
+  exempt ones) gets a diff review, and a plan review unless every step
+  of its plan is `light` and has a check:
   - The plan draft: one read-only `second-opinion` review by the plan
     reviewer, started as soon as the draft is written; show its
     findings (confirmed, refuted, unverified) with the draft. Intent
@@ -81,10 +96,9 @@ read. Models per role:
     (`~/.claude/skills/second-opinion/reviewer-contract.md`), so it does not
     share the implementer's blind spots.
   - More only when the plan's `reviewers:` lists them or the user asks;
-    the two default reviewers count toward what `reviewers:` lists.
-    Every draft plan fills `coders:` for each step that edits files and
-    `reviewers:` (plan reviewer and diff reviewer), one reason per
-    entry; the user opts out by deleting entries before approving.
+    the default reviewers count toward what `reviewers:` lists.
+    Every draft plan fills `coders:` for each handed-off step and
+    `reviewers:` with the reviews it gets, one reason per entry; the user opts out by deleting entries before approving.
   - A provider that fails or is out of quota is reported verbatim;
     carry on without it. Review output never approves anything.
   - `agent-team: off`: none of this applies; review the diff with one

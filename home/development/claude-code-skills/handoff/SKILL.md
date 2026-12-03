@@ -32,10 +32,12 @@ never uses this skill.
 
 For steps touching at least three files, about 100 lines, or multiple
 components, start a read-only agent-mcp `run_start` with `kind: ask`,
-`role: explorer` and the light model and effort for an enabled backend from
-the worker tier table. Give it the step and path scope. Ask for entry points,
+`role: explorer`, backend `codex` and its light model and effort from the
+worker tier table. Give it the step and path scope. Ask for entry points,
 affected files and checks. Verify those against the worktree before sharing
-the report with the worker. Map the step yourself if the scout fails.
+the report with the worker. If the scout fails, report the failure verbatim
+and give the scout to your own Claude agent (Claude Code's `Explore` agent;
+in Codex or agy, an agent-mcp `claude` ask).
 
 ## Run it
 
