@@ -64,6 +64,33 @@ module chooses the package.
 The options of all three services are in the
 [Local models section of the configuration reference](configuration.md#local-models).
 
+## Who can reach Ollama
+
+Ollama has no authentication, so `ollama-ingress-guard.service` loads an nftables table, `inet ollama_guard`, before
+Ollama starts. It judges only incoming TCP to port 11434: loopback, the tailnet (`100.64.0.0/10`,
+`fd7a:115c:a1e0::/48`) and the ranges in `features.ollama-server.allowedSubnets` are accepted, and everything else gets
+a TCP reset. Ollama's own model pulls and cloud requests go out unfiltered. p620 adds `172.18.0.0/16`, the
+`k3d-factory` cluster's Docker bridge. A new client on another network needs its range added there; clients on other
+hosts should use p620's tailnet address.
+
+p620 has no `nft` on its `PATH` (its firewall is off), so the commands take it from nixpkgs:
+
+```bash
+# On p620
+systemctl is-active ollama-ingress-guard ollama
+nix shell nixpkgs#nftables -c sudo nft list table inet ollama_guard
+curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://127.0.0.1:11434/api/version              # 200
+docker exec k3d-factory-server-0 wget -qO- -T 5 http://172.18.0.1:11434/api/version            # a version
+
+# From another host
+curl -sS -m 5 --noproxy '*' http://192.168.1.222:11434/api/version                           # LAN: "Connection refused"
+curl -s -m 5 --noproxy '*' -o /dev/null -w '%{http_code}\n' http://100.69.100.115:11434/api/version   # tailnet: 200
+```
+
+Ollama `requires` the guard, so stopping the guard stops Ollama too. To drop the filter while Ollama keeps running,
+run `nix shell nixpkgs#nftables -c sudo nft destroy table inet ollama_guard`; afterwards the guard unit still reports
+`active`. `sudo systemctl restart ollama-ingress-guard` puts the filter back and restarts Ollama.
+
 ## Check it works
 
 ```bash
