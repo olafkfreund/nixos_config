@@ -55,6 +55,7 @@ Per-host user files in `Users/<user>/` compose the Home Manager config. Home Man
 
 ## Delegating to other models
 
+- How it all fits together, every option and the daily workflow: [docs/ai/index.md](docs/ai/index.md).
 - Agents reach each other through the `handoff` (implement) and
   `second-opinion` (review) skills, which run on agent-mcp (p620 and razer;
   setup and options: [docs/tooling/agent-mcp.md](docs/tooling/agent-mcp.md)).
