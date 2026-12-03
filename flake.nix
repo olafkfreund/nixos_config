@@ -601,7 +601,8 @@
         {
           default = import ./tools/dev.nix { inherit pkgs inputs; };
           testing = import ./tools/testing.nix { inherit pkgs; };
-          docs = import ./tools/docs.nix { inherit pkgs; };
+          # The overlays carry upstream test fixes the docs tools need (mkdocs-literate-nav, #3381).
+          docs = import ./tools/docs.nix { pkgs = import nixpkgs { system = "x86_64-linux"; inherit overlays; }; };
         };
 
       # ========================================
