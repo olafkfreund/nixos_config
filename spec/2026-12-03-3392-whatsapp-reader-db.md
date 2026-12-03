@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3392
 intent: intent/2026-12-03-3392-whatsapp-reader-db.md
 ---
