@@ -29,15 +29,24 @@ let
       makeWrapper ${python}/bin/python $out/bin/agent-usage \
         --add-flags "-I $out/share/agent-usage/agent-usage.py" \
         --add-flags "--bus-module ${busModule}" \
-        --add-flags "--justfile ${../../Justfile}"
+        --add-flags "--justfile ${../../Justfile}" \
+        --set-default AGENT_BUS_NAME agent-usage \
+        --set-default MATRIX_HOMESERVER https://matrix.freundcloud.org.uk \
+        --set-default MATRIX_SERVER_NAME freundcloud.org.uk \
+        --set-default MATRIX_REGISTRATION_TOKEN_FILE ${secrets."matrix-registration-token".path} \
+        --set-default MATRIX_ADMIN_TOKEN_FILE ${secrets."agent-bus-matrix-token".path}
       runHook postInstall
     '';
 
     installCheckPhase = ''
       runHook preInstallCheck
       mkdir -p fx/p
-      echo '{"timestamp":"2026-01-01T00:00:00Z","message":{"content":[{"type":"tool_use","id":"a","name":"Read","input":{"file_path":"x"}}]}}' > fx/p/s.jsonl
-      $out/bin/agent-usage --stdout --no-post --glob "$PWD/fx/*/*.jsonl" --runs "$PWD/fx/runs" | grep -q '^# Agent usage review'
+      now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+      echo '{"timestamp":"'"$now"'","message":{"content":[{"type":"tool_use","id":"a","name":"Read","input":{"file_path":"x"}}]}}' > fx/p/s.jsonl
+      echo '{"timestamp":"'"$now"'","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"12345678"}]}}' >> fx/p/s.jsonl
+      $out/bin/agent-usage --stdout --no-post --glob "$PWD/fx/*/*.jsonl" --runs "$PWD/fx/runs" > report.md
+      grep -q '^# Agent usage review' report.md
+      grep -q '^- Read: 2 (100%' report.md
       ${python}/bin/python -I -c 'import sys; sys.path.insert(0, "${busModule}"); from agent_bus_mcp import post; assert callable(post)'
       runHook postInstallCheck
     '';
@@ -62,14 +71,8 @@ in
         Unit.Description = "Weekly agent usage review";
         Service = {
           Type = "oneshot";
+          # The wrapper carries the bus settings, so manual runs post the same way.
           ExecStart = "${agent-usage}/bin/agent-usage";
-          Environment = [
-            "AGENT_BUS_NAME=agent-usage"
-            "MATRIX_HOMESERVER=https://matrix.freundcloud.org.uk"
-            "MATRIX_SERVER_NAME=freundcloud.org.uk"
-            "MATRIX_REGISTRATION_TOKEN_FILE=${secrets."matrix-registration-token".path}"
-            "MATRIX_ADMIN_TOKEN_FILE=${secrets."agent-bus-matrix-token".path}"
-          ];
         };
       };
       systemd.user.timers = lib.optionalAttrs cfg.timer {

@@ -55,6 +55,53 @@ HOOKS = [
     ("graphify", "graphify guard"),
 ]
 READERS = {"cat", "sed", "head", "tail"}
+TOKEN_KEYS = (
+    "input_tokens",
+    "output_tokens",
+    "cache_creation_input_tokens",
+    "cache_read_input_tokens",
+)
+# Options that take a value, per reader, so the value is not read as a file.
+VALUE_OPTS = {
+    "head": {"-n", "-c", "--lines", "--bytes"},
+    "tail": {"-n", "-c", "--lines", "--bytes"},
+    "sed": {"-e", "-f", "--expression", "--file"},
+    "cat": set(),
+}
+SHELL_META = set("$`*?[]{}~<>|;&()")
+
+
+def read_operands(cmd, cwd):
+    """Files a plain cat/sed/head/tail reads, or [] for anything else."""
+    import shlex
+
+    try:
+        words = shlex.split(re.split(r"\|\||&&|[|;]", cmd, maxsplit=1)[0])
+    except ValueError:
+        return []
+    tool = os.path.basename(words[0]) if words else ""
+    if tool not in VALUE_OPTS:
+        return []
+    ops, skip = [], False
+    script = tool == "sed"  # sed's first operand is its script, unless -e/-f gave one
+    for w in words[1:]:
+        if skip:
+            skip = False
+            continue
+        if w.startswith("-") and w != "-":
+            skip = w in VALUE_OPTS[tool]
+            if tool == "sed" and w in VALUE_OPTS["sed"]:
+                script = False
+            continue
+        if script:
+            script = False
+            continue
+        if SHELL_META & set(w):
+            return []
+        ops.append(os.path.normpath(os.path.join(cwd, w)) if cwd else w)
+    return ops
+
+
 SIGNALS = [
     ("tools", "Output tokens by tool"),
     ("errors", "Errors"),
@@ -99,7 +146,7 @@ def classify(text):
 
 def scan(path, cutoff, subs, S):
     sid = os.path.splitext(os.path.basename(path))[0]
-    calls, err, reads, usage = {}, None, Counter(), {}
+    calls, errs, reads, usage = {}, set(), Counter(), {}
     with open(path, encoding="utf-8", errors="ignore") as fh:
         for line in fh:
             try:
@@ -113,10 +160,9 @@ def scan(path, cutoff, subs, S):
                 continue
             u = msg.get("usage")
             if isinstance(u, dict):
-                usage[msg.get("id") or len(usage)] = sum(
-                    u.get(k, 0)
-                    for k in ("input_tokens", "output_tokens")
-                    if isinstance(u.get(k), int)
+                mid = msg.get("id")
+                usage[mid if isinstance(mid, str) else len(usage)] = sum(
+                    u[k] for k in TOKEN_KEYS if isinstance(u.get(k), int)
                 )
             content = msg.get("content")
             if not isinstance(content, list):
@@ -129,29 +175,29 @@ def scan(path, cutoff, subs, S):
                     inp = b.get("input") if isinstance(b.get("input"), dict) else {}
                     if not isinstance(name, str) or not NAME.fullmatch(name):
                         name = "other"
-                    path_ = None
+                    paths = []
                     if name == "Bash" and isinstance(inp.get("command"), str):
                         cmd = inp["command"]
                         label = "Bash:" + family(cmd, subs)
-                        w = cmd.split()
-                        if (
-                            len(w) > 1
-                            and os.path.basename(w[0]) in READERS
-                            and not w[-1].startswith("-")
-                        ):
-                            path_ = ("Bash", w[-1])
+                        cwd = e.get("cwd") if isinstance(e.get("cwd"), str) else ""
+                        paths = [("Bash", f) for f in read_operands(cmd, cwd)]
                     else:
                         label = name
                         if name == "Read" and isinstance(inp.get("file_path"), str):
-                            path_ = ("Read", inp["file_path"])
-                    calls[b.get("id")] = label
+                            paths = [("Read", inp["file_path"])]
+                    if isinstance(b.get("id"), str):
+                        calls[b["id"]] = label
                     S["tools"][label][1] += 1
-                    if label == err:
+                    if label in errs:
                         S["retries"][label][0] += 1
-                    err = None
-                    if path_:
+                    errs = set()
+                    for path_ in paths:
                         reads[path_] += 1
-                elif b.get("type") == "tool_result" and b.get("tool_use_id") in calls:
+                elif (
+                    b.get("type") == "tool_result"
+                    and isinstance(b.get("tool_use_id"), str)
+                    and b["tool_use_id"] in calls
+                ):
                     label = calls[b["tool_use_id"]]
                     S["tools"][label][0] += size(b.get("content")) / 4
                     if b.get("is_error") is True:
@@ -159,13 +205,14 @@ def scan(path, cutoff, subs, S):
                             b["content"]
                             if isinstance(b.get("content"), str)
                             else " ".join(
-                                x.get("text", "")
+                                x["text"]
                                 for x in b.get("content") or []
                                 if isinstance(x, dict)
+                                and isinstance(x.get("text"), str)
                             )
                         )
                         S["errors"][f"{label}: {classify(text)}"][0] += 1
-                        err = label
+                        errs.add(label)
     for (tool, _), n in reads.items():
         if n >= 3:
             S["rereads"][tool][0] += 1
@@ -215,8 +262,23 @@ def flagged(cur, prev, sigkey):
     return {
         k
         for k, (v, ev) in top(cur)
-        if k in prev_top and total > 0 and (v * 10 >= total or ev >= 10)
+        if k in prev_top and ((total > 0 and v * 10 >= total) or ev >= 10)
     }
+
+
+def runs_sig(runs):
+    """Delegated runs as a signal: minutes lost, and failed or timed-out runs."""
+    return {
+        k: [r.get("minutes", 0), r.get("failed", 0) + r.get("timed_out", 0)]
+        for k, r in runs.items()
+    }
+
+
+def all_flags(cur, prev):
+    n = sum(len(flagged(cur[k], prev, k)) for k, _ in SIGNALS)
+    return n + len(
+        flagged(runs_sig(cur["runs"]), {"runs": runs_sig(prev.get("runs", {}))}, "runs")
+    )
 
 
 def render(cur, prev, day, files, calls, nflag):
@@ -233,19 +295,23 @@ def render(cur, prev, day, files, calls, nflag):
             old = prev.get(sk, {}).get(k)
             chg = "new" if old is None else f"{v - old[0]:+.0f}"
             out.append(
-                f"- {k}: {v:.0f} ({v / total:.0%}, {chg}){' FLAGGED' if k in fl else ''}"
+                f"- {k}: {v:.0f} ({v / total if total else 0:.0%}, {chg}){' FLAGGED' if k in fl else ''}"
             )
         if not sig:
             out.append("- none")
     out += ["", "## Delegated runs", ""]
+    sig, old = runs_sig(cur["runs"]), runs_sig(prev.get("runs", {}))
+    fl = flagged(sig, {"runs": old}, "runs")
     runs = sorted(
         cur["runs"].items(),
         key=lambda kv: (-kv[1].get("minutes", 0), -kv[1]["runs"], kv[0]),
     )[:5]
     for k, r in runs:
+        chg = "new" if k not in old else f"{sig[k][0] - old[k][0]:+.0f}"
         out.append(
             f"- {k}: runs {r['runs']:.0f}, failed {r.get('failed', 0):.0f}, timed out {r.get('timed_out', 0):.0f}, "
-            f"cancelled {r.get('cancelled', 0):.0f}, {r.get('minutes', 0):.0f} min lost, {r.get('tokens', 0):.0f} tokens"
+            f"cancelled {r.get('cancelled', 0):.0f}, {r.get('minutes', 0):.0f} min lost ({chg}), "
+            f"{r.get('tokens', 0):.0f} tokens{' FLAGGED' if k in fl else ''}"
         )
     if not runs:
         out.append("- none")
@@ -277,11 +343,16 @@ def main():
     cutoff = now - a.days * 86400
     subs = dict(SUB, just=recipes(a.justfile))
     S = {k: defaultdict(lambda: [0, 0]) for k, _ in SIGNALS}
-    files = 0
+    files = unreadable = 0
     for p in glob.glob(os.path.expanduser(a.glob)):
-        if os.path.getmtime(p) >= cutoff:
-            files += 1
-            scan(p, cutoff, subs, S)
+        try:
+            if os.path.getmtime(p) >= cutoff:
+                files += 1
+                scan(p, cutoff, subs, S)
+        except OSError:  # never print the path: it names a project
+            unreadable += 1
+    if unreadable:
+        print(f"agent-usage: {unreadable} transcripts unreadable", file=sys.stderr)
     # Count signals report events equal to their value.
     for k in ("errors", "retries", "rereads"):
         for v in S[k].values():
@@ -305,22 +376,34 @@ def main():
                 prev = json.load(fh)
         except (OSError, ValueError):
             pass
-    nflag = sum(len(flagged(cur[k], prev, k)) for k, _ in SIGNALS)
+    nflag = all_flags(cur, prev)
     report = render(cur, prev, day, files, calls, nflag)
     if a.stdout:
         print(report, end="")
         return 0
-    write(os.path.join(state, f"report-{day}.md"), report, state)
-    write(
-        os.path.join(state, f"{day}.json"),
-        json.dumps(cur, indent=1, sort_keys=True),
-        state,
-    )
+    try:
+        write(os.path.join(state, f"report-{day}.md"), report, state)
+        write(
+            os.path.join(state, f"{day}.json"),
+            json.dumps(cur, indent=1, sort_keys=True),
+            state,
+        )
+    except OSError as e:
+        print(
+            f"agent-usage: cannot write the report ({type(e).__name__})",
+            file=sys.stderr,
+        )
+        return 1
     if not a.no_post:
         try:
             if a.bus_module:
                 sys.path.insert(0, a.bus_module)
+            import logging
+
             from agent_bus_mcp import post
+
+            # The bus module logs every request URL at INFO; keep it off stderr.
+            logging.getLogger("httpx").setLevel(logging.WARNING)
 
             post(text=f"agent-usage: report-{day}.md, {nflag} flagged")
         except (

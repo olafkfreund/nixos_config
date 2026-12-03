@@ -396,5 +396,124 @@ class FamilyTest(unittest.TestCase):
         self.assertEqual(au.family("cd /x", au.SUB), "cd")
 
 
+class ReviewFixesTest(unittest.TestCase):
+    """Codex diff review round 1 (#3376)."""
+
+    def scan(self, entries):
+        e = Env(self)
+        e.session("s", entries)
+        S = {k: au.defaultdict(lambda: [0, 0]) for k, _ in au.SIGNALS}
+        au.scan(os.path.join(e.d, "proj", "s.jsonl"), 0, au.SUB, S)
+        return S
+
+    def test_zero_token_signal_renders_and_flags_by_events(self):
+        cur = {k: {} for k, _ in au.SIGNALS}
+        cur["tools"] = {"Bash:ls": [0, 12]}
+        cur["runs"] = {}
+        prev = {"tools": {"Bash:ls": [0, 11]}}
+        report = au.render(cur, prev, TODAY, 1, 12, au.all_flags(cur, prev))
+        self.assertIn("- Bash:ls: 0 (0%, +0) FLAGGED", report)
+
+    def test_delegated_runs_change_and_flag(self):
+        run = {"runs": 20, "failed": 10, "minutes": 30}
+        cur = {k: {} for k, _ in au.SIGNALS}
+        cur["runs"] = {"codex/implement": run}
+        prev = {"runs": {"codex/implement": dict(run, minutes=20)}}
+        self.assertEqual(au.all_flags(cur, prev), 1)
+        report = au.render(cur, prev, TODAY, 0, 0, 1)
+        self.assertIn("30 min lost (+10)", report)
+        self.assertIn("FLAGGED", report)
+
+    def test_reader_operands_not_last_word(self):
+        entries = []
+        for n, f in enumerate("abc"):
+            entries += bash(str(n), f"cat {f} | head -n 1")
+        self.assertEqual(dict(self.scan(entries)["rereads"]), {})
+        entries = []
+        for n in range(3):
+            entries += bash(str(n), "cat a b")
+        self.assertEqual(self.scan(entries)["rereads"]["Bash"][0], 2)
+
+    def test_cache_tokens_rank_sessions(self):
+        e = Env(self)
+
+        def turn(i, **usage):
+            return {"timestamp": NOW, "message": {"id": i, "usage": usage}}
+
+        e.session("small", [turn("m1", input_tokens=10, output_tokens=10)])
+        e.session("cached", [turn("m2", input_tokens=1, cache_read_input_tokens=1000)])
+        out = e.run("--stdout", "--no-post").stdout
+        sessions = out.split("## Top sessions by tokens")[1]
+        self.assertLess(sessions.index("cached"), sessions.index("small"))
+
+    def test_parallel_errors_keep_both_families(self):
+        entries = [
+            use("1", "Bash", command="git status"),
+            use("2", "Read", file_path="x"),
+            res("1", "Exit code 1", True),
+            res("2", "boom", True),
+        ] + bash("3", "git status")
+        self.assertEqual(self.scan(entries)["retries"]["Bash:git status"][0], 1)
+
+    def test_malformed_fields_are_skipped(self):
+        bad = [
+            {"timestamp": NOW, "message": {"id": ["x"], "usage": {"input_tokens": 5}}},
+            {
+                "timestamp": NOW,
+                "message": {
+                    "content": [
+                        {"type": "tool_use", "id": ["y"], "name": "Read", "input": {}}
+                    ]
+                },
+            },
+            {
+                "timestamp": NOW,
+                "message": {
+                    "content": [
+                        {"type": "tool_result", "tool_use_id": {"z": 1}, "content": "x"}
+                    ]
+                },
+            },
+            {
+                "timestamp": NOW,
+                "message": {
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": "q",
+                            "is_error": True,
+                            "content": [{"text": 3}],
+                        }
+                    ]
+                },
+            },
+        ]
+        self.scan(bad)  # must not raise
+
+    def test_unreadable_transcript_is_counted_without_its_path(self):
+        e = Env(self)
+        e.session("ok", bash("1", "ls"))
+        os.symlink("/nonexistent/pathcanary", os.path.join(e.d, "proj", "gone.jsonl"))
+        r = e.run("--stdout", "--no-post")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("1 transcripts unreadable", r.stderr)
+        self.assertNotIn("pathcanary", r.stderr + r.stdout)
+        self.assertNotIn(e.d, r.stderr)
+
+    def test_bus_request_logging_stays_off_stderr(self):
+        e = Env(self)
+        with open(os.path.join(e.d, "bus", "agent_bus_mcp.py"), "w") as f:
+            f.write(
+                "import logging\n"
+                "logging.basicConfig(level=logging.INFO)\n"
+                "def post(text=''):\n"
+                "    logging.getLogger('httpx').info('PUT /rooms/urlcanary/send')\n"
+            )
+        e.session("s", bash("1", "ls"))
+        r = e.run()
+        self.assertEqual(r.returncode, 0)
+        self.assertNotIn("urlcanary", r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
