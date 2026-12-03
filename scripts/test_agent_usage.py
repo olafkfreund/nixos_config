@@ -19,13 +19,17 @@ au = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(au)
 
 TODAY = date.today().isoformat()
+BIG = "00000000-0000-4000-8000-000000000b16"
+SMALL = "00000000-0000-4000-8000-0000000005aa"
 NOW = datetime.now(timezone.utc).isoformat()
 # The fake bus records the posted text and, when asked, fails with it in the message.
 FAKE_BUS = """
 import os
-def post(text=""):
+def post(room=None, text=""):
     with open(os.environ["FAKE_POSTS"], "a") as f:
         f.write(text + "\\n")
+    with open(os.environ["FAKE_POSTS"] + ".meta", "a") as f:
+        f.write(f"{room} {os.environ.get('AGENT_BUS_NAME')}\\n")
     if os.environ.get("FAKE_FAIL"):
         raise RuntimeError("resultcanary " + text)
 """
@@ -335,12 +339,20 @@ class T(unittest.TestCase):
         meta("3", "succeeded", now_ms, tok=50)
         meta("4", "cancelled", now_ms)
         meta("5", "failed", now_ms - 30 * 86400000, 0, 600000)
-        usage = lambda i, a, b: {
+        usage = lambda s, i, a, b: {
             "timestamp": NOW,
+            "sessionId": s,
             "message": {"id": i, "usage": {"input_tokens": a, "output_tokens": b}},
         }
-        e.session("big", [usage("m1", 10, 5), usage("m1", 10, 5), usage("m2", 100, 1)])
-        e.session("small", [usage("m3", 1, 1)])
+        e.session(
+            "big",
+            [
+                usage(BIG, "m1", 10, 5),
+                usage(BIG, "m1", 10, 5),
+                usage(BIG, "m2", 100, 1),
+            ],
+        )
+        e.session("small", [usage(SMALL, "m3", 1, 1)])
         self.assertEqual(e.run().returncode, 0)
         d = e.data()
         self.assertEqual(
@@ -354,7 +366,7 @@ class T(unittest.TestCase):
                 "tokens": 150,
             },
         )
-        self.assertEqual(d["sessions"], {"big": [116, 0], "small": [2, 0]})
+        self.assertEqual(d["sessions"], {BIG: [116, 0], SMALL: [2, 0]})
 
     def test_g_no_tool_calls(self):
         e = Env(self)
@@ -393,6 +405,87 @@ class FamilyTest(unittest.TestCase):
         self.assertNotIn("envcanary", au.family("A=envcanary ls", au.SUB))
         self.assertEqual(au.family("cd /x/cdcanary && A=1 git log", au.SUB), "git log")
         self.assertEqual(au.family("cd /x", au.SUB), "cd")
+
+
+class ReviewRound3Test(unittest.TestCase):
+    """Codex diff review round 3 (#3376)."""
+
+    scan = lambda self, entries: ReviewFixesTest.scan(self, entries)  # noqa: E731
+
+    def test_session_key_is_the_record_id_not_the_file_name(self):
+        e = Env(self)
+        sid = "0123abcd-0000-4000-8000-00000000beef"
+        turn = {
+            "timestamp": NOW,
+            "sessionId": sid,
+            "message": {"id": "m", "usage": {"input_tokens": 5}},
+        }
+        e.session("filecanary", [turn])
+        e.session(
+            "bare",
+            [{"timestamp": NOW, "message": {"id": "n", "usage": {"input_tokens": 3}}}],
+        )
+        out = e.run("--stdout", "--no-post").stdout
+        self.assertIn(sid, out)
+        self.assertIn("unknown", out)
+        self.assertNotIn("filecanary", out)
+        self.assertNotIn("bare", out)
+
+    def test_numeric_error_content_is_skipped(self):
+        entries = [use("1", "Bash", command="ls"), res("1", 3, True)]
+        entries += bash("2", "ls")
+        self.assertEqual(self.scan(entries)["tools"]["Bash:ls"][1], 2)
+
+    def test_operands_stop_at_newline_and_comment(self):
+        self.assertEqual(au.read_operands("cat a\necho done", ""), ["a"])
+        self.assertEqual(au.read_operands("cat a # comment", ""), ["a"])
+
+    def test_denied_reads_are_not_rereads(self):
+        deny = "PreToolUse:Read hook error: run graphify query first"
+        entries = []
+        for n in range(3):
+            entries += [use(str(n), "Read", file_path="x"), res(str(n), deny, True)]
+            entries += bash("ok" + str(n), "ls")
+        S = self.scan(entries)
+        self.assertEqual(dict(S["rereads"]), {})
+        self.assertEqual(S["errors"]["Read: hook graphify gate"][0], 3)
+
+    def test_prefix_match_is_anchored(self):
+        start = time.time()
+        au.family("echo " + "a" * 20000, au.SUB)
+        self.assertLess(time.time() - start, 0.05)
+        self.assertEqual(au.family("echo A=1 git status", au.SUB), "echo")
+
+    def test_notice_sender_and_room_are_pinned(self):
+        e = Env(self)
+        e.session("s", bash("1", "ls"))
+        r = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                SCRIPT,
+                "--glob",
+                os.path.join(e.d, "proj", "*.jsonl"),
+                "--runs",
+                e.runs,
+                "--state",
+                e.state,
+                "--justfile",
+                os.path.join(e.d, "Justfile"),
+                "--bus-module",
+                os.path.join(e.d, "bus"),
+            ],
+            env={
+                "FAKE_POSTS": e.posts,
+                "AGENT_BUS_NAME": "someone-else",
+                "AGENT_BUS_ROOM": "#elsewhere",
+            },
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r.returncode, 0)
+        with open(e.posts + ".meta") as f:
+            self.assertEqual(f.read().strip(), "#agents agent-usage")
 
 
 class ReviewRound2Test(unittest.TestCase):
@@ -482,14 +575,20 @@ class ReviewFixesTest(unittest.TestCase):
     def test_cache_tokens_rank_sessions(self):
         e = Env(self)
 
-        def turn(i, **usage):
-            return {"timestamp": NOW, "message": {"id": i, "usage": usage}}
+        def turn(s, i, **usage):
+            return {
+                "timestamp": NOW,
+                "sessionId": s,
+                "message": {"id": i, "usage": usage},
+            }
 
-        e.session("small", [turn("m1", input_tokens=10, output_tokens=10)])
-        e.session("cached", [turn("m2", input_tokens=1, cache_read_input_tokens=1000)])
+        e.session("small", [turn(SMALL, "m1", input_tokens=10, output_tokens=10)])
+        e.session(
+            "cached", [turn(BIG, "m2", input_tokens=1, cache_read_input_tokens=1000)]
+        )
         out = e.run("--stdout", "--no-post").stdout
         sessions = out.split("## Top sessions by tokens")[1]
-        self.assertLess(sessions.index("cached"), sessions.index("small"))
+        self.assertLess(sessions.index(BIG), sessions.index(SMALL))
 
     def test_parallel_errors_keep_both_families(self):
         entries = [
@@ -551,7 +650,7 @@ class ReviewFixesTest(unittest.TestCase):
             f.write(
                 "import logging\n"
                 "logging.basicConfig(level=logging.INFO)\n"
-                "def post(text=''):\n"
+                "def post(room=None, text=''):\n"
                 "    logging.getLogger('httpx').info('PUT /rooms/urlcanary/send')\n"
             )
         e.session("s", bash("1", "ls"))

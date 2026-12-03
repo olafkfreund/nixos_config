@@ -57,6 +57,7 @@ HOOKS = [
     ("graphify", "graphify gate"),
 ]
 READERS = {"cat", "sed", "head", "tail"}
+SESSION = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 TOKEN_KEYS = (
     "input_tokens",
     "output_tokens",
@@ -78,14 +79,15 @@ def read_operands(cmd, cwd):
     import shlex
 
     try:
-        segs = re.split(r"&&", cmd)
+        segs = re.split(r"&&", cmd.split("\n", 1)[0])
         while len(segs) > 1 and re.fullmatch(r"\s*cd\s+\S+\s*", segs[0]):
             d = shlex.split(segs.pop(0))[1]
             if SHELL_META & set(d):
                 return []
             cwd = os.path.join(cwd, d) if cwd else d
         words = shlex.split(
-            re.split(r"\|\||[|;]", "&&".join(segs), maxsplit=1)[0].split("&&")[0]
+            re.split(r"\|\||[|;]", "&&".join(segs), maxsplit=1)[0].split("&&")[0],
+            comments=True,
         )
     except (ValueError, IndexError):
         return []
@@ -137,7 +139,8 @@ ASSIGN = re.compile(r"\s*(?:(?:[A-Za-z_][A-Za-z0-9_]*=\S*|cd\s+\S+\s*(?:&&|;))\s
 
 def family(cmd, subs):
     # VAR=value and `cd dir &&` prefixes would otherwise hide the command itself.
-    words = key(ASSIGN.sub("", cmd, count=1)).split()
+    m = ASSIGN.match(cmd)
+    words = key(cmd[m.end() :] if m else cmd).split()
     if words[0] not in FIRST:
         return "other"
     if len(words) == 2 and words[1] in subs.get(words[0], ()):
@@ -157,8 +160,8 @@ def classify(text):
 
 
 def scan(path, cutoff, subs, S):
-    sid = os.path.splitext(os.path.basename(path))[0]
-    calls, errs, reads, usage = {}, set(), Counter(), {}
+    sid = None  # the record's own id; a file name can be anything
+    calls, errs, reads, usage, pending = {}, set(), Counter(), {}, {}
     with open(path, encoding="utf-8", errors="ignore") as fh:
         for line in fh:
             try:
@@ -167,6 +170,8 @@ def scan(path, cutoff, subs, S):
                 continue
             if not isinstance(e, dict) or stamp(e) < cutoff:
                 continue
+            if sid is None and SESSION.fullmatch(str(e.get("sessionId", ""))):
+                sid = e["sessionId"]
             msg = e.get("message")
             if not isinstance(msg, dict):
                 continue
@@ -199,12 +204,11 @@ def scan(path, cutoff, subs, S):
                             paths = [("Read", inp["file_path"])]
                     if isinstance(b.get("id"), str):
                         calls[b["id"]] = label
+                        pending[b["id"]] = paths
                     S["tools"][label][1] += 1
                     if label in errs:
                         S["retries"][label][0] += 1
                     errs = set()
-                    for path_ in paths:
-                        reads[path_] += 1
                 elif (
                     b.get("type") == "tool_result"
                     and isinstance(b.get("tool_use_id"), str)
@@ -215,24 +219,29 @@ def scan(path, cutoff, subs, S):
                         S["tools"][label][0] += size(b.get("content")) / 4
                     except (TypeError, ValueError):
                         continue  # a malformed result must not cost the whole report
-                    if b.get("is_error") is True:
-                        text = (
-                            b["content"]
-                            if isinstance(b.get("content"), str)
-                            else " ".join(
+                    content = b.get("content")
+                    if b.get("is_error") is not True:
+                        for path_ in pending.pop(b["tool_use_id"], []):
+                            reads[path_] += 1
+                    else:
+                        if isinstance(content, str):
+                            text = content
+                        elif isinstance(content, list):
+                            text = " ".join(
                                 x["text"]
-                                for x in b.get("content") or []
+                                for x in content
                                 if isinstance(x, dict)
                                 and isinstance(x.get("text"), str)
                             )
-                        )
+                        else:
+                            text = ""
                         S["errors"][f"{label}: {classify(text)}"][0] += 1
                         errs.add(label)
     for (tool, _), n in reads.items():
         if n >= 3:
             S["rereads"][tool][0] += 1
     if usage:
-        S["sessions"][sid][0] += sum(usage.values())
+        S["sessions"][sid or "unknown"][0] += sum(usage.values())
 
 
 def scan_runs(runs, cutoff):
@@ -409,6 +418,9 @@ def main():
         return 1
     if not a.no_post:
         try:
+            os.environ["AGENT_BUS_NAME"] = (
+                "agent-usage"  # never another agent's identity
+            )
             if a.bus_module:
                 sys.path.insert(0, a.bus_module)
             import logging
@@ -418,7 +430,7 @@ def main():
             # The bus module logs every request URL at INFO; keep it off stderr.
             logging.getLogger("httpx").setLevel(logging.WARNING)
 
-            post(text=f"agent-usage: report-{day}.md, {nflag} flagged")
+            post(room="#agents", text=f"agent-usage: report-{day}.md, {nflag} flagged")
         except (
             Exception
         ) as e:  # the exception text may carry the notice, so print only its type
