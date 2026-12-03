@@ -41,7 +41,6 @@
     "ai-mirror": {
       "inputs": {
         "nixpkgs": [
-          "nixarchy",
           "nixpkgs"
         ]
       },
@@ -2227,7 +2226,9 @@
     },
     "nixarchy": {
       "inputs": {
-        "ai-mirror": "ai-mirror",
+        "ai-mirror": [
+          "ai-mirror"
+        ],
         "disko": "disko",
         "gliff": "gliff",
         "home-manager": [
@@ -3095,7 +3096,6 @@
     "nixarchy-voice": {
       "inputs": {
         "ai-mirror": [
-          "nixarchy",
           "ai-mirror"
         ],
         "home-manager": "home-manager_3",
@@ -3880,10 +3880,7 @@
       "inputs": {
         "agenix": "agenix",
         "agent-mcp": "agent-mcp",
-        "ai-mirror": [
-          "nixarchy",
-          "ai-mirror"
-        ],
+        "ai-mirror": "ai-mirror",
         "claude-skills-borghei": "claude-skills-borghei",
         "cosmic-applet-spotify": "cosmic-applet-spotify",
         "flyline": "flyline",

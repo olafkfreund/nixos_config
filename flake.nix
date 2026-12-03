@@ -22,8 +22,8 @@
     # takes its package from `pkgs.extend`, so following keeps Omarchy's ~80
     # runtime dependencies as the same store paths this system already has
     # rather than a second copy from nixarchy's own nixpkgs.
-    # Plugin inputs nixarchy also carries (-pkg, -distrobox, -microvm,
-    # ai-mirror) follow nixarchy's pins below rather than keeping their own:
+    # Plugin inputs nixarchy also carries (-pkg, -distrobox, -microvm)
+    # follow nixarchy's pins below rather than keeping their own:
     # bump them with `nix flake update nixarchy`. nixarchy-voice is the
     # exception: it tracks its own main (#2483).
     # Followed by nixarchy (below), so `nix flake update` moves nixi itself (nixarchy#1432).
@@ -63,13 +63,15 @@
       inputs.zen-browser.follows = "zen-browser";
       # nixarchy#1432: nixi and the companion follow our own inputs, so this
       # flake's `nix flake update` moves them instead of nixarchy's lock.
+      # ai-mirror too, so an edge follow cannot move it back (#3374).
       inputs.nixi.follows = "nixi";
+      inputs.ai-mirror.follows = "ai-mirror";
       inputs.nixi-companion.follows = "nixi-companion";
       # Track nixarchy-voice main ourselves rather than nixarchy's pin, which
       # lags it (#2483); `nix flake update` moves it to the newest commit.
       inputs.nixarchy-voice.url = "github:olafkfreund/nixarchy-voice";
       inputs.nixarchy-voice.inputs.nixpkgs.follows = "nixpkgs";
-      inputs.nixarchy-voice.inputs.ai-mirror.follows = "nixarchy/ai-mirror";
+      inputs.nixarchy-voice.inputs.ai-mirror.follows = "ai-mirror";
       # #2732 slow-login fix, #2880 live editor themes, #2938 Omarchroma 4.1.0, nixarchy-omatheme#60 starship re-render, nixarchy-omatheme#66 Icons; remove once nixarchy pins this commit or later.
       inputs.nixarchy-omatheme.url = "github:olafkfreund/nixarchy-omatheme/ceec6fded1f2df1fb82a48054028dbfbc1b549c7";
       inputs.nixarchy-omatheme.inputs.nixpkgs.follows = "nixpkgs";
@@ -240,7 +242,10 @@
     # history and old locks keep resolving. Follows nixpkgs so grim, wl-clipboard
     # and PyGObject are the store paths this system already has.
     # Bump with `nix flake update ai-mirror`.
-    ai-mirror.follows = "nixarchy/ai-mirror";
+    ai-mirror = {
+      url = "github:olafkfreund/ai-mirror";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     zen-browser = {
       url = "github:0xc000022070/zen-browser-flake";
