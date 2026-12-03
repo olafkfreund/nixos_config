@@ -15,8 +15,10 @@ in
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = builtins.match "/var/lib/[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*" (toString cfg.dataDir) != null;
-        message = "features.ai.mcp.whatsapp.dataDir must be a path under /var/lib (systemd StateDirectory), got ${toString cfg.dataDir}";
+        # systemd ignores a StateDirectory whose first component is "private".
+        assertion = builtins.match "/var/lib/[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*" (toString cfg.dataDir) != null
+          && builtins.match "/var/lib/private(/.*)?" (toString cfg.dataDir) == null;
+        message = "features.ai.mcp.whatsapp.dataDir must be a path under /var/lib, not /var/lib/private (systemd StateDirectory), got ${toString cfg.dataDir}";
       }
     ];
 
