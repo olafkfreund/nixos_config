@@ -47,6 +47,7 @@ in
     ../../modules/services/nixarchy-runner.nix # Self-hosted CI for nixarchy's VM checks
     ../../modules/nix/guarded-upgrade.nix
     ../../modules/programs/agent-voice.nix
+    ../../modules/programs/agent-usage.nix
     ../../modules/programs/claude-swarm-reaper.nix
   ];
   host.class = "workstation";
@@ -327,6 +328,7 @@ in
   };
 
   features.flux.enable = true; # phone link, #2905
+  features.agent-usage.enable = true; # weekly agent usage review, #3376 (timer off: two manual weeks first)
   features.logging.enableFiltering = true; # Enable logging configuration for noise reduction
 
   scrcpyWifi.enable = true;
