@@ -57,11 +57,13 @@ and the policy and agent-mcp's configuration are generated from it.
 | worker | `sonnet` (medium) | `gpt-6.2-sol` (medium) | `gemini-4-hydrogen-medium` |
 | explorer | `haiku` (low) | `gpt-6-luna` (low) | `gemini-4-hydrogen-low` |
 
-The role table always lists agy. `agyTarget` decides the rest: while it is `true`, the worker tiers include agy
-models and the routing text sends large mechanical edits to agy; with it `false`, both drop agy and agent-mcp
-disables the agy backend.
+The role table always lists agy. `agyTarget` decides the rest. While it is `true`, the worker tiers include agy
+models and agent-mcp offers the agy backend, but the routing text never picks agy by default: agy runs only when the
+owner asks for it or a plan's `coders:` or `reviewers:` names it (#3378). With it `false`, the tiers drop agy and
+agent-mcp disables the backend.
 
-A plan names who implements each step (`coders:`) and which extra read-only reviewers run (`reviewers:`). It records a
+A plan names who implements each handed-off step (`coders:`) and which extra read-only reviewers run
+(`reviewers:`). It records a
 starting tier for every implementation step (`tiers:`), including the steps the manager does itself. The tier is graded
 by risk before size:
 
@@ -71,10 +73,21 @@ by risk before size:
 | `standard` | the worker model | local new logic or a routine change outside that size, with a regression check |
 | `heavy` | the manager model | security, secrets, money, migration, concurrency or deployment changes, or no reliable check of a critical invariant, whatever the size |
 
-A manager hands off when an approved plan has three or more steps that edit files, or touches three or more files.
-Below that it implements the plan itself, because a handoff costs a fresh cache and a re-read. The default routing
-sends large mechanical edits to agy when it is a target, small tricky logic to Codex, and everything else to the
-manager's own worker. Builds, reviews, deploys and commits stay with the manager.
+A manager hands a step to a worker only when one of these holds, because a fresh agent re-reads the repository
+(0.2-1M tokens):
+
+- the step is independent: the steps its `Deps:` line names are done, and it can pass its own check while other work
+  runs;
+- it is `heavy` and long enough that a fresh read (about 1M tokens) costs less than carrying it in the manager's
+  context;
+- the plan's `coders:` names another provider for it.
+
+Sequential steps stay with the manager in one session, and `coders:` lists only handed-off steps, each with its
+condition as the reason. A step with an open question does not get a higher tier: the plan goes back to the spec or
+the owner. The default routing sends large mechanical edits to the manager's own worker or Codex, small tricky logic
+to Codex, and everything else to the manager's own worker. Research questions and explorer scouts go to Codex, with
+the manager's own Claude agent as the fallback when Codex fails. Builds, reviews, deploys and commits stay with the
+manager.
 
 ## Handoff and second opinion
 
@@ -107,12 +120,12 @@ Some refusals are recoverable. On `backend_unverified` (and, for a handoff, `gua
 `agent-mcp doctor --probe --backend <x>` once and retries once; preflight refusals such as `staged_changes` or
 `protected_path` are fixed and rerun. A run that still fails, or an authentication or quota error, means the review or
 handoff was not obtained: the manager reports the reason verbatim and carries on without it, without swapping in
-another provider.
+another provider. A research question is the exception: when Codex fails, the manager's own Claude agent takes it.
 
 ## Agent-team mode
 
 When agent-team mode is on (`agent-team status` prints `agent-team: on`), each task under the artifact workflow gets
-two reviews:
+a diff review, and a plan review unless every step of its plan is `light` and has a check:
 
 1. **The plan draft.** One read-only `second-opinion` review by the plan reviewer, started as soon as the draft is
    written. Its findings are shown with the draft as confirmed, refuted or unverified. Intent and spec drafts get no
@@ -121,9 +134,10 @@ two reviews:
    path, the diff and the reviewer contract, so it does not share the implementer's blind spots. The diff reviewer is a
    provider other than the one that implemented the steps.
 
-More reviewers run only when the plan's `reviewers:` lists them or the owner asks. A draft plan fills `coders:` and
-`reviewers:` with one reason per entry, and the owner opts out by deleting entries before approving. With agent-team
-mode off, one fresh agent on the manager's reviewer model reviews the diff instead.
+More reviewers run only when the plan's `reviewers:` lists them or the owner asks. A draft plan fills `coders:` for
+its handed-off steps and `reviewers:` with the reviews it gets, one reason per entry, and the owner opts out by
+deleting entries before approving. With agent-team mode off, one fresh agent on the manager's reviewer model reviews
+the diff instead.
 
 ## Guards
 
