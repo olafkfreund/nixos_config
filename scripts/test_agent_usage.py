@@ -387,5 +387,14 @@ class T(unittest.TestCase):
             )
 
 
+class FamilyTest(unittest.TestCase):
+    def test_env_prefix_is_skipped(self):
+        self.assertEqual(au.family("A=1 B=envcanary git status", au.SUB), "git status")
+        self.assertEqual(au.family("A=1 privatecmdcanary x", au.SUB), "other")
+        self.assertNotIn("envcanary", au.family("A=envcanary ls", au.SUB))
+        self.assertEqual(au.family("cd /x/cdcanary && A=1 git log", au.SUB), "git log")
+        self.assertEqual(au.family("cd /x", au.SUB), "cd")
+
+
 if __name__ == "__main__":
     unittest.main()

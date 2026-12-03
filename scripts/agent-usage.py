@@ -33,7 +33,9 @@ FIRST = set(
     "python3 python jq echo cd sudo docker kubectl nixos-rebuild nixfmt statix deadnix "
     "markdownlint-cli2 mkdir rm cp mv touch chmod tee wc sort uniq xargs awk diff test bash sh "
     "timeout graphify herdr hc codex claude npm cargo make pre-commit agenix readlink stat file "
-    "which env printf date sleep tar unzip".split()
+    "which env printf date sleep tar unzip for while until export set herdr-team herdr-run "
+    "agent-run node npx go pgrep pkill ps kill cut hyprctl podman flock command nixarchy "
+    "shellcheck omarchy-shell coredumpctl gog time ruff umask".split()
 )
 SUB = {
     "git": "add branch checkout clone commit diff fetch log merge pull push rebase reset restore "
@@ -71,8 +73,12 @@ def recipes(justfile):
     return set(re.findall(r"^([a-z][a-z0-9_-]*)(?![\w-])(?!\s*:?=)[^\n]*:", text, re.M))
 
 
+ASSIGN = re.compile(r"\s*(?:(?:[A-Za-z_][A-Za-z0-9_]*=\S*|cd\s+\S+\s*(?:&&|;))\s*)+")
+
+
 def family(cmd, subs):
-    words = key(cmd).split()
+    # VAR=value and `cd dir &&` prefixes would otherwise hide the command itself.
+    words = key(ASSIGN.sub("", cmd, count=1)).split()
     if words[0] not in FIRST:
         return "other"
     if len(words) == 2 and words[1] in subs.get(words[0], ()):

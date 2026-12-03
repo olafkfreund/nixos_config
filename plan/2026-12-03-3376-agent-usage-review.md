@@ -221,7 +221,12 @@ Revert the merge commit and deploy p620; delete
 
 ## Deviations
 
-None yet.
+- Step 4.2 found `Bash:other` at 24% and `Bash:cd` at 13% of tokens: `key()`
+  labels commands that start with `VAR=value` or `cd dir &&` by that prefix.
+  The manager strips those prefixes in memory before `key()`, widens the
+  first-word allowlist with the commands that showed up, and adds
+  `FamilyTest` (with canaries). After it, `cat` and `sed` are 32% together,
+  matching issue 3361.
 
 ## Evidence
 
