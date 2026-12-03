@@ -20,8 +20,13 @@ let
   obsidianEnabled = mcpCfg.obsidian.enable or false;
   linkedinEnabled = mcpCfg.linkedin.enable or false;
   notebooklmEnabled = mcpCfg.notebooklm.enable or false;
+  # The REST server needs the Obsidian app, which is off on razer (#370).
+  obsidianActive = obsidianEnabled && (config.features.desktop.obsidian or false);
   dev = config.features.development;
-  retiredMcpServers = [ "atlassian" "whatsapp" ] ++ lib.optional (!linkedinEnabled) "linkedin";
+  retiredMcpServers = [ "atlassian" "whatsapp" ]
+    ++ lib.optional (!linkedinEnabled) "linkedin"
+    ++ lib.optional (!notebooklmEnabled) "notebooklm"
+    ++ lib.optional (!obsidianActive) "obsidian-rest";
 
   reconcileJq = ''
     .mcpServers as $m
@@ -106,7 +111,7 @@ let
             (name: "\${" + name + ":-}");
         };
       }
-      # Retired while off, so an entry from an older seed is removed (#3393).
+      # Gated entries are retired while off, so an entry from an older seed is removed (#3393, #3406).
       // lib.optionalAttrs linkedinEnabled {
         linkedin = {
           type = "stdio";
@@ -121,6 +126,31 @@ let
           ''}";
           args = [ ];
         };
+      }
+      // lib.optionalAttrs notebooklmEnabled {
+        notebooklm = {
+          type = "stdio";
+          command = "${pkgs.customPkgs.notebooklm-mcp-cli}/bin/notebooklm-mcp";
+          args = [ ];
+        };
+      }
+      // lib.optionalAttrs obsidianActive {
+        "obsidian-rest" = {
+          type = "stdio";
+        } // (if mcpCfg.obsidian.implementation == "zero-dependency" then {
+          command = "${pkgs.customPkgs.obsidian-mcp}/bin/obsidian-mcp";
+          args = [ mcpCfg.obsidian.vaultPath ];
+        } else {
+          # The pinned client defaults to HTTPS; 27123 is the plugin's plain-HTTP port.
+          command = "${mkWrapper "obsidian-mcp-rest-wrapper" ''
+            export OBSIDIAN_API_KEY_FILE=${lib.escapeShellArg (toString mcpCfg.obsidian.restApi.apiKeyFile)}
+            export OBSIDIAN_HOST=${lib.escapeShellArg mcpCfg.obsidian.restApi.host}
+            export OBSIDIAN_PORT=${toString mcpCfg.obsidian.restApi.port}
+            export OBSIDIAN_PROTOCOL=http
+            exec ${pkgs.customPkgs.obsidian-mcp-rest}/bin/obsidian-mcp-rest "$@"
+          ''}";
+          args = [ ];
+        });
       };
     });
 
@@ -278,70 +308,7 @@ let
             url = "http://p510:3012/sse";
             description = "Audiobook acquisition: AudioBookBay + NZBGeek search/grab, Audiobookshelf library (p510)";
           };
-        }
-        # NotebookLM — research notebooks as tools. Gated because the package
-        # only ships on the hosts that import profile.nix (p620, razer) while
-        # this module is evaluated for every host.
-        // (lib.optionalAttrs notebooklmEnabled {
-          notebooklm = {
-            type = "stdio";
-            command = "${pkgs.customPkgs.notebooklm-mcp-cli}/bin/notebooklm-mcp";
-            args = [ ];
-            description = "Google NotebookLM: query notebooks, add sources, generate and download artifacts (unofficial; needs a one-time `nlm auth` per host)";
-          };
-        })
-        # Obsidian MCP - conditional configuration based on implementation
-        // (lib.optionalAttrs obsidianEnabled {
-          "obsidian-rest" =
-            if mcpCfg.obsidian.implementation == "zero-dependency"
-            then {
-              command = if pkgs ? obsidian-mcp then "${pkgs.obsidian-mcp}/bin/obsidian-mcp" else "${pkgs.writeShellScript "obsidian-mcp-placeholder" "echo 'Obsidian MCP not available'"}";
-              args = [ mcpCfg.obsidian.vaultPath ];
-              description = "Obsidian vault knowledge base (zero-dependency, read-only)";
-            }
-            else {
-              command = "${mkWrapper "obsidian-mcp-rest-wrapper" ''
-                export OBSIDIAN_API_KEY_FILE=${mcpCfg.obsidian.restApi.apiKeyFile}
-                export OBSIDIAN_HOST=${mcpCfg.obsidian.restApi.host}
-                export OBSIDIAN_PORT=${toString mcpCfg.obsidian.restApi.port}
-                export VERIFY_SSL=${if mcpCfg.obsidian.restApi.verifySsl then "true" else "false"}
-                ${if pkgs ? obsidian-mcp-rest then ''
-                  exec ${pkgs.obsidian-mcp-rest}/bin/obsidian-mcp-rest "$@"
-                '' else ''
-                  echo "Obsidian MCP REST not available" >&2
-                  exit 1
-                ''}
-              ''}";
-              args = [ ];
-              description = "Obsidian vault with full CRUD via REST API plugin - requires Local REST API plugin installed";
-            };
-        })
-        # GitHub MCP server (if GitHub token available)
-        // (lib.optionalAttrs (osConfig.age.secrets."api-github-token" or null != null) {
-          github = {
-            command = "${mkWrapper "github-mcp-wrapper" ''
-              # github-mcp-server only reads GITHUB_PERSONAL_ACCESS_TOKEN (not
-              # GITHUB_TOKEN_FILE) and needs the `stdio` subcommand to start.
-              export GITHUB_PERSONAL_ACCESS_TOKEN="$(cat ${osConfig.age.secrets."api-github-token".path})"
-              exec ${pkgs.github-mcp-server}/bin/github-mcp-server stdio "$@"
-            ''}";
-            args = [ ];
-            description = "GitHub repository integration - PR automation, issue management, repository queries";
-          };
-        })
-        # Grafana MCP server (if enabled in servers configuration)
-        // (lib.optionalAttrs (mcpCfg.servers.grafana or false) {
-          grafana = {
-            command = if pkgs ? mcp-grafana then "${pkgs.mcp-grafana}/bin/mcp-grafana" else "${pkgs.writeShellScript "grafana-mcp-placeholder" "echo 'Grafana MCP not available'"}";
-            args = [
-              "--url"
-              "http://p620:3001" # P620 is the monitoring server
-              "--token"
-              "\${GRAFANA_API_TOKEN}"
-            ];
-            description = "Grafana dashboard and metrics integration - query monitoring data from P620";
-          };
-        });
+        };
     });
 in
 {
@@ -443,14 +410,14 @@ in
 
       ### Conditionally Enabled
 
-      ${lib.optionalString obsidianEnabled ''
+      ${lib.optionalString obsidianActive ''
       #### Obsidian (${mcpCfg.obsidian.implementation})
       ${if mcpCfg.obsidian.implementation == "rest-api" then ''
       - Mode: REST API (full CRUD operations)
       - Plugin Required: Obsidian Local REST API
       - Host: ${mcpCfg.obsidian.restApi.host}
       - Port: ${toString mcpCfg.obsidian.restApi.port}
-      - SSL Verification: ${if mcpCfg.obsidian.restApi.verifySsl then "Enabled" else "Disabled"}
+      - Protocol: http (the plugin's plain-HTTP server)
       '' else ''
       - Mode: Zero-dependency (read-only)
       - Vault Path: ${mcpCfg.obsidian.vaultPath}
@@ -458,11 +425,11 @@ in
       ''}
       ''}
 
-      ${lib.optionalString (osConfig.age.secrets."api-github-token" or null != null) ''
-      #### GitHub
-      - Repository integration
-      - PR automation and issue management
-      - Token loaded from: ${osConfig.age.secrets."api-github-token".path}
+      ${lib.optionalString notebooklmEnabled ''
+      #### NotebookLM
+      - Google NotebookLM: query notebooks, add sources, generate and download artifacts
+      - Unofficial; needs a one-time `nlm auth` per host
+      - Check the login with `nlm login --check`
       ''}
 
       ${lib.optionalString linkedinEnabled ''
@@ -471,13 +438,6 @@ in
       - Profile scraping and company research
       - Job searches with keyword/location filters
       - Note: Cookie expires ~30 days, requires periodic refresh
-      ''}
-
-      ${lib.optionalString (mcpCfg.servers.grafana or false) ''
-      #### Grafana
-      - Dashboard and metrics integration
-      - Query monitoring data from P620 server
-      - Requires GRAFANA_API_TOKEN environment variable
       ''}
 
       ## Resync after manual edits
