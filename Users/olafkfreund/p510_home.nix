@@ -40,6 +40,10 @@
       languages = true;
       workflow = true;
       productivity = true;
+      agentMcp = true;
+      # Unrestricted workers, as on p620 and razer: owner decision (#2812).
+      agentMcpClaudeWorker = "bypassPermissions";
+      agentMcpCodexWorker = "danger-full-access";
     };
     cli = {
       enable = true;
