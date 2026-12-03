@@ -64,6 +64,24 @@ module chooses the package.
 The options of all three services are in the
 [Local models section of the configuration reference](configuration.md#local-models).
 
+## Who can reach Ollama
+
+Ollama has no authentication, so `ollama-ingress-guard.service` loads an nftables table, `inet ollama_guard`, before
+Ollama starts. It judges only incoming TCP to port 11434: loopback, the tailnet (`100.64.0.0/10`,
+`fd7a:115c:a1e0::/48`) and the ranges in `features.ollama-server.allowedSubnets` are accepted, and everything else gets
+a TCP reset. Ollama's own model pulls and cloud requests go out unfiltered. p620 adds `172.18.0.0/16`, the
+`k3d-factory` cluster's Docker bridge. A new client on another network needs its range added there; clients on other
+hosts should use p620's tailnet address.
+
+```bash
+systemctl is-active ollama-ingress-guard ollama
+sudo nft list table inet ollama_guard
+curl -sS -m 5 http://192.168.1.222:11434/api/version   # from another LAN host: "Connection refused"
+```
+
+Ollama `requires` the guard, so stopping the guard stops Ollama too. To drop the filter while Ollama keeps running,
+run `sudo nft destroy table inet ollama_guard`; `sudo systemctl restart ollama-ingress-guard` puts it back.
+
 ## Check it works
 
 ```bash
