@@ -4,12 +4,12 @@ issue: 3376
 spec: spec/2026-12-03-3376-agent-usage-review.md
 coders:
   1: "claude — new stdlib parsing logic with fixture tests; the manager's own worker"
-  2: "claude — a NixOS module and a host flag, following guarded-upgrade.nix"
+  2: "claude — a Home Manager module and p620's home flag, following home/shell/gogcli"
   3: "claude — documentation and one AGENTS.md exception line"
   4: "claude — the manager; verification and records only"
 tiers:
   1: "standard — new local logic (about 250 lines) with a canary and fixture tests"
-  2: "standard — a new user unit and package with a build check, p620 only"
+  2: "standard — a new user unit and package with a checked build, the owner on p620 only"
   3: "light — documentation in two files, checked by markdownlint"
   4: "standard — manager verification: builds, manual run, records"
 reviewers:
@@ -19,8 +19,9 @@ files:
   - plan/2026-12-03-3376-agent-usage-review.md
   - scripts/agent-usage.py
   - scripts/test_agent_usage.py
-  - modules/programs/agent-usage.nix
-  - hosts/p620/configuration.nix
+  - home/development/agent-usage.nix
+  - home/development/default.nix
+  - Users/olafkfreund/p620_home.nix
   - AGENTS.md
   - docs/tooling/token-budget.md
 dependencies: []
@@ -40,7 +41,12 @@ Self-contained summary of the approved spec.
 - **Privacy:** every signal is keyed only by tool name, Bash family (`key()`
   from `scripts/measure-bash-output.py`), hook class, backend, kind, state or
   session id. Arguments, paths and result text are never kept in output or
-  printed. Paths are compared in memory only.
+  printed. Paths are compared in memory only. A Bash family label is
+  emitted only when it is on an allowlist: the first word of `key()` from a
+  fixed set of command names, plus the second word only for `git`, `nix`,
+  `gh`, `systemctl` and `just` when it is in a fixed subcommand set (for
+  `just`, the recipe names in this repository's `Justfile`); anything else
+  becomes `<first word>` or `other`.
 - **Signals:**
   1. output tokens by tool and Bash family (`size()` / 4) and share of total;
   2. errors: tool results with `is_error`. A hook denial starts with
@@ -62,14 +68,20 @@ Self-contained summary of the approved spec.
   events. Directory 0700, files 0600. `--stdout` prints the report and writes
   nothing.
 - **Notice:** one line, `agent-usage: report-<date>.md, <n> flagged`, posted
-  with `post()` from `agent_bus_mcp` (on `PYTHONPATH`, as
-  `modules/nix/guarded-upgrade.nix:76` does), `AGENT_BUS_NAME=agent-usage`.
-  Skipped with `--stdout` or `--no-post`; a failed post is logged and the run
-  still succeeds.
-- **Module:** `features.agent-usage.enable` installs an `agent-usage`
-  command and a user service; `features.agent-usage.timer` (default false)
+  with `post()` from `agent_bus_mcp`. The script runs as `python3 -I`, which
+  ignores `PYTHONPATH`, so the wrapper passes `--bus-module <store path of
+  agent-bus-mcp>/share/agent-bus-mcp` and the script inserts that one
+  directory into `sys.path` before importing. `AGENT_BUS_NAME=agent-usage`
+  and the `MATRIX_*` paths as in `modules/nix/guarded-upgrade.nix:77-80`.
+  Skipped with `--stdout` or `--no-post` (no import, no post attempt); a
+  failed post is logged on stderr without its text and the run still
+  succeeds.
+- **Module:** a Home Manager module (the spec's "Home Manager user timer"),
+  `programs.agentUsage.enable` installs an `agent-usage` command and a user
+  service for the owner only; `programs.agentUsage.timer` (default false)
   adds a weekly timer (`OnCalendar = "Mon 08:00"`, `Persistent = true`).
-  p620 sets `enable = true`, `timer = false` (two weeks by hand first).
+  The owner's p620 home sets `enable = true`, `timer = false` (two weeks by
+  hand first).
 - **Docs:** a section in `docs/tooling/token-budget.md`; the `DynamicUser`
   exception for the user unit in `AGENTS.md` rule 2.
 - **Rejected:** a GitHub issue (public repo), an LLM summary, Codex/agy log
@@ -80,40 +92,67 @@ Self-contained summary of the approved spec.
 1. `scripts/agent-usage.py` and `scripts/test_agent_usage.py`:
    - Load `key`, `size`, `stamp` from `measure-bash-output.py` in the same
      directory with `importlib.util.spec_from_file_location` (the file name
-     has a hyphen); do not change that script.
+     has a hyphen); do not change that script. Apply the family allowlist
+     above to every `key()` result.
    - Arguments: `--days` (7), `--glob`, `--runs` (the agent-mcp runs dir),
-     `--state` (`~/.local/state/agent-usage`), `--stdout`, `--no-post`.
+     `--state` (`~/.local/state/agent-usage`), `--justfile` (for the recipe
+     allowlist), `--bus-module`, `--stdout`, `--no-post`.
    - Unknown or malformed entries are skipped; a window with files but no
      tool calls says so in the report.
-   - Tests, stdlib `unittest`, on fixture transcripts and `meta.json` files
-     written to a temp dir: (a) canary: a unique string placed in a Bash
-     command, a Read path and a tool result appears in neither the report
-     nor the JSON; (b) a hook denial, a permission denial and `Exit code 2`
-     are counted under the right keys; (c) one retry and one re-read
-     (three reads) are counted; (d) flags: an item in the top five of two
-     snapshots and over the threshold is flagged, a new item is not;
-     (e) agent-mcp state and minutes counts; (f) `--stdout` writes no files.
+   - Tests, stdlib `unittest`, fixtures written to a temp dir, a fake
+     `agent_bus_mcp` module (given with `--bus-module`) that records posts
+     or raises:
+     (a) canary: one unique string placed in a Bash first argument, a second
+     word (`just <canary>`, `git <canary>`), a Read path, a tool result and
+     a session's cwd appears in none of: the report, the JSON, stdout,
+     stderr, the recorded post, and stderr of a failed post;
+     (b) a hook denial, a permission denial and `Exit code 2` counted under
+     the right keys;
+     (c) one retry and one re-read (three reads) counted, two reads not;
+     (d) exact token totals and shares, six ranked items with only five
+     shown, and the change against a previous snapshot;
+     (e) flags: recurring and at 10% exactly → flagged; recurring and at
+     10 events exactly → flagged; recurring but below both → not; new and
+     over both → not;
+     (f) agent-mcp: state counts, minutes of failed and timed-out runs,
+     tokens, and a run outside the window ignored; top session tokens;
+     (g) a non-empty window with no tool calls is reported as such;
+     (h) the notice text is exactly `agent-usage: report-<date>.md, <n>
+     flagged`; `--stdout` and `--no-post` make zero post attempts and
+     `--stdout` writes no files; directory mode 0700, files 0600.
    → verify: `python3 -I scripts/test_agent_usage.py` exits 0.
    Traps: no output may contain arguments, paths or result text; stdlib only;
    no line in the plan or a commit body may start with `#<number>`.
-2. `modules/programs/agent-usage.nix` and `hosts/p620/configuration.nix`:
-   - In the module, a `stdenvNoCC` package installs both scripts into
-     `$out/share/agent-usage/` and a `bin/agent-usage` wrapper running
-     `python3 -I`; its `checkPhase` runs `test_agent_usage.py`, so CI's p620
-     build runs the tests.
-   - Options `features.agent-usage.enable` (`mkEnableOption`) and
-     `features.agent-usage.timer` (`mkOption`, bool, default false).
-   - `environment.systemPackages` gets the package; `systemd.user.services.agent-usage`
-     (`Type = oneshot`) runs it with the bus environment copied from
-     `guarded-upgrade.nix:71-80` (`PYTHONPATH`, `MATRIX_*` paths,
-     `AGENT_BUS_NAME = "agent-usage"`) and a python with `mcp` and `httpx`;
-     `NoNewPrivileges = true`; no `DynamicUser` or `ProtectHome`, as it reads
-     `~/.claude`. `systemd.user.timers.agent-usage` only when `timer`.
-   - p620: add `../../modules/programs/agent-usage.nix` to the imports
-     (beside `agent-voice.nix`, line 49) and `features.agent-usage.enable = true;`.
-   → verify: `just check-syntax`; `nix build .#nixosConfigurations.p620.config.system.build.toplevel`
-   evaluates and builds; `nix eval` of `systemd.user.timers.agent-usage`
-   on p620 is absent (timer off).
+2. `home/development/agent-usage.nix`, `home/development/default.nix`,
+   `Users/olafkfreund/p620_home.nix`:
+   - A `stdenvNoCC` package with three sources, `agent-usage.py`,
+     `measure-bash-output.py` (both installed side by side in
+     `$out/share/agent-usage/`) and `test_agent_usage.py` (check only), and
+     `bin/agent-usage` (`makeWrapper` around `python3 -I`, adding
+     `--bus-module ${pkgs.customPkgs.agent-bus-mcp}/share/agent-bus-mcp`
+     and `--justfile` of this repository's `Justfile` from the store).
+     `doCheck = true` runs the tests; `doInstallCheck = true` runs the
+     installed `bin/agent-usage --stdout --no-post` against a fixture and
+     requires exit 0 and a report heading.
+   - Options `programs.agentUsage.enable` (`mkEnableOption`) and
+     `programs.agentUsage.timer` (bool, default false).
+   - `home.packages` gets the package; `systemd.user.services.agent-usage`
+     (`Type = oneshot`) runs it with `AGENT_BUS_NAME = "agent-usage"`,
+     `MATRIX_HOMESERVER`, `MATRIX_SERVER_NAME` and the two `MATRIX_*_FILE`
+     paths from `osConfig.age.secrets` (as `home/development/claude-code-mcp.nix`
+     reads them); `NoNewPrivileges = true`; no `ProtectHome`, as it reads
+     `~/.claude`. `systemd.user.timers.agent-usage` only when `timer`, with
+     `OnCalendar = "Mon 08:00"`, `Persistent = true`,
+     `WantedBy = [ "timers.target" ]`.
+   - Import it in `home/development/default.nix` beside `./herdr.nix`
+     (line 25); set `programs.agentUsage.enable = true;` in
+     `Users/olafkfreund/p620_home.nix`.
+   → verify: `just check-syntax`; `nix eval` on p620 of
+   `home-manager.users.olafkfreund.systemd.user.services.agent-usage`
+   exists and `...systemd.user.timers` has no `agent-usage`; the same eval
+   with `timer = true` (a throwaway local edit, reverted) shows
+   `Mon 08:00`, `Persistent = true` and `timers.target`; `nix build` of
+   the package runs both checks.
    Traps: explicit imports only; no `mkIf cond true`; secrets only as paths.
 3. `docs/tooling/token-budget.md` and `AGENTS.md`:
    - New section `## Weekly usage review` after `## Measurement`: running
@@ -128,10 +167,11 @@ Self-contained summary of the approved spec.
 4. The manager verifies and records. This step edits only this plan's record
    sections.
    1. Rerun `python3 -I scripts/test_agent_usage.py`.
-   2. `python3 -I scripts/agent-usage.py --stdout --days 30` on p620: `cat`
-      and `sed` among the largest Bash families (as in issue 3361); the
-      agent-mcp state counts match a direct count of `meta.json` files; the
-      output holds no path under `/home` (grep).
+   2. `python3 -I scripts/agent-usage.py --stdout --no-post --days 30` on
+      p620: `cat` and `sed` among the largest Bash families (as in issue
+      3361); the agent-mcp state counts match a direct count of
+      `meta.json` files; the output holds no `/home` and no `/tmp` path
+      (grep).
    3. `just test-host p620`.
    4. Codex diff review through `second-opinion` (agent-mcp, `kind: review`,
       no `review_target`); record the `codex (plan)` and `codex (diff)`
@@ -144,14 +184,16 @@ Self-contained summary of the approved spec.
 ## Post-merge
 
 1. Announce on the agent bus, deploy p620 (`just p620`). Then run
-   `systemctl --user start agent-usage` once: both files appear with mode
-   0600 and one bus line is posted.
+   `systemctl --user start agent-usage` once: the unit succeeds, both files
+   appear (directory 0700, files 0600), and exactly one
+   `agent-usage: report-<date>.md, <n> flagged` line appears on the bus.
 2. After two weeks of manual runs, a one-line follow-up sets
    `features.agent-usage.timer = true` on p620.
 
 ## Tests
 
-- Unit and canary tests: steps 1 and 4.1, and in the package `checkPhase`.
+- Unit and canary tests: steps 1 and 4.1, and the package's check and
+  install check.
 - Manual run: step 4.2. Build: step 4.3. CI on the PR:
   `check-configurations` for p620, razer and p510, `plan-evidence`,
   `test-guards`, lint.
