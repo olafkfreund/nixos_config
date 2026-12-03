@@ -97,7 +97,7 @@ index d2a28e7..48f701f 100644
 +  } catch { return; }
 +}
 diff --git a/src/runs.ts b/src/runs.ts
-index 331c5a8..b268f31 100644
+index 3e968e9..2d5b1f9 100644
 --- a/src/runs.ts
 +++ b/src/runs.ts
 @@ -1,12 +1,14 @@
@@ -116,7 +116,7 @@ index 331c5a8..b268f31 100644
  import { roleContract } from "./roles.ts";
  import type { Config } from "./config.ts";
  import {
-@@ -93,6 +95,7 @@ type Meta = RunLabels & Refusal & {
+@@ -96,6 +98,7 @@ type Meta = RunLabels & Refusal & {
    created_at: number;
    started_at?: number;
    finished_at?: number;
@@ -124,7 +124,7 @@ index 331c5a8..b268f31 100644
    owner: ProcessOwner;
    server_id: string;
    pgid?: number;
-@@ -135,6 +138,79 @@ async function readJson<T>(path: string): Promise<T | undefined> {
+@@ -138,6 +141,79 @@ async function readJson<T>(path: string): Promise<T | undefined> {
    }
  }
  
@@ -204,7 +204,7 @@ index 331c5a8..b268f31 100644
  async function atomicMeta(dir: string, meta: Meta): Promise<void> {
    const temp = join(dir, `${randomUUID()}.tmp`);
    await writeFile(temp, JSON.stringify(meta), { mode: 0o600 });
-@@ -306,13 +382,13 @@ export class RunManager {
+@@ -309,13 +385,13 @@ export class RunManager {
      }
    }
  
@@ -220,7 +220,7 @@ index 331c5a8..b268f31 100644
        expired = true;
        return undefined;
      });
-@@ -324,7 +400,7 @@ export class RunManager {
+@@ -327,7 +403,7 @@ export class RunManager {
      return { run_id, state, reason, ...(run.result && { result: run.result }) };
    }
  
@@ -229,16 +229,16 @@ index 331c5a8..b268f31 100644
      const { config, adapters } = this.setup;
      const run_id = randomUUID();
      const runDir = this.dir(run_id);
-@@ -386,7 +462,7 @@ export class RunManager {
-       const meta: Meta = {
-         run_id, request: { backend, kind, cwd, role, timeout_s }, ...model,
+@@ -391,7 +467,7 @@ export class RunManager {
          tier: request.tier, escalated_from: request.escalated_from, caps, state: "queued",
+         // Codex's native review takes a target or instructions, never both (ReviewTarget), so the prompt is dropped.
+         ...(backend === "codex" && kind === "review" && request.review_target && { prompt_ignored: true as const }),
 -        created_at: this.now(), owner: this.owner, server_id: this.serverId,
 +        origin, created_at: this.now(), owner: this.owner, server_id: this.serverId,
          worktree_lock: workspace.workspace_unverified ? undefined : workspace.lock,
        };
        await mkdir(runDir, { mode: 0o700 });
-@@ -698,13 +774,7 @@ export class RunManager {
+@@ -703,13 +779,7 @@ export class RunManager {
    }
  
    private async log(id: string): Promise<string[]> {
@@ -254,7 +254,7 @@ index 331c5a8..b268f31 100644
  
    async status(id: string, options: Deadline & { after_event?: number; wait_s?: number; until?: "event" | "terminal" }) {
 diff --git a/src/server.ts b/src/server.ts
-index e7da30e..9771ce5 100644
+index 8b1a020..41e0cc5 100644
 --- a/src/server.ts
 +++ b/src/server.ts
 @@ -1,3 +1,4 @@
@@ -262,7 +262,7 @@ index e7da30e..9771ce5 100644
  // The MCP surface over the run manager. stdout carries protocol traffic only.
  import { randomUUID } from "node:crypto";
  import { readFileSync, statSync } from "node:fs";
-@@ -354,7 +355,10 @@ function createServer({ source, manager, version, deadlineMs, progressMs, stale
+@@ -366,7 +367,10 @@ function createServer({ source, manager, version, deadlineMs, progressMs, stale
      }));
  
    tool("run_start", "Start a subagent run. Returns the result if it finishes within wait_s.", startInput,
