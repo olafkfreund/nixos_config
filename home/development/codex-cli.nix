@@ -112,6 +112,16 @@ in
       fi
     '');
 
+    # Where Obsidian is off, drop the entry above; one with another command is the owner's (#3427).
+    codexObsidianMcpRemove = lib.mkIf (!obsidianActive) (lib.hm.dag.entryAfter [ "codexNixdMcp" "codexAgentMcp" ] ''
+      if [ -x "${bin}/codex" ]; then
+        cur=$("${bin}/codex" mcp get obsidian-rest --json 2>/dev/null | ${pkgs.jq}/bin/jq -r '.transport.command // empty' || true)
+        if [ "$cur" = "${bin}/obsidian-rest-mcp" ]; then
+          $DRY_RUN_CMD "${bin}/codex" mcp remove obsidian-rest
+        fi
+      fi
+    '');
+
     codexNixFormatHook = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       hooks="$HOME/.codex/hooks.json"
       if [ -d "$HOME/.codex" ]; then
