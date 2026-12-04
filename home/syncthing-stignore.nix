@@ -127,6 +127,8 @@ let
     trustedFolders.json
     settings.json.orig
     settings.nix
+    // MCP servers are per host: razer has no Obsidian (#3427)
+    config/mcp_config.json
 
     // ─── Sync-conflict litter: drop everywhere ───
     *sync-conflict*

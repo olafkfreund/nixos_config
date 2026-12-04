@@ -37,6 +37,10 @@ URL = re.compile(r"https://github\.com/[A-Za-z0-9._/#-]+")
 SUFFIX = re.compile(r"-\d+(-\w+)?$")  # nixos-3425, agent-mcp-6-impl
 DURATION = re.compile(r"(\d+):(\d\d):(\d\d)")
 CHART_LINE = re.compile(r"^(x-axis \[.*\]|bar \[[0-9., ]*\]|line \[[0-9., ]*\])$")
+RATE_LIMIT = re.compile(r"rate limit|HTTP 403|HTTP 429", re.I)
+SEARCH_GAP = 2.2  # seconds per search request: GitHub allows 30 a minute
+CAP = 1000  # the search API returns at most this many results
+BAD = object()  # a gh answer that is not JSON
 USAGE_FIELDS = ("runs", "failed", "timed_out", "cancelled", "tokens", "minutes")
 
 
@@ -61,6 +65,8 @@ class Env:
         # The current ISO week and the five before it, oldest first.
         self.weeks = [monday - dt.timedelta(weeks=i) for i in range(5, -1, -1)]
         self.sleep = time.sleep
+        self.clock = time.monotonic
+        self.next_search = 0.0
         self.queries = 0
         self.cache = {}
         self.logs = []
@@ -154,7 +160,7 @@ def chart(kind, labels, series, headers, rows=None):
     if not labels:
         return ["No data.", ""]
     quoted = ", ".join(
-        '"' + re.sub(r"[^A-Za-z0-9 ._/-]", "_", str(x))[:40] + '"' for x in labels
+        '"' + re.sub(r"[^A-Za-z0-9 ._/()-]", "_", str(x))[:40] + '"' for x in labels
     )
     out = ["```mermaid", "xychart-beta", f"x-axis [{quoted}]"]
     out += [f"{kind} [" + ", ".join(num(v) for v in values) + "]" for values in series]
@@ -193,26 +199,62 @@ def gh_runner(binary):
                 [binary, *args],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
                 timeout=120,
             )
         except subprocess.TimeoutExpired:
             raise Fail("gh-timeout") from None
         except OSError:
             raise Fail("gh-failed") from None
-        if done.returncode != 0:
-            raise Fail("gh-failed")
+        if done.returncode != 0:  # stderr is only classified, never kept
+            limited = RATE_LIMIT.search(done.stderr.decode("utf-8", "replace"))
+            raise Fail("gh-rate-limited" if limited else "gh-failed")
         return done.stdout.decode("utf-8", "replace")
 
     return gh
 
 
+def search_requests(args, found=None):
+    """GitHub search requests one gh call made: gh search pages 100 at a time and
+    stops at a short page, so the result length tells how many pages it fetched."""
+    if args and args[0] == "search":
+        limit = int(args[args.index("--limit") + 1]) if "--limit" in args else 30
+        most = max(1, -(-limit // 100))
+        if isinstance(found, list):
+            return min(most, len(found) // 100 + 1)
+        return most
+    return 1 if any(str(a).startswith("search/") for a in args) else 0
+
+
 def gh_json(env, *args):
-    env.queries += 1
-    try:
-        return json.loads(env.gh(*args))
-    except ValueError:
-        raise Fail("bad-json") from None
+    """gh's JSON. Searches are paced to about 27 requests a minute, and a
+    rate-limited search waits a minute and is tried once more."""
+    searching = search_requests(args) > 0
+    for retry in (False, True):
+        if searching:
+            wait = env.next_search - env.clock()
+            if wait > 0:
+                env.sleep(wait)
+        env.queries += 1
+        try:
+            text = env.gh(*args)
+        except Fail as exc:
+            if searching:
+                env.next_search = env.clock() + SEARCH_GAP
+            if not searching or retry or exc.code != "gh-rate-limited":
+                raise
+            env.sleep(61)
+            env.next_search = env.clock()  # the cooldown is the wait
+            continue
+        try:
+            found = json.loads(text)
+        except ValueError:
+            found = BAD
+        if searching:
+            env.next_search = env.clock() + SEARCH_GAP * search_requests(args, found)
+        if found is BAD:
+            raise Fail("bad-json")
+        return found
 
 
 def repos(env):
@@ -254,18 +296,25 @@ def repos(env):
 
 
 def search(env, what, *flags):
-    """Open issues or pull requests. Exactly 1,000 results is the cap: ask again per repository."""
-    tail = ("--limit", "1000", "--json", "repository,title,labels,createdAt,url")
+    """(open issues or pull requests, {capped repository}).
+
+    Exactly 1,000 results is the cap: ask again per repository, and a repository
+    that still returns 1,000 is capped.
+    """
+    tail = ("--limit", str(CAP), "--json", "repository,title,labels,createdAt,url")
     found = gh_json(env, "search", what, *flags, *tail)
-    if len(found) == 1000:
+    capped = set()
+    if len(found) == CAP:
         login, listed = repos(env)
         found = []
         for repo in listed:
-            env.sleep(2)  # GitHub search allows 30 requests a minute
-            found += gh_json(
+            more = gh_json(
                 env, "search", what, *flags, "--repo", f"{login}/{repo['name']}", *tail
             )
-    return found
+            if len(more) == CAP:
+                capped.add(repo["name"])
+            found += more
+    return found, capped
 
 
 def item_row(env, item):
@@ -283,25 +332,28 @@ def github_work(env):
     before = env.queries
     login, _ = repos(env)
     flags = ("--owner", login, "--state", "open", "--archived=false")
-    issues = sorted(
-        (item_row(env, i) for i in search(env, "issues", *flags)), key=lambda r: r[3]
-    )
-    prs = sorted(
-        (item_row(env, i) for i in search(env, "prs", *flags)), key=lambda r: r[3]
-    )
+    found, issues_capped = search(env, "issues", *flags)
+    issues = sorted((item_row(env, i) for i in found), key=lambda r: r[3])
+    found, prs_capped = search(env, "prs", *flags)
+    prs = sorted((item_row(env, i) for i in found), key=lambda r: r[3])
     per_repo = collections.Counter(row[0] for row in issues)
     most = top(per_repo, 15)
+
+    def least(n, capped):
+        return f"at least {n}" if capped else str(n)
+
     body = [
-        f"{len(issues)} open issues and {len(prs)} open pull requests in non-archived repositories,"
-        f" from {env.queries - before} GitHub queries.",
+        f"{least(len(issues), issues_capped)} open issues and {least(len(prs), prs_capped)}"
+        f" open pull requests in non-archived repositories, from {env.queries - before} GitHub queries.",
         "",
         "## Open issues per repository",
         "",
         *chart(
             "bar",
-            [k for k, _ in most],
+            [f"{k} (capped)" if k in issues_capped else k for k, _ in most],
             [[v for _, v in most]],
             ["Repository", "Open issues"],
+            [[k, f"≥{CAP}" if k in issues_capped else v] for k, v in most],
         ),
         "## Open pull requests",
         "",
@@ -316,50 +368,113 @@ def github_work(env):
             "",
             *table(["Title", "Labels", "Age (days)", "Link"], rows),
         ]
-    return {"open_issues": len(issues), "open_prs": len(prs)}, body
+    counters = {"open_issues": len(issues), "open_prs": len(prs)}
+    if issues_capped:
+        counters["open_issues_capped"] = "true"
+    if prs_capped:
+        counters["open_prs_capped"] = "true"
+    return counters, body
 
 
 def commits(env):
-    """([(day, repo)], {capped week}) over the six displayed weeks."""
+    """([(day, repo)], {capped week}) over the six displayed weeks.
 
-    def pages(query):
-        items, total = [], 0
+    Past weeks are cached on disk for a week; the current week is always fetched.
+    """
+
+    def pages(query, probe=False):
+        """(total, items, complete). Complete: GitHub said so and every result it
+        can give (up to 1,000) arrived."""
+        items, total, partial = [], 0, False
         for page in range(1, 11):  # the search API stops at 1,000 results
-            if page > 1:
-                env.sleep(2)
             data = gh_json(
                 env, "api", "-X", "GET", "search/commits", "-f", f"q={query}",
                 "-f", "sort=committer-date", "-f", "order=desc", "-f", "per_page=100", "-f", f"page={page}",
             )  # fmt: skip
             total = data["total_count"]
             items += data["items"]
-            if len(data["items"]) < 100:
+            partial = partial or data.get("incomplete_results") is True
+            if (probe and total > CAP) or len(data["items"]) < 100:
                 break
-        return total, items
+        return total, items, not partial and len(items) >= min(total, CAP)
 
-    def load():
-        login, _ = repos(env)
-        total, items = pages(f"author:{login} committer-date:>={env.weeks[0]}")
-        capped = set()
-        if total > 1000:  # one query per week, so each week is complete up to 1,000
-            items = []
-            for monday in env.weeks:
-                env.sleep(2)
-                sunday = monday + dt.timedelta(days=6)
-                total, found = pages(
-                    f"author:{login} committer-date:{monday}..{sunday}"
-                )
-                items += found
-                if total > 1000:
-                    capped.add(monday)
-        days = [
+    def days_of(items):
+        return [
             (
                 parse_time(i["commit"]["committer"]["date"]).astimezone().date(),
                 i["repository"]["name"],
             )
             for i in items
         ]
-        return days, capped
+
+    def cache_path(monday):
+        return os.path.join(
+            env.home, f".cache/obsidian-dashboard/commits-{monday.isoformat()}.json"
+        )
+
+    def cached(monday):
+        """(days, capped) from a fresh, well-formed cache file, else None."""
+        path = cache_path(monday)
+        try:
+            if env.now.timestamp() - os.stat(path).st_mtime >= 7 * 86400:
+                return None
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            capped = data["capped"]
+            days = [
+                (dt.date.fromisoformat(day), repo)
+                for day, repo in data["days"]
+                if isinstance(repo, str) and NAME.fullmatch(repo)
+            ]
+            if not isinstance(capped, bool) or len(days) != len(data["days"]):
+                return None
+            return days, capped
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return None
+
+    def store(monday, found):
+        put(
+            cache_path(monday),
+            json.dumps(
+                {"days": [[d.isoformat(), r] for d, r in found[0]], "capped": found[1]}
+            ),
+            0o600,
+        )
+
+    def load():
+        login, _ = repos(env)
+        past = [m for m in env.weeks if m + dt.timedelta(days=6) < env.today]
+        hits = {m: cached(m) for m in past}
+        complete = False
+        if not all(hits.values()):  # else only the current week is unknown
+            total, items, complete = pages(
+                f"author:{login} committer-date:>={env.weeks[0]}", probe=True
+            )
+            complete = complete and total <= CAP
+        weeks = {}
+        if complete:  # the whole window in one query: split it by week
+            every = days_of(items)
+            for monday in env.weeks:
+                sunday = monday + dt.timedelta(days=6)
+                found = [(d, r) for d, r in every if monday <= d <= sunday]
+                weeks[monday] = (found, len(found) >= CAP)
+                if monday in hits and hits[monday] is None:
+                    store(monday, weeks[monday])
+        for monday in env.weeks:
+            if monday in weeks:
+                continue
+            if hits.get(monday):
+                weeks[monday] = hits[monday]
+                continue
+            sunday = monday + dt.timedelta(days=6)
+            total, items, whole = pages(
+                f"author:{login} committer-date:{monday}..{sunday}"
+            )
+            weeks[monday] = (days_of(items), total >= CAP)
+            if monday in hits and whole:  # never cache a short answer
+                store(monday, weeks[monday])
+        days = [pair for monday in env.weeks for pair in weeks[monday][0]]
+        return days, {monday for monday in env.weeks if weeks[monday][1]}
 
     return memo(env, "commits", load)
 
@@ -372,26 +487,38 @@ def github_activity(env):
 
     def closed(*args):
         found = gh_json(
-            env, "search", *args, "--json", "closedAt,repository", "--limit", "1000"
+            env, "search", *args, "--json", "closedAt,repository", "--limit", str(CAP)
         )
-        return [parse_time(item["closedAt"]).astimezone().date() for item in found]
+        days = [parse_time(item["closedAt"]).astimezone().date() for item in found]
+        return days, len(found) == CAP
+
+    def commit_days():
+        found, capped = commits(env)
+        # Only a capped week that overlaps the 30 days caps this total.
+        hit = any(m + dt.timedelta(days=6) >= days[0] for m in capped)
+        return [day for day, _ in found], hit
 
     for title, key, load in (
-        ("Commits", "commits_30d", lambda: [day for day, _ in commits(env)[0]]),
+        ("Commits", "commits_30d", commit_days),
         ("Merged pull requests", "merged_prs_30d",
          lambda: closed("prs", "--author", login, "--merged-at", f">={since}")),
         ("Closed issues", "closed_issues_30d",
          lambda: closed("issues", "--owner", login, "--closed", f">={since}")),
     ):  # fmt: skip
-        body += [f"## {title} per day", ""]
         found, code = attempt(env, title, load)
         if code:
             codes.append(code)
-            body += [warn(title, code), ""]
+            body += [f"## {title} per day", "", warn(title, code), ""]
             continue
+        found, capped = found
+        note = f" (capped at {CAP:,})" if capped else ""
+        body += [f"## {title} per day{note}", ""]
         count = collections.Counter(found)
         values = [count[day] for day in days]
         counters[key] = sum(values)
+        if capped:
+            counters[f"{key}_capped"] = "true"
+        body += [f"Total: {'≥' if capped else ''}{sum(values)}", ""]
         rows = [[day.isoformat(), value] for day, value in zip(days, values)]
         body += chart(
             "line", [day.strftime("%d") for day in days], [values], ["Day", title], rows
@@ -593,20 +720,79 @@ def session_time(path, out):
             last = when
 
 
+def cached_rows(entry):
+    """[(date, project, seconds)] of a well-formed cache entry, else None."""
+    try:
+        if sorted(entry) != ["mtime", "seconds", "size"] or not number(entry["mtime"]):
+            return None
+        if type(entry["size"]) is not int or not isinstance(entry["seconds"], list):
+            return None
+        rows = []
+        for row in entry["seconds"]:
+            if not isinstance(row, list) or len(row) != 3:
+                return None
+            day, project, seconds = row
+            ok = (
+                isinstance(project, str)
+                and len(project) <= 200
+                and "\n" not in project
+                and number(seconds)
+                and seconds >= 0
+            )
+            if not ok:
+                return None
+            rows.append((dt.date.fromisoformat(day), project, seconds))
+        return rows
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
 def sessions(env):
-    # shortcut: every run parses all logs in the window again (6 GB took about a
-    # minute on p620), cache the totals per file by mtime and size if that hurts.
-    out = collections.Counter()
+    """Active seconds per (day, project). A log whose mtime and size are unchanged
+    reuses its totals from ~/.cache; only day, project and seconds are cached."""
+    path = os.path.join(env.home, ".cache/obsidian-dashboard/sessions.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            cache = json.load(f)
+        if not isinstance(cache, dict):
+            cache = {}
+    except (OSError, ValueError):
+        cache = {}
+    out, kept = collections.Counter(), {}
     oldest = time.mktime(env.weeks[0].timetuple())
     home = glob.escape(env.home)
     files = glob.glob(os.path.join(home, ".claude/projects/*/*.jsonl"))
     files += glob.glob(os.path.join(home, ".codex/sessions/**/*.jsonl"), recursive=True)
-    for path in sorted(files):
+    for log in sorted(files):
         try:
-            if os.stat(path).st_mtime >= oldest:
-                session_time(path, out)
+            info = os.stat(log)
+            if info.st_mtime < oldest:
+                continue
+            entry = cache.get(log)
+            rows = cached_rows(entry) if isinstance(entry, dict) else None
+            if (
+                rows is None
+                or entry["mtime"] != info.st_mtime
+                or entry["size"] != info.st_size
+            ):
+                one = collections.Counter()
+                session_time(log, one)
+                rows = [(day, project, s) for (day, project), s in one.items()]
         except OSError:
             continue
+        for day, project, seconds in rows:
+            out[day, project] += seconds
+        kept[log] = {
+            "mtime": info.st_mtime,
+            "size": info.st_size,
+            "seconds": [
+                [day.isoformat(), project, seconds] for day, project, seconds in rows
+            ],
+        }
+    try:
+        put(path, json.dumps(kept), 0o600)
+    except OSError:
+        pass  # the totals are still right; the next run parses again
     return out
 
 
@@ -857,8 +1043,9 @@ def selftest():
     class Stub:
         """gh. It honours the flags that exclude archived repositories."""
 
-        def __init__(self, fail=(), big=False):
+        def __init__(self, fail=(), big=False, repo_cap=False, closed_cap=False):
             self.fail, self.big, self.calls = fail, big, []
+            self.repo_cap, self.closed_cap = repo_cap, closed_cap
 
         def __call__(self, *args):
             self.calls.append(args)
@@ -879,7 +1066,7 @@ def selftest():
                     found.append({"name": "retired", "pushedAt": at(days=1)})
                 return json.dumps(found)
             if args[:2] == ("search", "issues") and "--state" in args:
-                if self.big and "--repo" not in args:
+                if (self.big and "--repo" not in args) or self.repo_cap:
                     return json.dumps([issue] * 1000)
                 found = [issue]
                 if "--archived=false" not in args:
@@ -894,9 +1081,8 @@ def selftest():
                 )
                 return json.dumps([pr])
             if args[0] == "search":
-                return json.dumps(
-                    [{"closedAt": at(days=1), "repository": {"name": "active"}}]
-                )
+                one = {"closedAt": at(days=1), "repository": {"name": "active"}}
+                return json.dumps([one] * (1000 if self.closed_cap else 1))
             if args[0] == "api":
                 query = next(a for a in args if a.startswith("q="))
                 commit = {
@@ -1181,6 +1367,11 @@ def selftest():
         )
 
         # The search caps: per-repository issue queries, and one commit query per week.
+        # Earlier runs cached the past weeks from a complete probe; start cold.
+        for old in glob.glob(
+            os.path.join(home, ".cache/obsidian-dashboard/commits-*.json")
+        ):
+            os.unlink(old)
         gh = Stub(big=True)
         code, out, env = go(gh)
         assert (
@@ -1197,6 +1388,34 @@ def selftest():
             "Time"
         ]
 
+        assert "_capped" not in out["GitHub Work"], out["GitHub Work"]
+
+        # A repository still at 1,000 after the per-repository fallback is capped (#3427).
+        code, out, env = go(Stub(repo_cap=True))
+        work = out["GitHub Work"]
+        assert (
+            "open_issues_capped: true\n" in work
+            and "| active | ≥1000 |" in work
+            and 'x-axis ["active (capped)"]' in work
+            and "at least 1000 open issues" in work
+        ), work
+
+        # 1,000 closed issues are capped; a capped commit week only counts inside the 30 days.
+        code, out, env = go(Stub(closed_cap=True))
+        activity = out["GitHub Activity"]
+        assert (
+            "closed_issues_30d_capped: true\n" in activity
+            and "## Closed issues per day (capped at 1,000)" in activity
+            and "Total: ≥1000" in activity
+            and "commits_30d_capped" not in activity
+        ), activity
+        for monday, expect in ((env.weeks[0], False), (env.weeks[5], True)):
+            env = Env(home, vault, Stub(), now)
+            env.sleep = lambda seconds: None
+            env.cache["commits"] = (([(today, "active")], {monday}), None)
+            counters, _ = github_activity(env)
+            assert ("commits_30d_capped" in counters) is expect, (monday, counters)
+
         # Every note failing: exit 1, and only fixed codes in the notes and the log.
         def broken(env):
             raise RuntimeError(f"boom {key}")
@@ -1207,7 +1426,308 @@ def selftest():
         ), out
         assert run(Env(home, os.path.join(tmp, "missing"), Stub(), now)) == 0
         assert not os.path.exists(os.path.join(tmp, "missing"))
+    selftest_search()
+    selftest_sessions()
     print("selftest ok")
+
+
+def selftest_sessions():
+    """The session-log cache holds day, project and seconds, and never message text (#3427)."""
+    global session_time
+    now = dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc)
+    real, parsed = session_time, []
+
+    def counting(path, out):
+        parsed.append(os.path.basename(path))
+        real(path, out)
+
+    def line(minutes, **extra):
+        stamp = (now - dt.timedelta(minutes=minutes)).isoformat().replace("+00:00", "Z")
+        return json.dumps({"timestamp": stamp, "cwd": "/x/nixos", **extra}) + "\n"
+
+    with tempfile.TemporaryDirectory() as home:
+        logs = os.path.join(home, ".claude/projects/-x-nixos")
+        os.makedirs(logs)
+        for name in ("a.jsonl", "b.jsonl"):
+            with open(os.path.join(logs, name), "w", encoding="utf-8") as f:
+                f.write(
+                    line(30, message={"content": "SECRET-PROMPT"}) + line(25) + line(20)
+                )
+        cache = os.path.join(home, ".cache/obsidian-dashboard/sessions.json")
+        env = Env(home, os.path.join(home, "vault"), None, now)
+        session_time = counting
+        try:
+
+            def check():
+                assert stat.S_IMODE(os.stat(cache).st_mode) == 0o600
+                with open(cache, encoding="utf-8") as f:
+                    text = f.read()
+                data = json.loads(text)
+                for entry in data.values():
+                    assert sorted(entry) == ["mtime", "seconds", "size"], entry
+                    assert entry["seconds"] == [["2026-12-02", "nixos", 600.0]], entry
+                assert "SECRET" not in text and "note" not in text, text
+
+            cold = sessions(env)
+            assert sorted(parsed) == ["a.jsonl", "b.jsonl"], parsed
+            check()
+            # (a) unchanged files are not parsed again.
+            parsed.clear()
+            assert sessions(env) == cold and parsed == [], parsed
+            check()
+            # (b) a changed file is parsed again, alone.
+            with open(os.path.join(logs, "a.jsonl"), "a", encoding="utf-8") as f:
+                f.write(line(15))
+            parsed.clear()
+            warm = sessions(env)
+            assert parsed == ["a.jsonl"] and sum(warm.values()) == 1500.0, (
+                parsed,
+                warm,
+            )
+            check_a = dict(json.load(open(cache, encoding="utf-8")))
+            # (c) broken caches are rebuilt: not JSON, a bad row, an extra key.
+            for broken in (
+                "not json",
+                json.dumps(
+                    {
+                        p: dict(e, seconds=[["bad-date", "p", 1]])
+                        for p, e in check_a.items()
+                    }
+                ),
+                json.dumps(
+                    {p: dict(e, note="SECRET-PROMPT") for p, e in check_a.items()}
+                ),
+                json.dumps({p: dict(e, seconds={}) for p, e in check_a.items()}),
+                json.dumps({p: dict(e, seconds="") for p, e in check_a.items()}),
+            ):
+                os.chmod(cache, 0o600)
+                with open(cache, "w", encoding="utf-8") as f:
+                    f.write(broken)
+                parsed.clear()
+                assert sessions(env) == warm, broken
+                assert sorted(parsed) == ["a.jsonl", "b.jsonl"], (broken, parsed)
+                with open(cache, encoding="utf-8") as f:
+                    text = f.read()
+                assert (
+                    "SECRET" not in text
+                    and "bad-date" not in text
+                    and "note" not in text
+                )
+        finally:
+            session_time = real
+
+
+def selftest_search():
+    """Search pacing, the rate-limit retry, and the commit probe and week cache (#3427)."""
+
+    class Clock:
+        def __init__(self):
+            self.t, self.slept = 1000.0, []
+
+        def __call__(self):
+            return self.t
+
+        def sleep(self, seconds):
+            self.slept.append(round(seconds, 2))
+            self.t += seconds
+
+    def fresh(home, gh, now):
+        env = Env(home, os.path.join(home, "vault"), gh, now)
+        env.clock = Clock()
+        env.sleep = env.clock.sleep
+        env.log = env.logs.append
+        return env
+
+    now = dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc)  # a Wednesday
+    with tempfile.TemporaryDirectory() as tmp:
+        # (a) pacing counts the requests made: 250 results took gh search three pages.
+        answers = iter([json.dumps([{}] * 250), "[]", "{}", "{}", "{}"])
+        env = fresh(tmp, lambda *a: next(answers), now)
+        for args in (
+            ("search", "issues", "--limit", "1000"),
+            ("search", "prs", "--limit", "1000"),
+            ("api", "-X", "GET", "search/commits"),
+            ("api", "-X", "GET", "search/commits"),
+            ("api", "user"),
+        ):
+            gh_json(env, *args)
+        assert env.clock.slept == [6.6, 2.2, 2.2], env.clock.slept
+        assert (
+            search_requests(("search", "issues", "--limit", "1000"), [{}] * 1000) == 10
+        )
+
+        # (b) gh_runner classifies stderr and keeps none of it.
+        for text, code in (
+            ("HTTP 403: API rate limit exceeded", "gh-rate-limited"),
+            ("boom", "gh-failed"),
+        ):
+            fake = os.path.join(tmp, f"gh-{code}")
+            put(fake, f"#!/bin/sh\necho '{text}' >&2\nexit 1\n", 0o755)
+            try:
+                gh_runner(fake)("search", "issues")
+                raise AssertionError("no failure")
+            except Fail as exc:
+                assert exc.code == code and str(exc) == code, exc
+
+        # (c) one retry after a minute; a second limit is reported as such.
+        calls = []
+
+        def flaky(times):
+            def gh(*args):
+                calls.append(args)
+                if len(calls) <= times:
+                    raise Fail("gh-rate-limited")
+                return "[]"
+
+            return gh
+
+        env = fresh(tmp, flaky(1), now)
+        assert gh_json(env, "search", "issues", "--limit", "100") == []
+        assert env.clock.slept == [61] and len(calls) == 2, (
+            env.clock.slept,
+            calls,
+        )
+        calls.clear()
+        env = fresh(tmp, flaky(2), now)
+        found, code = attempt(
+            env, "Open issues", lambda: gh_json(env, "search", "issues")
+        )
+        assert code == "gh-rate-limited" and len(calls) == 2, (code, calls)
+        assert "Open issues unavailable: gh-rate-limited" in env.logs, env.logs
+
+        # (d)-(h) the commit probe, busy weeks and the week cache.
+        def commit(day):
+            return {
+                "commit": {"committer": {"date": f"{day}T12:00:00Z"}},
+                "repository": {"name": "active"},
+            }
+
+        class Commits:
+            """search/commits: one busy week (1,500), one of exactly 1,000, the rest small."""
+
+            def __init__(self, busy, exact):
+                self.busy, self.exact, self.calls = busy, exact, []
+
+            def __call__(self, *args):
+                if args[:2] == ("api", "user"):
+                    return "owner\n"
+                if args[:2] == ("repo", "list"):
+                    return json.dumps([{"name": "active", "pushedAt": None}])
+                query = next(a[2:] for a in args if a.startswith("q="))
+                page = int(next(a[5:] for a in args if a.startswith("page=")))
+                self.calls.append(query)
+                if ".." not in query:  # the six-week probe
+                    return json.dumps(
+                        {"total_count": 5716, "items": [commit(self.busy)] * 100}
+                    )
+                monday = query.split("committer-date:")[1].split("..")[0]
+                total = {self.busy: 1500, self.exact: 1000}.get(monday, 3)
+                shown = min(total, CAP) - 100 * (page - 1)
+                return json.dumps(
+                    {
+                        "total_count": total,
+                        "items": [commit(monday)] * max(0, min(100, shown)),
+                    }
+                )
+
+        home = os.path.join(tmp, "home")
+        weeks = [
+            str(m) for m in Env(home, "", None, now).weeks
+        ]  # Monday 2026-10-26 .. 11-30
+        gh = Commits(busy=weeks[2], exact=weeks[3])
+        env = fresh(home, gh, now)
+        days, capped = commits(env)
+        probes = [q for q in gh.calls if ".." not in q]
+        busy = [q for q in gh.calls if weeks[2] in q]
+        assert len(probes) == 1 and len(busy) == 10, gh.calls
+        assert sum(1 for d, _ in days if str(d) == weeks[2]) == 1000, len(days)
+        assert {str(m) for m in capped} == {weeks[2], weeks[3]}, capped
+        cache_dir = os.path.join(home, ".cache/obsidian-dashboard")
+        files = sorted(f for f in os.listdir(cache_dir) if f.startswith("commits-"))
+        assert files == [f"commits-{w}.json" for w in weeks[:5]], files
+        assert all(
+            stat.S_IMODE(os.stat(os.path.join(cache_dir, f)).st_mode) == 0o600
+            for f in files
+        )
+        for f in files:  # the files are younger than a week on the fixture clock
+            os.utime(os.path.join(cache_dir, f), (now.timestamp(), now.timestamp()))
+
+        # (e) a second run fetches only the current week, with no probe.
+        gh.calls.clear()
+        days2, capped2 = commits(fresh(home, gh, now))
+        assert gh.calls and all(weeks[5] in q for q in gh.calls), gh.calls
+        assert sorted(days2) == sorted(days) and capped2 == capped
+
+        # (f) a cache file older than a week, and (h) a malformed one, are refetched.
+        old = now.timestamp() - 8 * 86400
+        os.utime(os.path.join(cache_dir, f"commits-{weeks[0]}.json"), (old, old))
+        bad = os.path.join(cache_dir, f"commits-{weeks[1]}.json")
+        os.chmod(bad, 0o600)
+        with open(bad, "w", encoding="utf-8") as f:
+            json.dump({"days": [["not-a-date", "active"]], "capped": False}, f)
+        os.utime(bad, (now.timestamp(), now.timestamp()))
+        gh.calls.clear()
+        commits(fresh(home, gh, now))
+        fetched = {q.split("committer-date:")[1][:10] for q in gh.calls if ".." in q}
+        assert fetched == {weeks[0], weeks[1], weeks[5]}, gh.calls
+        with open(bad, encoding="utf-8") as f:
+            assert json.load(f)["days"][0][0] == weeks[1]
+
+        # A complete probe caches every past week and flags a week of 1,000; a short
+        # or incomplete weekly answer is never cached (#3427 diff review).
+        class Small:
+            def __init__(self, per_week, incomplete=False):
+                self.per_week, self.incomplete, self.calls = per_week, incomplete, []
+
+            def __call__(self, *args):
+                if args[:2] == ("api", "user"):
+                    return "owner\n"
+                if args[:2] == ("repo", "list"):
+                    return json.dumps([{"name": "active", "pushedAt": None}])
+                query = next(a[2:] for a in args if a.startswith("q="))
+                page = int(next(a[5:] for a in args if a.startswith("page=")))
+                self.calls.append(query)
+                items = [commit(m) for m, n in self.per_week.items() for _ in range(n)]
+                if ".." in query:
+                    monday = query.split("committer-date:")[1].split("..")[0]
+                    items = [
+                        i for i in items
+                        if i["commit"]["committer"]["date"].startswith(monday)
+                    ]  # fmt: skip
+                total = len(items)
+                if self.incomplete:
+                    items = items[:1]
+                shown = items[100 * (page - 1) : 100 * page]
+                return json.dumps(
+                    {
+                        "total_count": total,
+                        "items": shown,
+                        "incomplete_results": self.incomplete,
+                    }
+                )
+
+        def cached_files(home):
+            folder = os.path.join(home, ".cache/obsidian-dashboard")
+            return sorted(f for f in os.listdir(folder) if f.startswith("commits-"))
+
+        home = os.path.join(tmp, "probe")
+        gh = Small({weeks[1]: 1000})
+        days, capped = commits(fresh(home, gh, now))
+        assert {str(m) for m in capped} == {weeks[1]} and len(days) == 1000, capped
+        assert not any(".." in q for q in gh.calls), gh.calls
+        assert cached_files(home) == [f"commits-{w}.json" for w in weeks[:5]]
+
+        home = os.path.join(tmp, "incomplete")
+        commits(fresh(home, Small({weeks[1]: 5, weeks[2]: 2000}, incomplete=True), now))
+        assert cached_files(home) == [], cached_files(home)
+
+        # (g) on a Monday, the week that ended yesterday is cached.
+        monday = dt.datetime(2026, 11, 30, 12, 0, tzinfo=dt.timezone.utc)
+        home = os.path.join(tmp, "monday")
+        commits(fresh(home, Commits(busy="", exact=""), monday))
+        assert os.path.exists(
+            os.path.join(home, ".cache/obsidian-dashboard/commits-2026-11-23.json")
+        )
 
 
 if __name__ == "__main__":
