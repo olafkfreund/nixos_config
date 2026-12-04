@@ -100,6 +100,12 @@ in
   # proxy for Ollama coding models). Plaintext rotation: see docs/plans/2026-05-22-ollama-p620-litellm-design.md §5.
   "secrets/litellm-master-key.age".publicKeys = allUsers ++ [ p620 ];
 
+  # Wakapi password salt (p620 only, #3425): WAKAPI_PASSWORD_SALT=<random>.
+  "secrets/wakapi-salt.age".publicKeys = allUsers ++ [ p620 ];
+
+  # Wakapi API key for the WakaTime clients and the Nexus dashboard (all hosts).
+  "secrets/wakapi-api-key.age".publicKeys = allUsers ++ allHosts;
+
   # Per-host virtual bearer keys for the LiteLLM router. Same plaintext as
   # the master, encrypted to each client host so the apiKeyHelper script
   # on that host can read it. (Phase 3 of the Ollama+LiteLLM design.)

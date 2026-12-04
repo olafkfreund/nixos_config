@@ -64,6 +64,7 @@
       obsidian = {
         enable = true;
         implementation = "rest-api";
+        vaultPath = "/home/olafkfreund/Documents/Nexus";
         restApi.apiKeyFile = config.age.secrets."obsidian-api-key".path;
       };
       # Off until the secret exists (docs/LINKEDIN-MCP.md):
