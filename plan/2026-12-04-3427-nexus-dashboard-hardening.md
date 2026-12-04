@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3427
 spec: spec/2026-12-04-3427-nexus-dashboard-hardening.md
 tiers:
