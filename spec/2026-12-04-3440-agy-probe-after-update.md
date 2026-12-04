@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3440
 intent: intent/2026-12-04-3440-agy-probe-after-update.md
 ---
