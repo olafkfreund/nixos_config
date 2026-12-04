@@ -543,7 +543,36 @@ client was reconnected):
 - **Added:** repo names outside `[A-Za-z0-9._-]` are skipped; `git remote set-url` before each fetch; the morning feed
   exits 0 without input; the NixOS feed exits 1 for a draft with no HTML part.
 
+Steps 5–6 (Fable worker through agent-mcp, `claude`/`fable`, tier heavy; verdict `denied_actions` only because the
+coder guard refused `git add -N`; the manager staged and re-ran every check):
+
+- **Wakapi recipients early:** `secrets.nix` got the `wakapi-salt` recipient rule (`e7d651dde`) before plan approval,
+  because the owner's `manage-secrets.sh create` needs it; the owner then created the ciphertext (`5fac89b1a`).
+- **Per-source isolation inside notes:** Activity and Time also fail per source, not only per note.
+- **Charts:** no `title` or `y-axis` lines, so every chart line matches the selftest regex; headings carry titles.
+- **Meetings:** matched on front-matter `title` plus the meeting folder name.
+- **Weekly usage:** only the snapshot's `runs` object (labels and numbers).
+- **Added:** urllib proxies disabled for the Wakapi request; a shared `checked` helper in `nexus.nix`; the dashboard
+  unit runs with `Nice=19` and `IOSchedulingClass=idle` (manager), because one run parses about 6 GB of session logs.
+
 ## Evidence
+
+- 1: a0b150e62
+- 1: `t2b.sh (stub gh/gog, bare git fixture, temp vault)` → 48 of 48 pass
+- 1 red: `t2b.sh with a symlinked 70 GitHub/<repo> and an outside sentinel` → symlink refused, sentinel untouched
+- 2: a0b150e62
+- 2: `nix eval of the five Nexus paths on p620` → all name Nexus, no Caliti
+- 3: a0b150e62
+- 3: `t1-step3.sh (gate fixtures, wrapper red checks)` → 26 of 26 pass
+- 3 red: `wrapper with a null vault path` → refuses to evaluate
+- 4: a0b150e62
+- 4: `ls .claude/skills .agents/skills in the built p620 home` → obsidian-markdown, obsidian-bases, json-canvas present
+- 5: `nix build of obsidian-dashboard (selftest in checkPhase)` → selftest ok
+- 5: `T2b-dash (stub gh, fixture HOME, temp VAULT)` → four 0444 notes, gh-failed isolated to GitHub Work, no fixture secret text
+- 5 red: `selftest against a str(exception) warning` → AssertionError: Time leaks a fixture secret
+- 6: `nix eval p620 systemd.services.wakapi.serviceConfig` → ProtectSystem strict, DynamicUser/NoNewPrivileges/ProtectHome true
+- 6: `nix eval p620 services.wakapi.settings.server` → 127.0.0.1, -, 3456; razer services.wakapi.enable false
+- 6 red: `same eval with ProtectSystem = lib.mkDefault "strict"` → "full"
 
 ## Review triage
 

@@ -16,7 +16,7 @@ One vault: `~/Documents/Nexus`. It is a plain Markdown directory.
 | `30 Meetings` | meetingai output |
 | `40 Knowledge` | `NixOS`, `Linux`, `Kubernetes`, `Cloud`, `Terraform`, `AI`, `DevOps-Wiki` |
 | `50 Personal` | personal notes |
-| `60 Reports` | generated reports |
+| `60 Reports` | generated reports; `60 Reports/Dashboard/` holds the hourly dashboard notes |
 | `70 GitHub` | generated copies of repository docs, read-only |
 | `80 Templates` | note templates |
 | `90 Archive` | retired notes |
@@ -24,7 +24,8 @@ One vault: `~/Documents/Nexus`. It is a plain Markdown directory.
 ## Rules
 
 - **Never edit `60 Reports` or `70 GitHub`.** Both are generated; a feed overwrites or deletes whatever changes there.
-  Change the source instead (the repository, or the report's producer).
+  Change the source instead (the repository, or the report's producer). That includes the hourly dashboard notes in
+  `60 Reports/Dashboard/`, which are read-only.
 - **Never edit `.obsidian/`.** It is app state.
 - **A new note goes in the right area** and links up to that area's map of content, `<Area> MOC.md`. If no area fits,
   put it in `10 Inbox`.
@@ -50,6 +51,19 @@ One vault: `~/Documents/Nexus`. It is a plain Markdown directory.
   `obsidian-bases` skill for `.base` files, and the `json-canvas` skill for `.canvas` files.
 - `notesmd-cli` (`ob`) is for `move` only. `obsidian-cli` is a different tool bundled with the desktop app, and `obs`
   is OBS Studio.
+
+## Editor time on the dashboard
+
+`60 Reports/Dashboard/Time.md` shows editor hours once the owner has an account on the local Wakapi
+(`http://127.0.0.1:3456`) and has written `~/.wakatime.cfg`:
+
+```ini
+[settings]
+api_url = http://127.0.0.1:3456/api
+api_key = <key from Wakapi>
+```
+
+The owner writes that file. Never read it, print it or put the key anywhere else.
 
 ## Safety
 

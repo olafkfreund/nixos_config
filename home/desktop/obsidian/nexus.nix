@@ -1,5 +1,6 @@
-# Feeds for the Nexus vault (#3425): GitHub docs, the NixOS update report and
-# the morning repo report. Everything they write is generated and read-only.
+# Feeds for the Nexus vault (#3425): GitHub docs, the NixOS update report, the
+# morning repo report and the dashboard. Everything they write is generated and
+# read-only.
 { config
 , lib
 , pkgs
@@ -26,15 +27,18 @@ let
     }
   '';
 
-  frontmatter = pkgs.stdenvNoCC.mkDerivation {
-    name = "nexus-frontmatter.py";
-    src = ./nexus-frontmatter.py;
+  # A Python script whose selftest runs in the build.
+  checked = src: pkgs.stdenvNoCC.mkDerivation {
+    name = baseNameOf src;
+    inherit src;
     dontUnpack = true;
     nativeCheckInputs = [ pkgs.python3 ];
     doCheck = true;
     checkPhase = "python3 -I $src selftest";
     installPhase = "install -m444 $src $out";
   };
+
+  frontmatter = checked ./nexus-frontmatter.py;
 
   githubDocs = pkgs.writeShellApplication {
     name = "obsidian-github-docs";
@@ -197,6 +201,17 @@ let
       echo "wrote the morning report for $today"
     '';
   };
+
+  dashboard = pkgs.writeShellApplication {
+    name = "obsidian-dashboard";
+    runtimeInputs = with pkgs; [ gh python3 ];
+    # The script checks the vault and writes with the put rule itself; it
+    # honours NEXUS_GH, HOME and NEXUS_WAKAPI_PORT.
+    text = ''
+      export VAULT="''${VAULT:-${vault}}"
+      exec python3 -I ${checked ./nexus-dashboard.py}
+    '';
+  };
 in
 {
   config = lib.mkIf (cfg.enable && cfg.obsidian) {
@@ -247,6 +262,25 @@ in
       Unit.Description = "Watch for a new morning repo report";
       Path.PathChanged = "%h/.cache/oma-morning-repo/summary.txt";
       Install.WantedBy = [ "paths.target" ];
+    };
+
+    systemd.user.services.obsidian-dashboard = {
+      Unit.Description = "Write the dashboard notes into the Nexus vault";
+      Service = {
+        Type = "oneshot";
+        ExecStart = lib.getExe dashboard;
+        # Parses ~6 GB of session logs (~1 min CPU): keep it out of the way.
+        Nice = 19;
+        IOSchedulingClass = "idle";
+      };
+    };
+    systemd.user.timers.obsidian-dashboard = {
+      Unit.Description = "Hourly dashboard notes for the Nexus vault";
+      Timer = {
+        OnCalendar = "hourly";
+        Persistent = true;
+      };
+      Install.WantedBy = [ "timers.target" ];
     };
   };
 }
