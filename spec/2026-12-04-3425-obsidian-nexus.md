@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3425
 intent: intent/2026-12-04-3425-obsidian-nexus.md
 ---
@@ -164,3 +164,103 @@ Each feed is a `writeShellApplication` with its `runtimeInputs` declared, run by
     call returns Nexus files.
   - `ls ~/.claude/skills ~/.agents/skills` shows the three new skills.
   - meetingai's settings name `Nexus/30 Meetings`.
+
+## Amendment (2026-12-04): dashboard feeds and Wakapi
+
+### 5. Dashboard feed: `obsidian-dashboard`
+
+- **Unit:** a fourth user unit in `home/desktop/obsidian/nexus.nix`, with a timer running hourly
+  (`OnCalendar=hourly`, `Persistent=true`).
+- **Script:** one Python script, `home/desktop/obsidian/nexus-dashboard.py` (standard library only, `python3 -I`),
+  started by a `writeShellApplication` wrapper with `gh` on `PATH`.
+- **Output:** four notes in `60 Reports/Dashboard/`. Each is written with the same atomic, read-only `put` rule as the
+  other feeds, and each section fails on its own: a broken source writes "source unavailable: <reason>" in its own
+  note, and the other notes still update.
+- **Charts:** Mermaid `xychart-beta` blocks, which Obsidian draws without a plugin.
+
+| Note | Source | Content |
+| ---- | ------ | ------- |
+| `GitHub Work.md` | `gh search issues` and `gh search prs` (`--owner <login> --state open --json`), non-archived repos only | A bar chart of open issues per repo (top 15). Tables of open PRs and open issues per repo, with title, labels, age in days and a link. Front-matter `open_issues` and `open_prs`. |
+| `GitHub Activity.md` | `gh api search/commits` (author = the owner, last 30 days), `gh search prs --merged`, `gh search issues --closed` (last 30 days), and `gh run list --status failure` for repos with a push in the last 30 days | Line charts per day for commits, merged PRs and closed issues. A bar chart of CI failures per repo. |
+| `Agent Work.md` | `~/.local/state/agent-mcp/runs/*/meta.json` (`request.backend`, `request.kind`, `state`, `created_at`, `finished_at` and `result.usage` when present), and the newest `~/.local/state/agent-usage/*.json` | Bar charts of runs per backend per day (last 14 days) and success rate per backend. A line of tokens per day when usage is recorded. A table by backend and kind. Prompts and answers are never read. |
+| `Time.md` | Four sources (below) | Hours per project per ISO week (last 6 weeks) for each source, as bar charts, and a 7-day table that combines the sources side by side, never summed. |
+
+#### The four time sources
+
+- **Agent sessions:** the timestamps in `~/.claude/projects/*/*.jsonl` and `~/.codex/sessions/**/*.jsonl`.
+  - Each session's active time is the sum of the gaps between events, where a gap over 15 minutes counts as a break.
+  - The project is the session's working directory, reduced to its last path component. Worktrees such as
+    `nixos-3425` count under their repo (`nixos`).
+  - Only timestamps and the cwd field are parsed. The message text is skipped.
+- **Git commits:** the counts per repo per week from the activity query above.
+- **Meetings:** the `duration` and `date` front-matter of the notes in `30 Meetings`. Hours are grouped by the meeting
+  title's first `20 Work/Clients/<client>` match, or `meetings`.
+- **Editor:** `GET http://127.0.0.1:<port>/api/compat/wakatime/v1/users/current/summaries?range=last_7_days`, with
+  the API key read at runtime from `~/.wakatime.cfg` (`api_key`) and sent as basic auth. Without the file or the
+  service, the section reads "Wakapi not set up".
+
+### 6. Wakapi (editor time)
+
+- **New module `modules/services/wakapi.nix`,** behind `features.wakapi.enable`, enabled in `hosts/p620/configuration.nix`.
+  - It sets `services.wakapi`:
+    - `database.dialect = "sqlite3"`;
+    - `settings.server.listen_ipv4 = "127.0.0.1"`, `listen_ipv6 = "-"` (none) and port `3456`;
+    - `settings.security.allow_signup = true` until the owner has an account, then `false`, as a second change;
+    - `environmentFiles = [ config.age.secrets.wakapi-salt.path ]`.
+  - Hardening: `DynamicUser`, `ProtectSystem = "strict"`, `NoNewPrivileges` and `ProtectHome`, set or confirmed with
+    `lib.mkDefault` over the upstream unit.
+  - No firewall port is opened.
+- **New agenix secret `wakapi-salt`:** it holds `WAKAPI_PASSWORD_SALT=<random>` and is declared in `secrets.nix`. The
+  owner creates it with `./scripts/manage-secrets.sh create wakapi-salt`. Until it exists, the feature stays off, so
+  builds do not depend on it.
+- **Clients (Home Manager, p620, gated on `features.wakapi.enable` through `osConfig`):**
+  - `wakatime-cli` from nixpkgs;
+  - VS Code: the `WakaTime.vscode-wakatime` extension, added to the existing extension list in
+    `home/development/vscode.nix`;
+  - Neovim: the `vim-wakatime` plugin, added in `home/development/nvim.nix`;
+  - Zed: the `wakatime` extension, added to `home/development/zed-editor.nix`'s extension list.
+- **`~/.wakatime.cfg`** is owner-written and holds `api_url = http://127.0.0.1:3456/api` and `api_key`. Home Manager
+  does not manage it: the key would land in the store. The skill and the start page say how to write it.
+
+## Amendment: alternatives rejected
+
+- **An Obsidian chart plugin (Obsidian Charts):** Mermaid is built in, and the feeds write the data.
+- **Live Dataview JS queries against GitHub:** they need network access and tokens inside Obsidian. The hourly feed
+  keeps tokens in `gh`.
+- **WakaTime cloud:** it sends editor activity off the machine. Wakapi keeps it local.
+- **Summing hours across the four time sources:** they overlap (a Claude session inside an editor session), so they
+  are shown side by side.
+
+## Amendment: risks
+
+- **GitHub search API limits** (30 requests a minute):
+  - The hourly feed makes about 10 search calls, plus `gh run list` for active repos only.
+  - It reuses the GitHub docs feed's repo list cache when it is younger than a day.
+- **Mermaid `xychart-beta` in Obsidian:** if the bundled Mermaid version cannot draw it, the tables still carry the
+  numbers. T3 checks it visually.
+- **Wakapi:**
+  - Until the owner creates the salt secret and an account, the feature is off or empty. The plan orders that work.
+  - The upstream module's own hardening may already set `DynamicUser`. The module uses `mkDefault`, so the build
+    shows the final unit.
+- **Session logs are large** (hundreds of MB):
+  - The parser streams line by line, reads only the timestamp and cwd fields, and skips files whose mtime is older
+    than 6 weeks.
+
+## Amendment: verification
+
+- **`nexus-dashboard.py selftest` in `checkPhase`.** Its fixtures:
+  - session JSONL with a 20-minute gap (counted as a break);
+  - a worktree cwd (mapped to its repo);
+  - agent-mcp `meta.json` records with and without usage;
+  - a meeting note with duration `01:02:03`;
+  - stub `gh` JSON;
+  - a Wakapi summary JSON.
+
+  It asserts the generated Mermaid lines and the tables, and that no prompt text appears in the output.
+- **Eval:** `services.wakapi` listens on `127.0.0.1` only, the unit is hardened, no firewall port is open, and razer
+  and p510 have no Wakapi.
+- **After the switch, on p620:**
+  - `systemctl --user start obsidian-dashboard` writes the four notes;
+  - `curl -s 127.0.0.1:3456/api/health` answers;
+  - after the owner's sign-up and `~/.wakatime.cfg`, an edit in VS Code appears in the `Time.md` editor section
+    within the hour.

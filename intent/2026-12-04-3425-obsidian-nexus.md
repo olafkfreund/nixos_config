@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3425
 author: olafkfreund
 ---
@@ -67,3 +67,33 @@ Recommendations first:
 1. **How to read the Gmail draft:** with the `gog` CLI, using the owner's existing Google login (recommended). The
    alternative is to change the cloud routine to also write the report somewhere local can fetch.
 2. **Which hosts get the feeds:** p620 only (recommended), because Nexus is not synced to razer.
+
+## Amendment (2026-12-04): dashboard and editor time
+
+After seeing the first start page, the owner asked for more on it, in this same issue:
+
+- **Open GitHub work:** all open issues and pull requests across the non-archived repos.
+- **GitHub activity charts:** commits, merged PRs and closed issues per day, plus CI failures per repo.
+- **Agent work charts:** agent-mcp runs per backend, success rate, and tokens per day.
+- **Time per project,** from four sources:
+  - Claude Code and Codex session logs;
+  - git commits;
+  - meeting durations;
+  - a new self-hosted editor time tracker, Wakapi, which speaks the WakaTime protocol. Its clients are VS Code,
+    Neovim and Zed.
+
+Added outcome:
+
+- `60 Reports/Dashboard/` holds four generated notes (GitHub Work, GitHub Activity, Agent Work, Time). Each has
+  Mermaid charts and tables, refreshed hourly, and the start page embeds them.
+- Wakapi runs on p620 on loopback only, and the three editors on p620 report to it.
+
+Added affected systems and constraints:
+
+- **Wakapi:** a new system service on p620 (`services.wakapi`, SQLite), hardened like every service, on loopback only.
+- **Secrets:** a new agenix secret holds its password salt. The owner creates it.
+- **API key:** the WakaTime client reads it from `~/.wakatime.cfg`, which the owner writes after signing up in the
+  local Wakapi. It never enters the Nix store or the repo.
+- **Editors:** the VS Code, Neovim and Zed WakaTime plugins are installed on p620 only.
+- **Personal data:** the dashboard reads local session logs and agent run records. It writes only counts, durations
+  and project names into the vault, never prompts or message text.
