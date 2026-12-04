@@ -228,6 +228,13 @@ is small. No step is handed off, so `coders:` is empty.
 ## Deviations
 
 - **Step 2:** the chart label sanitizer (`chart()`) also allows `(` and `)`, so the capped label reads `active (capped)` as the plan says instead of `active _capped_`. Mermaid takes them inside quoted labels.
+- **Step 1, after the diff review:**
+  - Pacing charges the pages a `gh search` actually fetched (`len(result) // 100 + 1`, capped at the limit's pages), not the requested limit. A failed search is charged one request.
+  - The retry starts right after the 61 s cooldown.
+  - A complete six-week probe is split by week, and every past week is cached. A week holding 1,000 commits is flagged capped.
+  - `pages()` reports whether an answer is complete (no `incomplete_results`, all of `min(total, 1000)` received), and only complete weekly answers are cached.
+  - The existing big-run selftest clears the commit caches first, because earlier runs in that home now cache past weeks.
+- **Step 3, after the diff review:** `cached_rows` rejects a `seconds` value that is not a list of three-item lists.
 
 ## Evidence
 
@@ -258,3 +265,10 @@ is small. No step is handed off, so `coders:` is empty.
 - codex-plan r1 F6 stderr is bytes; retry test bypassed the runner => fixed (plan/2026-12-04-3427-nexus-dashboard-hardening.md)
 - codex-plan r1 F7 Monday cutoff and fixture clocks => fixed (plan/2026-12-04-3427-nexus-dashboard-hardening.md)
 - codex-plan r1 F8 checks.sh is not in the repo; docs said numbers only => fixed (plan/2026-12-04-3427-nexus-dashboard-hardening.md)
+- codex-diff r1: 6 findings
+- codex-diff r1 F1 complete probe skipped every cache write => fixed (home/desktop/obsidian/nexus-dashboard.py)
+- codex-diff r1 F2 a week of exactly 1,000 in the probe was not flagged => fixed (home/desktop/obsidian/nexus-dashboard.py)
+- codex-diff r1 F3 incomplete or short weekly answers were cached => fixed (home/desktop/obsidian/nexus-dashboard.py)
+- codex-diff r1 F4 non-list session rows accepted as an empty hit => fixed (home/desktop/obsidian/nexus-dashboard.py)
+- codex-diff r1 F5 pacing charged the requested limit, not pages fetched => fixed (home/desktop/obsidian/nexus-dashboard.py)
+- codex-diff r1 F6 an extra pacing wait after the rate-limit cooldown => fixed (home/desktop/obsidian/nexus-dashboard.py)
