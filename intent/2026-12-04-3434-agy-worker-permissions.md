@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3434
 author: olafkfreund
 ---
@@ -39,4 +39,4 @@ Work handed to agy through agent-mcp (`kind: implement`, role `worker`) fails wi
 
 ## Open questions
 
-1. Does p510's profile get the same value as p620 and razer, as it does for the other two options? I recommend yes, to keep the three hosts consistent; it would reach p510 only with your OK to deploy.
+1. Resolved: p510 gets the same value as p620 and razer (owner, 2026-12-04: "continue and finish it all"). It reaches p510 only with the owner's OK to deploy.
