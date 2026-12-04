@@ -218,6 +218,24 @@ let
       exec python3 -I ${checked ./nexus-dashboard.py}
     '';
   };
+
+  # User units: they need the owner's gh/gog logins and $HOME, so DynamicUser and
+  # ProtectHome=true cannot apply (AGENTS.md exception, docs/applications/obsidian-nexus.md).
+  hardening = {
+    NoNewPrivileges = true;
+    PrivateTmp = true;
+    ProtectSystem = "strict";
+    ProtectHome = "read-only";
+    ReadWritePaths = [
+      "-${vault}"
+      "-%h/.cache"
+      "-%h/.config/gh"
+      "-%h/.config/gogcli"
+      "-%h/.config/gogmail"
+      "-%h/.local/share/gogcli"
+      "-%h/.local/state/gh"
+    ];
+  };
 in
 {
   config = lib.mkIf (cfg.enable && cfg.obsidian) {
@@ -226,7 +244,7 @@ in
       Service = {
         Type = "oneshot";
         ExecStart = lib.getExe githubDocs;
-      };
+      } // hardening;
     };
     systemd.user.timers.obsidian-github-docs = {
       Unit.Description = "Daily GitHub documents mirror for the Nexus vault";
@@ -246,7 +264,7 @@ in
       Service = {
         Type = "oneshot";
         ExecStart = lib.getExe nixosUpdates;
-      };
+      } // hardening;
     };
     systemd.user.timers.obsidian-report-nixos-updates = {
       Unit.Description = "Daily NixOS update report for the Nexus vault";
@@ -262,7 +280,7 @@ in
       Service = {
         Type = "oneshot";
         ExecStart = lib.getExe morning;
-      };
+      } // hardening;
     };
     systemd.user.paths.obsidian-report-morning = {
       Unit.Description = "Watch for a new morning repo report";
@@ -278,7 +296,7 @@ in
         # Parses ~6 GB of session logs (~1 min CPU): keep it out of the way.
         Nice = 19;
         IOSchedulingClass = "idle";
-      };
+      } // hardening;
     };
     systemd.user.timers.obsidian-dashboard = {
       Unit.Description = "Hourly dashboard notes for the Nexus vault";
