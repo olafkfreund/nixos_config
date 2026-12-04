@@ -52,6 +52,11 @@ in Codex or agy, an agent-mcp `claude` ask).
      or invalid tier entry to the manager. For a legacy step, use the existing
      backend defaults;
    - `cwd`: the absolute path of the task's linked worktree;
+   - for an independent step that should not touch the task worktree while
+     other work runs, add `worktree: "<task branch>"` instead: agent-mcp
+     creates `agent/implement-<id>` from it and returns its `path` and
+     `branch`. Review and merge that branch into the task branch yourself,
+     then run `agent-mcp worktree clean`;
    - `prompt`: the step number and text and the plan path (template below).
 
    One `implement` run per worktree at a time.
