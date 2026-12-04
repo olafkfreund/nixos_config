@@ -45,141 +45,179 @@ is small. No step is handed off, so `coders:` is empty.
 ## Steps
 
 1. **GitHub search pacing, retry, early stop and week cache** (`home/desktop/obsidian/nexus-dashboard.py`):
-   - **`gh_runner` (about line 189):**
-     - Capture stderr (`stderr=subprocess.PIPE`). On a non-zero exit, raise `Fail("gh-rate-limited")` if it matches `re.compile(r"rate limit|HTTP 403|HTTP 429", re.I)`, else `Fail("gh-failed")`.
+   - **`gh_runner` (line ~189):**
+     - Capture stderr (`stderr=subprocess.PIPE`). It is bytes, so decode it with `.decode("utf-8", "replace")` before matching.
+     - On a non-zero exit, raise `Fail("gh-rate-limited")` when it matches `re.compile(r"rate limit|HTTP 403|HTTP 429", re.I)`, else `Fail("gh-failed")`.
      - stderr is never logged, printed or stored.
-   - **`Env`:** add `self.last_search = None` and `self.clock = time.monotonic` (injectable, like `self.sleep`).
-   - **`gh_json` (about line 210):**
-     - It treats a call as a search when `args[0] == "search"` or any argument starts with `search/`.
-     - Before a search it sleeps `2.2 - (clock() - last_search)` when that is positive, then sets `last_search`.
-     - On `Fail("gh-rate-limited")` it sleeps 61 s, resets `last_search` and retries once. A second failure propagates.
-     - `env.queries` counts each attempt.
-   - **Remove** the `env.sleep(2)` calls in `search()` (line ~264) and in `commits()` (`pages`, and the week loop).
-   - **`commits().pages`:** after the first page, return `(total, items)` straight away when `total > 1000`, so the caller splits.
+   - **`Env`:** add `self.next_search = 0.0` and `self.clock = time.monotonic`, both injectable like `self.sleep`.
+   - **Pacing per request, not per `gh` call** (refines the spec's "2.2 s between searches" to keep its stated goal of about 27 search requests a minute; review finding 3):
+     - A call is a search when `args[0] == "search"` or any argument starts with `search/`.
+     - Its request count is `ceil(limit / 100)` for `gh search … --limit N` (gh pages internally, 100 per request) and 1 for `gh api search/…`.
+     - Before the call, `gh_json` sleeps `next_search - clock()` when that is positive.
+     - After the call, it sets `next_search = clock() + 2.2 * requests`.
+   - **Retry:** on `Fail("gh-rate-limited")` from a search, sleep 61 s, set `next_search = clock()`, and retry once. A second failure propagates. `env.queries` counts each attempt.
+   - **Remove** the `env.sleep(2)` calls in `search()` (line ~264) and `commits()` (in `pages` and the week loop).
+   - **Early stop for the probe only:**
+     - `pages(query, probe=False)`. With `probe=True` it returns `(total, items)` after page 1 when `total > 1000`.
+     - The weekly fetches keep full pagination: up to ten pages, so a busy week still yields its 1,000 records.
+   - **Cap boundary:** a week counts as capped when `total >= 1000` (today `> 1000`, which misses exactly 1,000).
    - **Week cache in `commits().load`:**
-     - **Which weeks:** a week whose Sunday is earlier than `env.today - 1 day`.
-     - **Read:** reuse `~/.cache/obsidian-dashboard/commits-<monday>.json` when it is younger than 7 days (`env.now` against the file's mtime). It holds `{"days": [[iso_day, repo], …], "capped": bool}`.
-     - **Write:** otherwise fetch the week and write that file with `put(path, json.dumps(...), 0o600)`.
-     - The current week is always fetched.
-     - The unsplit query still runs first, but a cache hit for every past week skips it: the split path runs directly when all past weeks are cached.
-     - A cache file that does not parse is treated as a miss.
+     - **Past weeks** are those whose Sunday is earlier than `env.today`, so on Monday the week that ended yesterday is included.
+     - **Read:** a past week reuses `~/.cache/obsidian-dashboard/commits-<monday>.json` when `env.now` minus the file mtime is under 7 days and the file parses as `{"days": [[iso_day, repo], …], "capped": bool}`, with `iso_day` a valid date and `repo` matching `NAME`.
+     - **Write:** otherwise the week is fetched and the file written with `put(path, json.dumps(...), 0o600)`.
+     - **The current week** is always fetched.
+     - **The probe** runs only when at least one past week is a cache miss; otherwise the run goes straight to the per-week path.
 
-   Check: `python3 -I home/desktop/obsidian/nexus-dashboard.py selftest` passes, with new cases:
+   Check: `python3 -I home/desktop/obsidian/nexus-dashboard.py selftest` passes, with new cases. Each simulated run uses a fresh `Env`, so the in-memory `memo` cannot hide a disk-cache miss, and fixture cache mtimes are set with `os.utime` relative to `env.now`.
 
-   - (a) Two searches on the fake clock are spaced at least 2.2 s apart (record the `sleep` arguments).
-   - (b) A stub that fails once with `rate limit` succeeds after a 61 s sleep.
-   - (c) A stub that fails twice yields `gh-rate-limited` in the note's warning.
-   - (d) With `big=True`, the unsplit query makes exactly one `search/commits` call.
-   - (e) A second run with the same `home` makes no `search/commits` call for past weeks.
-   - (f) A cache file older than 7 days is refetched.
+   - (a) **Pacing:** with a fake clock and a recording `sleep`, two `gh search … --limit 1000` calls are spaced at least 22 s apart, and two `gh api search/commits` calls at least 2.2 s apart.
+   - (b) **Classification:** `gh_runner` on a fake binary (a temp shell script) that prints `HTTP 403: API rate limit exceeded` to stderr and exits 1 raises `gh-rate-limited`. One that prints `boom` raises `gh-failed`. Neither text appears in `env.logs` or any note.
+   - (c) **One retry:** a stub that fails once with `gh-rate-limited` succeeds after exactly one 61 s sleep. One that fails twice puts a `gh-rate-limited` warning in the note.
+   - (d) **Busy week:** the probe stub returns a full first page of 100 items with `total_count: 5716`.
+     - Exactly one probe call is made.
+     - A busy week (`total_count: 1500`, 100 items per page) makes ten weekly calls and keeps 1,000 records.
+     - A week with `total_count: 1000` is marked capped.
+   - (e) **Cache hit:** a second run with the same `home` makes no `search/commits` call for past weeks, and no probe.
+   - (f) **Expiry:** a cache file older than 7 days is refetched.
+   - (g) **Monday:** with `now` on a Monday, the week ending the day before is cached.
+   - (h) **Bad cache:** a cache file holding valid JSON with a bad date is a miss and is rewritten.
 
    Traps:
 
-   - The selftest patches `env.sleep`; patch `env.clock` too, or the run is slow.
-   - `put` writes 0444 by default; pass 0o600 so the next run can replace the file (it replaces through rename).
+   - `put` writes 0444 by default, so pass 0o600. It replaces through rename either way.
+   - Patch `env.clock` as well as `env.sleep`, or the selftest runs slowly.
 
 2. **Capped counts** (`nexus-dashboard.py`):
    - **`search()`:**
      - Return `(found, capped)`, where `capped` is the set of repository names whose per-repo query returned exactly 1,000.
      - When the first (unsplit) query is under 1,000, `capped` is empty.
-     - Update both callers in `github_work`.
+     - Update both callers in `github_work`, lines ~285 to 292.
    - **`github_work`:**
-     - In the per-repo issue chart and table, label a capped repo's count `≥1000`. The `table()` cell can be a string.
-     - Front-matter: add `open_issues_capped: true` or `open_prs_capped: true` when any repo was capped.
-     - The sentence "N open issues…" says "at least N" when capped.
+     - **Table:** a capped repo's count shows `≥1000`.
+     - **Chart:** the label sanitizer at line ~156 turns `≥` into `_`, so the label becomes `<repo> (capped)` while the bar stays numeric at 1,000.
+     - **Front-matter:** add `open_issues_capped: true` or `open_prs_capped: true` when any repo was capped.
+     - **Summary sentence:** it says "at least N open issues" when capped.
    - **`github_activity`:**
-     - `closed()` returns `(days, len(found) == 1000)`.
-     - Commits use `bool(commits(env)[1])`.
-     - For a capped source: the section heading gets " (capped at 1,000)", and the front-matter adds `<key>_capped: true` (for example `merged_prs_30d_capped`).
-   - **Unchanged:** the Time note's existing `≥1000 (capped)` handling.
+     - **Merged pull requests and closed issues:** `closed()` returns `(days, len(found) == 1000)`.
+     - **Commits:** capped only when a capped week overlaps the 30-day window. That means a capped Monday `m` with `m + 6 days >= days[0]`, not any capped week in the six-week list.
+     - **A capped source:**
+       - its heading gets " (capped at 1,000)";
+       - its visible total line reads `Total: ≥N`;
+       - front-matter adds `<key>_capped: true` (for example `merged_prs_30d_capped`);
+       - the numeric `<key>` value stays a number.
+   - **Unchanged:** the Time note's existing `≥1000 (capped)` handling, apart from the `>=` boundary from step 1.
 
    Check: selftest passes, with new cases:
 
-   - With `big=True`, GitHub Work front-matter has `open_issues_capped: true`, and the per-repo table shows `≥1000` for a repo whose stub returns 1,000.
-   - A closed-issues stub returning 1,000 items gives `closed_issues_30d_capped: true`.
-   - The existing big-run assertions still hold.
+   - (a) **New per-repo-cap fixture** (`Stub(repo_cap=True)`): the unsplit search returns 1,000 items and the `active` repo's query returns 1,000.
+     - The table shows `≥1000`.
+     - The chart label is `active (capped)`.
+     - The front-matter has `open_issues_capped: true`.
+   - (b) **Existing `big=True` fixture:** it still yields `open_issues: 1` and no `_capped` key.
+   - (c) **Closed issues:** a stub returning 1,000 gives `closed_issues_30d_capped: true` and `Total: ≥1000`.
+   - (d) **Commits window:**
+     - A capped week entirely before the 30-day window leaves `commits_30d` without `_capped`.
+     - A capped week inside it sets the flag.
 
-   Traps: front-matter keys are written by the note writer. Read how `run()` turns the counters dict into front-matter before adding keys, and keep the values plain `true`.
+   Traps: front-matter is written from the counters dict in `run()`. Read that writer before adding keys, and keep the values plain `true`.
 
 3. **Session-log cache** (`nexus-dashboard.py`, `sessions()` at line ~596):
-   - **Load:** `~/.cache/obsidian-dashboard/sessions.json`.
-     - On `OSError`, `ValueError`, or the wrong shape (not a dict, or an entry missing `mtime`, `size` or `seconds`), start from `{}`.
+   - **Load** `~/.cache/obsidian-dashboard/sessions.json`. Start from `{}` on `OSError` or `ValueError`, or when the top level is not a dict.
+   - **Validate each entry on read:**
+     - Keys are exactly `mtime` (number), `size` (int) and `seconds` (a list of 3-item lists).
+     - In each row, item 0 parses with `dt.date.fromisoformat`, item 1 is a `str` of at most 200 characters with no newline, and item 2 is a non-negative number.
+     - An entry that fails is dropped, and its file is reparsed.
    - **For each file in the window:**
-     - Same `st_mtime` and `st_size` as the cache: add its cached `seconds` rows.
-     - Otherwise: run `session_time` into a fresh `Counter` for that file, store its rows, and add them.
-   - **Write back** only the entries for files seen this run, with `put(path, json.dumps(...), 0o600)`.
+     - Same `st_mtime` and `st_size` as a valid entry: add its rows.
+     - Otherwise: run `session_time` into a fresh per-file `Counter`, add it, and build a new entry.
+   - **Write:** only the entries for files seen this run, rebuilt field by field (never copied wholesale), with `put(path, json.dumps(...), 0o600)`.
    - **Remove** the `shortcut:` comment.
-   - **Cache rows** are `[iso_day, project, seconds]`. `project` comes from `project_of` (a directory base name), and no other text is stored.
 
    Check: selftest passes, with new cases:
 
-   - (a) A second `sessions(env)` with unchanged files does not call `session_time` (patch it to count calls).
-   - (b) Appending a line to one log reparses only that file.
-   - (c) A cache file containing `not json` is rebuilt.
-   - (d) Red: the cache file never contains `SECRET-PROMPT` (the selftest logs already carry that sentinel).
+   - (a) **Warm run:** with unchanged files, a second `sessions(env)` does not call `session_time` (patch it to count calls).
+   - (b) **Changed file:** appending a line to one log reparses only that file.
+   - (c) **Broken caches are rebuilt:**
+     - a cache file holding `not json`;
+     - a cache file with valid JSON but the row `["bad-date", "p", 1]`;
+     - an entry with an extra key `"note": "SECRET-PROMPT"`.
 
-   Traps:
+     Each yields the right totals, and the rewritten file has neither the bad row nor the extra key.
+   - (d) **Red check:**
+     - After a cold run and again after a warm run, the cache file exists, parses, has mode 600 and holds the expected `[day, project, seconds]` rows.
+     - Only then: its text does not contain `SECRET-PROMPT`, the sentinel the selftest logs already carry.
 
-   - `session_time` adds into the counter it is passed: use a per-file `Counter`, then merge.
-   - Day keys are `date` objects; serialise them with `.isoformat()` and parse back with `dt.date.fromisoformat`.
+   Traps: `session_time` adds into the counter it is passed, so use a per-file `Counter` and then merge. Day keys are `date` objects: serialise them with `.isoformat()`.
 
 4. **Codex: remove a stale `obsidian-rest`** (`home/development/codex-cli.nix`, after `codexObsidianMcp` at line ~102):
    - Add `codexObsidianMcpRemove = lib.mkIf (!obsidianActive) (lib.hm.dag.entryAfter [ "codexNixdMcp" "codexAgentMcp" ] ''…'')`.
-   - **What it does:**
-     - Read `cur` exactly as `codexObsidianMcp` does.
-     - When `cur` equals `${bin}/obsidian-rest-mcp`, run `$DRY_RUN_CMD "${bin}/codex" mcp remove obsidian-rest`.
-     - Otherwise do nothing.
-   - **Shape:** guard on `[ -x "${bin}/codex" ]`, and no `exit`.
+   - It reads `cur` the same way as `codexObsidianMcp`, and runs `$DRY_RUN_CMD "${bin}/codex" mcp remove obsidian-rest` only when `cur` equals `${bin}/obsidian-rest-mcp`.
+   - Guard it on `[ -x "${bin}/codex" ]`, with no `exit`.
 
    Check:
 
-   - `nix eval` of razer's `home-manager.users.olafkfreund.home.activation.codexObsidianMcpRemove.data` contains `mcp remove obsidian-rest`, and p620 has no such attribute.
-   - Run the generated snippet's logic against a throwaway `CODEX_HOME` holding (i) an entry with the wrapper path, which is removed, and (ii) an entry with another command, which stays.
+   - `nix eval` of razer's `home-manager.users.olafkfreund.home.activation.codexObsidianMcpRemove.data` contains `mcp remove obsidian-rest`.
+   - p620 has no such attribute.
+   - The entry's logic runs against two throwaway `CODEX_HOME` directories: (i) the wrapper-path entry is removed; (ii) another command stays.
 
-   Traps: never `exit` in an activation entry, because the entries are concatenated (comment in the same file).
+   Traps: never `exit` in an activation entry, because the entries are concatenated (see the comment in the same file).
 
 5. **agy: a per-host MCP config** (`home/syncthing-stignore.nix`, `home/development/antigravity-config.nix`):
-   - **`syncthing-stignore.nix` `geminiIgnores`:** add `config/mcp_config.json` under "Per-machine state". It must come before `!config/**`, since the first match wins.
+   - **`syncthing-stignore.nix` `geminiIgnores`:** add `config/mcp_config.json` under "Per-machine state", before `!config/**`, because the first match wins.
    - **`antigravity-config.nix`:**
      - Add `obsidianWrapper = "${config.home.profileDirectory}/bin/obsidian-rest-mcp";`.
-     - In `antigravityMcpSync`, when `!obsidianActive`, pipe the merged JSON through `jq --arg w "$wrapper" 'if .mcpServers["obsidian-rest"].command == $w then del(.mcpServers["obsidian-rest"]) else . end'` before writing.
-     - Apply it to both the seed branch and the merge branch.
-   - **Ordering:**
-     - `syncthingIgnores` runs between `linkGeneration` and `writeBoundary`. `antigravityMcpSync` runs after `writeBoundary`, so on each host the ignore is in place before the entry is touched. Keep that.
-     - Deploy p620 before razer, so p620 refuses razer's change even if razer's Syncthing sends one before rescanning its ignores.
+     - **Ordering (review finding 1):** `antigravityMcpSync` becomes `lib.hm.dag.entryAfter [ "writeBoundary" "syncthingIgnores" ]`, so on each host the new ignore file is written before the MCP file is touched.
+     - **Removal:** when `!obsidianActive`, the merged or seeded JSON goes through `jq --arg w "$wrapper" 'if .mcpServers["obsidian-rest"].command == $w then del(.mcpServers["obsidian-rest"]) else . end'` before it is written, in both the seed and the merge branch.
+   - **Rollout order:**
+     1. Deploy p620.
+     2. Confirm p620's running Syncthing has loaded the rule: through its REST API on 127.0.0.1, with the key read in the same command and never printed, `GET /rest/db/ignores?folder=gemini-config` lists `config/mcp_config.json`.
+     3. Only then deploy razer.
+     4. Wait for a Syncthing scan (`rescanIntervalS` is 60): check `/rest/db/status?folder=gemini-config` shows `idle` on both hosts and at least two minutes have passed, then compare the two files.
 
    Check:
 
-   - `nix eval` of the gemini `.stignore` text shows `config/mcp_config.json` before `!config/**`.
-   - Run the jq filter on a sample JSON:
+   - **Red, before the fix** (it must fail on the current code and pass after it):
+     - `nix eval` of razer's `home.activation.antigravityMcpSync.after` contains `syncthingIgnores`;
+     - the generated gemini `.stignore` text has `config/mcp_config.json` on a line before `!config/**`.
+   - **The jq filter on sample JSON:**
      - with the wrapper command, the entry is gone;
      - with another command, it stays;
-     - a file with no `obsidian-rest` is unchanged.
-
-   Red: after the deploys, p620's `~/.gemini/config/mcp_config.json` still has `obsidian-rest`, and razer's does not.
+     - with no `obsidian-rest`, the file is unchanged.
+   - **After rollout step 4:**
+     - p620's `~/.gemini/config/mcp_config.json` still has `obsidian-rest`;
+     - razer's does not;
+     - neither folder has a `*sync-conflict*` copy of the file.
 
    Traps:
-   - `~/.gemini` is Syncthing-synced (memory `project_claude_gemini_syncthing_managed`). Never delete or rewrite p620's file by hand.
-   - The ignore line must not stop `config/skills` from syncing, so match only that one path.
+
+   - `~/.gemini` is Syncthing-synced. Never delete or rewrite p620's file by hand.
+   - The ignore line must match only that one path, so `config/skills` keeps syncing.
 
 6. **Docs** (`docs/applications/obsidian-nexus.md`): add a "Caches" section and an "agy on razer" line.
-   - **Caches:** the two cache files, what they hold (numbers only) and that deleting them is safe.
-   - **agy on razer:** `mcp_config.json` is per host since #3427.
+   - **Caches:** list the two cache files and their exact contents:
+     - commit weeks: day and repository name;
+     - sessions: log path, mtime, size, and day, project name and seconds.
 
-   Check: `npx --no-install markdownlint-cli2 docs/applications/obsidian-nexus.md`.
+     Message text is never stored, deleting either file is safe, and the next run rebuilds it.
+   - **agy on razer:** `mcp_config.json` has been per host since #3427.
+
+   Check:
+
+   - `npx --no-install markdownlint-cli2 docs/applications/obsidian-nexus.md` passes.
+   - The described fields match the writers in steps 1 and 3, checked by eye against the code.
 
 ## Tests
 
 - `python3 -I home/desktop/obsidian/nexus-dashboard.py selftest` → `selftest ok`.
-- `just validate`, then `just test-host p620` and `just test-host razer` (through `scratchpad/checks.sh`), and the p510 drvPath eval only.
-- **After the deploy on p620:**
-  - Start `obsidian-dashboard` twice. The journal shows no `gh-failed` or `gh-rate-limited`, and the second run's CPU time is lower than the first.
-  - GitHub Activity has commits, merged pull requests and closed issues charts.
-  - `grep -c SECRET ~/.cache/obsidian-dashboard/sessions.json` → 0.
-  - `stat -c %a` on both cache files → 600.
-- **Codex:** on razer, `codex mcp list` has no `obsidian-rest` (if Codex had it). On p620 it is unchanged.
-- **agy:** the step 5 red check on both hosts.
-
+- `just validate`, `just test-host p620` and `just test-host razer`. p510 is evaluated only (its toplevel `drvPath`).
+- **After the p620 deploy:**
+  - Delete both cache kinds first, so the run starts cold.
+  - Start `obsidian-dashboard` twice. The journal has no `gh-failed` or `gh-rate-limited`.
+  - The second run's `Consumed … CPU time` is clearly lower than the cold run's.
+  - GitHub Activity has charts for commits, merged pull requests and closed issues.
+  - `grep -c SECRET ~/.cache/obsidian-dashboard/sessions.json` → 0, and `stat -c %a` on both cache kinds → 600.
+- **Codex:** on razer, `codex mcp list` has no `obsidian-rest`. On p620 it is unchanged.
+- **agy:** the step 5 rollout checks.
 ## Rollback
 
 - **The code:** revert the merge and switch p620, then razer.
@@ -193,3 +231,13 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 8 findings
+- codex-plan r1 F1 [blocker] agy merge not ordered after the ignore file; no proof p620 loaded the rule => fixed (plan/2026-12-04-3427-nexus-dashboard-hardening.md)
+- codex-plan r1 F2 [blocker] early stop would also cut busy weekly fetches; stub hides it => fixed (plan/2026-12-04-3427-nexus-dashboard-hardening.md)
+- codex-plan r1 F3 pacing per gh call misses gh search internal paging => fixed (plan/2026-12-04-3427-nexus-dashboard-hardening.md)
+- codex-plan r1 F4 Activity commit cap window, visible lower bound, chart sanitizer, conflicting fixture => fixed (plan/2026-12-04-3427-nexus-dashboard-hardening.md)
+- codex-plan r1 F5 session cache row validation and wholesale copy => fixed (plan/2026-12-04-3427-nexus-dashboard-hardening.md)
+- codex-plan r1 F6 stderr is bytes; retry test bypassed the runner => fixed (plan/2026-12-04-3427-nexus-dashboard-hardening.md)
+- codex-plan r1 F7 Monday cutoff and fixture clocks => fixed (plan/2026-12-04-3427-nexus-dashboard-hardening.md)
+- codex-plan r1 F8 checks.sh is not in the repo; docs said numbers only => fixed (plan/2026-12-04-3427-nexus-dashboard-hardening.md)
