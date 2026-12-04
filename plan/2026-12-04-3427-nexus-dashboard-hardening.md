@@ -231,6 +231,15 @@ is small. No step is handed off, so `coders:` is empty.
 
 ## Evidence
 
+- 1: 0188f12a6 `python3 -I home/desktop/obsidian/nexus-dashboard.py selftest` → selftest ok (cases a-h in selftest_search)
+- 2: 2bf080c68 `python3 -I home/desktop/obsidian/nexus-dashboard.py selftest` → selftest ok (repo_cap, closed_cap and commit-window cases)
+- 3 red: `python3 -I home/desktop/obsidian/nexus-dashboard.py selftest` with the new selftest_sessions before the cache → FileNotFoundError, no sessions.json
+- 3: bcf588aea `python3 -I home/desktop/obsidian/nexus-dashboard.py selftest` → selftest ok (warm, changed, broken and sentinel cases)
+- 4: 7a70bff71 throwaway CODEX_HOME → wrapper entry removed (2 lines to 0), /usr/bin/true entry kept; razer has the entry, p620 does not
+- 5 red: `bash scratchpad/red5.sh` before the change → FAIL (after=["writeBoundary"], no ignore line)
+- 5: f14b8ced8 `bash scratchpad/red5.sh` → PASS; jq filter: wrapper entry dropped, other command kept, no entry unchanged, invalid JSON exit 5
+- 6: fe25dd61c `npx --no-install markdownlint-cli2 docs/applications/obsidian-nexus.md` → 0 issues
+
 ## Review triage
 
 - codex-plan r1: 8 findings
