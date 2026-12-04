@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3440
 author: olafkfreund
 ---
@@ -40,5 +40,7 @@ author: olafkfreund
 
 ## Open questions
 
-1. **No network or no agy login at deploy time.** Should the unit retry, for example on a timer until it passes once? Or fail and leave the manual `agy-guard-probe` as the fallback? I recommend failing visibly with no retry loop, to keep it simple and avoid burning quota.
-2. **`agent-mcp doctor --probe`:** should it run in the same unit after the guard probe? I recommend yes, because both gates must pass before agy works.
+Settled by the owner on 2026-12-04 ("approved"), as recommended:
+
+1. With no network or no agy login at deploy time, the unit fails visibly with no retry loop. The manual `agy-guard-probe` stays as the fallback.
+2. `agent-mcp doctor --probe --backend agy` runs in the same unit, after the guard probe passes.
