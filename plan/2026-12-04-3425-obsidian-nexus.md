@@ -561,12 +561,12 @@ coder guard refused `git add -N`; the manager staged and re-ran every check):
   (selftest case added); Time fails as a whole when all four sources fail. Deferred findings: #3427.
 - **Lint:** the spec and plan disable MD013 (as other plans do) and quote two placeholders; no content change.
 
-\n- **Feed unit hardening (owner decision after the Codex PR review):** the four `obsidian-*` user units get
+- **Feed unit hardening (owner decision after the Codex PR review):** the four `obsidian-*` user units get
   `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem = "strict"` and `ProtectHome = "read-only"` with write access to the
   vault, `~/.cache` and the gh/gog state folders. They are listed as an AGENTS.md rule 2 exception, with the reason in
   the new `docs/applications/obsidian-nexus.md` (nav in both mkdocs files). Checked: the dashboard ran under these
   settings, against a temp vault.
-\n## Evidence
+## Evidence
 
 - 1: a0b150e62
 - 1: `t2b.sh (stub gh/gog, bare git fixture, temp vault)` → 48 of 48 pass
