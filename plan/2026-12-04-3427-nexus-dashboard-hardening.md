@@ -227,7 +227,7 @@ is small. No step is handed off, so `coders:` is empty.
 
 ## Deviations
 
-None yet.
+- **Step 2:** the chart label sanitizer (`chart()`) also allows `(` and `)`, so the capped label reads `active (capped)` as the plan says instead of `active _capped_`. Mermaid takes them inside quoted labels.
 
 ## Evidence
 

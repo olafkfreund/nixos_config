@@ -159,7 +159,7 @@ def chart(kind, labels, series, headers, rows=None):
     if not labels:
         return ["No data.", ""]
     quoted = ", ".join(
-        '"' + re.sub(r"[^A-Za-z0-9 ._/-]", "_", str(x))[:40] + '"' for x in labels
+        '"' + re.sub(r"[^A-Za-z0-9 ._/()-]", "_", str(x))[:40] + '"' for x in labels
     )
     out = ["```mermaid", "xychart-beta", f"x-axis [{quoted}]"]
     out += [f"{kind} [" + ", ".join(num(v) for v in values) + "]" for values in series]
@@ -286,17 +286,25 @@ def repos(env):
 
 
 def search(env, what, *flags):
-    """Open issues or pull requests. Exactly 1,000 results is the cap: ask again per repository."""
-    tail = ("--limit", "1000", "--json", "repository,title,labels,createdAt,url")
+    """(open issues or pull requests, {capped repository}).
+
+    Exactly 1,000 results is the cap: ask again per repository, and a repository
+    that still returns 1,000 is capped.
+    """
+    tail = ("--limit", str(CAP), "--json", "repository,title,labels,createdAt,url")
     found = gh_json(env, "search", what, *flags, *tail)
-    if len(found) == 1000:
+    capped = set()
+    if len(found) == CAP:
         login, listed = repos(env)
         found = []
         for repo in listed:
-            found += gh_json(
+            more = gh_json(
                 env, "search", what, *flags, "--repo", f"{login}/{repo['name']}", *tail
             )
-    return found
+            if len(more) == CAP:
+                capped.add(repo["name"])
+            found += more
+    return found, capped
 
 
 def item_row(env, item):
@@ -314,25 +322,28 @@ def github_work(env):
     before = env.queries
     login, _ = repos(env)
     flags = ("--owner", login, "--state", "open", "--archived=false")
-    issues = sorted(
-        (item_row(env, i) for i in search(env, "issues", *flags)), key=lambda r: r[3]
-    )
-    prs = sorted(
-        (item_row(env, i) for i in search(env, "prs", *flags)), key=lambda r: r[3]
-    )
+    found, issues_capped = search(env, "issues", *flags)
+    issues = sorted((item_row(env, i) for i in found), key=lambda r: r[3])
+    found, prs_capped = search(env, "prs", *flags)
+    prs = sorted((item_row(env, i) for i in found), key=lambda r: r[3])
     per_repo = collections.Counter(row[0] for row in issues)
     most = top(per_repo, 15)
+
+    def least(n, capped):
+        return f"at least {n}" if capped else str(n)
+
     body = [
-        f"{len(issues)} open issues and {len(prs)} open pull requests in non-archived repositories,"
-        f" from {env.queries - before} GitHub queries.",
+        f"{least(len(issues), issues_capped)} open issues and {least(len(prs), prs_capped)}"
+        f" open pull requests in non-archived repositories, from {env.queries - before} GitHub queries.",
         "",
         "## Open issues per repository",
         "",
         *chart(
             "bar",
-            [k for k, _ in most],
+            [f"{k} (capped)" if k in issues_capped else k for k, _ in most],
             [[v for _, v in most]],
             ["Repository", "Open issues"],
+            [[k, f"≥{CAP}" if k in issues_capped else v] for k, v in most],
         ),
         "## Open pull requests",
         "",
@@ -347,7 +358,12 @@ def github_work(env):
             "",
             *table(["Title", "Labels", "Age (days)", "Link"], rows),
         ]
-    return {"open_issues": len(issues), "open_prs": len(prs)}, body
+    counters = {"open_issues": len(issues), "open_prs": len(prs)}
+    if issues_capped:
+        counters["open_issues_capped"] = "true"
+    if prs_capped:
+        counters["open_prs_capped"] = "true"
+    return counters, body
 
 
 def commits(env):
@@ -452,26 +468,38 @@ def github_activity(env):
 
     def closed(*args):
         found = gh_json(
-            env, "search", *args, "--json", "closedAt,repository", "--limit", "1000"
+            env, "search", *args, "--json", "closedAt,repository", "--limit", str(CAP)
         )
-        return [parse_time(item["closedAt"]).astimezone().date() for item in found]
+        days = [parse_time(item["closedAt"]).astimezone().date() for item in found]
+        return days, len(found) == CAP
+
+    def commit_days():
+        found, capped = commits(env)
+        # Only a capped week that overlaps the 30 days caps this total.
+        hit = any(m + dt.timedelta(days=6) >= days[0] for m in capped)
+        return [day for day, _ in found], hit
 
     for title, key, load in (
-        ("Commits", "commits_30d", lambda: [day for day, _ in commits(env)[0]]),
+        ("Commits", "commits_30d", commit_days),
         ("Merged pull requests", "merged_prs_30d",
          lambda: closed("prs", "--author", login, "--merged-at", f">={since}")),
         ("Closed issues", "closed_issues_30d",
          lambda: closed("issues", "--owner", login, "--closed", f">={since}")),
     ):  # fmt: skip
-        body += [f"## {title} per day", ""]
         found, code = attempt(env, title, load)
         if code:
             codes.append(code)
-            body += [warn(title, code), ""]
+            body += [f"## {title} per day", "", warn(title, code), ""]
             continue
+        found, capped = found
+        note = f" (capped at {CAP:,})" if capped else ""
+        body += [f"## {title} per day{note}", ""]
         count = collections.Counter(found)
         values = [count[day] for day in days]
         counters[key] = sum(values)
+        if capped:
+            counters[f"{key}_capped"] = "true"
+        body += [f"Total: {'≥' if capped else ''}{sum(values)}", ""]
         rows = [[day.isoformat(), value] for day, value in zip(days, values)]
         body += chart(
             "line", [day.strftime("%d") for day in days], [values], ["Day", title], rows
@@ -937,8 +965,9 @@ def selftest():
     class Stub:
         """gh. It honours the flags that exclude archived repositories."""
 
-        def __init__(self, fail=(), big=False):
+        def __init__(self, fail=(), big=False, repo_cap=False, closed_cap=False):
             self.fail, self.big, self.calls = fail, big, []
+            self.repo_cap, self.closed_cap = repo_cap, closed_cap
 
         def __call__(self, *args):
             self.calls.append(args)
@@ -959,7 +988,7 @@ def selftest():
                     found.append({"name": "retired", "pushedAt": at(days=1)})
                 return json.dumps(found)
             if args[:2] == ("search", "issues") and "--state" in args:
-                if self.big and "--repo" not in args:
+                if (self.big and "--repo" not in args) or self.repo_cap:
                     return json.dumps([issue] * 1000)
                 found = [issue]
                 if "--archived=false" not in args:
@@ -974,9 +1003,8 @@ def selftest():
                 )
                 return json.dumps([pr])
             if args[0] == "search":
-                return json.dumps(
-                    [{"closedAt": at(days=1), "repository": {"name": "active"}}]
-                )
+                one = {"closedAt": at(days=1), "repository": {"name": "active"}}
+                return json.dumps([one] * (1000 if self.closed_cap else 1))
             if args[0] == "api":
                 query = next(a for a in args if a.startswith("q="))
                 commit = {
@@ -1276,6 +1304,34 @@ def selftest():
         assert "| Total | 0 | 0 | 0 | 0 | 0 | ≥1000 (capped) |" in out["Time"], out[
             "Time"
         ]
+
+        assert "_capped" not in out["GitHub Work"], out["GitHub Work"]
+
+        # A repository still at 1,000 after the per-repository fallback is capped (#3427).
+        code, out, env = go(Stub(repo_cap=True))
+        work = out["GitHub Work"]
+        assert (
+            "open_issues_capped: true\n" in work
+            and "| active | ≥1000 |" in work
+            and 'x-axis ["active (capped)"]' in work
+            and "at least 1000 open issues" in work
+        ), work
+
+        # 1,000 closed issues are capped; a capped commit week only counts inside the 30 days.
+        code, out, env = go(Stub(closed_cap=True))
+        activity = out["GitHub Activity"]
+        assert (
+            "closed_issues_30d_capped: true\n" in activity
+            and "## Closed issues per day (capped at 1,000)" in activity
+            and "Total: ≥1000" in activity
+            and "commits_30d_capped" not in activity
+        ), activity
+        for monday, expect in ((env.weeks[0], False), (env.weeks[5], True)):
+            env = Env(home, vault, Stub(), now)
+            env.sleep = lambda seconds: None
+            env.cache["commits"] = (([(today, "active")], {monday}), None)
+            counters, _ = github_activity(env)
+            assert ("commits_30d_capped" in counters) is expect, (monday, counters)
 
         # Every note failing: exit 1, and only fixed codes in the notes and the log.
         def broken(env):
