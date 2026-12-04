@@ -701,20 +701,76 @@ def session_time(path, out):
             last = when
 
 
+def cached_rows(entry):
+    """[(date, project, seconds)] of a well-formed cache entry, else None."""
+    try:
+        if sorted(entry) != ["mtime", "seconds", "size"] or not number(entry["mtime"]):
+            return None
+        if type(entry["size"]) is not int:
+            return None
+        rows = []
+        for day, project, seconds in entry["seconds"]:
+            ok = (
+                isinstance(project, str)
+                and len(project) <= 200
+                and "\n" not in project
+                and number(seconds)
+                and seconds >= 0
+            )
+            if not ok:
+                return None
+            rows.append((dt.date.fromisoformat(day), project, seconds))
+        return rows
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
 def sessions(env):
-    # shortcut: every run parses all logs in the window again (6 GB took about a
-    # minute on p620), cache the totals per file by mtime and size if that hurts.
-    out = collections.Counter()
+    """Active seconds per (day, project). A log whose mtime and size are unchanged
+    reuses its totals from ~/.cache; only day, project and seconds are cached."""
+    path = os.path.join(env.home, ".cache/obsidian-dashboard/sessions.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            cache = json.load(f)
+        if not isinstance(cache, dict):
+            cache = {}
+    except (OSError, ValueError):
+        cache = {}
+    out, kept = collections.Counter(), {}
     oldest = time.mktime(env.weeks[0].timetuple())
     home = glob.escape(env.home)
     files = glob.glob(os.path.join(home, ".claude/projects/*/*.jsonl"))
     files += glob.glob(os.path.join(home, ".codex/sessions/**/*.jsonl"), recursive=True)
-    for path in sorted(files):
+    for log in sorted(files):
         try:
-            if os.stat(path).st_mtime >= oldest:
-                session_time(path, out)
+            info = os.stat(log)
+            if info.st_mtime < oldest:
+                continue
+            entry = cache.get(log)
+            rows = cached_rows(entry) if isinstance(entry, dict) else None
+            if (
+                rows is None
+                or entry["mtime"] != info.st_mtime
+                or entry["size"] != info.st_size
+            ):
+                one = collections.Counter()
+                session_time(log, one)
+                rows = [(day, project, s) for (day, project), s in one.items()]
         except OSError:
             continue
+        for day, project, seconds in rows:
+            out[day, project] += seconds
+        kept[log] = {
+            "mtime": info.st_mtime,
+            "size": info.st_size,
+            "seconds": [
+                [day.isoformat(), project, seconds] for day, project, seconds in rows
+            ],
+        }
+    try:
+        put(path, json.dumps(kept), 0o600)
+    except OSError:
+        pass  # the totals are still right; the next run parses again
     return out
 
 
@@ -1344,7 +1400,92 @@ def selftest():
         assert run(Env(home, os.path.join(tmp, "missing"), Stub(), now)) == 0
         assert not os.path.exists(os.path.join(tmp, "missing"))
     selftest_search()
+    selftest_sessions()
     print("selftest ok")
+
+
+def selftest_sessions():
+    """The session-log cache holds day, project and seconds, and never message text (#3427)."""
+    global session_time
+    now = dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc)
+    real, parsed = session_time, []
+
+    def counting(path, out):
+        parsed.append(os.path.basename(path))
+        real(path, out)
+
+    def line(minutes, **extra):
+        stamp = (now - dt.timedelta(minutes=minutes)).isoformat().replace("+00:00", "Z")
+        return json.dumps({"timestamp": stamp, "cwd": "/x/nixos", **extra}) + "\n"
+
+    with tempfile.TemporaryDirectory() as home:
+        logs = os.path.join(home, ".claude/projects/-x-nixos")
+        os.makedirs(logs)
+        for name in ("a.jsonl", "b.jsonl"):
+            with open(os.path.join(logs, name), "w", encoding="utf-8") as f:
+                f.write(
+                    line(30, message={"content": "SECRET-PROMPT"}) + line(25) + line(20)
+                )
+        cache = os.path.join(home, ".cache/obsidian-dashboard/sessions.json")
+        env = Env(home, os.path.join(home, "vault"), None, now)
+        session_time = counting
+        try:
+
+            def check():
+                assert stat.S_IMODE(os.stat(cache).st_mode) == 0o600
+                with open(cache, encoding="utf-8") as f:
+                    text = f.read()
+                data = json.loads(text)
+                for entry in data.values():
+                    assert sorted(entry) == ["mtime", "seconds", "size"], entry
+                    assert entry["seconds"] == [["2026-12-02", "nixos", 600.0]], entry
+                assert "SECRET" not in text and "note" not in text, text
+
+            cold = sessions(env)
+            assert sorted(parsed) == ["a.jsonl", "b.jsonl"], parsed
+            check()
+            # (a) unchanged files are not parsed again.
+            parsed.clear()
+            assert sessions(env) == cold and parsed == [], parsed
+            check()
+            # (b) a changed file is parsed again, alone.
+            with open(os.path.join(logs, "a.jsonl"), "a", encoding="utf-8") as f:
+                f.write(line(15))
+            parsed.clear()
+            warm = sessions(env)
+            assert parsed == ["a.jsonl"] and sum(warm.values()) == 1500.0, (
+                parsed,
+                warm,
+            )
+            check_a = dict(json.load(open(cache, encoding="utf-8")))
+            # (c) broken caches are rebuilt: not JSON, a bad row, an extra key.
+            for broken in (
+                "not json",
+                json.dumps(
+                    {
+                        p: dict(e, seconds=[["bad-date", "p", 1]])
+                        for p, e in check_a.items()
+                    }
+                ),
+                json.dumps(
+                    {p: dict(e, note="SECRET-PROMPT") for p, e in check_a.items()}
+                ),
+            ):
+                os.chmod(cache, 0o600)
+                with open(cache, "w", encoding="utf-8") as f:
+                    f.write(broken)
+                parsed.clear()
+                assert sessions(env) == warm, broken
+                assert sorted(parsed) == ["a.jsonl", "b.jsonl"], (broken, parsed)
+                with open(cache, encoding="utf-8") as f:
+                    text = f.read()
+                assert (
+                    "SECRET" not in text
+                    and "bad-date" not in text
+                    and "note" not in text
+                )
+        finally:
+            session_time = real
 
 
 def selftest_search():
