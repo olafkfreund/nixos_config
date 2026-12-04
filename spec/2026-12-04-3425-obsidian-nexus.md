@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3425
 intent: intent/2026-12-04-3425-obsidian-nexus.md
 ---
@@ -264,3 +264,20 @@ Each feed is a `writeShellApplication` with its `runtimeInputs` declared, run by
   - `curl -s 127.0.0.1:3456/api/health` answers;
   - after the owner's sign-up and `~/.wakatime.cfg`, an edit in VS Code appears in the `Time.md` editor section
     within the hour.
+
+## Amendment r2 (2026-12-04, after plan review)
+
+These corrections supersede the matching amendment text above.
+
+- **Editor window:** the Wakapi query uses `start` and `end` dates covering the 6 displayed weeks, not
+  `range=last_7_days`. The request always goes to `127.0.0.1:<port>`; `api_url` from `~/.wakatime.cfg` is ignored, and
+  redirects are refused.
+- **Commits:** counted over the same 6 weeks, and shown as commit counts, never converted to hours.
+- **Repo list:** the dashboard produces its own cached repo list (`name,pushedAt`, limit 1000). The step 1 feed's list
+  is in a temporary folder and is not shared.
+- **Errors:** a failing source writes a fixed code (`gh-failed`, `not-set-up` and similar), never exception or command
+  text, so no key or prompt can reach a note through an error.
+- **Wakapi:** `settings.db.dialect = "sqlite3"` (what reaches Wakapi's config) and `ProtectSystem = lib.mkForce
+  "strict"`. Upstream sets `"full"` at normal priority, so `mkDefault` would lose.
+- **Neovim client:** a LazyVim plugin spec file in a new `home/development/wakatime.nix`, not `nvim.nix`, because
+  LazyVim owns the plugin list.

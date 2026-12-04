@@ -14,7 +14,7 @@ tiers:
   2: "standard — five existing files across hosts and shells, with an eval check per file"
   3: "heavy — changes the wrapper that carries the REST key path; red checks: loopback-only HTTP, escaped key path, no store path in synced configs, stale entries replaced"
   4: "light — a pinned fetch in the skills registry and one SKILL.md rewrite, checked by the built skill directories"
-  5: "standard — new local logic (one Python script, one timer) with a fixture selftest; reads logs but writes only counts"
+  5: "heavy — reads private session logs and a credential file; red check: an exception-text leak of a sentinel key fails the selftest"
   6: "heavy — new system service, a new agenix secret and a listening port; eval checks of bind address, hardening and firewall"
 reviewers:
   - codex (plan)  # the steps are standard, so the plan review runs
@@ -247,132 +247,198 @@ Implements the approved spec. Decisions carried over:
    - The repo is public: folder names only.
    - Get the hash with a fake-hash build or `nix-prefetch-github`. Never guess it.
 
-1. **Dashboard feed** (`home/desktop/obsidian/nexus-dashboard.py`, new; `home/desktop/obsidian/nexus.nix`):
+5. **Dashboard feed** (`home/desktop/obsidian/nexus-dashboard.py`, new; `home/desktop/obsidian/nexus.nix`):
+   Deps: 1 (the `put` rule, gate and stub variables in `nexus.nix`)
    - **Script:** Python, standard library only. It runs as `python3 -I` from a `writeShellApplication` named
      `obsidian-dashboard`, with `runtimeInputs = [ gh python3 ]`.
-     - It honours `VAULT` and `NEXUS_GH`, like the step 1 feeds.
-     - It writes four notes into `$VAULT/60 Reports/Dashboard/` through the same atomic `put` rule as step 1 (a hidden
-       temp file in the destination folder, mode 0444, then a rename). Each note has front-matter `type: dashboard`,
-       `generated` (ISO time) and its own counters.
+     - It honours `VAULT`, `NEXUS_GH` and `HOME`, like the step 1 feeds.
+     - It writes four notes into `$VAULT/60 Reports/Dashboard/` through the same atomic `put` rule as step 1: a hidden
+       temp file in the destination folder, mode 0444, then a rename.
+     - Each note has front-matter `type: dashboard`, `generated` (ISO time) and its own counters.
      - It exits 0 when the vault is missing.
    - **Units:** `obsidian-dashboard.service` (oneshot) and `.timer` (`OnCalendar=hourly`, `Persistent=true`), under the
      same gate as the step 1 units (`cfg.enable && cfg.obsidian`).
-   - **Failure:** each of the four notes is built in its own `try`. A failing source writes `> [!warning] source
-     unavailable: <reason>` (the reason is the exception class plus at most 200 characters, never a token) and the other
-     notes still update. The script exits non-zero only if all four fail.
-   - **Charts:** Mermaid `xychart-beta`, with `x-axis [..]` labels quoted and at most 15 bars. Every chart is followed by
-     a markdown table with the same numbers.
-   - **GitHub Work.md:**
+   - **Failure (no free-form error text):**
+     - Each of the four notes is built in its own `try`.
+     - A failing source writes `> [!warning] <source> unavailable: <code>`. `<code>` is one of a fixed set:
+       `gh-failed`, `gh-timeout`, `bad-json`, `not-set-up`, `connection-refused`, `http-<status>` or `parse-error`.
+     - Exception messages, command output and file contents are never written or logged.
+     - The other notes still update. The script exits non-zero only if all four fail.
+   - **Charts:** Mermaid `xychart-beta`, with quoted `x-axis [..]` labels and at most 15 bars. Every chart is followed
+     by a markdown table with the same numbers.
+   - **Repo list:**
+     - Produced by this script: `gh repo list <login> --no-archived --limit 1000 --json name,pushedAt`.
+     - Cached for 24 h in `~/.cache/obsidian-dashboard/repos.json`, written atomically.
      - The login comes from `gh api user --jq .login`.
-     - Open work comes from `gh search issues --owner <login> --state open --limit 1000 --json
-       repository,title,labels,createdAt,url,isPullRequest` and `gh search prs` with the same fields. Archived repos
-       are excluded through the repo list (`gh repo list <login> --no-archived --json name`), cached for 24 h in
-       `~/.cache/obsidian-dashboard/repos.json`.
-     - Output: a bar chart of open issues per repo (top 15), a table of open PRs (repo, title, age in days, link), and
-       one `###` table of issues per repo (title, labels, age, link). Front-matter `open_issues` and `open_prs`.
-   - **GitHub Activity.md** (last 30 days):
-     - Commits per day: `gh api -X GET search/commits -f q="author:<login> committer-date:>=<date>" -f per_page=100`,
-       up to 10 pages.
-     - Merged PRs per day: `gh search prs --author <login> --merged-at ">=<date>" --json closedAt --limit 1000`.
-     - Closed issues per day: `gh search issues --owner <login> --closed ">=<date>" --json closedAt --limit 1000`.
-     - CI failures per repo: `gh run list -R <login>/<repo> --status failure --created ">=<date>" --json databaseId
-       --limit 100`, only for repos whose `pushedAt` (from the repo list) is within 30 days.
-     - Output: three line charts and one bar chart.
+   - **GitHub Work.md:**
+     - Open issues: `gh search issues --owner <login> --state open --archived=false --limit 1000 --json
+       repository,title,labels,createdAt,url`.
+     - Open PRs: `gh search prs --owner <login> --state open --archived=false --limit 1000 --json
+       repository,title,labels,createdAt,url`.
+     - If a search returns exactly 1,000 results, the script repeats it once per repo from the repo list
+       (`--repo <login>/<name>`) and merges the results, so no item is dropped. The note states how many queries ran.
+     - Output:
+       - a bar chart of open issues per repo (top 15);
+       - a table of open PRs (repo, title, labels, age in days, link);
+       - one `###` table of issues per repo (title, labels, age, link);
+       - front-matter `open_issues` and `open_prs`.
+   - **GitHub Activity.md** (last 30 days for the charts; the commit query covers 6 ISO weeks for `Time.md`):
+     - **Commits:** `gh api -X GET search/commits -f q="author:<login> committer-date:>=<start of the oldest ISO week>"
+       -f sort=committer-date -f order=desc -f per_page=100`, paged until empty.
+       - The search API stops at 1,000 results. When `total_count` is over 1,000, the query is split by week (one query
+         per ISO week, each paged), so every week is complete up to 1,000 commits.
+       - A week still over 1,000 is marked `≥1000 (capped)` in its table cell.
+     - **Merged PRs:** `gh search prs --author <login> --merged-at ">=<date>" --json closedAt,repository --limit 1000`.
+     - **Closed issues:** `gh search issues --owner <login> --closed ">=<date>" --json closedAt,repository --limit 1000`.
+     - **CI failures:** `gh run list -R <login>/<name> --status failure --created ">=<date>" --json databaseId --limit
+       1000`, only for repos whose `pushedAt` is within 30 days.
+     - Output: three line charts (commits, merged PRs, closed issues per day) and a bar chart of CI failures per repo.
    - **Agent Work.md** (last 14 days):
-     - Source: `~/.local/state/agent-mcp/runs/*/meta.json`. Read only `request.backend`, `request.kind`, `state`,
-       `model`, `created_at` and `finished_at` (epoch ms), and `result.usage.{input_tokens,output_tokens}` when present.
-       `request.prompt` and `result.final_text` are never read into output.
-     - Output: runs per day per backend, as one bar chart per backend; success rate per backend (succeeded ÷ final); a
-       tokens-per-day line when any usage exists, else the line "no token usage recorded"; a table of backend × kind ×
-       state counts.
-     - The newest `~/.local/state/agent-usage/report-*.md` is linked by path only, not copied.
-   - **Time.md** (last 6 ISO weeks, plus a 7-day table):
-     - **Agent sessions:** `~/.claude/projects/*/*.jsonl` and `~/.codex/sessions/**/*.jsonl` whose mtime is within 6
-       weeks.
-       - Each file is streamed line by line, `json.loads` per line, keeping only `timestamp` and `cwd` (Codex:
-         `payload.cwd` / `payload.timestamp` when the top-level keys are missing). Lines that fail to parse are skipped.
-       - Active time is the sum of the gaps between consecutive events in one file when the gap is at most 15 minutes.
+     - **Source:** `~/.local/state/agent-mcp/runs/*/meta.json`.
+       - The script reads only `request.backend`, `request.kind`, `state`, `model`, `created_at` and `finished_at`
+         (epoch ms), plus `result.usage.{input_tokens,output_tokens}` when present.
+       - It never accesses `request.prompt` or `result.final_text`.
+     - **Output:**
+       - runs per day per backend;
+       - success rate per backend (succeeded ÷ final);
+       - tokens per day (input and output);
+       - a table of backend × kind × state counts.
+     - **Weekly usage:** the newest `~/.local/state/agent-usage/<date>.json` adds a "weekly usage" table. The script
+       reads only its numeric fields and its backend, kind and model labels; free text is skipped.
+   - **Time.md** (the current and the 5 previous ISO weeks, plus a 7-day table):
+     - **Agent sessions:** `~/.claude/projects/*/*.jsonl` and `~/.codex/sessions/**/*.jsonl` whose mtime is within the
+       window.
+       - Each file is streamed line by line, with `json.loads` per line, keeping only the `timestamp` and `cwd` keys
+         (Codex: `payload.timestamp` and `payload.cwd` when the top-level keys are missing). Lines that fail to parse
+         are skipped.
+       - **The cwd carries forward:** an event without a cwd belongs to the last cwd seen in that file, and events
+         before the first cwd count under `unknown`.
+       - Active time is the sum of the gaps between consecutive events in one file, counting only gaps of 15 minutes
+         or less.
        - The project is `basename(cwd)` with a `-<digits>` or `-<digits>-<word>` suffix stripped (`nixos-3425` →
          `nixos`, `agent-mcp-6-impl` → `agent-mcp`).
-     - **Commits:** the per-repo weekly counts from the Activity commit query.
-     - **Meetings:** front-matter `date` and `duration` (`HH:MM:SS`) of `$VAULT/30 Meetings/*/notes.md`. The project
-       is `meetings`.
-     - **Editor:** read `api_url` and `api_key` from `~/.wakatime.cfg` (configparser, `[settings]`), then
-       `GET <api_url>/compat/wakatime/v1/users/current/summaries?range=last_7_days` with header `Authorization: Basic
-       base64(api_key)` through `urllib`, with a 10 s timeout. Hours per project come from `data[].projects[]`. A
-       missing file or a refused connection shows "Wakapi not set up". The key is never logged or written.
-     - Output: one bar chart per source of hours per project for the current week (top 10), one table per source of
-       project × week, and a 7-day table with one column per source (never summed). `Time.md` states that the sources
-       overlap.
-   - **`selftest` subcommand** (run in the derivation's `checkPhase`, as in step 1), with fixtures:
-     - a Claude JSONL with events at 0, 5 and 25 minutes, plus a prompt line containing `SECRET-PROMPT`: 5 minutes,
-       and the prompt never appears in the output;
-     - cwd `.../nixos-3425` maps to `nixos`;
-     - two `meta.json` files, one with usage and one without;
-     - a meeting note with `duration: "01:02:03"`;
-     - stub `gh` JSON for one issue and one PR;
-     - a Wakapi summary JSON;
-     - checks that each chart line matches `^(x-axis \[.*\]|bar \[[0-9., ]*\]|line \[[0-9., ]*\])$` and that every
-       generated note contains `type: dashboard`.
-   - **Start page:** `~/Documents/Nexus/00 Home/Home.md` is vault content, not repo content. The manager edits it after
-     merge: a new "Dashboard" panel row embeds `![[60 Reports/Dashboard/GitHub Work]]`, `GitHub Activity`, `Agent
-     Work` and `Time`.
-   - **The `obsidian` skill** (`home/development/claude-code-skills/obsidian/SKILL.md`) adds `60 Reports/Dashboard/` to
-     the generated, read-only folders.
-   - **Verify:** the T2 build with selftest, then T2b-dash (in Tests).
+     - **Commits:** the per-repo counts from the 6-week commit query, shown as **commits, not hours**, in their own
+       table and chart.
+     - **Meetings:** front-matter `date` and `duration` (`HH:MM:SS`) of `$VAULT/30 Meetings/*/notes.md`.
+       - The project is the first client folder name under `$VAULT/20 Work/Clients/` that appears, case-insensitively,
+         in the meeting title.
+       - Otherwise it is `meetings`.
+     - **Editor:**
+       - Read `api_key` from `~/.wakatime.cfg` (configparser, section `[settings]`).
+       - Any parse error maps to the fixed code `not-set-up`; parser text is never kept.
+       - The request always goes to `http://127.0.0.1:<port>/api/compat/wakatime/v1/users/current/summaries?start=<oldest
+         week start>&end=<today>`, with header `Authorization: Basic base64(api_key)`. `<port>` is `NEXUS_WAKAPI_PORT`,
+         default 3456. `api_url` in the file is ignored.
+       - The request uses `urllib`, a 10 s timeout and redirects disabled (a handler that raises on any 3xx).
+       - Hours per project per day come from `data[].projects[]`.
+       - A missing file or a refused connection shows "Wakapi not set up". The key is never logged or written.
+     - **Output:**
+       - one bar chart per hour source (agents, meetings, editor) of hours per project for the current week (top 10);
+       - the commit chart, labelled as counts;
+       - one table per source of project × week;
+       - a 7-day table with one column per source, never summed.
+
+       `Time.md` states that the sources overlap.
+   - **`selftest` subcommand** (run in the derivation's `checkPhase`, as in step 1). Fixtures and exact assertions:
+     - **Claude JSONL:** events at 0, 5 and 25 minutes give 5.0 minutes. A user line holding `SECRET-PROMPT` is never
+       output.
+     - **Codex JSONL:** the first line has `payload.cwd=/x/nixos-3425`, then three timed lines without a cwd. All count
+       to `nixos`.
+     - **agent-mcp:** two `meta.json` files, one with usage (100 in, 20 out) and one without. The table cells are exactly
+       `2` runs and `100` / `20` tokens. A `final_text` holding `SECRET-ANSWER` never appears.
+     - **agent-usage:** one `<date>.json` with a numeric total, which appears in the weekly table.
+     - **Meetings:** one note titled after a fixture client folder (`ClientA`), duration `01:02:03`, which counts 1.03 h
+       to `ClientA`. One unmatched note counts to `meetings`.
+     - **GitHub:** stub `gh` JSON for one issue, one PR (with labels) and two repos, one archived (excluded). One run
+       failure counts to the active repo.
+     - **Wakapi:** a summary JSON with one project of 3600 s, which shows `1.0`.
+     - **Credentials:** a malformed `~/.wakatime.cfg` whose bad line holds `SECRET-KEY-SENTINEL`, and a valid one with
+       `api_key = SECRET-KEY-SENTINEL` and `api_url = http://evil.invalid`. No note contains the sentinel. No request goes
+       to any host but `127.0.0.1`: urllib is patched to record the URLs.
+     - **Charts:** each chart line matches `^(x-axis \[.*\]|bar \[[0-9., ]*\]|line \[[0-9., ]*\])$`, and every note has
+       `type: dashboard`.
+   - **Start page:** `~/Documents/Nexus/00 Home/Home.md` is vault content, not repo content. After merge, the manager
+     adds a "Dashboard" panel row that embeds `![[60 Reports/Dashboard/GitHub Work]]`, `GitHub Activity`, `Agent Work`
+     and `Time`. T3 checks it.
+   - **The `obsidian` skill** (`home/development/claude-code-skills/obsidian/SKILL.md`):
+     - It adds `60 Reports/Dashboard/` to the generated, read-only folders.
+     - It gives the owner's `~/.wakatime.cfg` content:
+
+       ```ini
+       [settings]
+       api_url = http://127.0.0.1:3456/api
+       api_key = <key from Wakapi>
+       ```
+
+   - **Verify:**
+     - the T2 build with the selftest;
+     - T2b-dash;
+     - the T1 unit checks (in Tests).
+   - **Red check (heavy):** the selftest is first run against a version that writes `str(exception)` into the warning.
+     It must fail on `SECRET-KEY-SENTINEL`, then pass with the fixed codes.
    - **Traps:**
      - `writeShellApplication` puts `gh` ahead of `PATH`, so stubs go in through `NEXUS_GH`.
      - Session logs are large: stream them, never `read()` a whole file.
-     - Keep under the GitHub search limit of 30 requests a minute: about 6 search calls an hour plus the paged commit
-       search.
+     - GitHub search allows 30 requests a minute. An hourly run makes about 8 to 15 calls, and per-repo fallbacks
+       sleep 2 s between calls.
 
-2. **Wakapi and the editor clients:**
+6. **Wakapi and the editor clients:**
+   Deps: none (independent of 5; `secrets/wakapi-salt.age` is already committed, `5fac89b1a`)
    - **`modules/services/wakapi.nix` (new):**
      - Options: `features.wakapi.enable` (`mkEnableOption`) and `features.wakapi.port` (default `3456`).
      - Under `mkIf cfg.enable`, it sets `services.wakapi`:
        - `enable = true`;
-       - `database.dialect = "sqlite3"`;
+       - `settings.db.dialect = "sqlite3"`. This is what reaches Wakapi's config file. `database.dialect` only orders
+         the PostgreSQL units.
        - `settings.server = { listen_ipv4 = "127.0.0.1"; listen_ipv6 = "-"; port = cfg.port; public_url =
-         "http://127.0.0.1:${port}"; }`;
-       - `settings.security.allow_signup = true` (to be turned off in a later issue, after the owner signs up);
+         "http://127.0.0.1:${toString cfg.port}"; }`;
+       - `settings.security.allow_signup = true`, turned off in a later issue after the owner signs up;
        - `settings.app.leaderboard_enabled = false`;
        - `environmentFiles = [ config.age.secrets.wakapi-salt.path ]`.
      - `age.secrets.wakapi-salt = { file = ../../secrets/wakapi-salt.age; mode = "0400"; owner = "root"; }`, declared
        inside the same `mkIf`.
-     - `systemd.services.wakapi.serviceConfig`: `DynamicUser`, `ProtectSystem = "strict"`, `NoNewPrivileges` and
-       `ProtectHome` (`lib.mkDefault` true / `"strict"`).
-     - No `networking.firewall` change.
+     - `systemd.services.wakapi.serviceConfig.ProtectSystem = lib.mkForce "strict"`. Upstream sets `"full"` at normal
+       priority. `DynamicUser`, `NoNewPrivileges` and `ProtectHome` are already `true` upstream; the eval asserts them.
+     - No `networking.firewall` change. The p620 firewall is off (`hosts/p620/configuration.nix:108`), so loopback-only
+       binding is the only guard.
    - **`hosts/p620/configuration.nix`:** import `../../modules/services/wakapi.nix` and set `features.wakapi.enable =
      true;` next to the other `features.*` services.
-   - **`secrets.nix`:** `"secrets/wakapi-salt.age".publicKeys = <the user keys> ++ [ <p620 host key> ];`, following the
-     existing single-host entries.
-   - **Owner action, before this step builds:** in the worktree, the owner runs `./scripts/manage-secrets.sh create
-     wakapi-salt` with the content `WAKAPI_PASSWORD_SALT=<a random string of 32 or more characters>`. The worker never
-     creates, reads or edits the secret. If `secrets/wakapi-salt.age` is missing, the worker stops and reports it.
-   - **`home/development/wakatime.nix` (new):** imported from `home/development/default.nix`, under `mkIf
-     (osConfig.features.wakapi.enable or false)`:
-     - `home.packages = [ pkgs.wakatime-cli ]`;
-     - the Neovim plugin through the LazyVim spec file `home.file.".config/nvim/lua/plugins/wakatime.lua".text = ''
-       return { { "wakatime/vim-wakatime", lazy = false } }''`, in the same pattern as
-       `home/shell/lazyvim/default.nix:20`. LazyVim manages plugins; Nix does not install them.
-   - **`home/development/vscode.nix`:** add `wakatime.vscode-wakatime` to the `extensions = with
-     pkgs.vscode-extensions; [ … ]` list (`:105`), with `lib.optional` on the same `osConfig` flag.
-   - **`home/development/zed-editor.nix`:** add `"wakatime"` to the `extensions` list (`:32`, verified in
-     `zed-industries/extensions` `extensions.toml`, version 0.1.10), with `lib.optional` on the same flag.
-   - **`~/.wakatime.cfg`:** not managed. The skill and `Time.md`'s "not set up" text give the two lines the owner writes
-     (`api_url = http://127.0.0.1:3456/api`, `api_key = …`).
-   - **Verify (T1-wakapi):**
-     - `nix eval` on p620: `services.wakapi.settings.server.listen_ipv4 == "127.0.0.1"`, the four hardening values are
-       on the final unit, the firewall's `allowedTCPPorts` has no 3456, and the HM file
-       `.config/nvim/lua/plugins/wakatime.lua` exists.
-     - The same checks on razer and p510 show no `services.wakapi` and no wakatime extension.
+   - **`secrets.nix` and `secrets/wakapi-salt.age`:** already done by the manager and the owner (`e7d651dde`,
+     `5fac89b1a`). The worker never creates, reads or edits the secret.
+   - **`home/development/wakatime.nix` (new):**
+     - It is imported from `home/development/default.nix`.
+     - Arguments: `{ lib, pkgs, osConfig ? null, ... }`.
+     - It uses the guard `wakapiOn = osConfig != null && (osConfig.features.wakapi.enable or false);`.
+     - Under `mkIf wakapiOn`:
+       - `home.packages = [ pkgs.wakatime-cli ]`;
+       - `home.file.".config/nvim/lua/plugins/wakatime.lua".text = ''return { { "wakatime/vim-wakatime", lazy = false
+         } }''`, the same pattern as `home/shell/lazyvim/default.nix:20`. LazyVim installs the plugin; Nix does not. This
+         is placed here instead of the spec's `home/development/nvim.nix`, because LazyVim owns the plugin list.
+   - **`home/development/vscode.nix`:**
+     - Add `osConfig ? null` to its arguments, with the same `wakapiOn` guard.
+     - Append `++ lib.optional wakapiOn wakatime.vscode-wakatime` to the `extensions` list (`:105`).
+   - **`home/development/zed-editor.nix`:**
+     - Add `osConfig ? null` and the guard.
+     - Append `++ lib.optional wakapiOn "wakatime"` to `extensions` (`:32`). The extension is listed in
+       `zed-industries/extensions` `extensions.toml` at version 0.1.10.
+   - **Verify (T1-wakapi), `nix eval`:**
+     - **On p620:**
+       - `listen_ipv4 == "127.0.0.1"`, `listen_ipv6 == "-"` and `port == 3456`;
+       - `settings.db.dialect == "sqlite3"`;
+       - the final `systemd.services.wakapi.serviceConfig` has `ProtectSystem == "strict"` and `DynamicUser`,
+         `NoNewPrivileges` and `ProtectHome` all true;
+       - `EnvironmentFile` contains the agenix path;
+       - the HM files show `wakatime-cli` in `home.packages`, `.config/nvim/lua/plugins/wakatime.lua`, the VS Code
+         extension in `programs.vscode` extensions, and `"wakatime"` in Zed's `auto_install_extensions`.
+     - **On razer and p510:** `services.wakapi.enable == false`, no `systemd.services.wakapi`, and none of the four
+       client entries.
      - `just test-host p620`.
+   - **Red check (heavy):** the same eval with `ProtectSystem = lib.mkDefault "strict"` (the old plan) must show
+     `"full"`, then `"strict"` with `mkForce`.
    - **Traps:**
-     - agenix fails evaluation if the `.age` file is missing, which is why the owner creates it first.
-     - Wakapi's upstream unit may already set `DynamicUser` or `StateDirectory`: use `mkDefault` and read the final
-       unit in the eval check.
-     - `osConfig` exists only in Home Manager as a NixOS module: use `osConfig.features.wakapi.enable or false` so a
-       standalone evaluation does not break.
+     - agenix fails evaluation if the `.age` file is untracked in git. It is committed.
+     - `osConfig` is missing in a standalone Home Manager evaluation. `osConfig ? null` plus the `!= null` guard keeps
+       it from throwing.
 
 ## Tests
 
@@ -435,9 +501,13 @@ Implements the approved spec. Decisions carried over:
     With Obsidian open on Nexus, one list-files call returns Nexus files.
   - **Skills:** `ls ~/.claude/skills ~/.agents/skills` shows the three new skills and the rewritten `obsidian` skill.
 
-- **T2b-dash:** run the built `obsidian-dashboard` with `VAULT` set to a temp vault, `NEXUS_GH` set to a stub, `HOME` set to a fixture home (Claude/Codex JSONL, agent-mcp `meta.json`, no `~/.wakatime.cfg`). Expect four notes with mode 0444, "Wakapi not set up" in `Time.md`, no fixture prompt text in any note, and with the stub made to fail, a warning callout in `GitHub Work.md` while the other three notes still update.
+- **T2b-dash:** run the built `obsidian-dashboard` with `VAULT` set to a temp vault, `NEXUS_GH` set to a stub, and `HOME` set to a fixture home (Claude and Codex JSONL, agent-mcp `meta.json`, an agent-usage JSON, no `~/.wakatime.cfg`). Expect four notes with mode 0444, "Wakapi not set up" in `Time.md`, and no fixture prompt, answer or key text in any note. Then make the stub fail only `search issues`: `GitHub Work.md` shows `gh-failed` and `GitHub Activity.md` still updates, which proves the notes fail independently. Also eval the units: `OnCalendar=hourly` and `Persistent=true` on p620, and both units absent with `features.desktop.obsidian = false`.
 - **T1-wakapi:** the step 6 eval checks on p620, razer and p510.
-- **T3 additions (after the switch, p620):** `systemctl --user start obsidian-dashboard` writes the four notes; `curl -s 127.0.0.1:3456/api/health` answers; after the owner signs up and writes `~/.wakatime.cfg`, an edit in VS Code shows in `Time.md` within the hour; the Mermaid charts draw in Obsidian.
+- **T3 additions (after the switch, p620):**
+  - `systemctl --user start obsidian-dashboard` writes the four notes.
+  - `curl -s 127.0.0.1:3456/api/health` returns `app=1` and `db=1`.
+  - After the owner signs up and writes `~/.wakatime.cfg`, one edit each in VS Code, Neovim and Zed shows as a heartbeat in Wakapi, and a manual dashboard run lists the project in `Time.md`.
+  - Home embeds the four dashboard notes, and the Mermaid charts draw in Obsidian.
 
 ## Post-merge
 
@@ -494,3 +564,22 @@ client was reconnected):
 - agy-plan r1 F5 duplicate front-matter keys, non-ISO dates, recursive chmod churn and ambiguous MOC links => fixed (spec/2026-12-04-3425-obsidian-nexus.md)
 - agy-plan r1 F6 the sparse checkout missed README images outside docs/ => fixed (spec/2026-12-04-3425-obsidian-nexus.md)
 - agy-plan r1 F7 the gates lacked ai.mcp.enable and desktop.enable, codex-cli.nix lacked osConfig, and the vault path was unescaped => fixed (plan/2026-12-04-3425-obsidian-nexus.md)
+- codex-plan r2 F1 [blocker] exception text could leak the Wakapi key; endpoint taken from the file => fixed (plan step 5: fixed error codes, loopback only, no redirects, sentinel selftest, tier heavy)
+- codex-plan r2 F2 [blocker] mkDefault loses to upstream ProtectSystem "full" => fixed (plan step 6, spec r2: mkForce, red check)
+- codex-plan r2 F3 [blocker] steps numbered 1./2. fail check_plan_evidence => fixed (plan steps 5, 6 with Deps)
+- codex-plan r2 F4 [high] repo list limit 30, no pushedAt, search caps, PR labels, cache not shared => fixed (plan step 5: limit 1000, name,pushedAt, per-repo fallback, labels, own cache; spec r2)
+- codex-plan r2 F5 [high] 6-week tables fed by 7/30-day queries; commits not hours => fixed (plan step 5, spec r2: start/end, 6-week commit query, counts)
+- codex-plan r2 F6 [high] meeting client grouping and agent-usage JSON dropped => fixed (plan step 5)
+- codex-plan r2 F7 [high] weak assertions; Codex cwd sparse; isolation; units => fixed (plan step 5 selftest, T2b-dash)
+- codex-plan r2 F8 [high] T1/T3 isolation, IPv6, editors, health db=1, cfg header => fixed (plan step 6 T1-wakapi, T3, skill content)
+- codex-plan r2 F9 [medium] ciphertext must be tracked before the build => fixed (5fac89b1a)
+- agy-plan r2 F1 [blocker] step numbering => fixed (same as codex F3)
+- agy-plan r2 F2 [blocker] ProtectSystem mkDefault => fixed (same as codex F2)
+- agy-plan r2 F3 [blocker] repo list limit and pushedAt => fixed (same as codex F4)
+- agy-plan r2 F4 [blocker] 6-week windows; commit search sort => fixed (same as codex F5, sort=committer-date)
+- agy-plan r2 F5 [major] meeting grouping => fixed (same as codex F6)
+- agy-plan r2 F6 [major] database.dialect does not reach the config => fixed (plan step 6, spec r2: settings.db.dialect)
+- agy-plan r2 F7 [major] osConfig not in vscode/zed args; null guard => fixed (plan step 6)
+- agy-plan r2 F8 [minor] heavy step 6 needs a red check; firewall off on p620 => fixed (plan step 6)
+- agy-plan r2 F9 [minor] agent-usage JSON vs report md => fixed (plan step 5)
+- agy-plan r2 F10 [minor] skill must carry the wakatime.cfg lines => fixed (plan step 5)
