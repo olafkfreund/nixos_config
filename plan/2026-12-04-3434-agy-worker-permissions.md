@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3434
 spec: spec/2026-12-04-3434-agy-worker-permissions.md
 tiers:
