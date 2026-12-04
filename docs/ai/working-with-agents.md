@@ -143,9 +143,10 @@ the diff instead.
 ## Guards
 
 Through agent-mcp, reviews and asks are read-only. A worker's permissions are per-user options
-(`features.development.agentMcpClaudeWorker` and `agentMcpCodexWorker`); this repository's owner sets them to
-unrestricted (Issue #2812), and herdr team members and the fallback commands also run unrestricted. For those agents
-the rules below are instructions, backed by the guards on the [Claude Code page](claude-code.md#what-it-is).
+(`features.development.agentMcpClaudeWorker`, `agentMcpCodexWorker` and `agentMcpAgyWorker`); this repository's owner
+sets them to unrestricted (Issue #2812), and herdr team members and the fallback commands also run unrestricted. For
+those agents the rules below are instructions, backed by the guards on the [Claude Code
+page](claude-code.md#what-it-is).
 
 - **Bus announcement.** Before a deploy, garbage collection, store optimise, service restart or reboot, read the
   `#agents` room on the [agent bus](../applications/agent-bus.md), post what is about to happen and roughly how long

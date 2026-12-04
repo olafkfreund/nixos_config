@@ -80,6 +80,11 @@ let inherit (lib) mkEnableOption mkOption types; in {
         default = "workspace-write";
         description = "Sandbox of agent-mcp's Codex workers";
       };
+      agentMcpAgyWorker = mkOption {
+        type = types.enum [ "acceptEdits" "bypassPermissions" ];
+        default = "acceptEdits";
+        description = "Permission mode of agent-mcp's agy workers";
+      };
     };
   };
 }

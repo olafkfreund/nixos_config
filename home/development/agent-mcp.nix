@@ -26,6 +26,7 @@ let
       worker = {
         claude.permission_mode = dev.agentMcpClaudeWorker;
         codex.sandbox = dev.agentMcpCodexWorker;
+        agy.permission_mode = dev.agentMcpAgyWorker;
       };
     };
     backends = {

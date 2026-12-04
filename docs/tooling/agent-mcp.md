@@ -24,16 +24,19 @@ The version is pinned by `flake.lock`. Bump it with `nix flake update agent-mcp`
 | `features.development.agentMcp` | `true`, `false` | `false` | `true` | package, config, registrations, skills |
 | `features.development.agentMcpClaudeWorker` | `acceptEdits`, `bypassPermissions` | `acceptEdits` | `bypassPermissions` | `roles.worker.claude.permission_mode` |
 | `features.development.agentMcpCodexWorker` | `workspace-write`, `danger-full-access` | `workspace-write` | `danger-full-access` | `roles.worker.codex.sandbox` |
-| `agyTarget` | `true`, `false` | `false` | `false` | `backends.agy.enabled` and the routing text |
+| `features.development.agentMcpAgyWorker` | `acceptEdits`, `bypassPermissions` | `acceptEdits` | `bypassPermissions` | `roles.worker.agy.permission_mode` |
+| `agyTarget` | `true`, `false` | `false` | `true` | `backends.agy.enabled` and the routing text |
 
-- The three `features.development` options are declared in `Users/common/features.nix`. "Set here" is the value in
+- The four `features.development` options are declared in `Users/common/features.nix`. "Set here" is the value in
   `Users/olafkfreund/profile.nix`. They take effect only with `features.development.enable`.
 - The unrestricted worker values are an owner decision (Issue #2812). Reviews and asks stay read-only whatever
   they say.
 - `agyTarget` is a plain attribute in `modules/programs/agent-team.nix`, not a module option. It also picks the
   routing text in `/etc/claude-code/CLAUDE.md` and in the Codex and agy `AGENTS.md`. The skill texts do not change
   with it.
-- Turning `agyTarget` on does not make agy implementation work yet: agent-mcp does not pass `AGY_WORKTREE`.
+- An agy implement run gets `AGY_WORKTREE` from agent-mcp. It skips agy's permission prompts only when
+  `agentMcpAgyWorker` is `bypassPermissions` and the run is not in plan mode; otherwise headless agy refuses the first
+  action it would have to ask about, and the run fails with `denied_actions` (Issue #3434).
 
 ## The generated config
 
@@ -44,7 +47,7 @@ a config that agent-mcp rejects fails the build.
 | --- | --- | --- |
 | `roles.<role>.claude`, `.codex` | `model`, `effort` | `roles` in `agent-team.nix` |
 | `roles.<role>.agy` | `model`, as `<model>-<effort>` | same; agy model names carry the effort |
-| `roles.worker.claude`, `.codex` | permission mode, sandbox | the two worker options |
+| `roles.worker.claude`, `.codex`, `.agy` | permission mode, sandbox, permission mode | the three worker options |
 | `backends.<each>.allow_unverified` | `true` | lets `review` and `ask` run on an untested version |
 | `backends.agy.enabled` | the value of `agyTarget` | `agent-team.nix` |
 | `policy.protected_paths` | `~/.config/nixos` | no run may use the shared checkout |

@@ -248,6 +248,7 @@ backend; the [agy page](agy.md) says what that needs.
 | `features.development.agentMcp` | `false` | Install agent-mcp and register it in Claude Code, Codex and agy, so they can start each other (Issue #3316). | [Users/common/features.nix](https://github.com/olafkfreund/nixos_config/blob/main/Users/common/features.nix) |
 | `features.development.agentMcpClaudeWorker` | `"acceptEdits"` | Permission mode of agent-mcp's Claude Code workers (`roles.worker.claude.permission_mode`). | [Users/common/features.nix](https://github.com/olafkfreund/nixos_config/blob/main/Users/common/features.nix) |
 | `features.development.agentMcpCodexWorker` | `"workspace-write"` | Sandbox of agent-mcp's Codex workers (`roles.worker.codex.sandbox`). | [Users/common/features.nix](https://github.com/olafkfreund/nixos_config/blob/main/Users/common/features.nix) |
+| `features.development.agentMcpAgyWorker` | `"acceptEdits"` | Permission mode of agent-mcp's agy workers (`roles.worker.agy.permission_mode`); `"bypassPermissions"` skips agy's prompts in implement runs that are not in plan mode (Issue #3434). | [Users/common/features.nix](https://github.com/olafkfreund/nixos_config/blob/main/Users/common/features.nix) |
 | `modules.programs.claude-code-managed.agentTeam.enable` | `true` | Install the `agent-team` switch and the per-prompt hook that reports `agent-team: on` or `off`. | [modules/programs/claude-code-managed.nix](https://github.com/olafkfreund/nixos_config/blob/main/modules/programs/claude-code-managed.nix) |
 | `modules.programs.claude-code-managed.subagentMetadata.codex` | `false` | Do the same for Codex worker turns. | [modules/programs/claude-code-managed.nix](https://github.com/olafkfreund/nixos_config/blob/main/modules/programs/claude-code-managed.nix) |
 | `modules.programs.claude-code-managed.subagentMetadata.enable` | `true` | Publish the live count of Claude Code subagents to herdr as a pane metadata token. | [modules/programs/claude-code-managed.nix](https://github.com/olafkfreund/nixos_config/blob/main/modules/programs/claude-code-managed.nix) |
@@ -262,6 +263,7 @@ Example, from [`Users/olafkfreund/profile.nix`](https://github.com/olafkfreund/n
       # Unrestricted workers: owner decision (#2812).
       agentMcpClaudeWorker = "bypassPermissions";
       agentMcpCodexWorker = "danger-full-access";
+      agentMcpAgyWorker = "bypassPermissions";
     };
 ```
 

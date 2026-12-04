@@ -44,6 +44,7 @@
       # Unrestricted workers, as on p620 and razer: owner decision (#2812).
       agentMcpClaudeWorker = "bypassPermissions";
       agentMcpCodexWorker = "danger-full-access";
+      agentMcpAgyWorker = "bypassPermissions";
     };
     cli = {
       enable = true;
