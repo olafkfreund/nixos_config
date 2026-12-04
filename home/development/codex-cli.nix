@@ -1,7 +1,10 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, osConfig ? null, ... }:
 let
   bin = "${config.home.profileDirectory}/bin";
   dev = config.features.development;
+  # The same gate as claude-code-mcp.nix, which installs the wrapper.
+  mcpCfg = if osConfig == null then { } else osConfig.features.ai.mcp or { };
+  obsidianActive = (mcpCfg.enable or false) && (mcpCfg.obsidian.enable or false) && (config.features.desktop.obsidian or false);
   hookCmd = "${config.home.homeDirectory}/.local/bin/codex-nix-format";
   team = import ../../modules/programs/agent-team.nix;
 
@@ -92,6 +95,20 @@ in
       if [ -x "${bin}/codex" ]; then
         PATH="${bin}:${lib.makeBinPath [ pkgs.jq pkgs.python3 ]}:$PATH" DRY_RUN_CMD="$DRY_RUN_CMD" \
           ${pkgs.bash}/bin/bash ${./codex-agent-mcp.sh} "$HOME/.codex/config.toml" "${bin}/agent-mcp"
+      fi
+    '');
+
+    # After both, for the same reason. A stale command (an old store path) is replaced (#3425).
+    codexObsidianMcp = lib.mkIf obsidianActive (lib.hm.dag.entryAfter [ "codexNixdMcp" "codexAgentMcp" ] ''
+      if [ -x "${bin}/codex" ]; then
+        cur=$("${bin}/codex" mcp get obsidian-rest --json 2>/dev/null | ${pkgs.jq}/bin/jq -r '.transport.command // empty' || true)
+        if [ -n "$cur" ] && [ "$cur" != "${bin}/obsidian-rest-mcp" ]; then
+          $DRY_RUN_CMD "${bin}/codex" mcp remove obsidian-rest
+          cur=
+        fi
+        if [ -z "$cur" ]; then
+          $DRY_RUN_CMD "${bin}/codex" mcp add obsidian-rest -- "${bin}/obsidian-rest-mcp"
+        fi
       fi
     '');
 

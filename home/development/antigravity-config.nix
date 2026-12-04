@@ -36,6 +36,10 @@ let
     then (osConfig.features.ai.mcp.notebooklm.enable or false)
     else false;
 
+  # The same gate as claude-code-mcp.nix, which installs the wrapper.
+  mcpCfg = if osConfig == null then { } else osConfig.features.ai.mcp or { };
+  obsidianActive = (mcpCfg.enable or false) && (mcpCfg.obsidian.enable or false) && (config.features.desktop.obsidian or false);
+
   # GitHub PAT — sourced from agenix at runtime instead of sitting in plaintext
   # in mcp_config.json. Mirrors the Claude Code github-mcp wrapper. Only applied
   # if the host actually decrypts api-github-token.
@@ -54,9 +58,17 @@ let
   # Override layer (mine wins): replaces any plaintext-token github-mcp-server
   # entry with the agenix-backed wrapper. Empty if the secret isn't available
   # or the feature is off — the existing entry is then left untouched.
-  overrideMcpServers = lib.optionalAttrs (cfg.secureGithubMcp && ghToken != null) {
-    github-mcp-server = {
-      command = toString githubWrapper;
+  overrideMcpServers = lib.optionalAttrs (cfg.secureGithubMcp && ghToken != null)
+    {
+      github-mcp-server = {
+        command = toString githubWrapper;
+        args = [ ];
+      };
+    }
+  # Profile path, not a store path: ~/.gemini syncs between hosts (#3425).
+  // lib.optionalAttrs obsidianActive {
+    obsidian-rest = {
+      command = "${config.home.profileDirectory}/bin/obsidian-rest-mcp";
       args = [ ];
     };
   };

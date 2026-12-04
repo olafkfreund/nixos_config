@@ -294,6 +294,7 @@ Implements the approved spec. Decisions carried over:
 
     With Obsidian open on Nexus, one list-files call returns Nexus files.
   - **Skills:** `ls ~/.claude/skills ~/.agents/skills` shows the three new skills and the rewritten `obsidian` skill.
+
 ## Post-merge
 
 - Deploy only after `~/Documents/Nexus` exists (the vault work outside the repo).
@@ -311,7 +312,22 @@ Implements the approved spec. Decisions carried over:
 
 ## Deviations
 
-None yet.
+Steps 1–4 (Fable worker, native `coder` agent: agent-mcp refused the Claude backend with `backend_unverified` until the
+client was reconnected):
+
+- **Stubs:** T2b injects fake `gh`/`gog` through `NEXUS_GH`, `NEXUS_GOG` and `VAULT` (defaults unchanged), because
+  `writeShellApplication` puts the real `gh` ahead of `PATH` and `gog` is called by absolute profile path.
+- **`synced`:** the cached file's modification date, not today's, so unchanged notes stay byte-identical and rsync
+  skips them.
+- **`source_url`:** `<url>/blob/HEAD/<path>`; GitHub resolves `HEAD` to the default branch.
+- **Symlinked `70 GitHub` root:** the run stops with exit 1; a symlinked repo folder is still refused per repo.
+- **Repos without documents:** no folder, listed by name in the MOC; folders emptied by `--delete` are removed.
+- **Private repos:** `gh auth git-credential` per git call, `GIT_TERMINAL_PROMPT=0`.
+- **`codexObsidianMcp`:** ordered after `codexNixdMcp` and `codexAgentMcp`; the `codex mcp get` lookup ends in
+  `|| true` so a missing entry does not abort activation.
+- **Skill entries:** `lib.genAttrs` for the three upstream skills.
+- **Added:** repo names outside `[A-Za-z0-9._-]` are skipped; `git remote set-url` before each fetch; the morning feed
+  exits 0 without input; the NixOS feed exits 1 for a draft with no HTML part.
 
 ## Evidence
 

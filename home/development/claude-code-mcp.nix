@@ -21,7 +21,8 @@ let
   linkedinEnabled = mcpCfg.linkedin.enable or false;
   notebooklmEnabled = mcpCfg.notebooklm.enable or false;
   # The REST server needs the Obsidian app, which is off on razer (#370).
-  obsidianActive = obsidianEnabled && (config.features.desktop.obsidian or false);
+  obsidianActive = enabled && obsidianEnabled && (config.features.desktop.obsidian or false);
+  obsidianRestMcp = import ./obsidian-rest-mcp.nix { inherit lib pkgs mcpCfg; };
   dev = config.features.development;
   retiredMcpServers = [ "atlassian" "whatsapp" ]
     ++ lib.optional (!linkedinEnabled) "linkedin"
@@ -134,24 +135,13 @@ let
           args = [ ];
         };
       }
+      # Profile path, shared with agy and Codex (obsidian-rest-mcp.nix, #3425).
       // lib.optionalAttrs obsidianActive {
         "obsidian-rest" = {
           type = "stdio";
-        } // (if mcpCfg.obsidian.implementation == "zero-dependency" then {
-          command = "${pkgs.customPkgs.obsidian-mcp}/bin/obsidian-mcp";
-          args = [ mcpCfg.obsidian.vaultPath ];
-        } else {
-          # The pinned client defaults to HTTPS and sends the key as a bearer header,
-          # so plain HTTP (the plugin's port 27123) is only used on loopback.
-          command = "${mkWrapper "obsidian-mcp-rest-wrapper" ''
-            export OBSIDIAN_API_KEY_FILE=${lib.escapeShellArg (toString mcpCfg.obsidian.restApi.apiKeyFile)}
-            export OBSIDIAN_HOST=${lib.escapeShellArg mcpCfg.obsidian.restApi.host}
-            export OBSIDIAN_PORT=${toString mcpCfg.obsidian.restApi.port}
-            export OBSIDIAN_PROTOCOL=${if builtins.elem mcpCfg.obsidian.restApi.host [ "localhost" "127.0.0.1" "::1" ] then "http" else "https"}
-            exec ${pkgs.customPkgs.obsidian-mcp-rest}/bin/obsidian-mcp-rest "$@"
-          ''}";
+          command = "${config.home.profileDirectory}/bin/obsidian-rest-mcp";
           args = [ ];
-        });
+        };
       };
     });
 
@@ -314,6 +304,8 @@ let
 in
 {
   config = lib.mkIf enabled {
+    home.packages = lib.optional obsidianActive obsidianRestMcp;
+
     # Seed ~/.claude/settings.local.json from a Nix-rendered template
     # ONLY if the file is missing or a legacy nix-store symlink. After
     # that, Claude Code owns it (claude mcp add etc.). To resync to the

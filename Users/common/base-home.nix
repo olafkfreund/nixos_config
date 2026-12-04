@@ -18,7 +18,7 @@
       XDG_DATA_HOME = "\${HOME}/.local/share";
 
       # Obsidian MCP server vault path
-      OBSIDIAN_VAULT_PATH = "\${HOME}/Documents/Caliti";
+      OBSIDIAN_VAULT_PATH = "\${HOME}/Documents/Nexus";
     };
     stateVersion = "26.05";
 
