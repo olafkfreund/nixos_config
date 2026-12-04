@@ -148,6 +148,15 @@ weaker evidence than it feels — they share training data and failure modes.
 Report the divergence explicitly rather than averaging it away, and give
 your own recommendation separately.
 
+Through agent-mcp, one call asks both: `run_batch` with `backends:
+["codex", "agy"]` (or `claude` from Codex or agy), `kind: "review"` or
+`"ask"`, the prompt file's text as `prompt`, the worktree as `cwd` and
+`findings: true`, then `batch_status` with the `batch_id` until `state` is
+`done`. Each member's `result.structured_output.findings` (file, line,
+severity, summary) and `not_checked` come back side by side; match them
+yourself for the three points above. The members are ordinary read-only
+runs: check `git status --porcelain` before and after as usual.
+
 ## Handle the result
 
 - **Provenance:** label each review with its provider and the model name the

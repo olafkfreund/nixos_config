@@ -783,7 +783,13 @@ let
     # SubagentStop, just at the next session instead of the next turn.
     SessionStart = [{
       hooks = [{ type = "command"; command = "${subagentScript} reset"; timeout = 5; }];
-    }];
+    }
+      # agent-mcp #37: list runs in this project that finished since the last session. Prints fixed
+      # fields only (run id, backend, kind, state) and nothing on any error.
+      {
+        matcher = "startup|resume";
+        hooks = [{ type = "command"; command = "agent-mcp runs news --project \"$CLAUDE_PROJECT_DIR\""; timeout = 10; }];
+      }];
   };
 
   # herdr-agent-plans (#2978): the herdr-app Plan panel's hook. It needs the mod

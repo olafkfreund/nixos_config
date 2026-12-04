@@ -47,9 +47,19 @@ let
     codex = ".codex/skills"; # Codex only
   };
 
+  # Third-party (obsidianmd/obsidian-skills, MIT): Obsidian's own syntax skills (#3425).
+  obsidianSkills = pkgs.fetchFromGitHub {
+    owner = "obsidianmd";
+    repo = "obsidian-skills";
+    rev = "9c9560a870fd490b0e1a847f2c8401a50e2d931d";
+    hash = "sha256-OBqGXILvtpMiwe7ErNVeY71j2FCO2mSwNomu0T+4ngU=";
+  };
+
   # Every skill written in this repo, and the agents it goes to.
   everyAgent = [ "claude" "agents" ];
-  localSkills = {
+  localSkills = lib.genAttrs [ "obsidian-markdown" "obsidian-bases" "json-canvas" ]
+    (name: { src = "${obsidianSkills}/plugins/obsidian/skills/${name}"; to = everyAgent; })
+  // {
     gog = { src = ./gog; to = everyAgent; };
     notebooklm = { src = notebooklmTree; to = everyAgent; };
     artifact-workflow = { src = ./artifact-workflow; to = everyAgent; }; # #1832

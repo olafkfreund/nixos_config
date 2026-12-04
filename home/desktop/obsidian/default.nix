@@ -7,6 +7,7 @@ let
   cfg = config.features.desktop;
 in
 {
+  imports = [ ./nexus.nix ];
 
   config = mkIf (cfg.enable && cfg.obsidian) {
     # Create a desktop entry that uses our optimized launcher

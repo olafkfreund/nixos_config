@@ -1,11 +1,13 @@
 { config
 , lib
 , pkgs
+, osConfig ? null
 , ...
 }:
 let
   inherit (lib) mkIf;
   cfg = config.features.editors;
+  wakapiOn = osConfig != null && (osConfig.features.wakapi.enable or false);
 
   # Stylix's theming and our own keys both land in programs.vscode userSettings.
   # Rendered to a store file so the activation script can merge them into a
@@ -118,7 +120,8 @@ in
           # ms-python.python  # Temporarily disabled due to pygls compatibility issue
           # ms-python.vscode-pylance  # Temporarily disabled due to pygls dependency
           golang.go
-        ];
+        ]
+        ++ lib.optional wakapiOn wakatime.vscode-wakatime;
 
         # settings.json is a Stylix-owned store symlink (theming/fonts), so it
         # cannot be edited by hand. Persistent keys go here and merge with

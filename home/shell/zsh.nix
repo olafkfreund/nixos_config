@@ -181,7 +181,7 @@ in
         setopt HIST_VERIFY
 
         # MCP (Model Context Protocol) Environment Variables
-        export OBSIDIAN_VAULT_PATH="$HOME/Documents/Caliti"
+        export OBSIDIAN_VAULT_PATH="$HOME/Documents/Nexus"
 
         # Claude Code 2.1.2+ Environment Variables
         export FORCE_AUTOUPDATE_PLUGINS=true  # Force plugin autoupdate even when main autoupdater is disabled
