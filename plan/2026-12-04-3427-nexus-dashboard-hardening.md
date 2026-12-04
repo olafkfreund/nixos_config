@@ -218,6 +218,7 @@ is small. No step is handed off, so `coders:` is empty.
   - `grep -c SECRET ~/.cache/obsidian-dashboard/sessions.json` → 0, and `stat -c %a` on both cache kinds → 600.
 - **Codex:** on razer, `codex mcp list` has no `obsidian-rest`. On p620 it is unchanged.
 - **agy:** the step 5 rollout checks.
+
 ## Rollback
 
 - **The code:** revert the merge and switch p620, then razer.
