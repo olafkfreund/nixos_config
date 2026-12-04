@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3425
 intent: intent/2026-12-04-3425-obsidian-nexus.md
 ---
@@ -17,33 +17,45 @@ This is a new Home Manager module, imported from `home/desktop/obsidian/default.
 Each feed is a `writeShellApplication` with its `runtimeInputs` declared, run by a user unit, and shares three rules:
 
 - **Read-only:** every generated file is set to mode `0444`.
-- **Atomic writes:** a note is written to a temp file under `$XDG_RUNTIME_DIR`, then moved into the vault, so
-  Obsidian never sees half a note.
+- **Atomic writes:** a note is written to a hidden temp file (`.tmp.*`) in its destination folder, set to `0444`,
+  then renamed over the target. A rename on the same filesystem is atomic, and Obsidian ignores dotfiles, so it never
+  sees half a note. (`$XDG_RUNTIME_DIR` is tmpfs and `/home` is ext4, so a move from there would be a copy.)
 - **Missing vault:** if the vault directory does not exist, the feed exits 0 with a log line and writes nothing.
 
 | Unit | Trigger | Does |
 | ---- | ------- | ---- |
 | `obsidian-github-docs` | timer, daily 06:30, `Persistent=true` | Lists the owner's non-archived repos. Shallow-fetches each into `~/.cache/obsidian-github-docs/<repo>`. Copies `README.md`, `docs/**/*.md` and the images those notes link to into `70 GitHub/<repo>/`. Writes `70 GitHub/GitHub MOC.md`. |
-| `obsidian-report-nixos-updates` | timer, daily 07:45, `Persistent=true` | Reads today's Gmail draft "NixOS updates ready — <date>". Converts its HTML to markdown. Writes `60 Reports/NixOS-Updates/<YYYY>/<YYYY-MM-DD>.md`. |
+| `obsidian-report-nixos-updates` | timer, daily `07:45 UTC` (the draft is written at 07:00 UTC), `Persistent=true` | Reads today's Gmail draft "NixOS updates ready — <date>". Converts its HTML to markdown. Writes `60 Reports/NixOS-Updates/<YYYY>/<YYYY-MM-DD>.md`. |
 | `obsidian-report-morning` | path unit, `PathChanged=` on `~/.cache/oma-morning-repo/summary.txt` | Renders `rows.tsv` (repo, kind, ref, title, state, when, author) into `60 Reports/Morning-Repo/<YYYY>/<YYYY-MM-DD>.md`: one table per repo, with the one-line summary at the top. |
 
 #### GitHub docs feed
 
 - **Listing:** `gh repo list <owner> --no-archived --limit 500`. The owner comes from `gh api user`, so no name is
   hard-coded.
-- **Fetching:** each repo is cloned with `git` sparse checkout (`README.md`, `docs/`) at depth 1.
+- **Fetching:** each repo is shallow-cloned at depth 1 with `--filter=blob:limit=5m`, then fetched and reset to the
+  fetched commit of the default branch.
+  - Copied: `README.md`, `docs/**/*.md`, and every image (`png jpg jpeg gif svg webp`) that one of those notes links to
+    with a relative path that stays inside the repo, wherever it lives (for example `assets/logo.png`).
+  - Files over 5 MB, symlinks and anything else are skipped.
   - The mirror is per repo: `rsync --delete` runs inside `70 GitHub/<repo>/` only.
+    - The script refuses to run if any component of that path is a symlink.
+    - Files are mode `0444` and directories `0755`, set by rsync (`--chmod=F444,D755`), so unchanged repos are not
+      touched.
   - A repo whose fetch fails keeps its last copy.
 - **Each note** gets front-matter for Bases: `type: github-doc`, `repo`, `path`, `source_url` and `synced`.
-  - Existing front-matter is kept.
-  - The block is added on top, through a small `python3` helper.
-- **`GitHub MOC.md`** links each repo's README, so the repos show in the graph.
+  - Existing front-matter is kept. Where an existing key clashes, the existing value wins and ours goes under a
+    `github_` prefix, so the YAML never has duplicate keys.
+  - Dates are ISO `YYYY-MM-DD`.
+  - The block is added through a small `python3` helper with its own unit test.
+- **`GitHub MOC.md`** links each repo's README by its full path (`70 GitHub/<repo>/README`), so the repos show in the graph. Repos without a README are listed without a link.
 - **What is copied:** text documents and their images only. Archives, binaries and anything over 5 MB are skipped.
 
 #### NixOS update report feed
 
-- **Fetching:** `gog gmail` searches drafts for `subject:"NixOS updates ready" newer_than:1d` and takes the newest. It
-  uses the existing `gog` login; the CLI flags are fixed in the plan after checking `gog --help`.
+- **Fetching:** the profile's wrapped `gog`, which unlocks the file keyring for non-interactive use, lists all drafts
+  read-only and takes the newest whose subject starts with "NixOS updates ready" and whose date is today.
+  - It runs with the configured account, after `gog-token-import.service`.
+  - A failing `gog` call exits non-zero. It is told apart from "no draft today", which exits 0.
 - **Converting:** `pandoc -f html -t gfm`.
 - **Front-matter:** `type: report`, `source: nixos-update-check` and `report_date`.
 - **Idempotent:** the same date overwrites the same note.
@@ -70,14 +82,19 @@ Each feed is a `writeShellApplication` with its `runtimeInputs` declared, run by
   `obsidian-rest-mcp`, made with `writeShellScriptBin` with the same body.
   - It is installed with `home.packages` where `obsidianActive` holds.
   - It is defined in one shared file, so all three agents use the same build.
+  - In the zero-dependency mode, the vault path goes through `lib.escapeShellArg`, and the wrapper refuses a null path.
+- **The gate everywhere:** `obsidianActive` is `ai.mcp.enable && ai.mcp.obsidian.enable && features.desktop.obsidian`.
 - **Claude Code** keeps the `obsidian-rest` entry and its gating from #3406. The command becomes the profile path
   `${config.home.profileDirectory}/bin/obsidian-rest-mcp`.
-- **agy:** `home/development/antigravity-config.nix` `sharedMcpServers` gains `obsidian-rest` under the same gate, with
-  the profile path, as `graphify` and `agent-mcp` do. `~/.gemini` syncs between hosts, so the entry must not name a
-  store path.
+- **agy:** `home/development/antigravity-config.nix` puts `obsidian-rest` in the override set (`overrideMcpServers`),
+  under the same gate and with the profile path. That set wins over an existing entry, so a stale hand-made
+  `obsidian-rest` is replaced. `~/.gemini` syncs between hosts, so the entry must not name a store path.
 - **Codex:** `home/development/codex-cli.nix` gains an activation entry, ordered after `codexAgentMcp` like the
-  existing ones. It runs `codex mcp add obsidian-rest -- <profile>/bin/obsidian-rest-mcp` when Codex does not already
-  have the entry.
+  existing ones.
+  - It reads the current `obsidian-rest` command with `codex mcp get --json`.
+  - If the entry is missing, it adds it; if its command differs from `<profile>/bin/obsidian-rest-mcp`, it removes and
+    re-adds it.
+- **Verified per agent:** each agent's actual `obsidian-rest` command and arguments are checked, not only its name.
 - **The key** stays at the agenix runtime path inside the wrapper. No config file holds it.
 
 ### 4. Skills
