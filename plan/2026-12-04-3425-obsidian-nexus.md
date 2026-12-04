@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3425
 spec: spec/2026-12-04-3425-obsidian-nexus.md
 coders:
