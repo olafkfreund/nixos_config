@@ -777,6 +777,8 @@ def time_note(env):
             week,
         ),
     ]
+    if all(column is None for column in columns):
+        raise Fail("all-sources-failed")
     return counters, body + blocks
 
 
@@ -805,7 +807,11 @@ def run(env, notes=NOTES):
         ]
         head += [f"{key}: {value}" for key, value in counters.items()] + ["---", ""]
         text = "\n".join(head + body).rstrip("\n") + "\n"
-        put(os.path.join(env.vault, "60 Reports/Dashboard", title + ".md"), text)
+        try:
+            put(os.path.join(env.vault, "60 Reports/Dashboard", title + ".md"), text)
+        except OSError:
+            env.log(f"{title}: write-failed")
+            continue
         written += not code
     env.log(f"{written} of {len(notes)} dashboard notes written without a failure")
     return 0 if written else 1

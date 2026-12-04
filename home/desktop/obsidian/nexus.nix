@@ -4,11 +4,13 @@
 { config
 , lib
 , pkgs
+, osConfig ? null
 , ...
 }:
 let
   cfg = config.features.desktop;
   vault = "${config.home.homeDirectory}/Documents/Nexus";
+  wakapiPort = if osConfig != null then osConfig.features.wakapi.port or 3456 else 3456;
 
   # VAULT, NEXUS_GH and NEXUS_GOG are overridden only by the tests.
   preamble = ''
@@ -180,6 +182,8 @@ let
         exit 0
       fi
       today=$(date +%F)
+      stage=$(mktemp)
+      trap 'rm -f "$stage"' EXIT
 
       # rows.tsv: repo, kind, ref, title, state, when, author.
       {
@@ -197,7 +201,8 @@ let
               printf "| --- | --- | --- | --- | --- | --- |\n%s", rows[order[r]]
             }
           }' "$src/rows.tsv"
-      } | put "$VAULT/60 Reports/Morning-Repo/''${today%%-*}/$today.md"
+      } > "$stage"
+      put "$VAULT/60 Reports/Morning-Repo/''${today%%-*}/$today.md" < "$stage"
       echo "wrote the morning report for $today"
     '';
   };
@@ -209,6 +214,7 @@ let
     # honours NEXUS_GH, HOME and NEXUS_WAKAPI_PORT.
     text = ''
       export VAULT="''${VAULT:-${vault}}"
+      export NEXUS_WAKAPI_PORT="''${NEXUS_WAKAPI_PORT:-${toString wakapiPort}}"
       exec python3 -I ${checked ./nexus-dashboard.py}
     '';
   };

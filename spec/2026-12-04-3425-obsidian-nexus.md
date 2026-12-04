@@ -4,6 +4,8 @@ issue: 3425
 intent: intent/2026-12-04-3425-obsidian-nexus.md
 ---
 
+<!-- markdownlint-disable MD013 -->
+
 # Spec: feed the Nexus vault and give every agent the same Obsidian tools
 
 ## Design
@@ -25,7 +27,7 @@ Each feed is a `writeShellApplication` with its `runtimeInputs` declared, run by
 | Unit | Trigger | Does |
 | ---- | ------- | ---- |
 | `obsidian-github-docs` | timer, daily 06:30, `Persistent=true` | Lists the owner's non-archived repos. Shallow-fetches each into `~/.cache/obsidian-github-docs/<repo>`. Copies `README.md`, `docs/**/*.md` and the images those notes link to into `70 GitHub/<repo>/`. Writes `70 GitHub/GitHub MOC.md`. |
-| `obsidian-report-nixos-updates` | timer, daily `07:45 UTC` (the draft is written at 07:00 UTC), `Persistent=true` | Reads today's Gmail draft "NixOS updates ready — <date>". Converts its HTML to markdown. Writes `60 Reports/NixOS-Updates/<YYYY>/<YYYY-MM-DD>.md`. |
+| `obsidian-report-nixos-updates` | timer, daily `07:45 UTC` (the draft is written at 07:00 UTC), `Persistent=true` | Reads today's Gmail draft `NixOS updates ready — <date>`. Converts its HTML to markdown. Writes `60 Reports/NixOS-Updates/<YYYY>/<YYYY-MM-DD>.md`. |
 | `obsidian-report-morning` | path unit, `PathChanged=` on `~/.cache/oma-morning-repo/summary.txt` | Renders `rows.tsv` (repo, kind, ref, title, state, when, author) into `60 Reports/Morning-Repo/<YYYY>/<YYYY-MM-DD>.md`: one table per repo, with the one-line summary at the top. |
 
 #### GitHub docs feed
@@ -174,7 +176,7 @@ Each feed is a `writeShellApplication` with its `runtimeInputs` declared, run by
 - **Script:** one Python script, `home/desktop/obsidian/nexus-dashboard.py` (standard library only, `python3 -I`),
   started by a `writeShellApplication` wrapper with `gh` on `PATH`.
 - **Output:** four notes in `60 Reports/Dashboard/`. Each is written with the same atomic, read-only `put` rule as the
-  other feeds, and each section fails on its own: a broken source writes "source unavailable: <reason>" in its own
+  other feeds, and each section fails on its own: a broken source writes `source unavailable: <reason>` in its own
   note, and the other notes still update.
 - **Charts:** Mermaid `xychart-beta` blocks, which Obsidian draws without a plugin.
 

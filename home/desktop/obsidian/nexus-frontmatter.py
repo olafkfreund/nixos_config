@@ -19,7 +19,7 @@ import urllib.parse
 
 MAX_BYTES = 5 * 1024 * 1024
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"}
-MD_IMAGE = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)")
+MD_IMAGE = re.compile(r"!\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))")
 HTML_IMAGE = re.compile(r"<img\b[^>]*?\bsrc\s*=\s*[\"']([^\"']+)[\"']", re.I)
 KEY = re.compile(r"^[\"']?([A-Za-z0-9_-]+)[\"']?\s*:")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
@@ -79,7 +79,7 @@ def with_front_matter(text, ours):
 
 def linked_images(text, note, repo):
     """Repo-relative paths of the images a note links to, inside the repo only."""
-    found = MD_IMAGE.findall(text) + HTML_IMAGE.findall(text)
+    found = [a or b for a, b in MD_IMAGE.findall(text)] + HTML_IMAGE.findall(text)
     for link in found:
         link = urllib.parse.unquote(link.split("#")[0].split("?")[0])
         if not link or link.startswith("/") or SCHEME.match(link):
@@ -145,6 +145,7 @@ def selftest():
             os.path.join(repo, "README.md"),
             "---\ntype: readme\ntitle: Demo\n---\n# Demo\n"
             "![logo](assets/logo.png)\n<img alt='x' src=\"assets/two.svg\">\n"
+            "![spaced](<assets/one two.png>)\n"
             "![remote](https://example.org/a.png)\n![root](/assets/logo.png)\n"
             "![viadir](linkdir/in.png)\n",
         )
@@ -154,6 +155,7 @@ def selftest():
         )
         write(os.path.join(repo, "assets", "logo.png"), b"png")
         write(os.path.join(repo, "assets", "two.svg"), b"<svg/>")
+        write(os.path.join(repo, "assets", "one two.png"), b"png")
         write(os.path.join(repo, "docs", "big.png"), b"unlinked")
         write(os.path.join(repo, "docs", "huge.md"), b"x" * (6 * 1024 * 1024))
         os.symlink("../README.md", os.path.join(repo, "docs", "link.md"))
@@ -164,7 +166,13 @@ def selftest():
 
         out = os.path.join(tmp, "stage")
         stage(repo, out, "repo", "https://github.com/o/repo")
-        want = ["README.md", "assets/logo.png", "assets/two.svg", "docs/guide.md"]
+        want = [
+            "README.md",
+            "assets/logo.png",
+            "assets/one two.png",
+            "assets/two.svg",
+            "docs/guide.md",
+        ]
         assert tree(out) == want, tree(out)
 
         readme = open(os.path.join(out, "README.md")).read()

@@ -49,6 +49,8 @@ dependencies:
   - home/development/claude-code-skills/default.nix  # new pinned fetchFromGitHub source (obsidianmd/obsidian-skills)
 ---
 
+<!-- markdownlint-disable MD013 -->
+
 # Plan: feed the Nexus vault and give every agent the same Obsidian tools
 
 Implements the approved spec. Decisions carried over:
@@ -67,7 +69,7 @@ Implements the approved spec. Decisions carried over:
     5 MB, to `70 GitHub/<repo>/`, with Bases front-matter (existing keys win, ours get a `github_` prefix on a clash).
   - Regenerates `70 GitHub/GitHub MOC.md`.
   - Daily at 06:30, `Persistent=true`.
-- **NixOS update report:** read from today's Gmail draft "NixOS updates ready — <date>" with `gog` in read-only mode.
+- **NixOS update report:** read from today's Gmail draft `NixOS updates ready — <date>` with `gog` in read-only mode.
   - Its HTML part becomes markdown through `pandoc -f html -t gfm`.
   - Written to `60 Reports/NixOS-Updates/<YYYY>/<YYYY-MM-DD>.md`, daily at `07:45 UTC`, `Persistent=true`.
   - No draft means no note.
@@ -554,6 +556,10 @@ coder guard refused `git add -N`; the manager staged and re-ran every check):
 - **Weekly usage:** only the snapshot's `runs` object (labels and numbers).
 - **Added:** urllib proxies disabled for the Wakapi request; a shared `checked` helper in `nexus.nix`; the dashboard
   unit runs with `Nice=19` and `IOSchedulingClass=idle` (manager), because one run parses about 6 GB of session logs.
+- **Diff review fixes (manager):** per-note write failures are isolated; the morning report is staged before it
+  replaces the last one; the dashboard gets `features.wakapi.port`; angle-bracket image paths with spaces are kept
+  (selftest case added); Time fails as a whole when all four sources fail. Deferred findings: #3427.
+- **Lint:** the spec and plan disable MD013 (as other plans do) and quote two placeholders; no content change.
 
 ## Evidence
 
@@ -614,3 +620,17 @@ coder guard refused `git add -N`; the manager staged and re-ran every check):
 - agy-plan r2 F8 [minor] heavy step 6 needs a red check; firewall off on p620 => fixed (plan/2026-12-04-3425-obsidian-nexus.md)
 - agy-plan r2 F9 [minor] agent-usage JSON vs report md => fixed (plan/2026-12-04-3425-obsidian-nexus.md)
 - agy-plan r2 F10 [minor] skill must carry the wakatime.cfg lines => fixed (plan/2026-12-04-3425-obsidian-nexus.md)
+- codex-diff r1: 10 findings
+- codex-diff r1 F1 [blocker] one failed note write stops the remaining notes => fixed (home/desktop/obsidian/nexus-dashboard.py)
+- codex-diff r1 F2 per-repo fallback can still hit the 1000 cap => deferred: #3427
+- codex-diff r1 F3 capped activity counts shown as exact => deferred: #3427
+- codex-diff r1 F4 synced agy entry outlives the wrapper on razer => deferred: #3427
+- codex-diff r1 F5 Codex registration not retired when Obsidian is disabled => deferred: #3427
+- codex-diff r1 F6 a failed producer can replace the last good morning report => fixed (home/desktop/obsidian/nexus.nix)
+- codex-diff r1 F7 feed user units have no hardening or documented exception => deferred: #3427
+- codex-diff r1 F8 dashboard ignores features.wakapi.port => fixed (home/desktop/obsidian/nexus.nix)
+- codex-diff r1 F9 image destinations with spaces are dropped => fixed (home/desktop/obsidian/nexus-frontmatter.py)
+- codex-diff r1 F10 intent and spec are not in files: => rejected: they are the task's workflow artifacts, not implementation files
+- agy-diff r1: 2 findings
+- agy-diff r1 F1 the commit search pages before splitting by week => deferred: #3427
+- agy-diff r1 F2 Time counts as written when all four sources fail => fixed (home/desktop/obsidian/nexus-dashboard.py)
