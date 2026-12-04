@@ -566,6 +566,7 @@ coder guard refused `git add -N`; the manager staged and re-ran every check):
   vault, `~/.cache` and the gh/gog state folders. They are listed as an AGENTS.md rule 2 exception, with the reason in
   the new `docs/applications/obsidian-nexus.md` (nav in both mkdocs files). Checked: the dashboard ran under these
   settings, against a temp vault.
+
 ## Evidence
 
 - 1: a0b150e62
