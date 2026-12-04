@@ -125,6 +125,14 @@ in
         group = "users";
       };
 
+      # Wakapi API key for the WakaTime clients and the Nexus dashboard (#3425).
+      wakapi-api-key = {
+        file = ../../secrets/wakapi-api-key.age;
+        mode = "0400";
+        owner = username;
+        group = "users";
+      };
+
       # Cachix auth token. 0600 user-owned: only interactive `cachix push`
       # uses it, no daemon needs to read it.
       cachix-auth-token = {
