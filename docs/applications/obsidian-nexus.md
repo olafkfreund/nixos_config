@@ -59,5 +59,3 @@ without removing p620's. A server you add to agy by hand is added on each host.
    api_url = http://127.0.0.1:3456/api
    api_key = <key from Wakapi>
    ```
-
-Open follow-ups: #3427.
