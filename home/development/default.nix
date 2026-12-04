@@ -7,6 +7,7 @@
     ./nvim.nix
     ./cursor-code.nix
     ./zed-editor.nix
+    ./wakatime.nix # WakaTime clients, only where features.wakapi is on (#3425)
 
     # Development utilities
     ./distrobox.nix

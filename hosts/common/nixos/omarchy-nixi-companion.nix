@@ -4,13 +4,37 @@
 #   pcall(require, "hypr.nixi-companion-binds")
 # pcall for the reason omarchy-gog.nix gives: bindings.lua outlives a
 # generation that stops providing the file. SUPER+ALT+S is Omarchy's scratchpad (#2714).
-{ inputs, pkgs, ... }:
+{ config, inputs, lib, pkgs, ... }:
+let
+  companionLauncher = "${config.home-manager.users.olafkfreund.home.profileDirectory}/bin/nixi-companion";
+  actionLauncher = ''nixi_launcher=$(readlink -f ${lib.escapeShellArg companionLauncher}) && test -x "$nixi_launcher" && test -f "$(dirname "$nixi_launcher")/../share/nixi-companion/app/desktop-actions-v1"'';
+  actionRow = id: label: icon: aliases: shortcut: {
+    inherit icon aliases;
+    label = "${label} · ${shortcut}";
+    description = "In Nixi: ${shortcut}";
+    when = ''${actionLauncher} && "$nixi_launcher" action --available'';
+    action = ''${actionLauncher} && "$nixi_launcher" action ${id}'';
+  };
+in
 {
   imports = [
     ../../../modules/programs/nixi-agent-hooks.nix
     ./nixi-calls.nix # phone calls through the handset (nixoarchy-snowflake#115); off unless a host enables it
   ];
   features.nixiAgentHooks.enable = true;
+
+  programs.nixarchy.menu.extraEntries = {
+    "setup.nixi-companion" = {
+      label = "Nixi Companion";
+      icon = "󰙴";
+    };
+    "setup.nixi-companion.settings" =
+      actionRow "settings" "Nixi Settings" "" [ "settings" "preferences" ] "Ctrl+,";
+    "setup.nixi-companion.history" =
+      actionRow "history" "Nixi History" "" [ "history" "past chats" ] "Ctrl+H";
+    "setup.nixi-companion.mute" =
+      actionRow "mute" "Nixi Voice Mute Toggle" "󰝟" [ "mute" "unmute" "silence" ] "Ctrl+M";
+  };
 
   home-manager.users.olafkfreund = {
     services.nixi.companion.enable = true;

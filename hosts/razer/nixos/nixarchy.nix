@@ -74,6 +74,8 @@
   programs.nixarchy.greeterThemeUser = "olafkfreund";
   # greetd, nixarchy's default login once Omarchy dropped SDDM, signs this account in.
   programs.nixarchy.user = "olafkfreund";
+  # nixarchy#2088: skip the per-run flake evaluation for the agent VM.
+  programs.nixarchy.vm.prebuild = [ "agent-claude" ];
 
   # gliff-server defaults to renderD128, the NVIDIA card; Hyprland renders on
   # the Intel iGPU, so capture fails there (#2251). by-path is PCI-stable.

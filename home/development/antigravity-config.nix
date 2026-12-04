@@ -36,6 +36,10 @@ let
     then (osConfig.features.ai.mcp.notebooklm.enable or false)
     else false;
 
+  # The same gate as claude-code-mcp.nix, which installs the wrapper.
+  mcpCfg = if osConfig == null then { } else osConfig.features.ai.mcp or { };
+  obsidianActive = (mcpCfg.enable or false) && (mcpCfg.obsidian.enable or false) && (config.features.desktop.obsidian or false);
+
   # GitHub PAT — sourced from agenix at runtime instead of sitting in plaintext
   # in mcp_config.json. Mirrors the Claude Code github-mcp wrapper. Only applied
   # if the host actually decrypts api-github-token.
@@ -54,12 +58,27 @@ let
   # Override layer (mine wins): replaces any plaintext-token github-mcp-server
   # entry with the agenix-backed wrapper. Empty if the secret isn't available
   # or the feature is off — the existing entry is then left untouched.
-  overrideMcpServers = lib.optionalAttrs (cfg.secureGithubMcp && ghToken != null) {
-    github-mcp-server = {
-      command = toString githubWrapper;
+  overrideMcpServers = lib.optionalAttrs (cfg.secureGithubMcp && ghToken != null)
+    {
+      github-mcp-server = {
+        command = toString githubWrapper;
+        args = [ ];
+      };
+    }
+  # Profile path, not a store path: ~/.gemini syncs between hosts (#3425).
+  // lib.optionalAttrs obsidianActive {
+    obsidian-rest = {
+      command = "${config.home.profileDirectory}/bin/obsidian-rest-mcp";
       args = [ ];
     };
   };
+
+  # Where Obsidian is off, drop the managed obsidian-rest entry; any other command stays (#3427).
+  obsidianWrapper = "${config.home.profileDirectory}/bin/obsidian-rest-mcp";
+  # A jq filter, applied inside the merge so a jq failure still leaves the file untouched.
+  dropObsidian =
+    if obsidianActive then "."
+    else "if .mcpServers[\"obsidian-rest\"].command == $w then del(.mcpServers[\"obsidian-rest\"]) else . end";
 
   overrideMcpFile = (pkgs.formats.json { }).generate "antigravity-override-mcp.json" {
     mcpServers = overrideMcpServers;
@@ -457,8 +476,9 @@ let
       fi
     '';
 
+    # After syncthingIgnores, so the per-host ignore of this file is on disk first (#3427).
     home.activation.antigravityMcpSync = lib.mkIf cfg.syncMcp (
-      lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      lib.hm.dag.entryAfter [ "writeBoundary" "syncthingIgnores" ] ''
         cfgfile="${geminiDir}/config/mcp_config.json"
         shared="${sharedMcpFile}"
         override="${overrideMcpFile}"
@@ -466,15 +486,15 @@ let
 
         if [ ! -f "$cfgfile" ]; then
           # Seed = shared servers, with the secure github override applied.
-          if seeded=$(${pkgs.jq}/bin/jq -s \
-              '.[0] + {mcpServers: ((.[0].mcpServers // {}) + (.[1].mcpServers // {}))}' \
+          if seeded=$(${pkgs.jq}/bin/jq -s --arg w ${lib.escapeShellArg obsidianWrapper} \
+              '.[0] + {mcpServers: ((.[0].mcpServers // {}) + (.[1].mcpServers // {}))} | ${dropObsidian}' \
               "$shared" "$override" 2>/dev/null); then
             $DRY_RUN_CMD printf '%s\n' "$seeded" > "$cfgfile"
             $DRY_RUN_CMD chmod 0644 "$cfgfile"
             $DRY_RUN_CMD echo "Antigravity: seeded mcp_config.json (shared + secure github)"
           fi
-        elif merged=$(${pkgs.jq}/bin/jq -s \
-            '.[1] + {mcpServers: ((.[0].mcpServers // {}) + (.[1].mcpServers // {}) + (.[2].mcpServers // {}))}' \
+        elif merged=$(${pkgs.jq}/bin/jq -s --arg w ${lib.escapeShellArg obsidianWrapper} \
+            '.[1] + {mcpServers: ((.[0].mcpServers // {}) + (.[1].mcpServers // {}) + (.[2].mcpServers // {}))} | ${dropObsidian}' \
             "$shared" "$cfgfile" "$override" 2>/dev/null); then
           # Precedence: override (.[2]) > existing (.[1]) > shared (.[0]).
           # Existing servers preserved; gaps filled by shared; github-mcp-server
