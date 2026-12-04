@@ -104,9 +104,18 @@ Revert the merge and switch. Without the unit, the manual `agy-guard-probe` work
 
 ## Deviations
 
-None yet.
+- **Step 1, activation order:** the activation entry is `entryAfter [ "reloadSystemd" "antigravityCoderGuardHook" ]`, not only `reloadSystemd`. On a first activation, or one that changes the hook registration, the probe could otherwise run before `hooks.json` holds the guard, fail, and use up the version's one try (Codex diff review r1).
+- **Step 1, the `doctor` failure exit:** the unit exits with `doctor`'s own status, not always 1, so systemd records the real cause (127 if missing, for example). The test checks an exit of 3.
 
 ## Evidence
+
+- 1 red: `bash home/development/agy-guard-probe-auto.test.sh before the script existed` → FAIL: script missing, exit 1
+- 1: efcd3668c
+- 1: `bash home/development/agy-guard-probe-auto.test.sh` → all 15 cases pass, also under bash -e
+- 1: `grep the built p620 home generation activate and unit file` → agyGuardProbeAuto after reloadSystemd and antigravityCoderGuardHook; hardening keys and TimeoutStartSec=30min
+- 1: `nix eval p510 agy-guard-probe-auto Service.Environment` → AGY_PROBE_DOCTOR=1
+- 2: 9d6cebfdf
+- 2: `npx --no-install markdownlint-cli2 docs/tooling/agy-coder-guard.md docs/ai/agy.md AGENTS.md` → 0 issues
 
 ## Review triage
 
@@ -117,3 +126,9 @@ None yet.
 - codex-plan r1 F4 activation lacked the runtime-dir fallback and queued/not-queued report => fixed (spec/2026-12-04-3440-agy-probe-after-update.md)
 - codex-plan r1 F5 a 15-minute timeout below the stage sum => fixed (spec/2026-12-04-3440-agy-probe-after-update.md)
 - codex-plan r1 F6 stamp compare, file-content asserts and the runtime check method => fixed (plan/2026-12-04-3440-agy-probe-after-update.md)
+- codex-diff r1: 5 findings
+- codex-diff r1 F1 [blocker] test ran cases against the host when the stub tree could not be made => fixed (home/development/agy-guard-probe-auto.test.sh)
+- codex-diff r1 F2 probe queued before the guard hook registration => fixed (home/development/antigravity-config.nix)
+- codex-diff r1 F3 doctor exit status collapsed to 1 => fixed (home/development/agy-guard-probe-auto.sh)
+- codex-diff r1 F4 guard-failure case did not enable doctor => fixed (home/development/agy-guard-probe-auto.test.sh)
+- codex-diff r1 F5 docs omitted the private writable tmp => fixed (docs/tooling/agy-coder-guard.md)

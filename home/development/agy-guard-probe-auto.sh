@@ -46,10 +46,11 @@ case "${1:-}" in
       exit 1
     fi
     if [ "${AGY_PROBE_DOCTOR:-0}" = 1 ]; then
-      if ! agent-mcp doctor --probe --backend agy; then
-        echo "agy-guard-probe-auto: agent-mcp doctor failed for $v; run it by hand" >&2
-        exit 1
-      fi
+      agent-mcp doctor --probe --backend agy || {
+        rc=$?
+        echo "agy-guard-probe-auto: agent-mcp doctor failed ($rc) for $v; run it by hand" >&2
+        exit "$rc"
+      }
     fi
     echo "agy-guard-probe-auto: $v probed"
     ;;

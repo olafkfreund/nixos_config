@@ -14,8 +14,12 @@ fail() {
 }
 
 setup() { # $1 = agy version (may be empty); probe/doctor/systemctl exit codes from env
-  work=$(mktemp -d)
-  mkdir -p "$work/bin" "$work/cache/agy-implement"
+  # Never run a case against the host: stop if the stub tree cannot be made.
+  work=$(mktemp -d) && [ -d "$work" ] && mkdir -p "$work/bin" "$work/cache/agy-implement" \
+    || {
+      echo "FAIL setup: cannot create the stub tree"
+      exit 1
+    }
   log="$work/calls"
   : >"$log"
   cat >"$work/bin/agy" <<EOF
@@ -81,7 +85,7 @@ rc=$?
 cleanup
 
 setup 1.5.23
-PROBE_EXIT=1 run run >/dev/null 2>&1
+AGY_PROBE_DOCTOR=1 PROBE_EXIT=1 run run >/dev/null 2>&1
 rc1=$?
 run run >/dev/null 2>&1
 rc2=$?
@@ -97,9 +101,9 @@ rc=$?
 cleanup
 
 setup 1.5.23
-AGY_PROBE_DOCTOR=1 DOCTOR_EXIT=1 run run >/dev/null 2>&1
+AGY_PROBE_DOCTOR=1 DOCTOR_EXIT=3 run run >/dev/null 2>&1
 rc=$?
-{ [ $rc = 1 ] && grep -qx 'doctor doctor --probe --backend agy' "$log"; } \
+{ [ $rc = 3 ] && grep -qx 'doctor doctor --probe --backend agy' "$log"; } \
   && pass "run: doctor failure is the unit's failure" || fail "run: doctor failure is the unit's failure ($rc)"
 cleanup
 

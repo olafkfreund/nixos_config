@@ -468,7 +468,7 @@ let
       };
     };
 
-    home.activation.agyGuardProbeAuto = lib.hm.dag.entryAfter [ "reloadSystemd" ] ''
+    home.activation.agyGuardProbeAuto = lib.hm.dag.entryAfter [ "reloadSystemd" "antigravityCoderGuardHook" ] ''
       if [ "$(PATH=${autoProbePath}:$PATH ${autoProbe}/bin/agy-guard-probe-auto check)" = start ]; then
         PATH=${autoProbePath}:$PATH $DRY_RUN_CMD ${autoProbe}/bin/agy-guard-probe-auto queue || true
       fi

@@ -72,8 +72,9 @@ unit was queued.
   `systemctl --user start agy-guard-probe-auto`.
 
 The unit runs as the owner, with the owner's agy and gh logins. That makes it an exception to AGENTS.md rule 2. It has
-`NoNewPrivileges`, `PrivateTmp` and `ProtectSystem = "strict"`, can write only `$HOME` and `$XDG_RUNTIME_DIR`, and
-stops after 30 minutes.
+`NoNewPrivileges` and `ProtectSystem = "strict"`. Its only persistent writes are to `$HOME` and `$XDG_RUNTIME_DIR`.
+`PrivateTmp` gives it a private, writable `/tmp` and `/var/tmp` for the probe's scratch repositories. It stops after
+30 minutes.
 
 ## Files
 
