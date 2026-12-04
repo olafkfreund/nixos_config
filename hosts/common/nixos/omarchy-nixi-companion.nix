@@ -140,6 +140,8 @@
         news
         nix-status
         rss-headlines
+        ci-watch
+        night-shift
       ];
 
     home.file.".config/hypr/nixi-companion-binds.lua".text = ''

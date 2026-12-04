@@ -3281,11 +3281,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796152639,
-        "narHash": "sha256-4ExNvrOMUTJABpKlQze9D3qbFyb96T+x66Eiy4MNlgs=",
+        "lastModified": 1796329129,
+        "narHash": "sha256-pxx80nPxptrPd76H6itb4xPbEMwsclmuN4w6WlOdvAo=",
         "owner": "olafkfreund",
         "repo": "nixoarchy-snowflake",
-        "rev": "31ba655a7e4037ffb793c79e6a4eb2a3d52b0444",
+        "rev": "fed3395082daa9ea080d95daf555fea2b9cb1d77",
         "type": "github"
       },
       "original": {
