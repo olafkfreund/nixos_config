@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3425
 author: olafkfreund
 ---
@@ -59,6 +59,8 @@ On p620, with Nexus open in Obsidian:
   #3406 left it.
 
 ## Open questions
+
+Decided by the owner at approval (2026-12-04), on the recommendations below.
 
 Recommendations first:
 
