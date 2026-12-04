@@ -1,6 +1,7 @@
 { config
 , lib
 , pkgs
+, osConfig ? null
 , ...
 }:
 # Zed — GPU-accelerated editor, used here as the AI-assisted counterpart to
@@ -18,6 +19,7 @@
 let
   inherit (lib) mkIf;
   cfg = config.features.editors;
+  wakapiOn = osConfig != null && (osConfig.features.wakapi.enable or false);
 in
 {
 
@@ -43,7 +45,8 @@ in
         "log" # journal/service logs
         "lua" # neovim config
         "git-firefly" # inline blame
-      ];
+      ]
+      ++ lib.optional wakapiOn "wakatime"; # editor time to the local Wakapi (#3425)
 
       # Zed resolves language servers and formatters from its own PATH, so
       # they must be listed here even though lsp-servers.nix already puts them

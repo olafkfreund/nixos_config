@@ -45,6 +45,7 @@ in
     ../../modules/services/meeting-transcribe.nix # meet CLI: record → whisperX → Ollama summary
     ../../modules/services/audible-sync.nix # audible-sync: download + decrypt Audible library to .m4b
     ../../modules/services/nixarchy-runner.nix # Self-hosted CI for nixarchy's VM checks
+    ../../modules/services/wakapi.nix # editor time tracking, loopback only (#3425)
     ../../modules/nix/guarded-upgrade.nix
     ../../modules/programs/agent-voice.nix
     ../../modules/programs/agent-usage.nix
@@ -330,6 +331,7 @@ in
 
   features.flux.enable = true; # phone link, #2905
   features.agent-usage.enable = true; # weekly agent usage review, #3376 (timer off: two manual weeks first)
+  features.wakapi.enable = true; # editor time for the Nexus dashboard, #3425
   features.logging.enableFiltering = true; # Enable logging configuration for noise reduction
 
   scrcpyWifi.enable = true;

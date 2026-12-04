@@ -1,127 +1,71 @@
 ---
 name: obsidian
 description: >-
-  Read, write, search and reorganise notes in the local Obsidian vaults (R3_vault, Synechron, My_Obsidian_Vault/Privat): find, edit, rename or move notes without breaking links, daily notes. Triggers: "my notes", "my vault", "Obsidian".
+  Read, write, search and reorganise notes in the Nexus Obsidian vault (~/Documents/Nexus): find, edit, rename or move notes without breaking links, and file new notes in the right area. Triggers: "my notes", "my vault", "Obsidian", "Nexus".
 ---
 
-# Obsidian vaults
+# The Nexus vault
 
-Three vaults, ~2950 notes. They are plain Markdown directories, so **`Read`,
-`Write`, `Edit`, `Grep` and `Glob` are the primary tools** — use them directly.
-The CLI below exists for the two things file tools cannot do safely.
+One vault: `~/Documents/Nexus`. It is a plain Markdown directory.
 
-| Vault | Path | Notes | Registered in Obsidian? |
-|---|---|---|---|
-| R3 | `~/Documents/R3_vault` | 872 | **No** |
-| Work | `~/Documents/Synechron` | 996 | Yes |
-| Private | `~/Documents/My_Obsidian_Vault/Privat` | 1085 | Yes |
-
-Ask which vault if the request is ambiguous. Content hints: Synechron holds
-work/Jira/Confluence material and a `NixOS/` folder; Privat holds `AI/`,
-`Linux/`, `Nixos/`, `CV/` and the only `Daily Notes/` folder; R3 holds
-`Chats/`, `Context/`, `GitHub/`, `Interview/`.
-
-## Conventions that actually hold here
-
-These were measured across the real vaults, not assumed. Do not impose
-conventions the vaults do not use.
-
-- **Links are mostly standard Markdown, not wikilinks.** 2039 `[text](file.md)`
-  vs 357 `[[wikilink]]`. Match whatever the file you are editing already uses;
-  do not convert one style to the other.
-- **Frontmatter is rare** — about 5% of notes have any, and most of what exists
-  is plugin residue (`sticker`, `copilot-command-*`) or Kubernetes manifests
-  (`apiVersion`/`kind`/`spec`). **Do not add YAML frontmatter to a note that
-  has none.** Only touch frontmatter if the note already has it or the user asks.
-- **No tag taxonomy.** `#word` occurrences are markdown headings and shell
-  comments, not Obsidian tags. Do not invent tags.
-- **Filenames** are mostly descriptive with no spaces and no date prefix.
-  Follow the naming of sibling files in the target folder.
-- `.obsidian/` is app state — never edit it.
-
-## Normal work: just use the file tools
-
-- Find a note: `Glob` `**/*keyword*.md`, or `Grep` for content
-- Read: `Read`
-- Create: `Write` (place it beside similar notes; match their heading style)
-- Edit: `Edit`
-
-Nothing about a vault makes these unsafe. Prefer them.
-
-## Use `notesmd-cli` for these two things only
-
-Installed as **`notesmd-cli`**, with **`ob`** as a short alias (upstream
-renamed the binary; the repo is still called obsidian-cli).
-
-Do not reach for `obsidian-cli` — that name belongs to a *different* tool
-bundled inside `pkgs.obsidian`, which drives the running desktop app and
-currently fails on NixOS with "unable to find Obsidian". Likewise `obs` is OBS
-Studio.
-
-### 1. Renaming or moving a note
-
-This is the one operation that is genuinely unsafe by hand: a rename must
-rewrite every reference across ~2950 files, including heading anchors.
-
-```bash
-notesmd-cli move --vault Synechron "Old Note Name" "New Note Name"
-```
-
-Verified behaviour:
-
-| Before | After |
+| Folder | Holds |
 |---|---|
-| `[[Old]]` | `[[New]]` |
-| `[Old](Old.md)` | `[Old](New.md)` — target rewritten, display text kept |
-| `[[Old#Heading]]` | `[[New#Heading]]` |
+| `00 Home` | start page and the maps of content (MOCs) |
+| `10 Inbox` | unsorted new notes |
+| `20 Work` | `Synechron`, `Clients/<client>` |
+| `30 Meetings` | meetingai output |
+| `40 Knowledge` | `NixOS`, `Linux`, `Kubernetes`, `Cloud`, `Terraform`, `AI`, `DevOps-Wiki` |
+| `50 Personal` | personal notes |
+| `60 Reports` | generated reports; `60 Reports/Dashboard/` holds the hourly dashboard notes |
+| `70 GitHub` | generated copies of repository docs, read-only |
+| `80 Templates` | note templates |
+| `90 Archive` | retired notes |
 
-Display text is deliberately preserved; if the user wants it renamed too, that
-is a separate `Edit`.
+## Rules
 
-**Never** do a rename with `mv` + `sed`. It misses heading anchors, block refs
-and aliases, and corrupts links silently.
+- **Never edit `60 Reports` or `70 GitHub`.** Both are generated; a feed overwrites or deletes whatever changes there.
+  Change the source instead (the repository, or the report's producer). That includes the hourly dashboard notes in
+  `60 Reports/Dashboard/`, which are read-only.
+- **Never edit `.obsidian/`.** It is app state.
+- **A new note goes in the right area** and links up to that area's map of content, `<Area> MOC.md`. If no area fits,
+  put it in `10 Inbox`.
+- **Keep the link style of the note being edited** (`[[wikilink]]` or `[text](file.md)`). Do not convert one to the
+  other.
+- **Move or rename only with `notesmd-cli move`** (short alias `ob`), so every link is updated:
 
-### 2. Daily notes
+  ```bash
+  notesmd-cli move --vault Nexus "Old Note Name" "New Note Name"
+  ```
 
-```bash
-notesmd-cli daily --vault Privat
+  Never use `mv` plus `sed`: it misses heading anchors, block references and aliases.
+- **Credential notes are off limits.** Never open, read, grep or quote a note whose filename matches, in any letter
+  case: `key`, `token`, `password`, `passwd`, `login`, `credential`, `secret`, `oauth`, `ssh keys`, `api` as a word, or
+  `NI Number`. If unsure whether a note is one of these, ask the owner. Those notes are also in the vault's `.gitignore`
+  and in Obsidian's excluded files. A vault-wide content search must exclude them too.
+
+## Tools
+
+- **Obsidian open:** use the `obsidian-rest` MCP server (search, read, patch through the running app).
+- **Obsidian closed, or no MCP server:** use the file tools (`Read`, `Write`, `Edit`, `Grep`, `Glob`) on the folder.
+- **Obsidian syntax:** use the `obsidian-markdown` skill for notes (wikilinks, embeds, callouts, properties), the
+  `obsidian-bases` skill for `.base` files, and the `json-canvas` skill for `.canvas` files.
+- `notesmd-cli` (`ob`) is for `move` only. `obsidian-cli` is a different tool bundled with the desktop app, and `obs`
+  is OBS Studio.
+
+## Editor time on the dashboard
+
+`60 Reports/Dashboard/Time.md` shows editor hours once the owner has an account on the local Wakapi
+(`http://127.0.0.1:3456`) and has written `~/.wakatime.cfg`:
+
+```ini
+[settings]
+api_url = http://127.0.0.1:3456/api
+api_key = <key from Wakapi>
 ```
 
-Only the Privat vault has a `Daily Notes/` folder. For the others, create a
-dated note by hand in a sensible location.
-
-## Constraint: `move` needs the vault registered with Obsidian
-
-`move` reads `~/.config/obsidian/obsidian.json`, not just the CLI's own
-registry. **R3_vault is not in it**, so `move` fails there with:
-
-```text
-Vault not found in Obsidian config file. Please ensure vault has been set up in Obsidian.
-```
-
-Options when that happens, in order of preference:
-
-1. Use the vault's registered name exactly as it appears in `obsidian.json`
-   (`notesmd-cli list-vaults` shows what the CLI knows).
-2. Tell the user R3_vault must be opened once in the Obsidian app to register
-   it — do not try to hand-edit `obsidian.json`.
-3. Do the rename manually only if the user accepts the link-breakage risk, and
-   say so explicitly first.
-
-## Other subcommands
-
-`create`, `delete`, `open`, `print`, `search`, `search-content`, `frontmatter`,
-`list`, `list-vaults`, `add-vault`, `remove-vault`, `set-default-vault`.
-
-Most duplicate what the file tools already do better in this context —
-`search-content` is a plain substring search, so `Grep` is usually a better
-choice. `open` launches the desktop app and should only be used when the user
-asks to see a note in Obsidian.
+The owner writes that file. Never read it, print it or put the key anywhere else.
 
 ## Safety
 
-- Renames touch many files at once. State which vault and which note before
-  running `move`.
-- Never bulk-rewrite links with `sed` across a vault.
-- Deleting notes: prefer confirming with the user; `delete` is not reversible
-  from here and these vaults hold years of work.
+- State the note and its destination before running `move`.
+- Ask before deleting a note.
