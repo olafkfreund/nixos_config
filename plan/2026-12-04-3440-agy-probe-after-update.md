@@ -10,6 +10,7 @@ reviewers:
   - codex (diff)  # a different provider from the implementer (Claude, the manager)
 files:
   - plan/2026-12-04-3440-agy-probe-after-update.md
+  - spec/2026-12-04-3440-agy-probe-after-update.md  # revised after the plan review r1
   - home/development/agy-guard-probe-auto.sh  # the unit and activation logic, testable alone
   - home/development/agy-guard-probe-auto.test.sh  # logic test with stubs
   - home/development/antigravity-config.nix
@@ -26,74 +27,76 @@ dependencies: []
 
 The manager does both steps, in order, in one session. They are small, so nothing is handed off and `coders:` is empty.
 
-## Approved decisions (from the intent and spec)
+## Approved decisions (from the intent and the revised spec)
 
-- **The probe and its gate are unchanged.** `agy-guard-probe` runs as it does by hand. Only the trigger is new.
-- **A user unit runs it,** `agy-guard-probe-auto.service`. It is a oneshot with no `WantedBy` and no timer, so it runs only when started.
-- **When a deploy activates,** a Home Manager entry placed after `reloadSystemd` starts it with `systemctl --user start --no-block`. It ends in `|| true`, and does so only when the installed agy version differs from both the probed stamp and the attempted stamp.
-- **One try per version:** the unit writes `~/.cache/agy-implement/auto-attempted` before probing. A failure is never retried automatically. The manual `agy-guard-probe` stays as the fallback, and deleting `auto-attempted` allows one more automatic try.
-- **After the probe passes,** `agent-mcp doctor --probe --backend agy` runs. This happens only where agent-mcp is installed (`dev.enable && dev.agentMcp`). `doctor` exits 1 when any check fails (`commands.js:68`), so its exit status decides the unit's result.
-- **Hardening:** `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem = "strict"`, `ReadWritePaths = [ "%h" "%t" ]` and `TimeoutStartSec = "15min"`. There is no `DynamicUser` and no `ProtectHome`: the unit uses the owner's agy and gh logins in `$HOME`. This exception is recorded in AGENTS.md rule 2.
+- **The gate is unchanged.** agy implement runs need the stamp `~/.cache/agy-implement/probed` to equal `<version> acp2` exactly (written by `agy-guard-probe`), plus agent-mcp's per-version record (written by `agent-mcp doctor --probe --backend agy`). The unit runs those two commands in the manual order, so it leaves the same state a manual run would.
+- **The unit:** `agy-guard-probe-auto.service`, a oneshot with no `WantedBy` and no timer. Its `run` works in this order:
+  1. Read the version. Fail if it is empty.
+  2. If the version is in `auto-attempted` (one version per line), exit 0 with "already attempted".
+  3. Append the version to `auto-attempted`.
+  4. Unless the stamp is exactly `<version> acp2`, run `agy-guard-probe`. If it fails, exit 1 and skip `doctor`.
+  5. Where agent-mcp is installed (`AGY_PROBE_DOCTOR=1`, from `dev.enable && dev.agentMcp`), run `doctor`. It exits 1 on any failed check (`dist/commands.js:68`), and the unit exits with its status.
+- **The activation entry** sits after `reloadSystemd`.
+  - `check` prints `start` only when the version is non-empty, is not in `auto-attempted`, and the stamp is not exactly `<version> acp2`.
+  - It sets `XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"`, then runs `systemctl --user start --no-block agy-guard-probe-auto.service`.
+  - It prints "queued" or "NOT queued … run agy-guard-probe by hand", and always returns 0.
+- **Recovery, per stage:**
+  - a guard failure: `agy-guard-probe`, then `doctor`, by hand;
+  - a `doctor`-only failure: `doctor` by hand;
+  - one more automatic try: remove the version's line from `auto-attempted`, then start the unit.
+- **Hardening:** `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem = "strict"`, `ReadWritePaths = [ "%h" "%t" ]` and `TimeoutStartSec = "30min"` (300 s + 600 s of agy sessions + 180 s of `doctor` + reporting). There is no `DynamicUser` and no `ProtectHome`. This exception is recorded in AGENTS.md rule 2.
 - **No API key** (#1831), no retry loop, and a deploy never waits for or fails on the probe.
 
 ## Steps
 
-1. **Script, unit and activation.**
-   - **New `home/development/agy-guard-probe-auto.sh`,** with one argument:
-     - `check`: print `start` if `agy --version` (10 s timeout) is non-empty and differs from the version in `$XDG_CACHE_HOME/agy-implement/probed` (stripped of `acp2`) and from `auto-attempted`. Otherwise print `skip`.
-     - `run`:
-       - exit 0 if already probed;
-       - otherwise write `auto-attempted` and run `agy-guard-probe` (exit 1 if it fails);
-       - then, if `AGY_PROBE_DOCTOR=1`, run `agent-mcp doctor --probe --backend agy` and exit with its status.
-     - It calls `agy`, `agy-guard-probe` and `agent-mcp` by name, so the test can stub them on `PATH`.
+1. **Script, test, unit and activation.**
+   - **New `home/development/agy-guard-probe-auto.sh`:**
+     - modes `check`, `run` and `queue`. `queue` is the activation's start, with the runtime-dir fallback and the queued/NOT-queued lines, returning 0;
+     - it calls `agy`, `agy-guard-probe`, `agent-mcp` and `systemctl` by name;
      - `XDG_CACHE_HOME` defaults to `$HOME/.cache`.
-   - **New `home/development/agy-guard-probe-auto.test.sh`.** Stubs on a temporary `PATH`, and a temporary `XDG_CACHE_HOME`. Cases:
-     1. stamp equals the version: `check` prints `skip`, and `run` calls nothing;
-     2. `auto-attempted` equals the version: `check` prints `skip`;
-     3. a new version: `check` prints `start`;
-     4. `run` with a new version: `auto-attempted` is written before the probe stub runs (the stub records whether the file exists);
-     5. the probe fails: `run` exits 1 and `doctor` is not called;
-     6. the probe passes with `AGY_PROBE_DOCTOR=1`: `doctor` is called and its exit 1 becomes `run`'s exit 1;
-     7. empty `agy --version`: `check` prints `skip`.
+   - **New `home/development/agy-guard-probe-auto.test.sh`.** Stubs on a temporary `PATH`, and a temporary `XDG_CACHE_HOME`, covering every case in the spec's "Unit logic test":
+     - `check`: an exact stamp, a bare or old-suffix stamp, attempted, an empty version;
+     - `run`:
+       - append before the probe, checked by file contents;
+       - no second try after a failure;
+       - A → B → A;
+       - a probe failure skips `doctor`;
+       - `doctor`'s exit 1 propagates;
+       - a current stamp runs `doctor` only;
+     - `queue`: the runtime-dir fallback with `XDG_RUNTIME_DIR` unset, and the NOT-queued line with exit 0.
    - **`home/development/antigravity-config.nix`, in `bridge`:**
-     - `autoProbe = pkgs.writeShellApplication { name = "agy-guard-probe-auto"; runtimeInputs = [ pkgs.coreutils ]; text = builtins.readFile ./agy-guard-probe-auto.sh; }`;
+     - `autoProbe = pkgs.writeShellApplication { name = "agy-guard-probe-auto"; runtimeInputs = [ pkgs.coreutils pkgs.gnugrep ]; text = builtins.readFile ./agy-guard-probe-auto.sh; }`;
      - `systemd.user.services.agy-guard-probe-auto`:
        - `Type = "oneshot"`;
        - `ExecStart = "${autoProbe}/bin/agy-guard-probe-auto run"`;
-       - `Environment` sets `PATH` to `${config.home.profileDirectory}/bin:/run/current-system/sw/bin` and `AGY_PROBE_DOCTOR` to `"1"` or `"0"` from `dev.enable && dev.agentMcp`;
+       - `Environment`: `PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin`, and `AGY_PROBE_DOCTOR` from `dev.enable && dev.agentMcp`;
        - the hardening above;
-     - `home.activation.agyGuardProbeAuto = lib.hm.dag.entryAfter [ "reloadSystemd" ]`. It runs the same `check` with that `PATH`; on `start` it runs `$DRY_RUN_CMD systemctl --user start --no-block agy-guard-probe-auto.service || true` and prints one line.
+     - `home.activation.agyGuardProbeAuto = lib.hm.dag.entryAfter [ "reloadSystemd" ]`. It runs `check` with that `PATH`, then `$DRY_RUN_CMD …/agy-guard-probe-auto queue` on `start`.
    - **`Justfile` `test-guards`:** add `@bash ./home/development/agy-guard-probe-auto.test.sh`.
    - **Checks:**
-     - `bash home/development/agy-guard-probe-auto.test.sh` passes all 7 cases.
-     - Red: run before the script exists, the test fails.
-     - `just validate`, `just test-host p620` and `just test-host razer` pass, and p510 evaluates.
-     - The built home generation for p620 contains the unit with the hardening keys and `run`, and its activation script contains `agyGuardProbeAuto`, `--no-block` and `|| true`. Check with grep on `home-manager-generation/activate` and the unit file.
+     - The test passes every case. Red: the test fails before the script exists.
+     - `just validate`, `just test-host p620` and `just test-host razer` pass.
+     - p510's eval of `home-manager.users.olafkfreund.systemd.user.services.agy-guard-probe-auto.Service.Environment` contains `AGY_PROBE_DOCTOR=1`.
+     - In the built p620 home generation, `grep -n` on `activate` shows `agyGuardProbeAuto` after the `reloadSystemd` block. The unit file has the hardening keys and `TimeoutStartSec=30min`.
    - **Traps:**
      - `writeShellApplication` runs shellcheck at build time.
-     - The secret rule: the unit reads no agenix file, and its logs hold only the probe's PASS/FAIL report.
-     - Never `builtins.readFile` a secret. This is a script, not a secret.
+     - The unit reads no agenix file.
+     - Prose naming host operations goes through files, because the bus guard matches command text.
 2. **Docs.**
-   - `docs/tooling/agy-coder-guard.md` "Version checks":
-     - the automatic run after an update;
-     - `journalctl --user -u agy-guard-probe-auto`;
-     - the manual fallback;
-     - deleting `auto-attempted` for one more try.
+   - `docs/tooling/agy-coder-guard.md` "Version checks": the automatic run, `journalctl --user -u agy-guard-probe-auto`, and the per-stage recovery.
    - `docs/ai/agy.md:35` and `:61`: one line each.
-   - AGENTS.md rule 2: add "the `agy-guard-probe-auto` user unit, which runs the owner's agy guard probe, see `docs/tooling/agy-coder-guard.md`".
+   - AGENTS.md rule 2: add "the `agy-guard-probe-auto` user unit, which runs the owner's agy guard probe after an agy update, see `docs/tooling/agy-coder-guard.md`".
    - Check: `npx --no-install markdownlint-cli2` over the three files → 0 issues.
 
 ## Tests
 
 - `bash home/development/agy-guard-probe-auto.test.sh` and `just test-guards` pass.
-- The builds above pass.
-- **Runtime, after deploying p620:**
-  1. Back up `~/.cache/agy-implement/probed`.
-  2. Write `0.0.0 acp2` to it and remove `auto-attempted`.
-  3. Run `just p620` again, or re-run the generation's activation.
-  4. Expect `systemctl --user show -p Result agy-guard-probe-auto` = `success`, `probed` = the installed version, and `doctor` passing in the journal.
-  5. A second activation must not start it again: the unit's `InvocationID` is unchanged.
-  6. Restore the backup if the run failed.
+- The builds and static checks above pass.
+- **Runtime, after deploying p620:** the spec's runtime check.
+  1. Remove `auto-attempted` and set `probed` to `0.0.0 acp2`. Don't restore it afterwards.
+  2. Announce on the bus, then restart `home-manager-olafkfreund.service`.
+  3. Follow the unit's journal until a new invocation ends. Expect: `Result=success`, `probed` = `<installed> acp2`, `doctor` passed, and `auto-attempted` lists the version.
+  4. A second restart shows no new invocation.
 
 ## Rollback
 
@@ -106,3 +109,11 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 6 findings
+- codex-plan r1 F1 [blocker] a late doctor failure vs "gate stays closed" => fixed (spec/2026-12-04-3440-agy-probe-after-update.md)
+- codex-plan r1 F2 [blocker] per-stage reporting and recovery unspecified => fixed (spec/2026-12-04-3440-agy-probe-after-update.md)
+- codex-plan r1 F3 one attempted file breaks on rollback; run did not check it => fixed (spec/2026-12-04-3440-agy-probe-after-update.md)
+- codex-plan r1 F4 activation lacked the runtime-dir fallback and queued/not-queued report => fixed (spec/2026-12-04-3440-agy-probe-after-update.md)
+- codex-plan r1 F5 a 15-minute timeout below the stage sum => fixed (spec/2026-12-04-3440-agy-probe-after-update.md)
+- codex-plan r1 F6 stamp compare, file-content asserts and the runtime check method => fixed (plan/2026-12-04-3440-agy-probe-after-update.md)
