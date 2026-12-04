@@ -22,7 +22,7 @@
       deepgram.keyFile = "/run/agenix/api-deepgram";
       # Each finished meeting is written here as Markdown (notes, transcript,
       # screenshots, interview documents); plain files in the Obsidian vault.
-      settings.exportFolder = "/home/olafkfreund/Documents/Synechron/Meetings";
+      settings.exportFolder = "/home/olafkfreund/Documents/Nexus/30 Meetings";
       # The defaults collide with Omgato, Nixi, Omarchy's scratchpad and Music (#2714).
       keybindings = {
         overlay = "SUPER + ALT + M";

@@ -198,6 +198,7 @@ nav:
       - "tfm (file manager)": applications/tfm.md
       - "Flux (phone link)": applications/flux.md
       - "omaPOD (podcasts)": applications/omapod.md
+      - "Obsidian Nexus feeds": applications/obsidian-nexus.md
       - "Guarded upgrade": applications/guarded-upgrade.md
   - AI and agents:
       - Overview: ai/index.md

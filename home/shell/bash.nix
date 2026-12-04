@@ -141,7 +141,7 @@ in
       EDITOR = "nvim";
       VISUAL = "nvim";
       ENABLE_LSP_TOOLS = 1;
-      OBSIDIAN_VAULT_PATH = "$HOME/Documents/Caliti";
+      OBSIDIAN_VAULT_PATH = "$HOME/Documents/Nexus";
       FORCE_AUTOUPDATE_PLUGINS = "true";
       LESS = "-F -g -i -M -R -S -w -X -z-4";
       PAGER = "less";
