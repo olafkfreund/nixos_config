@@ -24,7 +24,7 @@ These units are an exception to AGENTS.md rule 2:
   - `NoNewPrivileges`, `PrivateTmp` and `ProtectSystem = "strict"`;
   - `ProtectHome = "read-only"`, with write access only to:
     - the vault;
-    - `~/.cache`;
+    - `~/.cache` and `$XDG_RUNTIME_DIR`;
     - `~/.config/gh`, `~/.config/gogcli`, `~/.config/gogmail`, `~/.local/share/gogcli` and `~/.local/state/gh` (token refresh).
 
 ## Owner setup for Wakapi
