@@ -436,11 +436,43 @@ let
     exit 1
   '';
 
+  # Runs the owner's guard probe once per new agy version after a deploy (#3440).
+  autoProbe = pkgs.writeShellApplication {
+    name = "agy-guard-probe-auto";
+    runtimeInputs = [ pkgs.coreutils pkgs.gnugrep ];
+    text = builtins.readFile ./agy-guard-probe-auto.sh;
+  };
+  autoProbePath = "${config.home.profileDirectory}/bin:/run/current-system/sw/bin";
+
   bridge = {
     # Global rules (~/.gemini/AGENTS.md) come from agent-rules.nix (#1832).
     # GEMINI.md stays agent-managed.
 
     home.packages = [ agyGuardProbe ];
+
+    # Owner unit: needs the owner's agy and gh logins in $HOME (AGENTS.md rule 2 exception).
+    systemd.user.services.agy-guard-probe-auto = {
+      Unit.Description = "Run agy-guard-probe once for a new agy version (#3440)";
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${autoProbe}/bin/agy-guard-probe-auto run";
+        Environment = [
+          "PATH=${autoProbePath}"
+          "AGY_PROBE_DOCTOR=${if dev.enable && dev.agentMcp then "1" else "0"}"
+        ];
+        TimeoutStartSec = "30min";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ReadWritePaths = [ "%h" "%t" ];
+      };
+    };
+
+    home.activation.agyGuardProbeAuto = lib.hm.dag.entryAfter [ "reloadSystemd" ] ''
+      if [ "$(PATH=${autoProbePath}:$PATH ${autoProbe}/bin/agy-guard-probe-auto check)" = start ]; then
+        PATH=${autoProbePath}:$PATH $DRY_RUN_CMD ${autoProbe}/bin/agy-guard-probe-auto queue || true
+      fi
+    '';
 
     programs.bash.initExtra = agyLauncher;
     programs.zsh.initContent = agyLauncher;
