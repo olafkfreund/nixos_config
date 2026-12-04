@@ -35,8 +35,8 @@ The version is pinned by `flake.lock`. Bump it with `nix flake update agent-mcp`
   routing text in `/etc/claude-code/CLAUDE.md` and in the Codex and agy `AGENTS.md`. The skill texts do not change
   with it.
 - An agy implement run gets `AGY_WORKTREE` from agent-mcp. It skips agy's permission prompts only when
-  `agentMcpAgyWorker` is `bypassPermissions`; otherwise headless agy refuses the first action it would have to ask
-  about, and the run fails with `denied_actions` (Issue #3434).
+  `agentMcpAgyWorker` is `bypassPermissions` and the run is not in plan mode; otherwise headless agy refuses the first
+  action it would have to ask about, and the run fails with `denied_actions` (Issue #3434).
 
 ## The generated config
 

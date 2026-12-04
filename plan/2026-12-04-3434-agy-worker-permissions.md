@@ -99,6 +99,13 @@ None yet.
 ## Evidence
 
 - 1 red: `step 1 owner-value check before the change (printed .roles.worker.agy)` → p620 and razer {"model":"gemini-4-hydrogen-medium"}, no permission_mode
+- 1: 00427d21b
+- 1: `step 1 owner-value jq -e check on p620 and razer` → PASS on both
+- 1: `step 1 forced acceptEdits build via extendModules (scratchpad gen3434.nix)` → permission_mode acceptEdits, PASS
+- 1: `lib.evalModules over Users/common/features.nix, agentMcpAgyWorker` → acceptEdits
+- 2: ec95a2172
+- 2: `npx --no-install markdownlint-cli2 docs/tooling/agent-mcp.md docs/ai/configuration.md docs/ai/working-with-agents.md` → 0 issues
+- 2: `grep stale AGY_WORKTREE, three-options and two-worker text in docs/tooling/agent-mcp.md` → none left
 
 ## Review triage
 
@@ -107,3 +114,5 @@ None yet.
 - codex-plan r1 F2 [blocker] option default alone does not prove the generator reads it => fixed (plan/2026-12-04-3434-agy-worker-permissions.md)
 - codex-plan r1 F3 [blocker] runtime test passed on any non-denied failure; setup unspecified => fixed (plan/2026-12-04-3434-agy-worker-permissions.md)
 - codex-plan r1 F4 stale AGY_WORKTREE, agyTarget and option-count text on the same page => fixed (plan/2026-12-04-3434-agy-worker-permissions.md)
+- codex-diff r1: 1 findings
+- codex-diff r1 F1 docs implied bypass also covers implement runs in plan mode => fixed (docs/ai/configuration.md)
