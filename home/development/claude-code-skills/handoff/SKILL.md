@@ -57,12 +57,16 @@ in Codex or agy, an agent-mcp `claude` ask).
      creates `agent/implement-<id>` from it and returns its `path` and
      `branch`. Review and merge that branch into the task branch yourself,
      then run `agent-mcp worktree clean`;
-   - `prompt`: the step number and text and the plan path (template below).
+   - `prompt`: the step number and text and the plan path (template below);
+   - optionally `review_by`: a backend other than the implementer's, for a
+     quick diff review chained to the run. The run stays `reviewing` until it
+     ends, and the result's `review` holds the findings. It is advice and does
+     not replace the plan's formal diff review (`second-opinion`).
 
    One `implement` run per worktree at a time.
 2. `run_status` with the `run_id`, `until: "terminal"` and `wait_s: 50`,
    passing `after_event` back, until `state` is `succeeded`, `failed`,
-   `cancelled` or `timed_out`.
+   `cancelled` or `timed_out` (`reviewing` is not final).
 3. The terminal status carries `result`; call `run_result` only when it is
    missing. Report `verdict.status`, `reason` (and `error` if set) and
    `changed_files`.
