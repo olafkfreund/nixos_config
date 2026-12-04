@@ -52,6 +52,15 @@ let
       };
     };
     herdr.enabled = false;
+    # agent-mcp #38: the backend a run gets when the caller names none (team policy: research and reviews go
+    # to Codex from a Claude manager; workers are Claude).
+    defaults = {
+      kinds = { review = "codex"; ask = "codex"; };
+      roles.worker = "claude";
+    };
+  } // lib.optionalAttrs config.features.desktop.enable {
+    # agent-mcp #40: a desktop notification when a run finishes (fixed fields only).
+    notifications.on_finish = [ "${pkgs.libnotify}/bin/notify-send" "agent-mcp" "{backend} {kind} {state}" ];
   };
 
   raw = (pkgs.formats.json { }).generate "agent-mcp-config-unchecked.json" settings;
