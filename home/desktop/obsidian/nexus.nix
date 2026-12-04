@@ -229,6 +229,7 @@ let
     ReadWritePaths = [
       "-${vault}"
       "-%h/.cache"
+      "-%t" # $XDG_RUNTIME_DIR: the feeds mktemp their work folder there
       "-%h/.config/gh"
       "-%h/.config/gogcli"
       "-%h/.config/gogmail"
