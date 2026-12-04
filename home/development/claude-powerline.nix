@@ -198,6 +198,12 @@ in
             segments+="''${HUD_BG2}''${ctx_color} ctx:''${used_int}% ''${RESET}"
           fi
 
+          # agent-mcp runs in flight (#37): reads only agent-mcp's index of active runs.
+          am_line=$(agent-mcp runs --active --short 2>/dev/null)
+          if [ -n "$am_line" ]; then
+            segments+="''${HUD_BG2}''${HUD_AQUA} ''${am_line#agent-mcp: } ''${RESET}"
+          fi
+
           # Rate limits (subscribers only)
           rate_seg=""
           if [ -n "$five_h" ]; then
