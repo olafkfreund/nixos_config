@@ -43,7 +43,7 @@ index ca9943c..2676054 100644
      const { values } = parse(rest, { state: { type: "string" }, limit: { type: "string" } });
      const limit = integer(values.limit, "limit");
 diff --git a/src/herdr.ts b/src/herdr.ts
-index d2a28e7..48f701f 100644
+index 867e2ba..11e163d 100644
 --- a/src/herdr.ts
 +++ b/src/herdr.ts
 @@ -1,5 +1,9 @@
@@ -56,7 +56,7 @@ index d2a28e7..48f701f 100644
 +import { z } from "zod";
  import { stateDir, type Config } from "./config.ts";
  import { stripSecrets } from "./policy.ts";
- import { readProbes } from "./probes.ts";
+ import { readProbesOrEmpty } from "./probes.ts";
 @@ -78,3 +82,38 @@ export function probeHerdr(
      child.stdin.write(`${sentinel}\n`);
    });
@@ -97,7 +97,7 @@ index d2a28e7..48f701f 100644
 +  } catch { return; }
 +}
 diff --git a/src/runs.ts b/src/runs.ts
-index 270b605..0e0301c 100644
+index 27a494b..e79c078 100644
 --- a/src/runs.ts
 +++ b/src/runs.ts
 @@ -1,7 +1,8 @@
@@ -286,7 +286,7 @@ index f7d34d6..78960e0 100644
  
    const failedBatch = (_input: unknown, reason: string) => ({ state: "failed" as const, reason });
 diff --git a/test/cli.test.ts b/test/cli.test.ts
-index 06a63ae..4f1fcc3 100644
+index ea2d138..a7117b6 100644
 --- a/test/cli.test.ts
 +++ b/test/cli.test.ts
 @@ -1,5 +1,5 @@
@@ -306,7 +306,7 @@ index 06a63ae..4f1fcc3 100644
  import { pinnedBinary } from "../src/binary.ts";
  import { main } from "../src/cli.ts";
  import { configSchema } from "../src/config.ts";
-@@ -1044,3 +1047,70 @@ test("runs list reports a read past its deadline on stderr and exits 1 (#59)", a
+@@ -1126,3 +1129,70 @@ test("runs list reports a read past its deadline on stderr and exits 1 (#59)", a
    assert.equal(code, 1);
    assert.deepEqual(written, [[], ["agent-mcp runs list: deadline_exceeded\n"]]);
  });
