@@ -44,7 +44,8 @@ The output is compact (#3463):
   output, `hm` and `error` are reserved, so ask for an attribute with those names with `--full`.
 
 - **`where`:** lists the definitions that take effect (and, with `--full`, the declaring files). A definition that
-  `mkForce` or `mkDefault` overrode is not listed. Files are shown relative to the repository, or as `<input>:<path>` for an input, such as `nixarchy:modules/nixos.nix` or `nixarchy/nix-flatpak:modules/nixos.nix`.
+  `mkForce` or `mkDefault` overrode is not listed. Files are shown relative to the repository, or as `<input>:<path>`
+  for an input, such as `nixarchy:modules/nixos.nix` or `nixarchy/nix-flatpak:modules/nixos.nix`.
   Grep can't find those.
 - **`value`:** gives what each option resolves to. Several attributes take one evaluation per host.
 - **Home Manager:** an option NixOS doesn't have is looked up for `--user` (default `olafkfreund`), and the output says
