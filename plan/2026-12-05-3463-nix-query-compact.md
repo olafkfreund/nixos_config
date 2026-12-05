@@ -100,9 +100,41 @@ Revert the merge. Or, for one call, pass `--full`.
 
 ## Deviations
 
-None yet.
+- **Step 1, function inputs:** `compact_where(line, many)` and `compact_value(line, many)` build the compact line from the full line that `main` already assembles (shortened paths and bounded values included), not from the raw `r` and `values` dicts. The output is the same; it keeps the shortening and truncation in one place.
+- **Step 2, an extra commit:** the docs commit went in with a line too long for markdownlint, and a second commit rewrapped it. The lint check now passes.
+- **Step 3, gate harness:** the first run marked two `value` rows wrong. The cause was the harness, not nix-query. Nix returns attribute sets with keys sorted, while nix-query keeps the requested order, and the check compared ordered JSON text. A direct comparison showed identical values (see Evidence). The check now compares key sets and values with `json.dumps(sort_keys=True)`, which still tells `true` from `1`. The whole gate was rerun, and that rerun is the result. Gate table (p620, warm cache; A = grep plus eval, B = expert `nix eval`, C = nix-query):
+
+| question | A cmds | A bytes | A right | B cmds | B bytes | B right | C cmds | C bytes | C right |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| where openssh | 2 | 671 | **no** | 1 | 107 | yes | 1 | 59 | yes |
+| where kitty (HM) | 2 | 295 | **no** | 1 | 105 | yes | 1 | 64 | yes |
+| where greetd (input) | 2 | 5 | **no** | 1 | 88 | yes | 1 | 49 | yes |
+| where flatpak (nested input) | 2 | 4 | **no** | 1 | 86 | yes | 1 | 59 | yes |
+| where firewall | 2 | 749 | yes | 1 | 100 | yes | 1 | 52 | yes |
+| where ollama | 2 | 5 | **no** | 1 | 98 | yes | 1 | 50 | yes |
+| where git (system) | 2 | 167 | yes | 1 | 105 | yes | 1 | 57 | yes |
+| where git (HM explicit) | 2 | 167 | **no** | 1 | 184 | yes | 1 | 92 | yes |
+| where libvirtd | 2 | 5 | **no** | 1 | 92 | yes | 1 | 44 | yes |
+| where pipewire | 2 | 192 | **no** | 1 | 133 | yes | 1 | 93 | yes |
+| value 5 attrs on p620 | 5 | 41 | yes | 1 | 174 | yes | 1 | 174 | yes |
+| value 2 attrs, all hosts | 6 | 37 | yes | 3 | 187 | yes | 1 | 233 | yes |
+| value 2 HM attrs, all hosts | 6 | 30 | yes | 3 | 177 | yes | 1 | 385 | yes |
+| **total** | 37 | 2368 | 5/13 | 17 | 1636 | 13/13 | 13 | 1411 | 13/13 |
+
+  Rule: C right on 13 of 13, and C bytes (1411) below B bytes (1636) in the same run: **pass**.
 
 ## Evidence
+
+- 1 red: `python3 -I scripts/test_nix_query.py` before the script change → Ran 30 tests, FAILED (failures=4, errors=10)
+- 1: 84fa6684f
+- 1: `python3 -I scripts/test_nix_query.py` → Ran 30 tests, OK
+- 1: `live p620: the six step-1 commands, compact and --full` → spec shapes; --full output identical to main's script (md5) for all six
+- 2: 09c094eaa
+- 2: 869df1a4b
+- 2: `npx --no-install markdownlint-cli2 AGENTS.md docs/guides/plain-nix-commands.md` → 0 issues
+- 3: `gate run 1 (13 questions, p620)` → C 11/13; both misses were key order only (nix-query value vs nix eval --apply on 5 attrs: same values, different order)
+- 3: `gate run 2 (13 questions, p620)` → A 5/13 2368 B, B 13/13 1636 B, C 13/13 1411 B: pass
+- 3: `just test-guards; just validate` → pass
 
 ## Review triage
 
