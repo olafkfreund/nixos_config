@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3463
 intent: intent/2026-12-05-3463-nix-query-compact.md
 ---
