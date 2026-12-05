@@ -60,7 +60,8 @@ The manager does all three steps in order, in one session. They are small and se
      - new compact cases:
        - `where` with a definition equal to `v` (just the file) and one differing (a pair);
        - `hm: 1` present and absent;
-       - `@host` present only for `--host all`;
+       - `@host` absent for one host, and first on every line, in host order, for `--host all` and for repeated explicit hosts (`--host p620 --host razer`), on both subcommands;
+       - a compact line holding a `«nq: …»` marker and a truncation object prints them unchanged;
        - `value` `hm` list present and absent;
        - an unknown host and a partly failing `value` keep the full error envelope;
        - a truncated value keeps the truncation object;
@@ -77,10 +78,14 @@ The manager does all three steps in order, in one session. They are small and se
    - AGENTS.md: the nix-query line becomes `` `python3 -I scripts/nix-query.py where|value ATTR [--host H|all] [--full]` ``.
    - Check: `npx --no-install markdownlint-cli2 AGENTS.md docs/guides/plain-nix-commands.md` → 0 issues.
 3. **Gate.**
-   - Copy the #3454 measurement script. Change only the nix-query side's correctness parsing:
-     - for `where`, every expected repository file appears in `defs`, and every input file is labelled with `:`;
-     - for `value`, no `error` key.
-   - Keep the 13 questions, the warm-up, and the naive and expert routes exactly as they were.
+   - **The harness** is the #3454 value script (`value3454.py`, used for the 13-question table posted on #3454), copied to the task scratchpad. Its questions are frozen here:
+     - `where` on p620: `services.openssh.enable`, `programs.kitty.enable` (HM, automatic), `services.greetd.enable`, `services.flatpak.packages`, `networking.firewall.enable`, `services.ollama.enable`, `programs.git.enable` (system), `home-manager.users.olafkfreund.programs.git.enable` (HM, explicit), `virtualisation.libvirtd.enable`, `services.pipewire.enable`;
+     - `value`: five attributes on p620 (`networking.hostName`, `services.ollama.enable`, `boot.kernelPackages.kernel.version`, `time.timeZone`, `virtualisation.docker.enable`); `services.openssh.enable` and `networking.hostName` on all three hosts; `programs.btop.enable` and `programs.kitty.enable` (HM) on all three hosts.
+   - Bytes are stdout plus stderr of each route's commands, after the same warm-up. The naive and expert routes stay exactly as they are.
+   - **Correctness, decided against the expert route's output in the same run:**
+     - every nix-query command exits 0 and prints one line per requested host, with no top-level `error` key;
+     - for `where`: `v` equals the expert value (compared as compact JSON); the files in `defs` (taking the string or the first element of a pair) equal the expert's definition files, shortened with nix-query's own labels, in order;
+     - for `value`: the line has exactly the requested keys (plus `@host` and `hm` where the rules say), each equal to the expert value.
    - Run it on p620. Record the full table in Evidence, together with the pass or fail of the following rule: nix-query right on 13 of 13, and its total bytes below the expert total from the same run.
    - **Fail:** stop. Comment on #3463, don't merge, and tell the owner.
 
@@ -100,3 +105,8 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 3 findings
+- codex-plan r1 F1 [blocker] the gate's correctness checks accepted an empty or wrong answer => fixed (plan/2026-12-05-3463-nix-query-compact.md)
+- codex-plan r1 F2 [blocker] the 13-question harness was not identified => fixed (plan/2026-12-05-3463-nix-query-compact.md)
+- codex-plan r1 F3 [major] the @host test checked only --host all, not repeated hosts => fixed (plan/2026-12-05-3463-nix-query-compact.md)
