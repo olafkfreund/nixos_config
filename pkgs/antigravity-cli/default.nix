@@ -24,11 +24,11 @@
 # Closed-source proprietary Google binary, license is unfree.
 stdenv.mkDerivation {
   pname = "antigravity-cli";
-  version = "1.5.23-4790387785728000";
+  version = "1.5.24-5270640559783936";
 
   src = fetchurl {
-    url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.23-4790387785728000/linux-x64/cli_linux_x64.tar.gz";
-    hash = "sha256-w5P428/JfBskC3R1UArhh3noQDYWmziPq9E/GeKflVw=";
+    url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.24-5270640559783936/linux-x64/cli_linux_x64.tar.gz";
+    hash = "sha256-ZbvJ7X6IDuzkp/+KgcFv1/RpAQOECAcIpTHPPx/hUg4=";
   };
 
   # Tarball contains a single file `antigravity` at the root.
