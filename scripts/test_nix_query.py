@@ -64,11 +64,12 @@ class Stub:
         return 0, json.dumps(self.evals.pop(0)), ""
 
 
-def call(args, stub):
+def call(args, stub, full=True):
+    """full=True runs the pre-#3463 output (--full), so the older cases stay unchanged."""
     nq.run = stub
     out = io.StringIO()
     with redirect_stdout(out):
-        rc = nq.main(args)
+        rc = nq.main(args + ["--full"] if full else args)
     return rc, [json.loads(line) for line in out.getvalue().splitlines() if line]
 
 
@@ -282,6 +283,123 @@ class PythonSide(unittest.TestCase):
             (out[0]["attr"], out[0]["error"]), ("c.d", "1 of 2 attributes failed")
         )
         self.assertEqual(out[0]["values"]["a.b"], {"hm": False, "value": 1})
+
+
+class Compact(unittest.TestCase):
+    """#3463: the default compact output."""
+
+    def setUp(self):
+        self.stubs = []
+
+    def tearDown(self):
+        for stub in self.stubs:  # every invocation, not just the last
+            for argv in stub.calls:
+                self.assertTrue(allowed(argv), argv)
+
+    def run_(self, args, evals=None, fail=None):
+        self.stubs.append(Stub(evals, fail))
+        return call(args, self.stubs[-1], full=False)
+
+    def test_where_compares_before_truncation(self):
+        a, b = "x" * 3000 + "a", "x" * 3000 + "b"
+        r = {
+            "hm": False,
+            "value": a,
+            "declarations": [],
+            "definitions": [
+                {"file": REPO + "/a.nix", "value": a},
+                {"file": REPO + "/b.nix", "value": b},
+            ],
+        }
+        _, out = self.run_(["where", "a.b", "--host", "p620"], [r])
+        self.assertEqual(out[0]["defs"], ["a.nix", ["b.nix", nq.bounded(b)]])
+
+    def test_where_defs_equal_and_differing(self):
+        r = {
+            "hm": False,
+            "value": [1, 2],
+            "declarations": [REPO + "/d.nix"],
+            "definitions": [
+                {"file": REPO + "/a.nix", "value": [1, 2]},
+                {"file": "/nix/store/na-source/b.nix", "value": [2]},
+            ],
+        }
+        rc, out = self.run_(["where", "a.b", "--host", "p620"], [r])
+        self.assertEqual(
+            (rc, out), (0, [{"v": [1, 2], "defs": ["a.nix", ["nixarchy:b.nix", [2]]]}])
+        )
+
+    def test_where_true_and_1_differ(self):
+        r = {
+            "hm": True,
+            "value": True,
+            "declarations": [],
+            "definitions": [{"file": REPO + "/a.nix", "value": 1}],
+        }
+        _, out = self.run_(["where", "a.b", "--host", "p620"], [r])
+        self.assertEqual(out, [{"v": True, "hm": 1, "defs": [["a.nix", 1]]}])
+
+    def test_host_key_for_several_hosts_in_order(self):
+        w = {"hm": False, "value": 1, "declarations": [], "definitions": []}
+        v = [{"hm": False, "value": 1}]
+        for hosts in (["--host", "all"], ["--host", "razer", "--host", "p620"]):
+            names = ["p620", "razer", "p510"] if "all" in hosts else ["razer", "p620"]
+            _, out = self.run_(["where", "a.b"] + hosts, [w] * len(names))
+            self.assertEqual([list(o)[0] for o in out], ["@host"] * len(names))
+            self.assertEqual([o["@host"] for o in out], names)
+            _, out = self.run_(["value", "a.b"] + hosts, [v] * len(names))
+            self.assertEqual(out, [{"@host": n, "a.b": 1} for n in names])
+            self.assertEqual([list(o)[0] for o in out], ["@host"] * len(names))
+        _, out = self.run_(["value", "a.b", "--host", "p620"], [v])
+        self.assertEqual(out, [{"a.b": 1}])
+
+    def test_value_hm_list(self):
+        _, out = self.run_(
+            ["value", "a.b", "c.d", "--host", "p620"],
+            [[{"hm": False, "value": "x"}, {"hm": True, "value": True}]],
+        )
+        self.assertEqual(out, [{"a.b": "x", "c.d": True, "hm": ["c.d"]}])
+
+    def test_markers_and_truncation_unchanged(self):
+        big = list(range(1000))
+        _, out = self.run_(
+            ["value", "a.b", "c.d", "--host", "p620"],
+            [[{"hm": False, "value": "«nq: function»"}, {"hm": False, "value": big}]],
+        )
+        self.assertEqual(out[0]["a.b"], "«nq: function»")
+        self.assertEqual(out[0]["c.d"], nq.bounded(big))
+        self.assertTrue(out[0]["c.d"]["truncated"])
+
+    def test_errors_keep_full_envelope(self):
+        _, out = self.run_(["where", "a.b", "--host", "nope"])
+        self.assertEqual(set(out[0]), {"host", "attr", "error"})
+        rc, out = self.run_(
+            ["value", "a.b", "c.d", "--host", "p620"],
+            [
+                [
+                    {"hm": False, "value": 1},
+                    {"error": "no such attribute in NixOS or Home Manager"},
+                ]
+            ],
+        )
+        self.assertEqual(rc, 1)
+        self.assertEqual(out[0]["values"]["a.b"], {"hm": False, "value": 1})
+        self.assertEqual(out[0]["error"], "1 of 2 attributes failed")
+
+    def test_reserved_names(self):
+        for name in ("hm", "error"):
+            self.stub = Stub()
+            self.stubs.append(self.stub)
+            with self.assertRaises(SystemExit) as e, redirect_stdout(io.StringIO()):
+                import contextlib
+
+                with contextlib.redirect_stderr(io.StringIO()):
+                    call(["value", name, "--host", "p620"], self.stub, full=False)
+            self.assertEqual((e.exception.code, self.stub.calls), (2, []))
+            rc, _ = call(
+                ["value", name, "--host", "p620"], Stub([[{"hm": False, "value": 1}]])
+            )
+            self.assertEqual(rc, 0)
 
 
 def opt(file, value):
