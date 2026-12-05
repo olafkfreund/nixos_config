@@ -133,14 +133,14 @@ def compact(v):
 
 
 def bounded(v):
-    s = compact(v)
+    s = compact(v).encode()  # limits are in UTF-8 bytes, as emitted
     if len(s) <= MAX:
         return v
     return {
         "truncated": True,
         "type": type(v).__name__,
         "length": len(v) if hasattr(v, "__len__") else len(s),
-        "head": s[:HEAD],
+        "head": s[:HEAD].decode("utf-8", "ignore"),
         "hint": "ask for a narrower attribute",
     }
 

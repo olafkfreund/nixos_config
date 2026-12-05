@@ -163,6 +163,7 @@ Revert the merge. Nothing is installed, so nothing else needs undoing.
   - `value` no longer wraps attributes in `tryEval`. A failing value fails that host's evaluation and keeps Nix's diagnostic, and still never falls back to Home Manager.
   - Placeholders for what JSON can't hold are marked `«nq: …»`.
   - The depth limit is 16.
+- **Step 1, size limit (Codex diff review r2, after merge):** the 2 KB limit and the 512-byte preview are counted in UTF-8 bytes of the emitted JSON, not in characters. A preview is cut at a valid UTF-8 boundary. Fixed in a follow-up PR.
 
 ## Evidence
 
@@ -197,3 +198,5 @@ Revert the merge. Nothing is installed, so nothing else needs undoing.
 - codex-diff r1 F5 truncation measured spaced JSON, not the compact JSON emitted => fixed (scripts/nix-query.py)
 - codex-diff r1 F6 nested follows aliases preferred depth over the shortest name => fixed (scripts/nix-query.py)
 - codex-diff r1 F7 per-question measurement table missing from the plan => fixed (plan/2026-12-05-3454-nix-config-query.md)
+- codex-diff r2: 1 findings
+- codex-diff r2 F1 size limit counted characters, so multibyte text passed 2 KB and previews exceeded 512 bytes => fixed (scripts/nix-query.py)

@@ -242,6 +242,12 @@ class PythonSide(unittest.TestCase):
         v = list(range(450))  # 1691 bytes compact, over 2048 with spaces
         self.assertEqual(nq.bounded(v), v)
 
+    def test_bounded_counts_utf8_bytes(self):
+        t = nq.bounded("é" * 1024)  # 2050 bytes as emitted
+        self.assertTrue(t["truncated"])
+        self.assertLessEqual(len(t["head"].encode()), 512)
+        self.assertEqual(nq.bounded("é" * 1000), "é" * 1000)  # 2002 bytes
+
     def test_shortest_nested_alias_wins(self):
         m = nq.path_labels(
             "/r",
