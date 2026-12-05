@@ -146,7 +146,23 @@ Revert the merge. Nothing is installed, so nothing else needs undoing.
 
 ## Deviations
 
-- **Step 3, ship gate:** the gate failed on output bytes only. nix-query used 1218 bytes against the baseline's 1011, so `2 × 1218 ≤ 1011` is false. Every nix-query answer was complete (6 of 6, against the baseline's 3 of 6), with 6 commands against 13. The plan said to close the PR. On 2026-12-05 the owner chose to merge anyway, overriding the byte criterion. The table is on #3454.
+- **Step 3, ship gate:** the gate failed on output bytes only. nix-query used 1218 bytes against the baseline's 1011, so `2 × 1218 ≤ 1011` is false. Every nix-query answer was complete (6 of 6, against the baseline's 3 of 6), with 6 commands against 13. The plan said to close the PR. On 2026-12-05 the owner chose to merge anyway, overriding the byte criterion. The table is on #3454, and below:
+
+  | Q | baseline cmds | baseline bytes | baseline complete | nix-query cmds | nix-query bytes | nix-query complete |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Q1 | 2 | 671 | no | 1 | 246 | yes |
+  | Q2 | 2 | 295 | no | 1 | 226 | yes |
+  | Q3 | 2 | 5 | no | 1 | 239 | yes |
+  | Q4 | 3 | 20 | yes | 1 | 194 | yes |
+  | Q5 | 1 | 5 | yes | 1 | 75 | yes |
+  | Q6 | 3 | 15 | yes | 1 | 238 | yes |
+  | total | 13 | 1011 | 3 of 6 | 6 | 1218 | 6 of 6 |
+
+- **Step 1, error message (Codex diff review r1):** the message is the last `error: <text>` line, not the first non-empty line after a bare `error:`. On real Nix output, that next line is a trace step (`… while evaluating list element at index 0`), and the actual message (`boom`, `opening lock file …`) comes last. The test uses that real shape.
+- **Step 1, values (Codex diff review r1):**
+  - `value` no longer wraps attributes in `tryEval`. A failing value fails that host's evaluation and keeps Nix's diagnostic, and still never falls back to Home Manager.
+  - Placeholders for what JSON can't hold are marked `«nq: …»`.
+  - The depth limit is 16.
 
 ## Evidence
 
@@ -159,6 +175,8 @@ Revert the merge. Nothing is installed, so nothing else needs undoing.
 - 1: `just test-guards and just validate` → OK, all checks passed
 - 2: f476aeb37
 - 2: `npx --no-install markdownlint-cli2 AGENTS.md docs/guides/plain-nix-commands.md` → 0 issues
+- 1: `python3 -I scripts/test_nix_query.py after the Codex diff review fixes` → Ran 22 tests, OK
+- 1: `live: value boot.nope.x networking.hostName; where --user nobody; where services.greetd.enable` → per-attr error with the envelope; unknown user error; nixarchy:modules/nixos.nix
 - 3: `python3 -I gate3454.py (scratchpad), frozen questions and baselines` → complete 6/6 vs 3/6, cmds 6 vs 13, bytes 1218 vs 1011: GATE FAIL; owner override to merge (Deviations)
 
 ## Review triage
@@ -171,3 +189,11 @@ Revert the merge. Nothing is installed, so nothing else needs undoing.
 - codex-plan r1 F5 Q3 and baselines chosen during measurement => fixed (plan/2026-12-05-3454-nix-config-query.md)
 - codex-plan r1 F6 error message could be a bare error: line; unknown host untested => fixed (plan/2026-12-05-3454-nix-config-query.md)
 - codex-plan r1 F7 nested input and follows-alias labels had no rule or live check => fixed (plan/2026-12-05-3454-nix-config-query.md)
+- codex-diff r1: 7 findings
+- codex-diff r1 F1 depth cap replaced small nested values with an unmarked placeholder => fixed (scripts/nix-query.py)
+- codex-diff r1 F2 error lines had different shapes for unknown host and failed value attributes => fixed (scripts/nix-query.py)
+- codex-diff r1 F3 tryEval swallowed the Nix diagnostic of a failing value => fixed (scripts/nix-query.py)
+- codex-diff r1 F4 an unknown --user passed when the system lookup succeeded => fixed (scripts/nix-query.py)
+- codex-diff r1 F5 truncation measured spaced JSON, not the compact JSON emitted => fixed (scripts/nix-query.py)
+- codex-diff r1 F6 nested follows aliases preferred depth over the shortest name => fixed (scripts/nix-query.py)
+- codex-diff r1 F7 per-question measurement table missing from the plan => fixed (plan/2026-12-05-3454-nix-config-query.md)

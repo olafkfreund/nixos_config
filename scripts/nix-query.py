@@ -34,16 +34,17 @@ EVAL = [
 ]
 MAX, HEAD = 2048, 512
 
-# Shared Nix helpers. `san` makes any value JSON-safe and bounded in depth.
+# Shared Nix helpers. `san` makes any value JSON-safe and bounded in depth; whatever it
+# cannot show (functions, derivations, options, past the depth limit) becomes a "«nq: …»" marker.
 PRELUDE = r"""
   san = d: v: let t = builtins.typeOf v; in
-    if t == "lambda" then "<function>"
+    if t == "lambda" then "«nq: function»"
     else if t == "set" then (
-      if (v.type or null) == "derivation" then "<derivation ${v.name or "?"}>"
-      else if (v._type or null) == "option" then "<option>"
-      else if d == 0 then "<attrs: ${toString (builtins.length (builtins.attrNames v))} keys>"
+      if (v.type or null) == "derivation" then "«nq: derivation ${v.name or "?"}»"
+      else if (v._type or null) == "option" then "«nq: option»"
+      else if d == 0 then "«nq: attrs, ${toString (builtins.length (builtins.attrNames v))} keys, depth limit»"
       else builtins.mapAttrs (_: san (d - 1)) v)
-    else if t == "list" then (if d == 0 then "<list: ${toString (builtins.length v)} items>" else map (san (d - 1)) v)
+    else if t == "list" then (if d == 0 then "«nq: list, ${toString (builtins.length v)} items, depth limit»" else map (san (d - 1)) v)
     else if t == "path" then toString v
     else v;
   isOpt = v: builtins.isAttrs v && (v._type or null) == "option";
@@ -80,15 +81,15 @@ def where_expr(segs, user, force):
   sys = if forceHm then {{ found = false; }} else walk os p;
   hm = if users ? ${{user}} then walk users.${{user}}.configuration.options p else {{ found = false; }};
   show = isHm: o: {{
-    hm = isHm; value = san 6 o.value;
+    hm = isHm; value = san 16 o.value;
     declarations = map toString o.declarations;
-    definitions = map (d: {{ file = toString d.file; value = san 6 d.value; }}) o.definitionsWithLocations;
+    definitions = map (d: {{ file = toString d.file; value = san 16 d.value; }}) o.definitionsWithLocations;
   }};
   notOpt = {{ error = "not an option but an attribute set; ask for a leaf option"; }};
 in
-  if sys.found && isOpt sys.v then show false sys.v
+  if !(users ? ${{user}}) then {{ error = "unknown Home Manager user " + user; }}
+  else if sys.found && isOpt sys.v then show false sys.v
   else if sys.found then notOpt
-  else if !(users ? ${{user}}) then {{ error = "unknown Home Manager user " + user; }}
   else if hm.found && isOpt hm.v then show true hm.v
   else if hm.found then notOpt
   else {{ error = "no such option in NixOS or Home Manager"; }}"""
@@ -105,29 +106,34 @@ def value_expr(items):
     sys = if r.force then {{ found = false; }} else walk cfg r.p;
     users = cfg.home-manager.users or {{ }};
     hm = if users ? ${{r.user}} then walk users.${{r.user}} r.p else {{ found = false; }};
-    got = isHm: v: let s = san 6 v; t = builtins.tryEval (builtins.deepSeq s s); in
-      if t.success then {{ hm = isHm; value = t.value; }} else {{ hm = isHm; error = "failed to evaluate"; }};
+    got = isHm: v: {{ hm = isHm; value = san 16 v; }};
   in
-    if sys.found then got false sys.v
-    else if !(users ? ${{r.user}}) then {{ error = "unknown Home Manager user " + r.user; }}
+    if !(users ? ${{r.user}}) then {{ error = "unknown Home Manager user " + r.user; }}
+    else if sys.found then got false sys.v
     else if hm.found then got true hm.v
     else {{ error = "no such attribute in NixOS or Home Manager"; }};
 in map one (builtins.fromJSON {nix_str(json.dumps(req))})"""
 
 
 def first_error(stderr):
+    """Nix's real message: the last `error: <text>` line (a bare `error:` is followed by trace steps)."""
     lines = [re.sub(r"\x1b\[[0-9;]*m", "", ln).strip() for ln in stderr.splitlines()]
-    for i, ln in enumerate(lines):
-        if ln.startswith("error:"):
-            rest = ln[len("error:") :].strip()
-            if rest:
-                return rest
-            return next((x for x in lines[i + 1 :] if x), "nix failed")
+    msgs = [
+        ln[len("error:") :].strip()
+        for ln in lines
+        if ln.startswith("error:") and ln[len("error:") :].strip()
+    ]
+    if msgs:
+        return msgs[-1]
     return next((x for x in reversed(lines) if x), "nix failed")
 
 
+def compact(v):
+    return json.dumps(v, separators=(",", ":"), ensure_ascii=False)
+
+
 def bounded(v):
-    s = json.dumps(v)
+    s = compact(v)
     if len(s) <= MAX:
         return v
     return {
@@ -140,17 +146,20 @@ def bounded(v):
 
 
 def path_labels(repo, inputs):
-    """store path -> label; top-level input names win over nested ones, then the shortest name."""
-    labels = {repo: ""}
-    level, depth = [(n, i) for n, i in inputs.items()], 0
-    while level:
-        nxt = []
-        for name, i in sorted(level, key=lambda x: len(x[0])):
-            labels.setdefault(i.get("path", ""), name)
-            nxt += [(f"{name}/{c}", ci) for c, ci in (i.get("inputs") or {}).items()]
-        level, depth = nxt, depth + 1
-    labels.pop("", None)
-    return labels
+    """store path -> label; a top-level input name wins, then the shortest nested name."""
+    best = {}
+    todo = [(n, i, 1) for n, i in inputs.items()]
+    while todo:
+        name, i, depth = todo.pop()
+        path = i.get("path")
+        if path:
+            key = (depth > 1, len(name), name)
+            if path not in best or key < best[path][0]:
+                best[path] = (key, name)
+        todo += [
+            (f"{name}/{c}", ci, depth + 1) for c, ci in (i.get("inputs") or {}).items()
+        ]
+    return {repo: "", **{p: n for p, (_, n) in best.items() if p != repo}}
 
 
 def short(f, labels):
@@ -189,7 +198,7 @@ def labels_once(cache={}):
 
 
 def emit(obj):
-    print(json.dumps(obj, separators=(",", ":")))
+    print(compact(obj))
 
 
 def main(argv=None):
@@ -221,6 +230,7 @@ def main(argv=None):
             emit(
                 {
                     "host": host,
+                    "attr": " ".join(a.attrs),
                     "error": f"unknown host; use one of {', '.join(HOSTS)} or all",
                 }
             )
@@ -261,13 +271,21 @@ def main(argv=None):
                 )
                 failed = True
                 continue
-            values = {}
+            values, bad = {}, []
             for attr, r in zip(a.attrs, json.loads(out)):
-                failed |= "error" in r
+                if "error" in r:
+                    bad.append(attr)
                 values[attr] = (
                     {**r, "value": bounded(r["value"])} if "value" in r else r
                 )
-            emit({"host": host, "values": values})
+            line = {"host": host, "values": values}
+            if bad:
+                failed = True
+                line.update(
+                    attr=" ".join(bad),
+                    error=f"{len(bad)} of {len(a.attrs)} attributes failed",
+                )
+            emit(line)
     return 1 if failed else 0
 
 

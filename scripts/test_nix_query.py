@@ -215,7 +215,7 @@ class PythonSide(unittest.TestCase):
         )
         rc, out = call(["value", "a.b", "--host", "p620"], self.stub)
         self.assertEqual(rc, 1)
-        self.assertEqual(out[0]["error"], "… while calling")
+        self.assertEqual(out[0]["error"], "opening lock file x")
         self.assertEqual(
             nq.first_error("error: attribute 'x' missing\n  at foo"),
             "attribute 'x' missing",
@@ -237,6 +237,45 @@ class PythonSide(unittest.TestCase):
                 nq.main(["value", bad, "--host", "p620"])
             self.assertEqual(e.exception.code, 2, bad)
             self.assertEqual(self.stub.calls, [], bad)
+
+    def test_bounded_uses_emitted_json(self):
+        v = list(range(450))  # 1691 bytes compact, over 2048 with spaces
+        self.assertEqual(nq.bounded(v), v)
+
+    def test_shortest_nested_alias_wins(self):
+        m = nq.path_labels(
+            "/r",
+            {
+                "lengthy-parent": {
+                    "path": "/a",
+                    "inputs": {"lengthy-child": {"path": "/x"}},
+                },
+                "a": {
+                    "path": "/b",
+                    "inputs": {"b": {"path": "/c", "inputs": {"c": {"path": "/x"}}}},
+                },
+            },
+        )
+        self.assertEqual(m["/x"], "a/b/c")
+
+    def test_error_envelope_everywhere(self):
+        self.stub = Stub()
+        _, out = call(["value", "a.b", "--host", "nope"], self.stub)
+        self.assertEqual(set(out[0]), {"host", "attr", "error"})
+        self.stub = Stub(
+            [
+                [
+                    {"hm": False, "value": 1},
+                    {"error": "no such attribute in NixOS or Home Manager"},
+                ]
+            ]
+        )
+        rc, out = call(["value", "a.b", "c.d", "--host", "p620"], self.stub)
+        self.assertEqual(rc, 1)
+        self.assertEqual(
+            (out[0]["attr"], out[0]["error"]), ("c.d", "1 of 2 attributes failed")
+        )
+        self.assertEqual(out[0]["values"]["a.b"], {"hm": False, "value": 1})
 
 
 def opt(file, value):
@@ -322,7 +361,6 @@ class NixSide(unittest.TestCase):
                 "programs.btop.enable",
                 "home-manager.users.olafkfreund.programs.git.enable",
                 "programs.none",
-                "bad",
             )
         ]
         r = self.ev(nq.value_expr(items), CONFIG)
@@ -331,7 +369,35 @@ class NixSide(unittest.TestCase):
         self.assertEqual(r[2], {"hm": True, "value": True})
         self.assertEqual(r[3], {"hm": True, "value": True})
         self.assertIn("no such attribute", r[4]["error"])
-        self.assertIn("failed to evaluate", r[5]["error"])
+
+    def test_value_failure_keeps_nix_diagnostic(self):
+        r = self.ev(nq.value_expr([nq.split_attr("bad", "olafkfreund")]), CONFIG)
+        self.assertIn("boom", r["nix_failed"])
+
+    def test_unknown_user_even_for_system_attr(self):
+        r = self.ev(
+            nq.value_expr([nq.split_attr("networking.hostName", "nobody")]), CONFIG
+        )
+        self.assertIn("unknown Home Manager user", r[0]["error"])
+        segs, _, force = nq.split_attr("services.openssh.enable", "nobody")
+        self.assertIn(
+            "unknown Home Manager user",
+            self.ev(nq.where_expr(segs, "nobody", force), OPTIONS)["error"],
+        )
+
+    def test_small_deep_value_kept_and_markers_explicit(self):
+        r = self.ev(
+            nq.value_expr([nq.split_attr("deep", "olafkfreund")]),
+            "{ deep.a.b.c.d.e.f.g = 42; f = x: x; home-manager.users.olafkfreund = { }; }",
+        )
+        self.assertEqual(
+            r[0]["value"], {"a": {"b": {"c": {"d": {"e": {"f": {"g": 42}}}}}}}
+        )
+        r = self.ev(
+            nq.value_expr([nq.split_attr("f", "olafkfreund")]),
+            "{ f = x: x; home-manager.users.olafkfreund = { }; }",
+        )
+        self.assertEqual(r[0]["value"], "«nq: function»")
 
 
 if __name__ == "__main__":

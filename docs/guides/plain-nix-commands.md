@@ -38,6 +38,8 @@ python3 -I scripts/nix-query.py where home-manager.users.olafkfreund.programs.gi
 - **Read-only:** it runs only `nix eval`, `nix flake metadata` and `nix flake archive --dry-run`. It never writes the
   lock file, builds or switches. The default host is the one you are on, and `--host all` means p620, razer and p510.
   Values over 2 KB are cut, with a hint to ask for a narrower attribute.
+- **Markers:** a value JSON can't hold shows as a `«nq: …»` string: a function, a derivation (by name), or a nested set
+  past 16 levels.
 
 ## Flake
 
