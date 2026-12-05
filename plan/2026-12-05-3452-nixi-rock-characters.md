@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3452
 spec: spec/2026-12-05-3452-nixi-rock-characters.md
 tiers:
