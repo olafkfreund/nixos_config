@@ -16,6 +16,29 @@ single `nix` commands; run them from the repo root. Replace `HOST` with `p620`, 
 | Value of an option | `nix eval .#nixosConfigurations.HOST.config.OPTION --show-trace` |
 | Difference between two hosts | `nix store diff-closures $(nix build --no-link --print-out-paths .#nixosConfigurations.HOST1.config.system.build.toplevel) $(nix build --no-link --print-out-paths .#nixosConfigurations.HOST2.config.system.build.toplevel)` |
 
+## Where an option is set, and its value
+
+`scripts/nix-query.py` answers both questions in one read-only call per host (#3454). It prints one compact JSON line
+per host.
+
+```bash
+python3 -I scripts/nix-query.py where services.greetd.enable --host p620
+python3 -I scripts/nix-query.py value networking.hostName services.ollama.enable --host all
+python3 -I scripts/nix-query.py where home-manager.users.olafkfreund.programs.git.enable
+```
+
+- **`where`:** lists the declaring files and the definitions that take effect, with their values. A definition that
+  `mkForce` or `mkDefault` overrode is not listed (`effective_only: true`). Files are shown relative to the repository,
+  or as `<input>:<path>` for an input, such as `nixarchy:modules/nixos.nix` or `nixarchy/nix-flatpak:modules/nixos.nix`.
+  Grep can't find those.
+- **`value`:** gives what each option resolves to. Several attributes take one evaluation per host.
+- **Home Manager:** an option NixOS doesn't have is looked up for `--user` (default `olafkfreund`), and the output says
+  `hm: true`. Some names exist in both, such as `programs.git`. For those the NixOS option wins, so ask for
+  `home-manager.users.<user>.<option>` to get the Home Manager one.
+- **Read-only:** it runs only `nix eval`, `nix flake metadata` and `nix flake archive --dry-run`. It never writes the
+  lock file, builds or switches. The default host is the one you are on, and `--host all` means p620, razer and p510.
+  Values over 2 KB are cut, with a hint to ask for a narrower attribute.
+
 ## Flake
 
 | Question | Command |
