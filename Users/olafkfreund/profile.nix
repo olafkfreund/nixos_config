@@ -156,7 +156,6 @@ in
     enable = true;
     vpn.enable = true;
     pass.enable = true;
-    mail.enable = true;
     authenticator.enable = true;
   };
 
