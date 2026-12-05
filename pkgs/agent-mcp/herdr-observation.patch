@@ -97,7 +97,7 @@ index 867e2ba..11e163d 100644
 +  } catch { return; }
 +}
 diff --git a/src/runs.ts b/src/runs.ts
-index 27a494b..e79c078 100644
+index 9e61fc9..0152dea 100644
 --- a/src/runs.ts
 +++ b/src/runs.ts
 @@ -1,7 +1,8 @@
@@ -206,7 +206,7 @@ index 27a494b..e79c078 100644
  async function atomicMeta(dir: string, meta: Meta | BatchRecord, filename = "meta.json"): Promise<void> {
    const temp = join(dir, `${randomUUID()}.tmp`);
    await writeFile(temp, JSON.stringify(meta), { mode: 0o600 });
-@@ -480,13 +556,13 @@ export class RunManager {
+@@ -486,13 +562,13 @@ export class RunManager {
      }
    }
  
@@ -222,7 +222,7 @@ index 27a494b..e79c078 100644
        expired = true;
        return undefined;
      });
-@@ -633,7 +709,7 @@ export class RunManager {
+@@ -639,7 +715,7 @@ export class RunManager {
    }
  
    private async prepareRun(
@@ -231,7 +231,7 @@ index 27a494b..e79c078 100644
      link?: { review_of: string; exclude: string[]; policy?: ProjectPolicy; project?: Run["project"]; project_policy?: Meta["project_policy"] },
    ) {
      const review_of = link?.review_of;
-@@ -758,7 +834,7 @@ export class RunManager {
+@@ -764,7 +840,7 @@ export class RunManager {
          // Codex's native review takes a target or instructions, never both (ReviewTarget), so the prompt is dropped.
          ...(backend === "codex" && kind === "review" && request.review_target && { prompt_ignored: true as const }),
          ...(made && { worktree: { path: made.path, branch: made.branch } }), ...(review_of && { review_of }),
@@ -240,7 +240,7 @@ index 27a494b..e79c078 100644
          worktree_lock: workspace.workspace_unverified ? undefined : workspace.lock,
        };
        await mkdir(runDir, { mode: 0o700 });
-@@ -1050,7 +1126,7 @@ export class RunManager {
+@@ -1056,7 +1132,7 @@ export class RunManager {
            backend, kind: "review", role: "reviewer", prompt, cwd: run.spec.cwd, wait_s: 0,
          });
          // A stop asked for meanwhile counts as expiry, so the review is never queued.
@@ -249,7 +249,7 @@ index 27a494b..e79c078 100644
            review_of: run.meta.run_id, exclude: run.exclude,
            policy: run.policy, project: run.project, project_policy: run.meta.project_policy,
          });
-@@ -1244,13 +1320,7 @@ export class RunManager {
+@@ -1250,13 +1326,7 @@ export class RunManager {
    }
  
    private async log(id: string): Promise<string[]> {
@@ -265,7 +265,7 @@ index 27a494b..e79c078 100644
  
    async status(id: string, options: Deadline & { after_event?: number; wait_s?: number; until?: "event" | "terminal" }) {
 diff --git a/src/server.ts b/src/server.ts
-index f7d34d6..78960e0 100644
+index 2790075..6b7b1f8 100644
 --- a/src/server.ts
 +++ b/src/server.ts
 @@ -1,3 +1,4 @@
@@ -273,7 +273,7 @@ index f7d34d6..78960e0 100644
  // The MCP surface over the run manager. stdout carries protocol traffic only.
  import { randomUUID } from "node:crypto";
  import { readFileSync, statSync } from "node:fs";
-@@ -457,7 +458,10 @@ function createServer({ source, manager, version, deadlineMs, progressMs, stale,
+@@ -465,7 +466,10 @@ function createServer({ source, manager, version, deadlineMs, progressMs, stale,
      }));
  
    tool("run_start", "Start a subagent run; waits up to wait_s for its result.", startInput,
