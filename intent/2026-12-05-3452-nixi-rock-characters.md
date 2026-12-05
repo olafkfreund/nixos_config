@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3452
 author: olafkfreund
 ---
@@ -40,7 +40,7 @@ Character. Nothing is copied by hand, and a fresh install of either host gets th
 
 ## Open questions
 
-1. Where the art lives: (a) in this repo, next to the module, built with `mkCompanionPlugin` (one repo and one PR,
-   recommended), or (b) upstream in nixoarchy-snowflake as public examples (needs a release and a flake bump, and
-   makes them part of the public product).
-2. Is "all our hosts" razer and p620 only? Those are the only hosts with the companion today.
+None. Decided by the owner on 2026-12-05:
+
+1. The art lives in this repo, next to the module, built with `mkCompanionPlugin`.
+2. "All our hosts" means the hosts that run the companion: razer and p620.
