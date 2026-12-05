@@ -146,9 +146,20 @@ Revert the merge. Nothing is installed, so nothing else needs undoing.
 
 ## Deviations
 
-None yet.
+- **Step 3, ship gate:** the gate failed on output bytes only. nix-query used 1218 bytes against the baseline's 1011, so `2 × 1218 ≤ 1011` is false. Every nix-query answer was complete (6 of 6, against the baseline's 3 of 6), with 6 commands against 13. The plan said to close the PR. On 2026-12-05 the owner chose to merge anyway, overriding the byte criterion. The table is on #3454.
 
 ## Evidence
+
+- 1 red: `python3 -I scripts/test_nix_query.py before the script existed` → FileNotFoundError for scripts/nix-query.py, exit 1
+- 1: d9c10ce91
+- 1: `python3 -I scripts/test_nix_query.py` → Ran 16 tests, OK (including real nix eval of the generated expressions on fake trees)
+- 1: `live where on p620 for services.openssh.enable, programs.kitty.enable, services.greetd.enable, the explicit HM programs.git.enable` → the frozen expected files and values; HM git gives home/development/languages.nix and Users/olafkfreund/private.nix
+- 1: `live where services.flatpak.packages --host p620` → nixarchy/nix-flatpak:modules/nixos.nix (nested input label)
+- 1: `live value checks, --host all, environment.systemPackages, nope.x` → expected values; three hosts; truncated with hint; error object, exit 1
+- 1: `just test-guards and just validate` → OK, all checks passed
+- 2: f476aeb37
+- 2: `npx --no-install markdownlint-cli2 AGENTS.md docs/guides/plain-nix-commands.md` → 0 issues
+- 3: `python3 -I gate3454.py (scratchpad), frozen questions and baselines` → complete 6/6 vs 3/6, cmds 6 vs 13, bytes 1218 vs 1011: GATE FAIL; owner override to merge (Deviations)
 
 ## Review triage
 
