@@ -201,16 +201,21 @@ def emit(obj):
     print(compact(obj))
 
 
-def compact_where(line, many):
-    """#3463: value, HM flag and effective definitions; a definition's value only where it differs."""
+def compact_where(line, raw, many):
+    """#3463: value, HM flag and effective definitions; a definition's value only where it differs.
+
+    Equality is decided on the raw Nix values (raw), so truncation can't hide a difference.
+    """
     v = line["value"]
     out = {"@host": line["host"]} if many else {}
     out["v"] = v
     if line["hm"]:
         out["hm"] = 1
     out["defs"] = [
-        d["file"] if compact(d["value"]) == compact(v) else [d["file"], d["value"]]
-        for d in line["definitions"]
+        d["file"]
+        if compact(rd["value"]) == compact(raw["value"])
+        else [d["file"], d["value"]]
+        for d, rd in zip(line["definitions"], raw["definitions"])
     ]
     return out
 
@@ -290,7 +295,7 @@ def main(argv=None):
                     for d in r["definitions"]
                 ],
             }
-            emit(line if a.full else compact_where(line, many))
+            emit(line if a.full else compact_where(line, r, many))
         else:
             rc, out, err = nix_eval(
                 host, "config", value_expr([split_attr(x, a.user) for x in a.attrs])

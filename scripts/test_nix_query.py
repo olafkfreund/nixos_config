@@ -288,13 +288,31 @@ class PythonSide(unittest.TestCase):
 class Compact(unittest.TestCase):
     """#3463: the default compact output."""
 
+    def setUp(self):
+        self.stubs = []
+
     def tearDown(self):
-        for argv in self.stub.calls:
-            self.assertTrue(allowed(argv), argv)
+        for stub in self.stubs:  # every invocation, not just the last
+            for argv in stub.calls:
+                self.assertTrue(allowed(argv), argv)
 
     def run_(self, args, evals=None, fail=None):
-        self.stub = Stub(evals, fail)
-        return call(args, self.stub, full=False)
+        self.stubs.append(Stub(evals, fail))
+        return call(args, self.stubs[-1], full=False)
+
+    def test_where_compares_before_truncation(self):
+        a, b = "x" * 3000 + "a", "x" * 3000 + "b"
+        r = {
+            "hm": False,
+            "value": a,
+            "declarations": [],
+            "definitions": [
+                {"file": REPO + "/a.nix", "value": a},
+                {"file": REPO + "/b.nix", "value": b},
+            ],
+        }
+        _, out = self.run_(["where", "a.b", "--host", "p620"], [r])
+        self.assertEqual(out[0]["defs"], ["a.nix", ["b.nix", nq.bounded(b)]])
 
     def test_where_defs_equal_and_differing(self):
         r = {
@@ -331,6 +349,7 @@ class Compact(unittest.TestCase):
             self.assertEqual([o["@host"] for o in out], names)
             _, out = self.run_(["value", "a.b"] + hosts, [v] * len(names))
             self.assertEqual(out, [{"@host": n, "a.b": 1} for n in names])
+            self.assertEqual([list(o)[0] for o in out], ["@host"] * len(names))
         _, out = self.run_(["value", "a.b", "--host", "p620"], [v])
         self.assertEqual(out, [{"a.b": 1}])
 
@@ -370,6 +389,7 @@ class Compact(unittest.TestCase):
     def test_reserved_names(self):
         for name in ("hm", "error"):
             self.stub = Stub()
+            self.stubs.append(self.stub)
             with self.assertRaises(SystemExit) as e, redirect_stdout(io.StringIO()):
                 import contextlib
 

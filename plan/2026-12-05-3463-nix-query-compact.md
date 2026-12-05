@@ -100,7 +100,7 @@ Revert the merge. Or, for one call, pass `--full`.
 
 ## Deviations
 
-- **Step 1, function inputs:** `compact_where(line, many)` and `compact_value(line, many)` build the compact line from the full line that `main` already assembles (shortened paths and bounded values included), not from the raw `r` and `values` dicts. The output is the same; it keeps the shortening and truncation in one place.
+- **Step 1, function inputs:** `compact_value(line, many)` builds the compact line from the full line that `main` already assembles (shortened paths and bounded values included), not from the raw `values` dict. `compact_where(line, raw, many)` takes both: it prints the full line's shortened files and bounded values, and decides whether a definition equals `v` on the raw Nix values in `raw` (Codex diff review r1 F1: comparing bounded values let two long values that differ only past the cut-off look equal).
 - **Step 2, an extra commit:** the docs commit went in with a line too long for markdownlint, and a second commit rewrapped it. The lint check now passes.
 - **Step 3, gate harness:** the first run marked two `value` rows wrong. The cause was the harness, not nix-query. Nix returns attribute sets with keys sorted, while nix-query keeps the requested order, and the check compared ordered JSON text. A direct comparison showed identical values (see Evidence). The check now compares key sets and values with `json.dumps(sort_keys=True)`, which still tells `true` from `1`. The whole gate was rerun, and that rerun is the result. Gate table (p620, warm cache; A = grep plus eval, B = expert `nix eval`, C = nix-query):
 
@@ -135,6 +135,8 @@ Revert the merge. Or, for one call, pass `--full`.
 - 3: `gate run 1 (13 questions, p620)` → C 11/13; both misses were key order only (nix-query value vs nix eval --apply on 5 attrs: same values, different order)
 - 3: `gate run 2 (13 questions, p620)` → A 5/13 2368 B, B 13/13 1636 B, C 13/13 1411 B: pass
 - 3: `just test-guards; just validate` → pass
+- 1 red: `python3 -I scripts/test_nix_query.py` with the review tests, before the fix → Ran 31 tests, FAILED (failures=1: test_where_compares_before_truncation)
+- 1: `python3 -I scripts/test_nix_query.py` after the review fix → Ran 31 tests, OK
 
 ## Review triage
 
@@ -142,3 +144,7 @@ Revert the merge. Or, for one call, pass `--full`.
 - codex-plan r1 F1 [blocker] the gate's correctness checks accepted an empty or wrong answer => fixed (plan/2026-12-05-3463-nix-query-compact.md)
 - codex-plan r1 F2 [blocker] the 13-question harness was not identified => fixed (plan/2026-12-05-3463-nix-query-compact.md)
 - codex-plan r1 F3 [major] the @host test checked only --host all, not repeated hosts => fixed (plan/2026-12-05-3463-nix-query-compact.md)
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 compact where compared truncated values, so values differing past the cut-off looked equal => fixed (scripts/nix-query.py)
+- codex-diff r1 F2 the compact tests checked the command allow-list for the last stub only => fixed (scripts/test_nix_query.py)
+- codex-diff r1 F3 the value test did not check that @host comes first => fixed (scripts/test_nix_query.py)
