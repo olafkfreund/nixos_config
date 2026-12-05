@@ -3,7 +3,7 @@ status: draft
 issue: 3454
 spec: spec/2026-12-05-3454-nix-config-query.md
 tiers:
-  1: "standard — new local logic (path mapping, HM retry, truncation) in one read-only script, with a stub-runner regression test; red check: the test fails before the script exists"
+  1: "standard — new local logic (path mapping, HM fallback, command allow-list) in one read-only script, with a stub-runner regression test; red check: the test fails before the script exists"
   2: "light — one AGENTS.md line and one docs section, checked by markdownlint"
   3: "light — measurement only, no repo file changes except this plan's Evidence"
 reviewers:
@@ -25,74 +25,112 @@ dependencies: []
 
 The manager does all three steps in order, in one session. They are small and sequential, so nothing is handed off and `coders:` is empty.
 
-## Approved decisions (from the spec)
+## Approved decisions (from the revised spec)
 
 - **Our own command, `scripts/nix-query.py`.** Python standard library, run as `python3 -I scripts/nix-query.py` from the repository root. No nix-agent code is copied, no flake input is added, and nothing is packaged or deployed.
-- **Read-only.** It runs only `nix eval`, `nix flake metadata` and `nix flake archive --dry-run`. It never builds, switches, rolls back or uses sudo.
-- **`where ATTR [--host H]...`:**
-  - evaluates `nixosConfigurations.<h>.options.<ATTR>`;
-  - returns `declarations` (files) and `definitions` (`{file, value}` from `definitionsWithLocations`).
-- **`value ATTR [ATTR...] [--host H]...`:** evaluates `nixosConfigurations.<h>.config.<ATTR>`, all attributes in one `nix eval` per host.
-- **Hosts:** `--host` repeats. `all` means p620, razer and p510. The default is the current hostname. p510 is evaluated only.
+- **Exactly three command shapes,** and no other process:
+  - `nix eval --json --no-write-lock-file --option allow-import-from-derivation false <flake>#nixosConfigurations.<h>.options|config --apply <expr>`;
+  - `nix flake metadata --json --no-write-lock-file <flake>`;
+  - `nix flake archive --json --dry-run --no-write-lock-file <flake>`.
+
+  Never a build, switch, rollback or sudo.
+- **Attribute names are data:**
+  - each `.`-separated segment must match `[A-Za-z0-9_+-]+`, or exit 2 before Nix runs;
+  - the path enters the Nix expression as a JSON string decoded with `builtins.fromJSON`.
+- **Hosts:**
+  - `--host` repeats;
+  - `all` means p620, razer, p510, in that order;
+  - the default is the current hostname;
+  - an unknown host gives the error object and exit 1.
+- **`where`:**
+  - `declarations` (files);
+  - `definitions` (`{file, value}` from `definitionsWithLocations`), which are the effective definitions only, with `effective_only: true`.
+- **`value`:** every attribute for a host in one `nix eval`, each with the same Home Manager rules.
 - **Home Manager:**
-  - When `ATTR` is not a system option, retry under `options.home-manager.users.valueMeta.attrs.<user>.configuration.options.<ATTR>`, or for `value` under `config.home-manager.users.<user>.<ATTR>`.
-  - `--user` defaults to `olafkfreund`, and the output marks `hm: true`.
-  - An `ATTR` that already starts with `home-manager.users.<user>.` is used as given.
+  - **Fallback:** only when the path is absent from the system options (`lib.hasAttrByPath`), never on an evaluation failure. Look under `options.home-manager.users.valueMeta.attrs.<user>.configuration.options` for `where`, and `config.home-manager.users.<user>` for `value`.
+  - **Collision:** the system option wins, with `hm: false`.
+  - **Explicit prefix:** an explicit `home-manager.users.<user>.<rest>` is split into user and rest, and resolved the same way with `hm: true`.
+  - **User:** `--user` defaults to `olafkfreund`. An unknown user gives the error object.
 - **Path shortening:**
-  - a file in the flake's source (`nix flake metadata --json` `.path`) becomes repository-relative;
-  - a file in an input becomes `<input>:<relative path>`, using the input paths `nix flake archive --json --dry-run` lists, nested inputs included as `<parent>/<child>`;
+  - flake source (`nix flake metadata` `.path`) → repository-relative;
+  - input → `<input>:<path>`, from `nix flake archive` input paths with nested inputs walked recursively;
+  - when names share a store path, the top-level name wins, then the shortest `<parent>/<child>`;
   - anything else stays a store path.
-- **Output:** one compact JSON line per host (`{"host": ..., "attr": ..., ...}`). A value whose JSON is over 2048 bytes becomes `{"truncated": true, "type": ..., "length": ..., "head": <first 512 bytes>, "hint": "ask for a narrower attribute"}`.
-- **Errors:** `{"host": ..., "attr": ..., "error": <Nix's first "error:" line>}` and exit 1. The trace is never printed.
-- **Secrets:** values come only from evaluation. Agenix contents are never read at evaluation time (AGENTS.md rule 3), so only `/run/agenix` paths can appear.
+- **Output:** one compact JSON line per host. A value whose JSON is over 2048 bytes becomes `{"truncated": true, "type": ..., "length": ..., "head": <first 512 bytes>, "hint": "ask for a narrower attribute"}`.
+- **Errors:**
+  - the object is `{"host": ..., "attr": ..., "error": ...}`, with exit 1;
+  - the message is the first non-empty diagnostic: the text after the first `error:` that has text, or else the next non-empty line after a bare `error:`;
+  - never the trace.
+- **Secrets:** values come only from evaluation, and agenix contents are never read then (AGENTS.md rule 3).
 - **Discovery:** one AGENTS.md line and one docs section. No skill, no MCP registration.
-- **Ship gate:** six questions measured against today's method (step 3). Every answer must be at least as complete, with fewer commands and at least 50% less output in total. Otherwise the PR is closed and the result recorded on #3454.
-- **Correction to the spec:** output bytes are counted with `wc -c` on each command's stdout and stderr. `scripts/measure-bash-output.py` measures Claude transcripts, not single commands.
+- **Ship gate:** the spec's frozen table:
+
+  | # | Question | Expected |
+  | --- | --- | --- |
+  | Q1 | `where services.openssh.enable` | `modules/services/openssh/openssh.nix`, `true` |
+  | Q2 | `where programs.kitty.enable` | `home/desktop/terminals/default.nix`, `true`, `hm: true` |
+  | Q3 | `where services.greetd.enable` | `nixarchy:modules/nixos.nix`, `true` |
+  | Q4 | `value networking.hostName services.ollama.enable boot.kernelPackages.kernel.version` | the values a direct `nix eval` gives |
+  | Q5 | `value programs.btop.enable` | `true` |
+  | Q6 | `value services.openssh.enable --host all` | `true` × 3 |
+
+  Every answer must be complete, the total command count must be lower, and `2 × nix-query bytes ≤ baseline bytes`. Otherwise the PR is closed and the result recorded on #3454.
+- **Measurement tool:** `wc -c` of each command's raw stdout and stderr. `scripts/measure-bash-output.py` reads Claude transcripts, not single commands.
 
 ## Steps
 
 1. **Script and test.**
    - **New `scripts/nix-query.py`:**
      - `argparse` subcommands `where` and `value`, with the decisions above;
-     - one `run(argv) -> (rc, stdout, stderr)` function wraps `subprocess.run`, so the test can stub it;
-     - the Nix expressions are passed to `nix eval --json <flakeref> --apply '<expr>'`, with the attribute path split on `.` and quoted segment by segment (attribute names like `"1password"` must survive);
-     - the flake source and input paths are read once per run.
+     - one `run(argv) -> (rc, stdout, stderr)` function wraps `subprocess.run` (no shell), so the test can stub it;
+     - flake source and input paths are read once per run.
    - **New `scripts/test_nix_query.py`.** `unittest`, importing the script with `importlib`, with `run` stubbed. Cases:
-     - a repository path, an input path, a nested input path and an unknown store path are shortened correctly;
-     - a system option returns `hm: false`;
-     - a non-system option triggers the Home Manager retry and returns `hm: true`;
-     - an attribute already prefixed with `home-manager.users.` is not retried;
-     - a 3 KB value is truncated with the hint, and a 1 KB one is not;
-     - an unknown attribute gives the error object and exit 1, with only the first `error:` line;
-     - `--host all` produces three hosts in order p620, razer, p510;
-     - `value` with three attributes makes one `nix eval` call per host;
-     - no `run` call ever has `nixos-rebuild`, `switch`, `sudo` or `build` in its argv. This is asserted over every recorded call in every case.
+     - **Shortening:** repository, input, nested input, a follows alias (top-level name wins) and an unknown store path.
+     - **Namespaces:**
+       - a system option gives `hm: false`;
+       - an absent path falls back and gives `hm: true`, with files, value and flag asserted;
+       - a collision (`programs.git.enable`) gives `hm: false`;
+       - an explicit `home-manager.users.olafkfreund.programs.git.enable` gives `hm: true`, with files and value asserted, for both `where` and `value`;
+       - a system option whose eval fails gives the error object, not a fallback;
+       - an unknown user gives the error object.
+     - **`value` mixing** a system and a Home Manager attribute makes one `nix eval` call per host.
+     - **Truncation:** a 3 KB value is truncated with the hint; a 1 KB one is not.
+     - **Errors:**
+       - an unknown attribute or an unknown host gives the error object and exit 1;
+       - a stderr whose first line is a bare `error:` reports the next non-empty line.
+     - **Hosts:** `--host all` gives p620, razer, p510 in order.
+     - **Attribute names:** `a.b;c`, `a.${x}` and `a."b"` are rejected with exit 2, and no `run` call is made.
+     - **Allow-list:** every recorded `run` argv in every case matches one of the three allowed shapes exactly, including `--dry-run`, `--no-write-lock-file` and `allow-import-from-derivation false`. The attribute path appears only inside the JSON string.
    - **`Justfile` `test-guards`:** add `@python3 -I ./scripts/test_nix_query.py`.
    - **Checks:**
      - The test passes. Red: it fails before the script exists.
      - Live on p620:
-       - `where services.openssh.enable` names `modules/services/openssh/openssh.nix`;
-       - `where programs.git.enable` names `home/development/languages.nix` and `Users/olafkfreund/private.nix` with `hm: true`;
-       - `value services.openssh.enable --host all` gives three `true` lines.
+       - the Q1, Q2 and Q3 expected answers;
+       - the explicit Home Manager `programs.git.enable` collision case gives `home/development/languages.nix` and `Users/olafkfreund/private.nix`;
+       - one real nested input file is shortened to its label (found by `where` on an option nixarchy's own inputs define, recorded in Evidence).
      - `just validate` passes.
    - **Traps:**
      - Pre-commit formats Python. Re-add and amend the unpushed commit; never amend a pushed one.
      - Run Python with `-I`.
-     - A `nix eval` of the worktree needs the new files tracked (`git add -N`) for flake evaluation. The script itself only reads the flake.
+     - New files must be tracked (`git add -N`) before a flake eval of the worktree sees them.
 2. **Docs.**
    - AGENTS.md "Commands": add one line after the `just test-host` line:
      `` - `python3 -I scripts/nix-query.py where|value ATTR [--host H|all]` — which files set an option, and what it resolves to (read-only, #3454). ``
-   - `docs/guides/plain-nix-commands.md`: a section "Where an option is set, and its value". It has one example per subcommand, a Home Manager example, and the read-only note.
+   - `docs/guides/plain-nix-commands.md`: a section "Where an option is set, and its value". It covers:
+     - one example per subcommand;
+     - the Home Manager fallback and the explicit prefix for collisions;
+     - that only effective definitions are listed;
+     - the read-only note.
    - Check: `npx --no-install markdownlint-cli2 AGENTS.md docs/guides/plain-nix-commands.md` → 0 issues.
-3. **Measurement gate.** The questions run against the merged-to-branch flake on p620. Each question's baseline is scripted as the commands an agent runs today:
-   - **Q1, `where services.openssh.enable`:** baseline `grep -rn 'openssh' --include=*.nix .` and `nix eval .#nixosConfigurations.p620.config.services.openssh.enable`.
-   - **Q2, `where programs.git.enable` (Home Manager):** baseline `grep -rn 'programs.git' --include=*.nix .` and `nix eval .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.programs.git.enable`.
-   - **Q3, `where` for an option set by the nixarchy input:** chosen in this step as a p620 option whose `definitions` include a `nixarchy:` file, and recorded in Evidence. Baseline: a grep for its last attribute segment, plus its `nix eval`.
-   - **Q4, `value networking.hostName services.ollama.enable boot.kernelPackages.kernel.version`:** baseline three `nix eval`s.
-   - **Q5, `value programs.git.enable`:** baseline one `nix eval` with the Home Manager path.
-   - **Q6, `value services.openssh.enable --host all`:** baseline three `nix eval`s, one per host.
+3. **Measurement gate.** Same checkout, p620, with the evaluation cache warmed first by one untimed run of each side. Baseline commands, frozen here:
+   - **Q1:** `grep -rn 'openssh.enable' --include='*.nix' .`; `nix eval .#nixosConfigurations.p620.config.services.openssh.enable`
+   - **Q2:** `grep -rn 'kitty.enable' --include='*.nix' .`; `nix eval .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.programs.kitty.enable`
+   - **Q3:** `grep -rn 'greetd.enable' --include='*.nix' .`; `nix eval .#nixosConfigurations.p620.config.services.greetd.enable`
+   - **Q4:** three `nix eval .#nixosConfigurations.p620.config.<attr>`
+   - **Q5:** `nix eval .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.programs.btop.enable`
+   - **Q6:** `nix eval .#nixosConfigurations.<h>.config.services.openssh.enable` for p620, razer, p510
 
-   For each question, record the commands, `wc -c` of stdout and stderr, and whether the answer is complete (every defining file, and the resolved value). Record totals in Evidence with the pass or fail of the gate.
+   Record a table in Evidence with each question's commands, bytes and completeness against the frozen expected answers, for each side, and the totals.
    - **Pass:** go on to the PR.
    - **Fail:** stop. Comment the table on #3454, close the PR unmerged, and tell the owner.
 
@@ -113,3 +151,12 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 7 findings
+- codex-plan r1 F1 [blocker] programs.git.enable is also a NixOS option, so the HM fallback example was wrong => fixed (spec/2026-12-05-3454-nix-config-query.md)
+- codex-plan r1 F2 [blocker] explicit HM paths, mixed value requests, unknown user and eval-failure fallback unspecified => fixed (spec/2026-12-05-3454-nix-config-query.md)
+- codex-plan r1 F3 [blocker] read-only test used forbidden words, not exact command shapes; IFD and lock writes open => fixed (spec/2026-12-05-3454-nix-config-query.md)
+- codex-plan r1 F4 [blocker] ship gate not decidable per question; overridden definitions unspecified => fixed (spec/2026-12-05-3454-nix-config-query.md)
+- codex-plan r1 F5 Q3 and baselines chosen during measurement => fixed (plan/2026-12-05-3454-nix-config-query.md)
+- codex-plan r1 F6 error message could be a bare error: line; unknown host untested => fixed (plan/2026-12-05-3454-nix-config-query.md)
+- codex-plan r1 F7 nested input and follows-alias labels had no rule or live check => fixed (plan/2026-12-05-3454-nix-config-query.md)
