@@ -1,0 +1,2 @@
+{"api":1,"id":"glam-star","name":"Glam Star","version":"1.0.0","description":"An arena-glam frontman in white face paint with a crescent moon.",
+ "character":{"label":"Glam Star","template":"round","fill":"#f4f1ec","back":"back.svg","front":"front.svg","fits":["none","halo","crown","party","scarf","chat","feed","plug"]}}

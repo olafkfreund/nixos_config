@@ -48,6 +48,12 @@
         pirate-quips
         element-chat
         party-hat-plus
-      ];
+      ]
+      # Rock frontman characters (#3452): original art, off until switched on.
+      ++ map
+        (n: inputs.nixi-companion.lib.${pkgs.stdenv.hostPlatform.system}.mkCompanionPlugin {
+          src = ./nixi-characters + "/${n}";
+          pname = n;
+        }) [ "night-howler" "glam-star" "masked-screamer" ];
   };
 }
