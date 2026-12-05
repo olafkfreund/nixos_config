@@ -51,9 +51,35 @@ With `agyTarget` enabled, run `agent-mcp doctor --probe --backend agy` after
 the owner probe passes. agent-mcp has a separate per-version gate and
 checks the hook registration and owner stamp before dispatch.
 
+### After an update
+
+The deploy runs both checks by itself (#3440). When an activation finds an agy version that is neither stamped nor
+already tried, it queues the `agy-guard-probe-auto` user unit without waiting for it. The unit runs, in the manual
+order:
+
+1. `agy-guard-probe`. It is skipped when the stamp already matches the installed version.
+2. `agent-mcp doctor --probe --backend agy`, where agent-mcp is installed.
+
+Each version is tried once per host. The unit appends the version to
+`${XDG_CACHE_HOME:-$HOME/.cache}/agy-implement/auto-attempted` before probing, and never retries a listed version,
+including after a rollback. A deploy never waits for the probe or fails because of it. Activation prints whether the
+unit was queued.
+
+- **Result:** `journalctl --user -u agy-guard-probe-auto`. A failure also shows in `systemctl --user --failed`.
+- **The guard probe failed:** run `agy-guard-probe` by hand, then `agent-mcp doctor --probe --backend agy`.
+- **Only `doctor` failed:** run `agent-mcp doctor --probe --backend agy` by hand.
+- **One more automatic try:** remove the version's line from `auto-attempted`, then run
+  `systemctl --user start agy-guard-probe-auto`.
+
+The unit runs as the owner, with the owner's agy and gh logins. That makes it an exception to AGENTS.md rule 2. It has
+`NoNewPrivileges` and `ProtectSystem = "strict"`. Its only persistent writes are to `$HOME` and `$XDG_RUNTIME_DIR`.
+`PrivateTmp` gives it a private, writable `/tmp` and `/var/tmp` for the probe's scratch repositories. It stops after
+30 minutes.
+
 ## Files
 
 - `home/development/antigravity-config.nix`: the private agent-mcp backend, registration check and owner probe.
+- `home/development/agy-guard-probe-auto.sh`, `agy-guard-probe-auto.test.sh`: the automatic run after an update.
 - `modules/programs/agy-guard-adapter.sh`: the hook adapter, installed at `/etc/antigravity/hooks/coder-guard`.
 - `modules/programs/agy-guard-adapter.test.sh`: the guard's test cases.
 - `modules/programs/claude-code-managed.nix`: builds the adapter and the shared coder guard.

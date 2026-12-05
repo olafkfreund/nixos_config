@@ -178,6 +178,7 @@ test-guards:
     @bash ./modules/programs/claude-guard-prepare.test.sh
     @bash ./modules/programs/agy-guard-adapter.test.sh
     @bash ./modules/programs/agy-host-guard-adapter.test.sh
+    @bash ./home/development/agy-guard-probe-auto.test.sh
     @bash ./scripts/test-guard-safe-recipes.sh
 
 # Check for available updates

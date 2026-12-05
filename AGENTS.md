@@ -37,7 +37,8 @@ Per-host user files in `Users/<user>/` compose the Home Manager config. Home Man
    `guarded-idle-report` and `guarded-idle-beat` user units, the `guarded-upgrade-recover` unit and the `nixos-upgrade`
    unit it runs as, see `docs/applications/guarded-upgrade.md`; the `agent-usage` user unit, see
    `docs/tooling/token-budget.md#weekly-usage-review`; the four `obsidian-*` Nexus feed user units, which
-   need the owner's logins and `$HOME`, see `docs/applications/obsidian-nexus.md`).
+   need the owner's logins and `$HOME`, see `docs/applications/obsidian-nexus.md`; the `agy-guard-probe-auto` user
+   unit, which runs the owner's agy guard probe after an agy update, see `docs/tooling/agy-coder-guard.md`).
 3. **Secrets load at runtime only** — `passwordFile` / agenix paths. Never
    `builtins.readFile` a secret; that puts it in the Nix store.
 4. **No `mkIf cond true`** — assign the boolean directly.
