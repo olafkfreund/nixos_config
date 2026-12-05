@@ -101,9 +101,9 @@ None yet.
 - 1: `diff -r -x preview.png ~/.local/share/nixi-companion/rock-faces-src hosts/common/nixos/nixi-characters` → SVGs identical; pre-commit reformatted two plugin.json files, json.load equal for all three
 - 2: hosts/common/nixos/omarchy-desktop.nix
 - 2: `nix eval .#nixosConfigurations.{p620,razer}.config.home-manager.users.olafkfreund.services.nixi.companion.plugins --apply 'ps: map (p: p.name) ps'` → both list night-howler-0 glam-star-0 masked-screamer-0 after the existing eight
-- 3: `nix build --no-link` of the three mkCompanionPlugin outputs → exit 0
-- 3: `nix build --no-link .#nixosConfigurations.p620.config.system.build.toplevel` at 98ab2c1f7 → exit 0, nixos-system-p620-27.05.20261201.c555305
-- 3: `nix build --no-link .#nixosConfigurations.razer.config.system.build.toplevel` at 98ab2c1f7 → exit 0, nixos-system-razer-27.05.20261201.c555305
+- 3: `nix build --no-link` → exit 0 for the three mkCompanionPlugin outputs
+- 3: `nix build --no-link .#nixosConfigurations.p620.config.system.build.toplevel` → exit 0 at 98ab2c1f7, nixos-system-p620-27.05.20261201.c555305
+- 3: `nix build --no-link .#nixosConfigurations.razer.config.system.build.toplevel` → exit 0 at 98ab2c1f7, nixos-system-razer-27.05.20261201.c555305
 
 ## Review triage
 
