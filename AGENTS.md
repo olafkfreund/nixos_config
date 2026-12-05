@@ -144,7 +144,7 @@ diagnostics are plain `nix` commands: `docs/guides/plain-nix-commands.md`. The n
   See `docs/UPDATE-DEPLOY.md`.
 - `just quick-deploy HOST` — deploys only if the configuration actually changed.
 - `just test-host HOST` and `just validate` before any deploy.
-- `python3 -I scripts/nix-query.py where|value ATTR [--host H|all]` — which files set an option, and what it
+- `python3 -I scripts/nix-query.py where|value ATTR [--host H|all] [--full]` — which files set an option, and what it
   resolves to (read-only, #3454).
 - `./scripts/manage-secrets.sh` — create/edit/rekey agenix secrets.
 
