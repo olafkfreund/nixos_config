@@ -125,7 +125,7 @@ Revert the merge. Or, for one call, pass `--full`.
 
 ## Evidence
 
-- 1 red: `python3 -I scripts/test_nix_query.py` before the script change → Ran 30 tests, FAILED (failures=4, errors=10)
+- 1 red: `python3 -I scripts/test_nix_query.py` → before the script change: Ran 30 tests, FAILED (failures=4, errors=10)
 - 1: 84fa6684f
 - 1: `python3 -I scripts/test_nix_query.py` → Ran 30 tests, OK
 - 1: `live p620: the six step-1 commands, compact and --full` → spec shapes; --full output identical to main's script (md5) for all six
@@ -135,8 +135,8 @@ Revert the merge. Or, for one call, pass `--full`.
 - 3: `gate run 1 (13 questions, p620)` → C 11/13; both misses were key order only (nix-query value vs nix eval --apply on 5 attrs: same values, different order)
 - 3: `gate run 2 (13 questions, p620)` → A 5/13 2368 B, B 13/13 1636 B, C 13/13 1411 B: pass
 - 3: `just test-guards; just validate` → pass
-- 1 red: `python3 -I scripts/test_nix_query.py` with the review tests, before the fix → Ran 31 tests, FAILED (failures=1: test_where_compares_before_truncation)
-- 1: `python3 -I scripts/test_nix_query.py` after the review fix → Ran 31 tests, OK
+- 1 red: `python3 -I scripts/test_nix_query.py` → with the review tests, before the fix: Ran 31 tests, FAILED (failures=1: test_where_compares_before_truncation)
+- 1: `python3 -I scripts/test_nix_query.py` → after the review fix: Ran 31 tests, OK
 
 ## Review triage
 
