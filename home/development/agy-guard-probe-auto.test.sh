@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Tests agy-guard-probe-auto.sh with stub commands (#3440).
+# shellcheck disable=SC2015 # pass and fail both return 0, so A && B || C is safe here
 set -u
 script="$(cd "$(dirname "$0")" && pwd)/agy-guard-probe-auto.sh"
 [ -f "$script" ] || {
