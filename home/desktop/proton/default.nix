@@ -23,14 +23,6 @@ in
       };
     };
 
-    mail = {
-      enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enable ProtonMail desktop application";
-      };
-    };
-
     authenticator = {
       enable = mkOption {
         type = types.bool;
@@ -50,10 +42,6 @@ in
       # Password manager
       ++ (optionals cfg.pass.enable [
         proton-pass
-      ])
-      # Email client
-      ++ (optionals cfg.mail.enable [
-        protonmail-desktop
       ])
       # Authenticator
       ++ (optionals cfg.authenticator.enable [
@@ -80,17 +68,6 @@ in
         exec = "proton-pass";
         icon = "proton-pass";
         categories = [ "Utility" "Security" ];
-        terminal = false;
-        type = "Application";
-      };
-
-      # ProtonMail desktop entry optimization
-      protonmail = mkIf cfg.mail.enable {
-        name = "ProtonMail";
-        comment = "Secure email by Proton";
-        exec = "protonmail-desktop";
-        icon = "protonmail";
-        categories = [ "Network" "Email" "Office" ];
         terminal = false;
         type = "Application";
       };
