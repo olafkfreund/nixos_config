@@ -201,6 +201,30 @@ def emit(obj):
     print(compact(obj))
 
 
+def compact_where(line, many):
+    """#3463: value, HM flag and effective definitions; a definition's value only where it differs."""
+    v = line["value"]
+    out = {"@host": line["host"]} if many else {}
+    out["v"] = v
+    if line["hm"]:
+        out["hm"] = 1
+    out["defs"] = [
+        d["file"] if compact(d["value"]) == compact(v) else [d["file"], d["value"]]
+        for d in line["definitions"]
+    ]
+    return out
+
+
+def compact_value(line, many):
+    """#3463: attribute -> value, plus the attributes answered from Home Manager."""
+    out = {"@host": line["host"]} if many else {}
+    out.update((k, r["value"]) for k, r in line["values"].items())
+    hm = [k for k, r in line["values"].items() if r["hm"]]
+    if hm:
+        out["hm"] = hm
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         prog="nix-query",
@@ -213,7 +237,14 @@ def main(argv=None):
         p.add_argument("attrs", nargs=nargs or 1, metavar="ATTR")
         p.add_argument("--host", action="append", default=[])
         p.add_argument("--user", default="olafkfreund")
+        p.add_argument(
+            "--full",
+            action="store_true",
+            help="declarations, host, attribute and flags",
+        )
     a = ap.parse_args(argv)
+    if not a.full and {"hm", "error"} & set(a.attrs):
+        ap.error("hm and error are reserved in compact output; use --full")
     for attr in a.attrs + [a.user]:
         if not all(SEGMENT.fullmatch(s) for s in attr.split(".")):
             ap.error(
@@ -224,7 +255,7 @@ def main(argv=None):
         for x in (a.host or [socket.gethostname()])
         for h in (HOSTS if x == "all" else (x,))
     ]
-    failed = False
+    failed, many = False, len(hosts) > 1
     for host in hosts:
         if host not in HOSTS:
             emit(
@@ -247,20 +278,19 @@ def main(argv=None):
                 failed = True
                 continue
             lab = labels_once()
-            emit(
-                {
-                    "host": host,
-                    "attr": attr,
-                    "hm": r["hm"],
-                    "value": bounded(r["value"]),
-                    "declarations": [short(f, lab) for f in r["declarations"]],
-                    "effective_only": True,
-                    "definitions": [
-                        {"file": short(d["file"], lab), "value": bounded(d["value"])}
-                        for d in r["definitions"]
-                    ],
-                }
-            )
+            line = {
+                "host": host,
+                "attr": attr,
+                "hm": r["hm"],
+                "value": bounded(r["value"]),
+                "declarations": [short(f, lab) for f in r["declarations"]],
+                "effective_only": True,
+                "definitions": [
+                    {"file": short(d["file"], lab), "value": bounded(d["value"])}
+                    for d in r["definitions"]
+                ],
+            }
+            emit(line if a.full else compact_where(line, many))
         else:
             rc, out, err = nix_eval(
                 host, "config", value_expr([split_attr(x, a.user) for x in a.attrs])
@@ -285,7 +315,7 @@ def main(argv=None):
                     attr=" ".join(bad),
                     error=f"{len(bad)} of {len(a.attrs)} attributes failed",
                 )
-            emit(line)
+            emit(line if a.full or bad else compact_value(line, many))
     return 1 if failed else 0
 
 
