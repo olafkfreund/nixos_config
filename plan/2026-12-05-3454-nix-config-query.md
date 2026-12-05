@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3454
 spec: spec/2026-12-05-3454-nix-config-query.md
 tiers:
