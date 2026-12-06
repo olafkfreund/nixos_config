@@ -2278,11 +2278,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796402948,
-        "narHash": "sha256-6VfppOgVmvNKNddleaIPalVXp4f7RGXZOdR/btfM+AA=",
+        "lastModified": 1796511086,
+        "narHash": "sha256-msXnn3hwKz2uvzlvcl5TPLezBG7i70kiYKMGxcLw5Lw=",
         "owner": "olafkfreund",
         "repo": "nixarchy",
-        "rev": "77935eeb3c2b33829379e589c7f0e6cb5de24cef",
+        "rev": "1d248bacb8f246d0225bf1f887867c8a0a125d03",
         "type": "github"
       },
       "original": {
@@ -3751,17 +3751,17 @@
     "omarchy": {
       "flake": false,
       "locked": {
-        "lastModified": 1796399642,
-        "narHash": "sha256-rCU/Pe9uKy2yAyqzeHi4BpgPyOlDprFNYfHDR2y6hD8=",
+        "lastModified": 1796407582,
+        "narHash": "sha256-Ecurb3kqgHjALo/QgHsdWhVUdwNzyHBDaQKVoIaK6pc=",
         "owner": "basecamp",
         "repo": "omarchy",
-        "rev": "8b52200efbf126755fba5319f49b6a378bff4085",
+        "rev": "ad3a0a241e26d1ece43e20a163e3c0c37ea06ada",
         "type": "github"
       },
       "original": {
         "owner": "basecamp",
         "repo": "omarchy",
-        "rev": "8b52200efbf126755fba5319f49b6a378bff4085",
+        "rev": "ad3a0a241e26d1ece43e20a163e3c0c37ea06ada",
         "type": "github"
       }
     },
