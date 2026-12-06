@@ -33,7 +33,8 @@ table lists it; the role table always lists agy. The module
 sets it to `true` at the time of writing, so agy has a model per role and `backends.agy.enabled` follows it. Some
 older pages still describe it as off; the module is authoritative. Even with the target on, an agy implementation run
 is refused until two checks pass for the installed agy version: `agy-guard-probe`, run by the owner in an agy
-session, and `agent-mcp doctor --probe --backend agy`.
+session, and `agent-mcp doctor --probe --backend agy`. A deploy that installs a new agy version runs both once by itself
+([agy coder guard](../tooling/agy-coder-guard.md#after-an-update), #3440).
 
 ## Enable it
 
@@ -59,6 +60,7 @@ option; the reference describes it under Delegation.
 agy --version
 ls /etc/antigravity/hooks           # coder-guard and host-guard
 agy-guard-probe                     # owner session only; records the probed version
+journalctl --user -u agy-guard-probe-auto   # the automatic run after an update (#3440)
 agent-mcp doctor --probe --backend agy
 ```
 

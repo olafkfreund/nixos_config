@@ -16,6 +16,47 @@ single `nix` commands; run them from the repo root. Replace `HOST` with `p620`, 
 | Value of an option | `nix eval .#nixosConfigurations.HOST.config.OPTION --show-trace` |
 | Difference between two hosts | `nix store diff-closures $(nix build --no-link --print-out-paths .#nixosConfigurations.HOST1.config.system.build.toplevel) $(nix build --no-link --print-out-paths .#nixosConfigurations.HOST2.config.system.build.toplevel)` |
 
+## Where an option is set, and its value
+
+`scripts/nix-query.py` answers both questions in one read-only call per host (#3454). It prints one compact JSON line
+per host.
+
+```bash
+python3 -I scripts/nix-query.py where services.greetd.enable --host p620
+python3 -I scripts/nix-query.py value networking.hostName services.ollama.enable --host all
+python3 -I scripts/nix-query.py where home-manager.users.olafkfreund.programs.git.enable
+```
+
+The output is compact (#3463):
+
+```text
+{"v":true,"defs":["nixarchy:modules/nixos.nix"]}
+{"@host":"razer","services.openssh.enable":true,"networking.hostName":"razer"}
+{"programs.btop.enable":true,"hm":["programs.btop.enable"]}
+```
+
+- **`where`** gives the value `v` and the effective definitions `defs`. A definition whose own value differs from `v`,
+  as in a merged list, is a `[file, value]` pair.
+- **`value`** maps each attribute to its value.
+- **`@host`** appears only when several hosts are asked for.
+- **Errors** keep the full `{"host", "attr", "error"}` line.
+- **`--full`** prints the long form instead: host, attribute, declaring files, definitions and flags. In compact
+  output, `hm` and `error` are reserved, so ask for an attribute with those names with `--full`.
+
+- **`where`:** lists the definitions that take effect (and, with `--full`, the declaring files). A definition that
+  `mkForce` or `mkDefault` overrode is not listed. Files are shown relative to the repository, or as `<input>:<path>`
+  for an input, such as `nixarchy:modules/nixos.nix` or `nixarchy/nix-flatpak:modules/nixos.nix`.
+  Grep can't find those.
+- **`value`:** gives what each option resolves to. Several attributes take one evaluation per host.
+- **Home Manager:** an option NixOS doesn't have is looked up for `--user` (default `olafkfreund`), and the output says
+  so with `hm`. Some names exist in both, such as `programs.git`. For those the NixOS option wins, so ask for
+  `home-manager.users.<user>.<option>` to get the Home Manager one.
+- **Read-only:** it runs only `nix eval`, `nix flake metadata` and `nix flake archive --dry-run`. It never writes the
+  lock file, builds or switches. The default host is the one you are on, and `--host all` means p620, razer and p510.
+  Values over 2 KB are cut, with a hint to ask for a narrower attribute.
+- **Markers:** a value JSON can't hold shows as a `«nq: …»` string: a function, a derivation (by name), or a nested set
+  past 16 levels.
+
 ## Flake
 
 | Question | Command |

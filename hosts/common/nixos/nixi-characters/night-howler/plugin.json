@@ -1,0 +1,23 @@
+{
+  "api": 1,
+  "id": "night-howler",
+  "name": "Night Howler",
+  "version": "1.0.0",
+  "description": "A gothic shock-rock frontman: long black hair, round violet shades.",
+  "character": {
+    "label": "Night Howler",
+    "template": "round",
+    "fill": "#e9c9ad",
+    "back": "back.svg",
+    "front": "front.svg",
+    "fits": [
+      "none",
+      "halo",
+      "crown",
+      "scarf",
+      "chat",
+      "feed",
+      "plug"
+    ]
+  }
+}

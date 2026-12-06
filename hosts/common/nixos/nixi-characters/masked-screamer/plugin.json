@@ -1,0 +1,21 @@
+{
+  "api": 1,
+  "id": "masked-screamer",
+  "name": "Masked Screamer",
+  "version": "1.0.0",
+  "description": "A nu-metal frontman behind a cracked, riveted bone mask.",
+  "character": {
+    "label": "Masked Screamer",
+    "template": "round",
+    "fill": "#2a2622",
+    "back": "back.svg",
+    "front": "front.svg",
+    "fits": [
+      "none",
+      "halo",
+      "chat",
+      "feed",
+      "plug"
+    ]
+  }
+}

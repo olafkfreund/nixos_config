@@ -37,7 +37,8 @@ Per-host user files in `Users/<user>/` compose the Home Manager config. Home Man
    `guarded-idle-report` and `guarded-idle-beat` user units, the `guarded-upgrade-recover` unit and the `nixos-upgrade`
    unit it runs as, see `docs/applications/guarded-upgrade.md`; the `agent-usage` user unit, see
    `docs/tooling/token-budget.md#weekly-usage-review`; the four `obsidian-*` Nexus feed user units, which
-   need the owner's logins and `$HOME`, see `docs/applications/obsidian-nexus.md`).
+   need the owner's logins and `$HOME`, see `docs/applications/obsidian-nexus.md`; the `agy-guard-probe-auto` user
+   unit, which runs the owner's agy guard probe after an agy update, see `docs/tooling/agy-coder-guard.md`).
 3. **Secrets load at runtime only** — `passwordFile` / agenix paths. Never
    `builtins.readFile` a secret; that puts it in the Nix store.
 4. **No `mkIf cond true`** — assign the boolean directly.
@@ -143,6 +144,8 @@ diagnostics are plain `nix` commands: `docs/guides/plain-nix-commands.md`. The n
   See `docs/UPDATE-DEPLOY.md`.
 - `just quick-deploy HOST` — deploys only if the configuration actually changed.
 - `just test-host HOST` and `just validate` before any deploy.
+- `python3 -I scripts/nix-query.py where|value ATTR [--host H|all] [--full]` — which files set an option, and what it
+  resolves to (read-only, #3454).
 - `./scripts/manage-secrets.sh` — create/edit/rekey agenix secrets.
 
 ## Build / test / deploy
