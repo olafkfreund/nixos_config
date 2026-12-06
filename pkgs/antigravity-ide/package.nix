@@ -103,11 +103,11 @@ let
 in
 stdenv.mkDerivation {
   pname = "antigravity-ide";
-  version = "2.9.0-4671306730438656";
+  version = "2.10.0-5643617398816768";
 
   src = fetchurl {
-    url = "https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/2.9.0-4671306730438656/linux-x64/Antigravity%20IDE.tar.gz";
-    hash = "sha256-8Bk98lWONf+Y+v6CmlwxihrglXlCNDWX65+XCY4nayM=";
+    url = "https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/2.10.0-5643617398816768/linux-x64/Antigravity%20IDE.tar.gz";
+    hash = "sha256-+V1gNio0LnoZGGgltN3lfVAx650cggUZqWftL8gk0J0=";
   };
 
   nativeBuildInputs = [
