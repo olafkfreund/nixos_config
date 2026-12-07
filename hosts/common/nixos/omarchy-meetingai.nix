@@ -10,6 +10,14 @@
 #   add `pcall(require, "hypr.meetingai-binds")` to ~/.config/hypr/bindings.lua
 { inputs, pkgs, ... }:
 {
+  # Find a past meeting from the Omarchy menu (nixarchy-meetingai #139).
+  programs.nixarchy.menu.extraEntries.meetings = {
+    icon = "󰍩";
+    label = "Meetings";
+    description = "Find a past meeting";
+    action = "nixarchy-meetingai-menu";
+  };
+
   home-manager.users.olafkfreund = {
     imports = [ inputs.nixarchy-meetingai.homeManagerModules.default ];
     programs.nixarchy-meetingai = {
