@@ -223,6 +223,10 @@ in
       # world-writable build directory outright.
       tmpfiles.rules = [
         "d ${cfg.buildDir} 0755 root root -"
+        # nixarchy#2158: the nightly VM image's roots and the release staging.
+        # 2770 root:kvm, the group every runner's dynamic user joins below.
+        "d /nix/var/nix/gcroots/nixarchy-vm-image 2770 root kvm -"
+        "d /mnt/build/nixarchy-release 2770 root kvm -"
       ];
     };
 
@@ -346,6 +350,11 @@ in
               # nobody attributes to a permission.
               DeviceAllow = [ "/dev/kvm rw" ];
               SupplementaryGroups = [ "kvm" ];
+              # ProtectSystem=strict; the tmpfiles rules above make both (nixarchy#2158).
+              ReadWritePaths = [
+                "/nix/var/nix/gcroots/nixarchy-vm-image"
+                "/mnt/build/nixarchy-release"
+              ];
 
               # Covers ExecStartPre (registration), never the job: the unit is
               # Type=simple, so it has started once the listener is forked. Bounded
