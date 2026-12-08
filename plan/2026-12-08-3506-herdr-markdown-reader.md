@@ -111,7 +111,7 @@ The manager does all four steps in order, in one session. They are sequential (2
 
 ## Deviations
 
-None yet.
+- Step 1: `no-update-check.patch` also sets `version_check_enabled = false` in `src/main.rs` (startup), not only the config default. Found by the codex diff review: an existing `config.toml` with `check_for_updates = true` would still start the crates.io check. The only other network code, `--check-links`, runs only when that flag is given, never when viewing.
 
 ## Evidence
 
@@ -124,6 +124,8 @@ None yet.
 - 3: fa8d2d926
 - 3: `jq -e '.terminal_menu == "on-screen"' and the markdown-browser block count == 1 on layouts/freund.json` → true, true
 - 3: `herdr-app check home/development/herdr-app/mods/freund-tabs` → check passed
+- 1 red: `strace -f -e trace=connect markdown-reader sample.md, config.toml check_for_updates = true, before the startup fix` → 17 connect calls, incl. AF_INET 151.101.66.137
+- 1: `strace -f -e trace=connect markdown-reader sample.md, config.toml check_for_updates = true, after the startup fix` → 0 connect calls
 - 4: `just check-syntax; just validate; just test-host p620; just test-host razer` → all exit 0
 
 ## Review triage
@@ -134,3 +136,5 @@ None yet.
 - codex-plan r1 F3 the ctrl-shift-m key change needs a spec decision => fixed (spec/2026-12-08-3506-herdr-markdown-reader.md)
 - codex-plan r1 F4 rollback leaves ctrl-shift-m in the merged keys.json => fixed (plan/2026-12-08-3506-herdr-markdown-reader.md)
 - codex-plan r1 F5 checks miss the installed copies, the row right-click action and just validate => fixed (plan/2026-12-08-3506-herdr-markdown-reader.md)
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 [blocker] an existing config.toml with check_for_updates = true still starts the crates.io check at launch => fixed (pkgs/markdown-reader/no-update-check.patch)

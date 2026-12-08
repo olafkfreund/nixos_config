@@ -20,3 +20,17 @@ index 8dc665e..dfbe382 100644
      }
  
      /// The default must be `Text`, so an upgrade does not silently switch a
+diff --git a/src/main.rs b/src/main.rs
+index 43d3958..22ac652 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -338,7 +338,8 @@ async fn run(cli: Cli) -> Result<std::process::ExitCode> {
+     // `check_for_updates` flag.  App::new will load config again; the
+     // double-load is a cheap TOML parse and avoids plumbing config through
+     // the pre-App setup.
+-    let version_check_enabled = config::Config::load().updates.check_for_updates;
++    // Packaged: never check crates.io, whatever config.toml says (no network at view time).
++    let version_check_enabled = false;
+     version_check::spawn_background_check_if_due(version_check_enabled);
+ 
+     enable_raw_mode()?;
