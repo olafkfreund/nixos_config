@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3506
 intent: intent/2026-12-08-3506-herdr-markdown-reader.md
 ---
@@ -14,7 +14,7 @@ home files import `Users/olafkfreund/profile.nix`, which sets
 
 ```mermaid
 flowchart LR
-  P[Path in a pane] -->|right-click / ctrl-shift-o| O[on-screen menu]
+  P[Path in a pane] -->|right-click / ctrl-shift-m| O[on-screen menu]
   O -->|m| R[markdown-reader split]
   O -->|v| V[Neovim split]
   L[Markdown panel] -->|click| Q[quick preview]
@@ -36,6 +36,14 @@ own flake does, `meta.mainProgram = "markdown-reader"`. Registered in
 
 It draws Mermaid as Unicode text in any terminal (herdr panes included),
 reloads on change, and has a vim-mode editor of its own.
+
+**No network at view time** (intent constraint): upstream checks crates.io
+for a newer version once a day by default (`src/config.rs`
+`default_check_for_updates() -> true`, started from `src/main.rs` before the
+TUI). The package carries a one-line patch
+(`pkgs/markdown-reader/no-update-check.patch`) that makes the default
+`false`. A `config.toml` is not managed instead, because the app writes that
+file itself from its settings screen.
 
 ### 2. Two pinned third-party mods
 
@@ -74,11 +82,17 @@ patched with `pkgs.applyPatches` and one small patch file under
   GitLab (lines 160-183, the same pattern). The mod's `"place": "right"` is
   not used: the managed layout is rewritten by herdr-app-sync on every switch,
   so a docked column would not stick.
-- **Keys** (our generated `keys.json`, `global`): `ctrl-shift-o` =
-  `mod.open:on-screen` (the mod ships `cmd-shift-o`, which is macOS only).
-  markdown-browser's own `ctrl-shift-o` for "default app" is not bound: the
-  button and right-click cover it, and the key goes to the path menu, which is
-  the main use.
+- **Right-click**: the root field `"terminal_menu": "on-screen"` in
+  `freund.json`, as the mod's install notes require; without it a right-click
+  still opens herdr's stock `menu`. on-screen's terminal menu keeps Split
+  right/down, Zoom, right-click passthrough, Send back and Close pane under
+  the paths it lists.
+- **Keys** (our generated `keys.json`, `global`): `ctrl-shift-m` =
+  `mod.open:on-screen`. The mod ships `cmd-shift-o` (macOS only), and
+  `ctrl-shift-o` is herdr-app's `pane.split:right` in the live key map, so it
+  is not taken over. `ctrl-shift-m` is unbound in every scope.
+  markdown-browser's own key for "default app" is not bound: the button and
+  right-click cover it.
 
 ### Editing in herdr (owner request)
 
@@ -110,9 +124,14 @@ markdown-reader's own vim-mode editor is a second route for Markdown.
 - **Mod API drift**: the pins were written for herdr-app 0.1.10–0.1.16; we run
   0.1.18. `herdr-app check` (run by the sync on every switch) catches load
   errors; a runtime break shows only in use. Mitigation: manual check below.
-- **`ctrl-shift-o` already taken** by a herdr-app default or a terminal
-  program (some TUIs use it). Checked in the plan against
-  `herdr-app` default keys before binding.
+- **`ctrl-shift-m` in terminal programs**: a global herdr key is taken
+  before the program sees it; no program the owner runs is known to use it.
+- **Stock right-click menu replaced** in the `freund` layout: items herdr's
+  own `menu` has and on-screen lacks are gone there (the `tui` layout keeps
+  the stock menu). Undo is removing the field.
+- **Undo leaves the key**: herdr-app-sync merges our keys into the live
+  `keys.json`, so a revert leaves `ctrl-shift-m` pointing at a removed mod
+  until it is deleted by hand.
 - **on-screen is macOS-first**: "Reveal" uses `xdg-open` on Linux (fine),
   app-bundle detection finds nothing (fine), only CLI editors on PATH show.
 - **Patches stop applying** after a future rev bump: the build fails loudly,
@@ -127,7 +146,10 @@ markdown-reader's own vim-mode editor is a second route for Markdown.
 
 - `nix build .#…markdown-reader` (via `just test-host p620`) and
   `markdown-reader --version` prints 1.36.0.
-- `just test-host p620` and `just test-host razer` build; `just check-syntax`.
+- First launch with an empty `HOME` (no config, no update cache) makes no
+  `connect` call to the network (`strace -f -e trace=connect`).
+- `just test-host p620` and `just test-host razer` build; `just check-syntax`;
+  `just validate`.
 - After the p620 switch: `herdr-app check ~/.config/herdr-app/mods/markdown-browser`
   and `…/on-screen` pass; both are listed in `~/.config/herdr-app/mods`.
 - Manual, in herdr-app on p620:
@@ -136,8 +158,9 @@ markdown-reader's own vim-mode editor is a second route for Markdown.
      **Markdown reader** opens it in a split to the right.
   2. A test file with a ```mermaid flowchart renders as a diagram in that
      split, not as code.
-  3. `ctrl-shift-o` opens the on-screen list; `m` and `v` open the reader and
+  3. `ctrl-shift-m` opens the on-screen list; `m` and `v` open the reader and
      Neovim.
   4. The **Markdown** button shows the panel listing the repo's
-     `intent/`/`spec/`/`plan/` files; a click previews; **Default app** opens
-     markdown-reader in a split.
+     `intent/`/`spec/`/`plan/` files; a click previews; both the preview's
+     **Default app** button and a row's right-click **Open in Default app**
+     open markdown-reader in a split.
