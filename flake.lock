@@ -2752,11 +2752,11 @@
         "systems": "systems_8"
       },
       "locked": {
-        "lastModified": 1796654818,
-        "narHash": "sha256-T3YSSCEdib3Q6dj6JRrpWuiLL7AfCSZGOuD1GxVhfv0=",
+        "lastModified": 1796729141,
+        "narHash": "sha256-8GOEF1fyi1b8drICMX+odQ15PhPjSr3yqu6m+B5jHT4=",
         "owner": "olafkfreund",
         "repo": "nixarchy-meetingai",
-        "rev": "8a20436575cc329823e4796aa1a33bd176c15a16",
+        "rev": "2c66f76dd995312ca4af0176631e4430016ff37c",
         "type": "github"
       },
       "original": {
