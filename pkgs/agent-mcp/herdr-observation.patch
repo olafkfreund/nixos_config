@@ -97,7 +97,7 @@ index 867e2ba..11e163d 100644
 +  } catch { return; }
 +}
 diff --git a/src/runs.ts b/src/runs.ts
-index 002369d..0533273 100644
+index 99c8f07..e54c4da 100644
 --- a/src/runs.ts
 +++ b/src/runs.ts
 @@ -1,7 +1,8 @@
@@ -118,7 +118,7 @@ index 002369d..0533273 100644
  import { reviewPrompt, roleContract } from "./roles.ts";
  import type { Config } from "./config.ts";
  import {
-@@ -177,6 +179,7 @@ export type Meta = RunLabels & Refusal & {
+@@ -219,6 +221,7 @@ export type Meta = RunLabels & Refusal & {
    created_at: number;
    started_at?: number;
    finished_at?: number;
@@ -126,7 +126,7 @@ index 002369d..0533273 100644
    owner: ProcessOwner;
    server_id: string;
    pgid?: number;
-@@ -241,6 +244,79 @@ async function readJson<T>(path: string): Promise<T | undefined> {
+@@ -285,6 +288,79 @@ async function readJson<T>(path: string): Promise<T | undefined> {
    }
  }
  
@@ -206,12 +206,12 @@ index 002369d..0533273 100644
  async function atomicMeta(dir: string, meta: Meta | BatchRecord, filename = "meta.json"): Promise<void> {
    const temp = join(dir, `${randomUUID()}.tmp`);
    await writeFile(temp, JSON.stringify(meta), { mode: 0o600 });
-@@ -500,14 +576,14 @@ export class RunManager {
+@@ -546,14 +622,14 @@ export class RunManager {
      }
    }
  
--  async start(input: unknown, options: Deadline) {
-+  async start(input: unknown, options: Deadline & { origin?: Meta["origin"] }) {
+-  async start(input: unknown, options: Deadline & { onAdmitted?: (run_id: string) => void }) {
++  async start(input: unknown, options: Deadline & { onAdmitted?: (run_id: string) => void; origin?: Meta["origin"] }) {
      const at = this.deadline(options);
      if (this.now() >= at) return { state: "failed" as const, reason: "deadline_exceeded" };
      const request = runRequestSchema.safeParse(input);
@@ -223,7 +223,7 @@ index 002369d..0533273 100644
        expired = true;
        return undefined;
      });
-@@ -663,7 +739,7 @@ export class RunManager {
+@@ -711,7 +787,7 @@ export class RunManager {
    }
  
    private async prepareRun(
@@ -232,7 +232,7 @@ index 002369d..0533273 100644
      link?: { review_of: string; exclude: string[]; policy?: ProjectPolicy; project?: Run["project"]; project_policy?: Meta["project_policy"] },
    ) {
      const review_of = link?.review_of;
-@@ -805,7 +881,7 @@ export class RunManager {
+@@ -853,7 +929,7 @@ export class RunManager {
          // Codex's native review takes a target or instructions, never both (ReviewTarget), so the prompt is dropped.
          ...(backend === "codex" && kind === "review" && request.review_target && { prompt_ignored: true as const }),
          ...(made && { worktree: { path: made.path, branch: made.branch } }), ...(review_of && { review_of }),
@@ -241,7 +241,7 @@ index 002369d..0533273 100644
          worktree_lock: workspace.workspace_unverified ? undefined : workspace.lock,
        };
        await mkdir(runDir, { mode: 0o700 });
-@@ -1111,7 +1187,7 @@ export class RunManager {
+@@ -1181,7 +1257,7 @@ export class RunManager {
            backend, kind: "review", role: "reviewer", prompt, cwd: run.spec.cwd, wait_s: 0,
          });
          // A stop asked for meanwhile counts as expiry, so the review is never queued.
@@ -250,7 +250,7 @@ index 002369d..0533273 100644
            review_of: run.meta.run_id, exclude: run.exclude,
            policy: run.policy, project: run.project, project_policy: run.meta.project_policy,
          });
-@@ -1312,13 +1388,7 @@ export class RunManager {
+@@ -1382,13 +1458,7 @@ export class RunManager {
    }
  
    private async log(id: string): Promise<string[]> {
@@ -266,7 +266,7 @@ index 002369d..0533273 100644
  
    async status(id: string, options: Deadline & { after_event?: number; wait_s?: number; until?: "event" | "terminal" }) {
 diff --git a/src/server.ts b/src/server.ts
-index d86388f..b1b5b1d 100644
+index e4dfebd..8f4c99d 100644
 --- a/src/server.ts
 +++ b/src/server.ts
 @@ -1,3 +1,4 @@
@@ -274,18 +274,17 @@ index d86388f..b1b5b1d 100644
  // The MCP surface over the run manager. stdout carries protocol traffic only.
  import { randomUUID } from "node:crypto";
  import { readFileSync, statSync } from "node:fs";
-@@ -488,7 +489,10 @@ function createServer({ source, manager, version, deadlineMs, progressMs, stale,
-     }));
+@@ -512,7 +513,9 @@ function createServer({ source, manager, version, deadlineMs, progressMs, stale,
  
    tool("run_start", "Start a subagent run; waits up to wait_s for its result.", startInput,
--    async (input, at) => ({ ...await manager.start(input, { deadlineAt: at }), ...stale() && { stale_server: true as const } }),
-+    async (input, at, ctx) => ({
-+      ...await manager.start(input, { deadlineAt: at, origin: await herdrOrigin(ctx.mcpReq._meta) }),
-+      ...stale() && { stale_server: true as const },
-+    }),
+     async (input, at, ctx) => ({
+-      ...await manager.start(input, { deadlineAt: at, onAdmitted: (run_id) => watch(ctx, run_id) }),
++      ...await manager.start(input, {
++        deadlineAt: at, onAdmitted: (run_id) => watch(ctx, run_id), origin: await herdrOrigin(ctx.mcpReq._meta),
++      }),
+       ...stale() && { stale_server: true as const },
+     }),
      (_input, reason) => ({ state: "failed" as const, reason, ...stale() && { stale_server: true as const } }));
- 
-   const failedBatch = (_input: unknown, reason: string) => ({ state: "failed" as const, reason });
 diff --git a/test/cli.test.ts b/test/cli.test.ts
 index 20e8e09..9a7b52b 100644
 --- a/test/cli.test.ts
