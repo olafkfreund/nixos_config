@@ -16,7 +16,7 @@
 { pkgs, ... }:
 {
   programs.nixarchy.apps = {
-    superwhisper.enable = true;  #@ superwhisper  # unfree — Installs only after you choose it in Setup > Default > Dictation. Proprietary software; enable allowUnfree to use it.
+    # superwhisper.enable = true;  #@ superwhisper  # unfree — Installs only after you choose it in Setup > Default > Dictation. Proprietary software; enable allowUnfree to use it.
 
   # ── Service ─────────────────────────────────────────────────────
     # _1password.enable = true;  #@ _1password  # unfree — Needs the module, not the package: unlocking requires a setuid helper that only programs._1password-gui installs. Set `settings.polkitPolicyOwners = [ "yourname" ]`. 
