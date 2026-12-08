@@ -130,7 +130,7 @@ None yet.
 
 - codex-plan r1: 5 findings
 - codex-plan r1 F1 [blocker] right-click still opens the stock menu: freund.json lacks "terminal_menu": "on-screen" => fixed (plan/2026-12-08-3506-herdr-markdown-reader.md)
-- codex-plan r1 F2 [blocker] markdown-reader checks crates.io for updates by default, breaking the no-network constraint => fixed (pkgs/markdown-reader/no-update-check.patch planned in step 1; spec revised)
+- codex-plan r1 F2 [blocker] markdown-reader checks crates.io for updates by default, breaking the no-network constraint => fixed (pkgs/markdown-reader/no-update-check.patch)
 - codex-plan r1 F3 the ctrl-shift-m key change needs a spec decision => fixed (spec/2026-12-08-3506-herdr-markdown-reader.md)
 - codex-plan r1 F4 rollback leaves ctrl-shift-m in the merged keys.json => fixed (plan/2026-12-08-3506-herdr-markdown-reader.md)
 - codex-plan r1 F5 checks miss the installed copies, the row right-click action and just validate => fixed (plan/2026-12-08-3506-herdr-markdown-reader.md)
