@@ -1,0 +1,22 @@
+diff --git a/src/config.rs b/src/config.rs
+index 8dc665e..dfbe382 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -23,7 +23,7 @@ fn default_mermaid_max_height() -> u32 {
+ /// Users who prefer no network activity can set `check_for_updates = false`
+ /// in the `[updates]` section of `config.toml`.
+ fn default_check_for_updates() -> bool {
+-    true
++    false
+ }
+ 
+ /// Settings that control the automatic update-notification feature.
+@@ -564,7 +564,7 @@ mermaid_text_backend = "auto"
+     fn updates_missing_section_defaults_to_check_enabled() {
+         let toml_str = r#"theme = "default""#;
+         let config: Config = toml::from_str(toml_str).expect("deserialization failed");
+-        assert!(config.updates.check_for_updates);
++        assert!(!config.updates.check_for_updates);
+     }
+ 
+     /// The default must be `Text`, so an upgrade does not silently switch a
