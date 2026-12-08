@@ -1,8 +1,8 @@
 diff --git a/src/cli.ts b/src/cli.ts
-index 3a55e84..5058b81 100644
+index 7ad8117..0729bc4 100644
 --- a/src/cli.ts
 +++ b/src/cli.ts
-@@ -25,6 +25,7 @@ Commands:
+@@ -27,6 +27,7 @@ Commands:
    runs    [list [--state S] [--limit N]] | show <id>
    runs    --active [--short] | result <id> | news --project <dir>
    runs    --follow [<id>]
@@ -11,7 +11,7 @@ index 3a55e84..5058b81 100644
    runs    prune [--dry-run]
    worktree clean [--dry-run]
 diff --git a/src/commands.ts b/src/commands.ts
-index ca9943c..2676054 100644
+index 8b8a504..01b89ca 100644
 --- a/src/commands.ts
 +++ b/src/commands.ts
 @@ -10,7 +10,7 @@ import { doctor } from "./doctor.ts";
@@ -23,7 +23,7 @@ index ca9943c..2676054 100644
  import { backendAdapters } from "./server.ts";
  import { cleanWorktrees } from "./worktrees.ts";
  
-@@ -276,6 +276,18 @@ async function news(args: string[]): Promise<number> {
+@@ -294,6 +294,18 @@ async function news(args: string[]): Promise<number> {
  
  async function runsCommand(args: string[]): Promise<number> {
    const [action = "list", ...rest] = args[0]?.startsWith("-") ? ["list", ...args] : args;
@@ -97,7 +97,7 @@ index 867e2ba..11e163d 100644
 +  } catch { return; }
 +}
 diff --git a/src/runs.ts b/src/runs.ts
-index 9e61fc9..0152dea 100644
+index 002369d..0533273 100644
 --- a/src/runs.ts
 +++ b/src/runs.ts
 @@ -1,7 +1,8 @@
@@ -118,7 +118,7 @@ index 9e61fc9..0152dea 100644
  import { reviewPrompt, roleContract } from "./roles.ts";
  import type { Config } from "./config.ts";
  import {
-@@ -165,6 +167,7 @@ export type Meta = RunLabels & Refusal & {
+@@ -177,6 +179,7 @@ export type Meta = RunLabels & Refusal & {
    created_at: number;
    started_at?: number;
    finished_at?: number;
@@ -126,7 +126,7 @@ index 9e61fc9..0152dea 100644
    owner: ProcessOwner;
    server_id: string;
    pgid?: number;
-@@ -227,6 +230,79 @@ async function readJson<T>(path: string): Promise<T | undefined> {
+@@ -241,6 +244,79 @@ async function readJson<T>(path: string): Promise<T | undefined> {
    }
  }
  
@@ -206,7 +206,7 @@ index 9e61fc9..0152dea 100644
  async function atomicMeta(dir: string, meta: Meta | BatchRecord, filename = "meta.json"): Promise<void> {
    const temp = join(dir, `${randomUUID()}.tmp`);
    await writeFile(temp, JSON.stringify(meta), { mode: 0o600 });
-@@ -486,13 +562,13 @@ export class RunManager {
+@@ -500,14 +576,14 @@ export class RunManager {
      }
    }
  
@@ -216,13 +216,14 @@ index 9e61fc9..0152dea 100644
      if (this.now() >= at) return { state: "failed" as const, reason: "deadline_exceeded" };
      const request = runRequestSchema.safeParse(input);
      if (!request.success) return { state: "failed" as const, reason: "invalid_request" };
+     if (!request.data.dry_run && request.data.prompt === undefined) return { state: "failed" as const, reason: "invalid_request" };
      let expired = false;
--    const prepared = await this.within(this.prepare(request.data, at, () => expired || this.now() >= at), at, () => {
-+    const prepared = await this.within(this.prepare(request.data, at, () => expired || this.now() >= at, options.origin), at, () => {
+-    const prepared = await this.within(this.check(request.data, at, () => expired || this.now() >= at), at, () => {
++    const prepared = await this.within(this.check(request.data, at, () => expired || this.now() >= at, options.origin), at, () => {
        expired = true;
        return undefined;
      });
-@@ -639,7 +715,7 @@ export class RunManager {
+@@ -663,7 +739,7 @@ export class RunManager {
    }
  
    private async prepareRun(
@@ -231,7 +232,7 @@ index 9e61fc9..0152dea 100644
      link?: { review_of: string; exclude: string[]; policy?: ProjectPolicy; project?: Run["project"]; project_policy?: Meta["project_policy"] },
    ) {
      const review_of = link?.review_of;
-@@ -764,7 +840,7 @@ export class RunManager {
+@@ -805,7 +881,7 @@ export class RunManager {
          // Codex's native review takes a target or instructions, never both (ReviewTarget), so the prompt is dropped.
          ...(backend === "codex" && kind === "review" && request.review_target && { prompt_ignored: true as const }),
          ...(made && { worktree: { path: made.path, branch: made.branch } }), ...(review_of && { review_of }),
@@ -240,7 +241,7 @@ index 9e61fc9..0152dea 100644
          worktree_lock: workspace.workspace_unverified ? undefined : workspace.lock,
        };
        await mkdir(runDir, { mode: 0o700 });
-@@ -1056,7 +1132,7 @@ export class RunManager {
+@@ -1111,7 +1187,7 @@ export class RunManager {
            backend, kind: "review", role: "reviewer", prompt, cwd: run.spec.cwd, wait_s: 0,
          });
          // A stop asked for meanwhile counts as expiry, so the review is never queued.
@@ -249,7 +250,7 @@ index 9e61fc9..0152dea 100644
            review_of: run.meta.run_id, exclude: run.exclude,
            policy: run.policy, project: run.project, project_policy: run.meta.project_policy,
          });
-@@ -1250,13 +1326,7 @@ export class RunManager {
+@@ -1312,13 +1388,7 @@ export class RunManager {
    }
  
    private async log(id: string): Promise<string[]> {
@@ -265,7 +266,7 @@ index 9e61fc9..0152dea 100644
  
    async status(id: string, options: Deadline & { after_event?: number; wait_s?: number; until?: "event" | "terminal" }) {
 diff --git a/src/server.ts b/src/server.ts
-index 2790075..6b7b1f8 100644
+index d86388f..b1b5b1d 100644
 --- a/src/server.ts
 +++ b/src/server.ts
 @@ -1,3 +1,4 @@
@@ -273,7 +274,7 @@ index 2790075..6b7b1f8 100644
  // The MCP surface over the run manager. stdout carries protocol traffic only.
  import { randomUUID } from "node:crypto";
  import { readFileSync, statSync } from "node:fs";
-@@ -465,7 +466,10 @@ function createServer({ source, manager, version, deadlineMs, progressMs, stale,
+@@ -488,7 +489,10 @@ function createServer({ source, manager, version, deadlineMs, progressMs, stale,
      }));
  
    tool("run_start", "Start a subagent run; waits up to wait_s for its result.", startInput,
@@ -286,7 +287,7 @@ index 2790075..6b7b1f8 100644
  
    const failedBatch = (_input: unknown, reason: string) => ({ state: "failed" as const, reason });
 diff --git a/test/cli.test.ts b/test/cli.test.ts
-index ea2d138..a7117b6 100644
+index 20e8e09..9a7b52b 100644
 --- a/test/cli.test.ts
 +++ b/test/cli.test.ts
 @@ -1,5 +1,5 @@
@@ -306,9 +307,9 @@ index ea2d138..a7117b6 100644
  import { pinnedBinary } from "../src/binary.ts";
  import { main } from "../src/cli.ts";
  import { configSchema } from "../src/config.ts";
-@@ -1126,3 +1129,70 @@ test("runs list reports a read past its deadline on stderr and exits 1 (#59)", a
-   assert.equal(code, 1);
-   assert.deepEqual(written, [[], ["agent-mcp runs list: deadline_exceeded\n"]]);
+@@ -1176,3 +1179,70 @@ test("run --dry-run writes no state and reaps nothing (#65)", { timeout: 30_000,
+   assert.equal(await readFile(join(stateDir, "runs", id, "meta.json"), "utf8"), meta);
+   assert.ok(existsSync(join(stateDir, "active", id)));
  });
 +
 +test("observe is metadata only, replays complete events and leaves an orphan untouched", async (t) => {
