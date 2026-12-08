@@ -127,6 +127,7 @@ The manager does all four steps in order, in one session. They are sequential (2
 - 1 red: `strace -f -e trace=connect markdown-reader sample.md, config.toml check_for_updates = true, before the startup fix` → 17 connect calls, incl. AF_INET 151.101.66.137
 - 1: `strace -f -e trace=connect markdown-reader sample.md, config.toml check_for_updates = true, after the startup fix` → 0 connect calls
 - 4: `just check-syntax; just validate; just test-host p620; just test-host razer` → all exit 0
+- 4: `just test-host p620; just test-host razer, after babde1d46` → both exit 0
 
 ## Review triage
 
