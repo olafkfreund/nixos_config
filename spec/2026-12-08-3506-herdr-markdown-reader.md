@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3506
 intent: intent/2026-12-08-3506-herdr-markdown-reader.md
 ---
