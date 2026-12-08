@@ -115,6 +115,17 @@ None yet.
 
 ## Evidence
 
+- 1: e743b4331
+- 1: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.markdown-reader; result/bin/markdown-reader --version` → builds with upstream workspace tests; markdown-reader 1.36.0
+- 1: `strace -f -e trace=connect markdown-reader sample.md, empty HOME/XDG dirs, 6 s` → 0 connect calls (control with check_for_updates = true: 17, incl. AF_INET 151.101.66.137)
+- 2: 1a235994f
+- 2: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.xdg.configFile."herdr-app-sync/source".source` → mods/markdown-browser and mods/on-screen present; open.js and editors.js hold the reader's store path, no @markdownReader@ left; keys.json ctrl-shift-m = mod.open:on-screen; managed.json lists both
+- 2: `herdr-app check <source>/mods/markdown-browser; herdr-app check <source>/mods/on-screen` → check passed (both)
+- 3: fa8d2d926
+- 3: `jq -e '.terminal_menu == "on-screen"' and the markdown-browser block count == 1 on layouts/freund.json` → true, true
+- 3: `herdr-app check home/development/herdr-app/mods/freund-tabs` → check passed
+- 4: `just check-syntax; just validate; just test-host p620; just test-host razer` → all exit 0
+
 ## Review triage
 
 - codex-plan r1: 5 findings
