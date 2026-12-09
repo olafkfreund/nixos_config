@@ -16,7 +16,7 @@ printf '#!/usr/bin/env bash\nexec python3 -I %q --status-json "$@"\n' "$checker"
 printf '#!/usr/bin/env bash\nexec python3 -I %q --report "$@"\n' "$checker" >"$work/bin/plan-report"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" >"%s/herdr.args"\n' "$work" >"$work/bin/herdr"
 chmod +x "$work/bin/"*
-for s in plan-pane.sh open-plan.sh; do
+for s in plan-pane.sh open.sh open-plan.sh; do
   sed "s|@path@|$work/bin:$PATH|" "$here/$s" >"$work/src/$s"
 done
 pane() { bash "$work/src/plan-pane.sh" --once; }
@@ -58,6 +58,7 @@ dependencies: []
 
 - 1: `true` → ok
 - O1: `true` → ok
+- O2: `true` → early evidence
 PLAN
 
 # O3: no plan on main, none outside a repository.
@@ -74,7 +75,7 @@ grep -qx '2026-12-09-42-fixture.md  \[approved\]' <<<"$out" || fail "title: $out
 grep -qx '✓ 1\. code: first step → verify by test' <<<"$out" || fail "step 1: $out"
 grep -qx '· 2\. code: second step → verify by test' <<<"$out" || fail "step 2: $out"
 grep -qx '✓ O1 the fixture works' <<<"$out" || fail "O1: $out"
-grep -qx '◷ O2 it is deployed' <<<"$out" || fail "O2: $out"
+grep -qx '◷ O2 it is deployed' <<<"$out" || fail "O2, post-merge with early evidence: $out"
 ! grep -q '^Gaps:' <<<"$out" || fail "gap line before every step is done: $out"
 # shellcheck disable=SC2016 # a literal Evidence line
 echo '- 2: `true` → ok' >>"$plan"
@@ -107,4 +108,7 @@ grep -qx -- "PLAN_FILE=$plan" "$work/herdr.args" || fail "env: $(cat "$work/herd
 if HERDR_PLUGIN_CLICKED_URL="file://$repo/plan/2026-12-09-1-missing.md" bash "$work/src/open-plan.sh" 2>/dev/null; then
   fail "a missing plan was opened"
 fi
+# The open action uses the folder in the invocation context.
+HERDR_PLUGIN_CONTEXT_JSON="{\"focused_pane_cwd\":\"$repo\"}" bash "$work/src/open.sh"
+grep -qx -- "$repo" "$work/herdr.args" || fail "open cwd: $(cat "$work/herdr.args")"
 echo ok

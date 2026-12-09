@@ -24,7 +24,7 @@ frame() {
     if .error then "plan-status: \(.error)" else
       "\(.plan | sub("^plan/"; ""))  [\(.status)]", "",
       (.steps[] | "\(if .state == "done" then "✓" else "·" end) \(.n). \(.text)"), "",
-      (.outcomes[] | "\(if (.evidence | length) > 0 then "✓" elif .when == "post-merge" then "◷" else "·" end) \(.id) \(.text)")
+      (.outcomes[] | "\(if .when == "post-merge" then "◷" elif (.evidence | length) > 0 then "✓" else "·" end) \(.id) \(.text)")
     end'
   if plan-status "$rel" | jq -e '(.steps | length) > 0 and all(.steps[]; .state == "done")' >/dev/null; then
     echo
@@ -37,8 +37,11 @@ if [ "${1:-}" = --once ]; then
   exit
 fi
 while :; do
-  out=$(frame)
+  out=$(
+    frame
+    printf '\n%s\n' "$(date +%T) · every 5 s"
+  )
   w=$(tput cols 2>/dev/null || echo 80)
-  printf '\033[H\033[2J%s\n\n%s' "$(cut -c1-"$w" <<<"$out")" "$(date +%T) · every 5 s"
+  printf '\033[H\033[2J%s' "$(cut -c1-"$w" <<<"$out")"
   sleep 5
 done
