@@ -47,8 +47,9 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
   itself within 5 minutes.
 - **Tests.** The TTL comes from `DEPLOY_HOLD_TTL` (default 300) and the lock path from
   `DEPLOY_HOLD_LOCK` (default `/run/lock/nixos-deploy.lock`), only so a test can run the real holder
-  against a temp lock with a few seconds' TTL. Both loops (the hold's check and the deploy's refresh) tick every TTL/20 seconds, at
-  least 1: 15 s at the default, so today's 15 s watch interval is unchanged. The holder loop is a
+  against a temp lock with a few seconds' TTL. Both loops (the hold's check and the deploy's
+  refresh) tick every TTL/20 seconds, at least 1: 15 s at the default, so today's 15 s watch
+  interval is unchanged. The holder loop is a
   single function so a test can run it directly against a temp file.
 
 ## Alternatives rejected
