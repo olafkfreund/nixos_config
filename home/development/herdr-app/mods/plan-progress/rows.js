@@ -13,7 +13,7 @@ export function rowsOf(r) {
   for (const st of s.steps ?? []) rows.push({ kind: "step", text: `${MARK[st.state] ?? "○"} ${st.n} ${clip(st.text)}`, tone: st.state === "done" ? "dim" : "fg" });
   for (const o of s.outcomes ?? []) {
     const state = o.evidence?.length ? "✓" : o.when === "post-merge" ? "after merge" : "○";
-    rows.push({ kind: "outcome", text: `${o.id} ${clip(o.text, 48)} ${state}`, tone: o.evidence?.length ? "dim" : "fg" });
+    rows.push({ kind: "outcome", text: `${state} ${o.id} ${clip(o.text, 48)}`, tone: o.evidence?.length ? "dim" : "fg" });
   }
   return rows;
 }
