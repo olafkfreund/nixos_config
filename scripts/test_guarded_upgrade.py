@@ -1482,6 +1482,7 @@ if [ ! -f "$f" ]; then  # not a faked unit (the hold or the supervisor): the rea
     fi
   done
 fi
+[ "$1" = --user ] && shift
 case $1 in
   is-active) [ -f "$f" ] && kill -0 "$(cat "$f")" 2>/dev/null && exit 0; exit 3 ;;
   stop) [ -f "$f" ] && kill -TERM -- "-$(cat "$f")" 2>/dev/null; exit 0 ;;

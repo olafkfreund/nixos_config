@@ -120,6 +120,10 @@ Revert the PR. The old `sleep infinity` hold comes back; a beat file left in `/r
 - Step 2 (codex diff review r2): the supervisor runs as its own transient unit (`<unit>-super`), not a subshell, so stopping the wrapper's cgroup (a closed herdr pane) cannot take the heartbeat down while the scope survives. It gets the wrapper's `PATH` and `SSH_AUTH_SOCK`; its stop reason goes to a marker the wrapper prints.
 - Step 2 (codex diff review r2): once the supervisor decides to stop the deploy it keeps at it, escalating to `systemctl kill --signal=SIGKILL` after two ticks, and exits only when the scope is confirmed gone.
 - Step 2 (codex diff review r2): the scope gets `RuntimeMaxSec=41400` (11.5 h), so it always ends before the hold's 12 h cap, and `--collect`, so a finished or failed scope does not linger.
+- Step 2 (codex diff review r3, owner decision "rework once, accept suspend"): the supervisor unit owns the hold from before the command's scope exists until the scope is empty. It opens the gate itself, right after a successful refresh; it does the stop on release (asked through `$work/stop`), escalating to SIGKILL; it releases the hold and writes `$work/done`. The wrapper only launches, waits and reports. A wrapper killed at any point leaves the supervisor running.
+- Step 2 (codex diff review r3): a failed scope counts as gone only when its cgroup has no process left (`cgroup.procs` read through `ControlGroup`); `scope_kill` SIGKILLs through systemd and through the cgroup.
+- Step 2 (codex diff review r3): the 12 h cap is enforced by the supervisor from a time taken before the hold starts (`born + 12 h - 10 min`), replacing the scope's `RuntimeMaxSec`.
+- Step 2 (codex diff review r3, owner decision): a deploy host suspended for longer than the TTL is a known limit. The target frees the lock on its own, and a remote command can resume before the supervisor checks. Covering it needs the expiry enforced on the target, a different design.
 
 ## Evidence
 
@@ -157,3 +161,9 @@ Revert the PR. The old `sleep infinity` hold comes back; a beat file left in `/r
 - codex-diff r2 F1 [blocker] stopping the wrapper's cgroup takes the subshell supervisor with it while the deploy scope survives => fixed (scripts/deploy-hold.sh)
 - codex-diff r2 F2 [blocker] the outage watchdog exits even when its stop request fails or has not finished => fixed (scripts/deploy-hold.sh)
 - codex-diff r2 F3 a deploy can outlive the hold's 12 h cap => fixed (scripts/deploy-hold.sh)
+- codex-diff r3: 5 findings
+- codex-diff r3 F1 [blocker] release stops the supervisor before the scope is empty, so a killed wrapper leaves no one refreshing or stopping => fixed (scripts/deploy-hold.sh)
+- codex-diff r3 F2 [blocker] a failed scope can still contain processes => fixed (scripts/deploy-hold.sh)
+- codex-diff r3 F3 [blocker] a slow supervisor start can open the gate on an expired hold => fixed (scripts/deploy-hold.sh)
+- codex-diff r3 F4 [blocker] the hold's and the scope's 12 h caps start at different times => fixed (scripts/deploy-hold.sh)
+- codex-diff r3 F5 [blocker] a deploy host suspended past the TTL can resume a remote deploy after its lock expired => rejected: known limit by owner decision 2026-12-09; needs target-side expiry, recorded in Deviations
