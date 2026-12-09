@@ -164,6 +164,15 @@ None yet.
 - 2: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok
 - 2: `shellcheck home/development/herdr-plugins/plan-progress/*.sh` → no findings
 - O3: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (no plan (main), no plan (not a git repo))
+- 3: 5b198a245
+- 3: `just test-host p620` and `just test-host razer` → both built
+- 3: packaged `plan-pane.sh --once` under `env -i PATH=/var/empty` on the fixture with every step done → full frame ending `Gaps: 0`
+- 3: the built activation `herdrPlanProgress` with a `herdr` that exits 1, under `set -euo pipefail` → warning printed, exit 0
+- 3: built package → no `@…@` placeholder left (the build's own grep guard)
+- 4: 63d64862a
+- 4: `npx --no-install markdownlint-cli2 docs/applications/herdr.md` → 0 issues
+- O1: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (fixture frame: steps, outcomes, gap line); the palette check follows after merge
+- O4: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (pattern, PLAN_FILE on main, click action args); the real Ctrl+click follows after merge
 
 ## Review triage
 
