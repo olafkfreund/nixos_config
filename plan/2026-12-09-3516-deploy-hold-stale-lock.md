@@ -28,8 +28,8 @@ All steps are done by Claude (the manager) in this session: they are sequential 
 - **Holder** (kept from the branch as is): `hold_loop` under `flock -n LOCK` in the transient unit counts unchanged-mtime ticks and exits after TTL of them, when the beat is gone, or on SIGTERM, removing the beat. Unit flags `--expand-environment=no -p Environment=PATH=$bin`, `RuntimeMaxSec=12h`.
 - **Refresh** (kept): `hold_state` = one `on_host` call, `sudo touch -c BEAT && test -e BEAT || exit 3; systemctl is-active --quiet UNIT`; 0 held, 3 or 4 gone, else cannot tell. Remote calls run under `timeout $((2 * tick))`.
 - **Recheck before start** (kept): after the drain checks, `hold_state` must return 0, or exit 1 without starting the command.
-- **The command is a plain background child**, `"$@" & child=$!`. The script waits in 1 s steps (`sleep 1 & wait $!`, so traps run at once) and refreshes once a tick. On a gone hold, or no successful refresh for TTL/2, it prints `deploy-hold: the hold on HOST ended or could not be refreshed; stopping the deploy`, runs `kill "$child"; wait "$child"`, and exits 1. Otherwise it exits with the command's status.
-- **Release** (EXIT, and INT/TERM/HUP with exit 130): kill and wait the child if alive, then stop the hold unit as on main.
+- **The command is a plain background child in its own process group**: `set -m; "$@" & child=$!; set +m`, so a stop reaches the whole group, including a deploy the child runs in the foreground (the razer recipe's `sync-remote-checkout.sh` runs `nixos-rebuild` that way). The group stays in the caller's session and terminal. The script waits in 1 s steps (`sleep 1 & wait $!`, so traps run at once) and refreshes once a tick. On a gone hold, or no successful refresh for TTL/2, it prints `deploy-hold: the hold on HOST ended or could not be refreshed; stopping the deploy`, runs `kill -TERM -- -"$child"; wait "$child"`, and exits 1. Otherwise it exits with the command's status.
+- **Release** (EXIT, and INT/TERM/HUP with exit 130): `kill -TERM -- -"$child"` and wait if it is alive, then stop the hold unit as on main.
 - **Dropped:** the scope, the gate, the supervisor unit, cgroup checks, SIGKILL escalation, the monotonic deadline, the release loop, and the `$work` markers.
 - **Accepted limits** (owner): `kill -9` of the wrapper PID alone leaves the command running while its lock expires; a process the command detaches survives its stop; a deploy host suspended past the TTL.
 
@@ -49,7 +49,8 @@ All steps are done by Claude (the manager) in this session: they are sequential 
    - `test_lock_held_for_the_whole_command`: `sleep 8` at TTL 4; `flock -n` fails throughout and succeeds within 2 s after exit 0.
    - `test_killed_deploy_frees_the_lock`: `sleep 30`; `os.killpg(SIGKILL)` once it runs; `flock -n` succeeds within TTL + 3 s and the beat is gone.
    - `test_remote_short_drop_keeps_the_hold`: remote, TTL 12; down for 3 s mid `sleep 10`; exit 0, lock held throughout.
-   - `test_remote_long_drop_stops_the_command`: remote, TTL 8; down until the command dies; it dies while the lock is still held; exit 1 with the message.
+   - `test_remote_long_drop_stops_the_command`: remote, TTL 8; the command is `sh -c 'sleep 60; :'` (a shell waiting on a foreground child, like the razer recipe); down until the command dies; the inner `sleep` dies too, while the lock is still held; exit 1 with the message.
+   - `test_lost_hold_stops_the_command_at_once`: local host; remove the beat after the command starts; the command is stopped within two ticks and the script exits 1.
    - `test_slow_drain_check_never_starts_the_command` and `test_refuses_during_a_drain_and_names_what_is_left`: as on the branch.
    - Delete the other scope and supervisor tests.
    Deps: none
@@ -61,7 +62,7 @@ All steps are done by Claude (the manager) in this session: they are sequential 
 
 3. Lint and the real check → verify by:
    - `python3 -m unittest test_guarded_upgrade` (from `scripts/`) → OK; `shellcheck`, `just check-syntax` → pass.
-   - On p620: `setsid ./scripts/deploy-hold.sh p620 -- sleep 900 &`, wait 20 s, SIGKILL its process group, wait 6 minutes; no `deploy-hold-*` unit and `sudo flock -n /run/lock/nixos-deploy.lock true` succeeds. Red was recorded with `origin/main`'s script (unit still active, flock fails).
+   - On p620: `setsid ./scripts/deploy-hold.sh p620 -- sleep 900 &`, wait 20 s, then confirm the `sleep 900` runs in that process group and `sudo flock -n /run/lock/nixos-deploy.lock true` fails (the hold was really taken); SIGKILL the process group, wait 6 minutes; no `deploy-hold-*` unit and `sudo flock -n /run/lock/nixos-deploy.lock true` succeeds. Red was recorded with `origin/main`'s script (unit still active, flock fails).
    Deps: 2
    Traps: takes p620's real deploy lock for about 6 minutes: `read_new` and `post` on `#agents:freundcloud.org.uk` first, then `AGENT_BUS_ANNOUNCED=1`; check no `nhs` is running.
 
@@ -71,7 +72,7 @@ All steps are done by Claude (the manager) in this session: they are sequential 
 
 ## Tests
 
-- `python3 -m unittest test_guarded_upgrade` (from `scripts/`) → OK, with the eight `DeployHold` cases.
+- `python3 -m unittest test_guarded_upgrade` (from `scripts/`) → OK, with the nine `DeployHold` cases.
 - `shellcheck scripts/deploy-hold.sh` → no output.
 - The p620 process-group check in step 3 → no hold left after 6 minutes.
 
@@ -130,3 +131,7 @@ None yet.
 - codex-diff r4 F2 [blocker] a killed supervisor leaves a running deploy without a refreshed hold => fixed (scripts/deploy-hold.sh)
 - codex-diff r4 F3 [blocker] the 12 h cutoff uses the wall clock => fixed (scripts/deploy-hold.sh)
 - codex-diff r4 F4 a wrapper killed before its scope launches leaves the hold refreshed until the deadline => fixed (scripts/deploy-hold.sh)
+- codex-plan r5: 3 findings
+- codex-plan r5 F1 [blocker] stopping the direct child leaves the razer recipe's foreground nixos-rebuild running after the lock ends => fixed (plan/2026-12-09-3516-deploy-hold-stale-lock.md)
+- codex-plan r5 F2 the p620 check can pass without the hold ever being taken => fixed (plan/2026-12-09-3516-deploy-hold-stale-lock.md)
+- codex-plan r5 F3 no test covers a reachable host reporting the hold gone => fixed (plan/2026-12-09-3516-deploy-hold-stale-lock.md)
