@@ -1,0 +1,32 @@
+id = "nixos.plan-progress"
+name = "plan-progress"
+version = "1.0.0"
+# Link handlers receive OSC 8 file:// clicks from 0.9.0 on (herdr #2941).
+min_herdr_version = "0.9.0"
+platforms = [ "linux" ]
+description = "A task plan's steps, outcomes and gap count beside the agent; Ctrl+click a plan link to open it."
+
+[[panes]]
+id = "pane"
+title = "plan"
+placement = "split"
+command = [ "@bash@", "-c", "exec @bash@ \"$HERDR_PLUGIN_ROOT/plan-pane.sh\"" ]
+
+[[actions]]
+id = "open"
+title = "plan-progress: open pane"
+contexts = [ "pane", "workspace" ]
+command = [ "@bash@", "open.sh" ]
+
+[[actions]]
+id = "open-plan"
+title = "plan-progress: open the clicked plan"
+contexts = [ "pane", "workspace" ]
+command = [ "@bash@", "open-plan.sh" ]
+
+# Ctrl+click on a file:// link to plan/<date>-<issue>-<slug>.md; every other link keeps its behaviour.
+[[link_handlers]]
+id = "plan-link"
+title = "Open plan progress"
+pattern = '^file://[^?#]*/plan/\d{4}-\d{2}-\d{2}-\d+-[^/?#]+\.md$'
+action = "open-plan"
