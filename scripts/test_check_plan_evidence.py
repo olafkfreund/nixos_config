@@ -574,8 +574,8 @@ class Report(GateCase):
         self.plan = (
             plan17(self.plan)
             .replace(
-                "\n---\n## Steps",
-                f"\nfiles:\n  - {PLAN17}\n  - code  # the code\n---\n## Steps",
+                "\n---\n## Done when",
+                f"\nfiles:\n  - {PLAN17}\n  - code  # the code\n---\n## Done when",
             )
             .replace("## Evidence", "## Deviations\n\n- Step 1: x\n\n## Evidence")
             .replace(

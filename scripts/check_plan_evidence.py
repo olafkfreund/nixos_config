@@ -1,6 +1,7 @@
 """Check plan structure, implementation evidence and its copy in a PR body."""
 
 import argparse
+import fnmatch
 from collections import Counter, defaultdict
 import json
 import os
@@ -228,6 +229,70 @@ def plan_status(path):
     }
 
 
+def declared_files(source):
+    """The plan's `files:` frontmatter entries, as written."""
+    entries, inside = [], False
+    for line in source.splitlines()[1:]:
+        if line == "---":
+            break
+        if re.match(r"^[\w-]+:", line):
+            inside = line.startswith("files:")
+        elif inside and (match := re.fullmatch(r"\s+-\s+(.+)", line)):
+            entries.append(scalar(match[1]))
+    return entries
+
+
+def report(path, base):
+    """A Markdown report of the plan against the diff since base, ending in a gap count."""
+    data = plan_status(path)
+    cell = lambda items: "; ".join(items).replace("|", "\\|")  # noqa: E731
+    sha = re.compile(r"[0-9a-f]{7,40}")
+    lines = [
+        f"# Report: {Path(path).stem} (base {base})",
+        "",
+        "## Steps",
+        "",
+        "| Step | Tier | State | Evidence | Red | Commits |",
+        "|---|---|---|---|---|---|",
+    ]
+    for step in data["steps"]:
+        commits = [i for i in step["evidence"] if sha.fullmatch(i)]
+        other = [i for i in step["evidence"] if i not in commits]
+        lines.append(
+            f"| {step['n']} | {step['tier'] or ''} | {step['state']} | {cell(other)} "
+            f"| {cell(step['red'])} | {cell(commits)} |"
+        )
+    open_outcomes = 0
+    if data["outcomes"]:
+        lines += ["", "## Done when", "", "| Outcome | State |", "|---|---|"]
+        for o in data["outcomes"]:
+            if o["when"] == "post-merge":
+                state = "after merge"
+            else:
+                state = "proven" if o["evidence"] else "open"
+                open_outcomes += not o["evidence"]
+            lines.append(f"| {o['id']} {o['text']} | {state} |")
+    changed = git("diff", "--name-only", f"{base}...HEAD").stdout.decode().split()
+    declared = declared_files(Path(path).read_text())
+    undeclared = [
+        f for f in changed if not any(fnmatch.fnmatchcase(f, d) for d in declared)
+    ]
+    unused = [
+        d for d in declared if not any(fnmatch.fnmatchcase(f, d) for f in changed)
+    ]
+    lines += ["", "## Files", ""]
+    lines += [f"- not declared: `{f}`" for f in undeclared]
+    lines += [f"- declared, unchanged: `{d}`" for d in unused]
+    lines += [] if undeclared or unused else ["- every changed file is declared"]
+    lines += ["", "## Deviations", "", *(data["deviations"] or ["None."])]
+    findings = [t for t in data["triage"] if re.search(r"=> (rejected|deferred):", t)]
+    lines += ["", "## Findings not fixed", "", *(findings or ["None."])]
+    deferred = sum("=> deferred:" in t for t in findings)
+    left = sum(step["state"] != "done" for step in data["steps"])
+    lines += ["", f"Gaps: {len(undeclared) + open_outcomes + left + deferred}"]
+    return "\n".join(lines)
+
+
 def valid_item(item, head):
     if match := COMMAND.fullmatch(item):
         return bool(match[1].strip() and match[2].strip())
@@ -383,10 +448,18 @@ def main():
         "branch",
         "repo",
         "status-json",
+        "report",
     ):
         parser.add_argument("--" + option)
     parser.add_argument("plans", nargs="*")
     args = parser.parse_args()
+    if args.report:
+        try:
+            print(report(args.report, args.base or "origin/main"))
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            print(f"report: {error}", file=sys.stderr)
+            return 2
+        return 0
     if args.status_json:
         try:
             print(json.dumps(plan_status(args.status_json), ensure_ascii=False))
