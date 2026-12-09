@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3516
 intent: intent/2026-12-09-3516-deploy-hold-stale-lock.md
 ---
@@ -22,32 +22,14 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
   outer cap and gets `PATH=/run/current-system/sw/bin`, since a transient unit has no `date` or
   `stat` on its path. It is started with `--expand-environment=no`, so systemd passes the holder's
   `$` text through unchanged (systemd 262 expands `$VAR` in arguments by default).
-- **The heartbeat follows the deploy command, not the wrapper.** The beat must stop only when the
-  deploy command (`nh os switch`, `nixos-rebuild`, ...) has ended, never just because
-  `deploy-hold.sh` itself died: a `kill -9` of the wrapper alone leaves its background command
-  running, and releasing the lock then would let a second switch start beside it. So the 15 s watch
-  loop moves into a background **supervisor** process, started before the command. The supervisor
-  follows the command's scope (below), not the wrapper: it refreshes the beat while the scope is
-  active, and stops once the scope has ended. If the wrapper dies before starting the command, the
-  supervisor sees no scope appear within 10 s and stops. Killing the wrapper alone leaves the
-  supervisor and the command running, and the lock stays held for as long as the command runs.
-  Killing everything (a closed pane, which signals the whole process group) stops all of them, and
-  the lock ends within the TTL.
-- **The deploy command runs in its own systemd scope.** The wrapper starts the command with
-  `systemd-run --user --scope --unit=<unit>-cmd` (a system scope, without `--user`, when run as
-  root, as in the runner-drain test VM). A scope is a cgroup: every process the command starts,
-  at any depth and at any time, is in it, and it stays in it when its parent exits. "The deploy is
-  running" means "the scope is active", so the supervisor refreshes the beat while the scope is
-  active, not while one PID lives.
-- **Stopping a deploy stops the whole scope.** When the hold is lost, or the wrapper is interrupted,
-  stopping `<unit>-cmd.scope` signals every process in it, and systemd escalates to SIGKILL after
-  its stop timeout (90 s). On an interrupt the wrapper first stops its supervisor, then stops the
-  scope again until the scope is inactive and the wrapper has no child process left (this covers a
-  command started a moment before the interrupt whose scope was still being registered), keeping
-  the beat fresh meanwhile; only then does it end the hold unit. If the scope cannot be stopped, the wrapper stops
-  refreshing and says so, and the hold ends within the TTL. Today only the direct child is
-  signalled (the razer recipe's direct child is `sync-remote-checkout.sh`, which runs
-  `nixos-rebuild` as its own child); this fixes that too.
+- **The deploy runs as a plain child of the script**, in the caller's terminal, as today. While
+  it runs, the script refreshes the beat once a tick, waiting in 1 s steps so an interrupt is
+  handled at once. When the command ends, the script releases the hold. Ctrl-C, a closed pane or a
+  killed process group stops the command and the script together, and the beat stops; the lock
+  then ends within the TTL even when the release could not run.
+- **Stop the deploy before its hold can end.** When the hold is gone, or no refresh has succeeded
+  for TTL/2, the script stops the command (`kill`, then `wait`) and exits 1, as today when a hold
+  ends.
 - **One refresh per round, failures counted.** Each round is one `on_host` call (no extra ssh
   connection): `sudo touch -c <beat>`, then check that the beat file still exists, then
   `systemctl is-active <unit>`. A missing beat or an inactive unit means the hold is gone (the
@@ -58,13 +40,9 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
   command starts, one refresh must report the hold alive; otherwise the run stops without starting
   the command. A slow drain check can therefore never start a deploy on an expired hold.
 - **TTL: 300 s** (approved in the intent). A dead deploy holds the lock for at most about 5 minutes
-  plus one 15 s round. Each remote refresh is bounded by `timeout 30`, so one round (tick plus
-  attempt) lasts at most 45 s. Two successful touches on the target can be up to one drop plus two
-  rounds apart (a slow last success before the drop, a slow first one after), so a drop of up to
-  TTL minus two rounds (210 s, 3.5 minutes, at the default) during a switch does not end the hold.
-- **A live deploy whose target stays unreachable for longer than that** loses the hold. When the host
-  answers again, the watch loop sees the hold gone and stops the deploy, as it does today when a
-  hold ends. That is the same rule as now ("a deploy whose hold ends is stopped"), reached sooner.
+  plus one 15 s round. Each remote refresh is bounded by `timeout 30` (two ticks). A network drop
+  shorter than TTL/2 minus one refresh (about 2 minutes at the default) leaves the deploy running;
+  a longer one stops it before the hold can end on the target.
 - **Messages.** The "lock is held" refusal adds one line: a hold whose deploy has gone ends by
   itself within 5 minutes.
 - **Tests.** The TTL comes from `DEPLOY_HOLD_TTL` (default 300) and the lock path from
@@ -75,6 +53,13 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
 
 ## Alternatives rejected
 
+- **The deploy in its own systemd scope, followed by a supervisor unit** (built and reviewed for
+  four rounds): it also covers a `kill -9` of the wrapper PID alone, but it took the script from
+  110 to 313 lines (a gate, cgroup checks, SIGKILL escalation, a monotonic deadline). Dropped for
+  simplicity by owner decision, on the advice of both Codex and agy.
+- **One transient service owning the deploy and its heartbeat** (Codex): covers the same case, but
+  the deploy then leaves the caller's terminal, and its I/O, working directory and environment
+  must be passed through.
 - **Hold over a live ssh session** (`ssh host flock LOCK cat`): the lock ends with the session, so a
   switch that restarts the network or sshd would release it mid-deploy.
 - **Watch the deploy's PID from the hold:** works only on the local host; for razer and p510 the
@@ -86,6 +71,10 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
 
 ## Risks
 
+- **Accepted limits** (owner decision): a `kill -9` of the wrapper PID alone leaves its command
+  running while its lock expires; a process the command detaches survives its stop, as today; a
+  deploy host suspended for longer than the TTL can resume a remote deploy after the target freed
+  the lock.
 - A wrong age check would release the lock under a live deploy, the failure the lock exists to stop.
   Covered by a test that keeps a live deploy past several TTLs.
 - On p620 itself, `on_host` runs locally, so a switch's network restart does not touch it.
@@ -97,11 +86,9 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
 - `python3 -m unittest scripts/test_guarded_upgrade.py` passes, with new cases:
   - the real holder command, under `flock` on a temp lock with a 4 s TTL, keeps the lock (a second
     `flock -n` fails) for the whole of a 12 s command, then releases it within the TTL after;
-  - with the wrapper `kill -9`ed and its command still running (the test waits for a marker the
-    command writes), the lock stays held; once the command ends, it is released within the TTL;
-  - through a fake ssh to a "remote" host: a drop shorter than TTL minus one tick keeps the hold
-    and the command finishes; a longer drop loses it, and the command and its descendants are
-    stopped;
+  - with the whole process group `kill -9`ed (a closed pane), the lock is released within the TTL;
+  - through a fake ssh to a "remote" host: a drop shorter than TTL/2 keeps the hold and the command
+    finishes; a longer drop stops the command before the lock can be taken;
   - paths containing a space work;
   - the holder exits once its beat stops being touched, when the beat is removed, and on SIGTERM,
     removing the beat each time;
