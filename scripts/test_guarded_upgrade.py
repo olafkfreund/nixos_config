@@ -2,8 +2,11 @@ import fcntl
 import importlib.util
 import json
 import os
+import shutil
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -1429,52 +1432,324 @@ class Overrides(unittest.TestCase):
         self.assertEqual(test.BUS_ROOM, "#test:example")
 
 
+DEPLOY_HOLD_FAKES = {
+    "hostname": 'echo "$FAKE_HOSTNAME"',
+    # Remote `on_host`: down → slow failure; up → slow success, then the same second parse as ssh.
+    "ssh": """if [ -e "$FAKE_DOWN" ]; then sleep "${SSH_FAIL_DELAY:-0}"; exit 255; fi
+sleep "${SSH_OK_DELAY:-0}"
+exec bash -c "${!#}\"""",
+    # `sudo test ! -e <path>` is the drain check; everything else runs as the caller.
+    "sudo": """if [ "$1" = test ]; then
+  sleep "${SLOW_DRAIN:-0}"
+  [ "$1 $4" = "test $PRESENT" ] && exit 1
+  exit 0
+fi
+exec "$@\"""",
+    # The command's --scope is the real user scope; the hold unit is faked, on the temp lock only.
+    "systemd-run": """for a; do [ "$a" = --scope ] && exec /run/current-system/sw/bin/systemd-run "$@"; done
+name=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --unit=*) name=${1#--unit=}; shift ;;
+    -p) shift 2 ;;
+    -*) shift ;;
+    *) break ;;
+  esac
+done
+args=()
+for a; do
+  case $a in
+    /run/lock/nixos-deploy.lock) a=$DEPLOY_HOLD_LOCK ;;
+    /run/lock/*) echo "fake systemd-run: refusing $a" >&2; exit 1 ;;
+    /run/current-system/sw/bin/*) a=${a##*/} ;;
+  esac
+  args+=("$a")
+done
+setsid "${args[@]}" </dev/null >/dev/null 2>&1 &
+echo $! > "$FAKE_UNITS/$name\"""",
+    "systemctl": """for a; do [ "$a" = --user ] && exec /run/current-system/sw/bin/systemctl "$@"; done
+f="$FAKE_UNITS/${!#}"
+case $1 in
+  is-active) [ -f "$f" ] && kill -0 "$(cat "$f")" 2>/dev/null && exit 0; exit 3 ;;
+  stop) [ -f "$f" ] && kill -TERM -- "-$(cat "$f")" 2>/dev/null; exit 0 ;;
+esac
+exit 0""",
+}
+
+
+def user_scopes_work():
+    return (
+        subprocess.run(
+            ["systemctl", "--user", "show-environment"],
+            capture_output=True,
+            check=False,
+        ).returncode
+        == 0
+    )
+
+
+@unittest.skipUnless(
+    user_scopes_work(), "needs a systemd user manager for the command scope"
+)
 class DeployHold(unittest.TestCase):
-    def deploy(self, present):
-        with tempfile.TemporaryDirectory() as tmp:
-            fakes = {
-                "hostname": "echo testhost",
-                "systemctl": "exit 0",
-                # `test ! -e <path>` fails for the one present; the rest succeed.
-                "sudo": f'[ "$1 $4" = "test {present}" ] && exit 1; exit 0',
-            }
-            for name, body in fakes.items():
-                path = Path(tmp) / name
-                path.write_text(f"#!/bin/sh\n{body}\n")
-                path.chmod(0o755)
-            ran = Path(tmp) / "ran"
-            result = subprocess.run(
+    SCRIPT = Path(__file__).with_name("deploy-hold.sh")
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="deploy hold "))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        (self.tmp / "units").mkdir()
+        for name, body in DEPLOY_HOLD_FAKES.items():
+            path = self.tmp / name
+            path.write_text(f"#!/usr/bin/env bash\n{body}\n")
+            path.chmod(0o755)
+        self.lock = self.tmp / "lock"
+        self.marker = self.tmp / "marker"
+        self.env = {
+            **os.environ,
+            "PATH": f"{self.tmp}:{os.environ['PATH']}",
+            "FAKE_UNITS": str(self.tmp / "units"),
+            "FAKE_DOWN": str(self.tmp / "down"),
+            "FAKE_HOSTNAME": "testhost",
+            "DEPLOY_HOLD_LOCK": str(self.lock),
+            "DEPLOY_HOLD_TTL": "4",
+            "PRESENT": "none",
+            "M": str(self.marker),
+            "P": str(self.tmp / "pid"),
+        }
+        self.addCleanup(self.stop_everything)
+        self.started = []
+
+    def stop_everything(self):
+        for proc in self.started:
+            subprocess.run(
                 [
-                    "bash",
-                    str(Path(__file__).with_name("deploy-hold.sh")),
-                    "testhost",
-                    "--",
-                    "touch",
-                    str(ran),
+                    "systemctl",
+                    "--user",
+                    "stop",
+                    f"deploy-hold-*-{proc.pid}-*-cmd.scope",
                 ],
-                env={**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}"},
-                text=True,
                 capture_output=True,
-                timeout=60,
                 check=False,
             )
-            return result, ran.exists()
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait(timeout=10)
+        for unit in (self.tmp / "units").iterdir():
+            try:
+                os.killpg(int(unit.read_text()), signal.SIGKILL)
+            except (ProcessLookupError, ValueError):
+                pass
+
+    def start(self, *command, **env):
+        proc = subprocess.Popen(
+            ["bash", str(self.SCRIPT), "testhost", "--", *command],
+            env={**self.env, **env},
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            start_new_session=True,
+        )
+        self.started.append(proc)
+        return proc
+
+    def locked(self):
+        return (
+            subprocess.run(
+                ["flock", "-n", str(self.lock), "true"], check=False
+            ).returncode
+            != 0
+        )
+
+    def wait_for(self, condition, seconds, what):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if condition():
+                return
+            time.sleep(0.2)
+        self.fail(f"not within {seconds} s: {what}")
+
+    def holder(self, beat, ttl, tick):
+        proc = subprocess.Popen(
+            [
+                "bash",
+                "-c",
+                'source <(sed -n "/^hold_loop()/,/^}/p" "$0"); hold_loop "$@"',
+                str(self.SCRIPT),
+                str(beat),
+                str(ttl),
+                str(tick),
+            ],
+            start_new_session=True,
+        )
+        self.started.append(proc)
+        self.wait_for(beat.exists, 3, "the holder creates its beat")
+        return proc
+
+    def alive(self, pid):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
+
+    # The holder alone.
+
+    def test_holder_ends_when_the_beat_stops(self):
+        beat = self.tmp / "beat"
+        proc = self.holder(beat, 2, 1)
+        self.assertEqual(proc.wait(timeout=6), 0)
+        self.assertFalse(beat.exists())
+
+    def test_holder_ends_when_the_beat_is_removed(self):
+        beat = self.tmp / "beat"
+        proc = self.holder(beat, 30, 1)
+        time.sleep(1)
+        beat.unlink()
+        self.assertEqual(proc.wait(timeout=4), 0)
+
+    def test_holder_ends_on_sigterm(self):
+        beat = self.tmp / "beat"
+        proc = self.holder(beat, 30, 1)
+        time.sleep(1)
+        os.killpg(proc.pid, signal.SIGTERM)
+        proc.wait(timeout=3)
+        self.assertFalse(beat.exists())
+
+    def test_holder_ignores_a_clock_jump(self):
+        beat = self.tmp / "beat"
+        proc = self.holder(beat, 3, 1)
+        for i in range(12):
+            shift = "+1 hour" if i % 2 else "-1 hour"
+            subprocess.run(["touch", "-d", shift, str(beat)], check=True)
+            time.sleep(0.5)
+        self.assertIsNone(proc.poll())
+
+    # The whole script: real holder under real flock on the temp lock, real user scope.
+
+    def test_lock_held_for_the_whole_command(self):
+        proc = self.start("sh", "-c", 'touch "$M"; sleep 12')
+        self.wait_for(self.marker.exists, 10, "the command starts")
+        for _ in range(10):
+            self.assertTrue(self.locked())
+            time.sleep(1)
+        _, err = proc.communicate(timeout=20)
+        self.assertEqual(proc.returncode, 0, err)
+        self.wait_for(lambda: not self.locked(), 2, "the lock is released at exit")
+
+    def test_lock_freed_after_the_command_ends_when_the_wrapper_is_killed(self):
+        proc = self.start("sh", "-c", 'echo $$ > "$M"; exec sleep 12')
+        self.wait_for(
+            lambda: self.marker.exists() and self.marker.read_text().strip(),
+            10,
+            "the command starts",
+        )
+        command = int(self.marker.read_text())
+        os.kill(proc.pid, signal.SIGKILL)
+        proc.wait(timeout=5)
+        self.assertTrue(self.alive(command))
+        time.sleep(8)
+        self.assertTrue(self.alive(command))
+        self.assertTrue(self.locked())
+        self.wait_for(lambda: not self.alive(command), 10, "the command ends")
+        self.wait_for(lambda: not self.locked(), 7, "the hold ends after its command")
+
+    def test_interrupt_waits_for_every_process_in_the_scope(self):
+        script = self.tmp / "late-child.sh"
+        script.write_text(
+            'trap \'sh -c "echo \\$\\$ > \\"$P\\"; exec sleep 5" & exit 0\' TERM\n'
+            'touch "$M"\n'
+            "while :; do sleep 1; done\n"
+        )
+        proc = self.start("sh", str(script))
+        self.wait_for(self.marker.exists, 10, "the command starts")
+        os.kill(proc.pid, signal.SIGTERM)
+        pid_file = self.tmp / "pid"
+        self.wait_for(
+            lambda: pid_file.exists() and pid_file.read_text().strip(),
+            5,
+            "the TERM handler starts a child",
+        )
+        late = int(pid_file.read_text())
+        while self.alive(late):
+            self.assertTrue(self.locked())
+            time.sleep(0.5)
+        self.wait_for(
+            lambda: not self.locked(), 3, "the lock is released once the scope is empty"
+        )
+
+    def test_remote_drop_within_tolerance_keeps_the_hold(self):
+        # TTL 12, tick 1, one round at most 2 s: a drop of up to 12 - 2 * 2 = 8 s keeps the hold.
+        proc = self.start(
+            "sh",
+            "-c",
+            'touch "$M"; sleep 16',
+            FAKE_HOSTNAME="elsewhere",
+            DEPLOY_HOLD_TTL="12",
+            SSH_FAIL_DELAY="1",
+            SSH_OK_DELAY="1",
+        )
+        self.wait_for(self.marker.exists, 15, "the command starts")
+        time.sleep(3)
+        down = self.tmp / "down"
+        down.touch()
+        for _ in range(12):
+            self.assertTrue(self.locked())
+            time.sleep(0.5)
+        down.unlink()
+        for _ in range(4):
+            self.assertTrue(self.locked())
+            time.sleep(0.5)
+        _, err = proc.communicate(timeout=30)
+        self.assertEqual(proc.returncode, 0, err)
+
+    def test_remote_long_drop_stops_the_whole_scope(self):
+        proc = self.start(
+            "sh",
+            "-c",
+            'sleep 30 & echo $! > "$P"; touch "$M"; wait',
+            FAKE_HOSTNAME="elsewhere",
+        )
+        self.wait_for(self.marker.exists, 10, "the command starts")
+        descendant = int((self.tmp / "pid").read_text())
+        down = self.tmp / "down"
+        down.touch()
+        time.sleep(7)
+        down.unlink()
+        _, err = proc.communicate(timeout=30)
+        self.assertEqual(proc.returncode, 1, err)
+        self.assertIn("ended while the deploy was running", err)
+        self.wait_for(
+            lambda: not self.alive(descendant), 5, "the descendant is stopped"
+        )
+
+    def test_slow_drain_check_never_starts_the_command(self):
+        ran = self.tmp / "ran"
+        proc = self.start("touch", str(ran), SLOW_DRAIN="6")
+        _, err = proc.communicate(timeout=40)
+        self.assertEqual(proc.returncode, 1, err)
+        self.assertFalse(ran.exists())
+        self.assertIn("lost before the deploy started", err)
 
     def test_refuses_during_a_drain_and_names_what_is_left(self):
+        ran = self.tmp / "ran"
         for name in ("drain", "runners-closed"):
             path = f"/var/lib/guarded-upgrade/{name}"
-            result, ran = self.deploy(path)
-            self.assertEqual((result.returncode, ran), (1, False), result.stderr)
-            self.assertIn(path, result.stderr)
+            proc = self.start("touch", str(ran), PRESENT=path)
+            _, err = proc.communicate(timeout=30)
+            self.assertEqual((proc.returncode, ran.exists()), (1, False), err)
+            self.assertIn(path, err)
             for hint in (
                 "transaction",
                 "file or symlink",
                 "rm -f /var/lib/guarded-upgrade/drain",
                 "systemctl start github-runner-nixarchy",
             ):
-                self.assertIn(hint, result.stderr)
-        result, ran = self.deploy("none")
-        self.assertEqual((result.returncode, ran), (0, True), result.stderr)
+                self.assertIn(hint, err)
+        proc = self.start("touch", str(ran))
+        _, err = proc.communicate(timeout=30)
+        self.assertEqual((proc.returncode, ran.exists()), (0, True), err)
 
 
 if __name__ == "__main__":
