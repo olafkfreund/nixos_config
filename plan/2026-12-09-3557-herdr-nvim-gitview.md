@@ -138,3 +138,6 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: not obtained (agent-mcp codex runs fail before starting: bwrap cannot mount on the
+  ~/.npmrc symlink after agent-mcp 5b7cceb, four attempts)
