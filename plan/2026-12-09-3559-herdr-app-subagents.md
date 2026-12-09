@@ -149,6 +149,10 @@ Revert the merge and deploy: `herdr.enabled = false` sends every run back to hea
 - 4: 672a06ce4
 - 4: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.path` → builds; herdr-team-test.sh asserts HERDR_AGENT=codex for a TUI and an hc launch, and herdr-run-test.sh env-allow-list passes with the new name
 
+- 5: 8b45fc984
+- 5: `npx markdownlint-cli2 docs/applications/herdr.md docs/tooling/agent-mcp.md` → 0 issues
+- 6: https://github.com/olafkfreund/agent-mcp/issues/98
+
 ## Review triage
 
 - agy-plan r1: 2 findings
