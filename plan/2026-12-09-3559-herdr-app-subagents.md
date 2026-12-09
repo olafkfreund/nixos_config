@@ -1,0 +1,126 @@
+---
+status: draft
+issue: 3559
+spec: spec/2026-12-09-3559-herdr-app-subagents.md
+tiers:
+  1: "standard — a fix in herdr-run's hc path; regression check is herdr-run-test.sh with a stricter fake hc"
+  2: "standard — changes how every Codex run starts; checked live by a run in Herdr mode against a headless one"
+  3: "light — a list and a flag in one activation block; check is the p620 build"
+  4: "standard — environment of herdr-team members; checks are herdr-team-test.sh and herdr-run-test.sh"
+  5: "light — documentation only; check is markdownlint"
+  6: "light — an issue on the agent-mcp repository; check is its URL"
+reviewers:
+  - "agy (plan): agent-team plan review; Codex runs fail until #3560 lands"
+  - "codex (diff): agent-team diff review by a provider other than the implementer"
+  - "agy (diff): second diff review, in case Codex is still down"
+files:
+  - home/development/herdr-run.sh
+  - home/development/herdr-run-test.sh
+  - home/development/agent-mcp.nix
+  - home/development/herdr.nix
+  - home/development/agent-env.sh
+  - home/development/herdr-team.sh
+  - home/development/herdr-team-test.sh
+  - docs/applications/herdr.md
+  - docs/tooling/agent-mcp.md
+  - plan/2026-12-09-3559-herdr-app-subagents.md
+dependencies: []
+---
+
+# Plan: delegated agent runs show as subagents in the Herdr app
+
+Approved decisions, carried from the spec:
+
+- The Agents panel (`freund-agents`) already nests a live hc terminal under the agent whose terminal is its
+  `parent`. Making delegated runs such terminals is the whole visible change; no mod change.
+- `herdr-run`'s hc path names its terminal `<label>-<suffix>` (valid for hc: 1-32 of `a-z 0-9 - _ .`, starting with
+  a letter or digit, not shaped like an id such as `t7`), passes `--parent "$HC_TERMINAL_ID"` and `--no-notify`. The
+  `↳` stays in TUI labels only.
+- agent-mcp's Herdr mode goes on: `herdr.enabled = true`. In agent-mcp 5b7cceb only the Codex backend uses it; agy
+  and Claude runs stay headless until agent-mcp supports them (an issue there, step 6).
+- Integrations refreshed on activation: claude, codex, copilot, opencode, antigravity-cli, each only when its command
+  is on `PATH`.
+- `herdr-team` members get `HERDR_AGENT=<kind>`, allowed through `agent-env.sh`; the `herdr-team.sh:318` agy
+  workaround stays.
+- Docs: Claude, Codex and agy state comes from screen detection; their integrations add session reporting and resume.
+
+Repo facts for the steps:
+
+- `herdr-run` is packaged in `home/development/agent-run.nix` as `agent-env.sh` + `herdr-run.sh`, and its check runs
+  `herdr-run-test.sh`; `herdr-team-test.sh` runs the same way. Both run in `just test-host`.
+- The fake `hc` in `herdr-run-test.sh:442-458` accepts any `--name`, which is why the bug never failed a test.
+- Codex runs through agent-mcp fail on p620 until #3560 (another session) lands. For the live checks, layer both
+  that workaround (`policy.credential_paths` without `~/.npmrc`) and `{"herdr":{"enabled":true}}` through
+  `AGENT_MCP_CONFIG`.
+- `home/development/agent-mcp.nix` is also edited by #3560: rebase on main after it merges, before this PR merges.
+
+## Done when
+
+| Outcome | Proven by | When |
+|---|---|---|
+| O1 a delegated run from a Claude session in the app is nested under that session's row while it works, and leaves when it ends | step 2's live run: `hc ls --json` shows a `codex-…` terminal with `parent` = `$HC_TERMINAL_ID` while it runs, none after; the owner sees the row after the deploy | pre-merge |
+| O2 a delegated run returns the same result as today | the same ask headless and in Herdr mode both end `succeeded` with the expected text; `agent-mcp doctor --probe --backend codex` passes the wrapper | pre-merge |
+| O3 without the app or TUI, runs stay headless as today | `herdr-run-test.sh` case `outside-herdr-exec` passes | pre-merge |
+| O4 herdr-run's fallback reviews also show as subagents | `herdr-run codex bash -c 'sleep 10'` from an hc terminal makes a child terminal, checked with `hc ls` | pre-merge |
+
+## Steps
+
+1. `home/development/herdr-run.sh:264` and `home/development/herdr-run-test.sh:442-458`: in the test, make the fake
+   `hc run` exit 1 unless `--name` matches `^[a-z0-9][a-z0-9_.-]{0,31}$` and is not `^t[0-9a-z]+$`, and record its
+   argv to `$TEST_STATE/hc-argv`; assert in `hc-io-status` that the argv has `--parent lead` and `--no-notify`. Then in
+   `herdr-run.sh`, name the terminal `"$label-$suffix"`, the suffix the last 6 characters of `${dir##*/}` lowercased
+   and reduced to `[a-z0-9]`, and add `--parent "$HC_TERMINAL_ID" --no-notify`.
+   → verify by `bash home/development/herdr-run-test.sh <built herdr-run>` → all `ok` (the built `herdr-run` is the
+   `herdr-run` package in `agent-run.nix`); before the fix `hc-io-status` fails; and O4 by hand.
+   Deps: none
+   Traps: `set -euo pipefail` with an unset suffix; `tr` the case, never rely on `mktemp`'s alphabet.
+2. `home/development/agent-mcp.nix:55`: `herdr.enabled = true;`.
+   → verify by the live checks O1 and O2 from this session, with the step 1 `herdr-run` first on `PATH` and
+   `AGENT_MCP_CONFIG` layering herdr on and the #3560 workaround; and `agent-mcp doctor --probe --backend codex`.
+   Deps: 1
+   Traps: none of the live check's settings are committed; the #3560 workaround stays out of this diff.
+3. `home/development/herdr.nix:479-490`: loop over `claude codex copilot opencode antigravity-cli`, skipping one
+   whose command (`claude`, `codex`, `copilot`, `opencode`, `agy`) is not on `PATH`; take the list from
+   `herdr integration status --outdated-only` plus the `not installed` lines of `herdr integration status`.
+   → verify by `AGENT_BUS_ANNOUNCED=1 just test-host p620` → builds.
+   Deps: none
+   Traps: activation runs under `set -eu`: every command keeps its `|| true` / `|| echo`.
+4. `home/development/agent-env.sh:11-12` and `home/development/herdr-team.sh` (the launcher around line 637): add
+   `HERDR_AGENT` to `agent_env_names`; export `HERDR_AGENT=<kind>` (`claude`, `codex`, `agy`) for the member in the
+   launcher. Add a `herdr-team-test.sh` assertion that the member's environment has it.
+   → verify by `bash home/development/herdr-team-test.sh <built herdr-team>` and `herdr-run-test.sh` → all `ok`.
+   Deps: none
+   Traps: `herdr-run-test.sh`'s `env-allow-list` case lists allowed names: keep it passing.
+5. `docs/applications/herdr.md` (integrations section, about lines 179-190) and `docs/tooling/agent-mcp.md:57`: state
+   detection and the integrations list as above; the `herdr.enabled` row says `true` and what the owner sees.
+   → verify by `markdownlint` through the pre-commit hook → passes.
+   Deps: 1, 2, 3, 4
+   Traps: line length 120.
+6. agent-mcp repository: open an issue asking for Herdr mode on the agy-acp and claude backends, citing this plan.
+   → verify by the issue URL.
+   Deps: 2
+   Traps: none
+
+## Post-merge
+
+1. Announce on the bus; pull main into `~/.config/nixos`; `just p620`, then `just deploy-via-p620 razer`; 0 failed
+   units on both.
+2. Reconnect `/mcp` (the agent-mcp server re-reads its config at start), run a second-opinion ask, and the owner
+   confirms the nested row in the Agents panel.
+
+## Tests
+
+- `herdr-run-test.sh` and `herdr-team-test.sh` → all `ok` (also run by `just test-host`).
+- `AGENT_BUS_ANNOUNCED=1 just test-host p620` and `AGENT_BUS_ANNOUNCED=1 just test-host razer` → build.
+
+## Rollback
+
+Revert the merge and deploy: `herdr.enabled = false` sends every run back to headless.
+
+## Deviations
+
+None yet.
+
+## Evidence
+
+## Review triage
