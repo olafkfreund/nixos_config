@@ -1,0 +1,76 @@
+---
+status: draft
+issue: 3518
+spec: spec/2026-12-09-3518-plan-status-json.md
+tiers:
+  1: "standard — new regression tests in one Python test file, checked by unittest"
+  2: "standard — a new read-only mode in the CI plan gate, with the step 1 tests and the 206-plan comparison as checks"
+  3: "light — documentation: one rule in the skill, checked by markdownlint"
+reviewers:
+  - codex (plan)  # steps 1 and 2 are standard, so the plan review runs
+  - codex (diff)  # a different provider from the implementer (Claude, the manager)
+files:
+  - plan/2026-12-09-3518-plan-status-json.md
+  - scripts/check_plan_evidence.py
+  - scripts/test_check_plan_evidence.py
+  - home/development/claude-code-skills/artifact-workflow/SKILL.md
+dependencies: []
+---
+
+<!-- markdownlint-disable MD013 -->
+
+# Plan: plan step state as JSON
+
+All steps are done by Claude (the manager): they are sequential, small, and #3519 and #3520 build on the result.
+
+## Decisions (from the approved spec)
+
+- New mode `python3 -I scripts/check_plan_evidence.py --status-json plan/<slug>.md`. It reads the plan from the working tree (`Path.read_text`), runs no git command, and is handled in `main` before the `--base/--head` check.
+- Parsing reuses `parse_plan` and `done_when` only. Evidence lines use the existing grammar (`- <n>: item`, `- <n> red: item`, `- O<n>: item`); items are not validated.
+- Output: one JSON object `{"plan", "issue", "status", "steps": [{"n", "text", "tier", "state", "evidence", "red"}], "outcomes": [{"id", "text", "when", "evidence"}], "deviations", "triage"}`. `text` is the step line without `<n>.`; `tier` is `null` without `tiers:`; `issue` is an int from the file name; `status` is the frontmatter scalar.
+- State: `done` with at least one non-red evidence line; the first step not done is `in-progress`; the rest `left`.
+- An older plan without Done when gives `"outcomes": []`. `deviations` and `triage` are the non-blank section lines as written.
+- A plan that does not parse (`ValueError`) prints `{"plan": <path>, "error": <message>}` and exits 2; success exits 0.
+- The skill gains one rule: write a step's `- <n>:` Evidence line in the commit that finishes the step.
+
+## Done when
+
+| Outcome | Proven by | When |
+|---|---|---|
+| O1 --status-json prints the plan state as one JSON object | test_status_json | pre-merge |
+| O2 step states and older plans handled | test_status_states, test_status_errors | pre-merge |
+| O3 skill says to write Evidence with each step | SKILL.md diff, markdownlint | pre-merge |
+| O4 gate behaviour unchanged | full unittest suite, 206-plan --pr-body comparison | pre-merge |
+
+## Steps
+
+1. `scripts/test_check_plan_evidence.py`: add class `StatusJson(GateCase)` (the base class from #3517) → verify by running the suite and seeing the new tests fail (red).
+   - `test_status_json`: write the #3517 fixture plan (`PLAN17`, with its `DONE` table and `- O1: code`) to the temp repo and run the checker with `--status-json PLAN17` (no `--base`); `json.loads` the stdout and compare with the full expected object: steps 1-3 `done` with their evidence, outcomes O1 (evidence `["code"]`) and O2 (`[]`), `issue` 3517, `status` `approved`.
+   - `test_status_states`: from the 3360 `TEMPLATE`: remove all `- <n>:` lines → states `in-progress, left, left`; keep only step 1's → `done, in-progress, left`; a step with only a `red` line is not done. The 3360 plan has `"outcomes": []`.
+   - `test_status_errors`: a plan without frontmatter exits 2 with an `error` field naming `missing frontmatter`.
+   Deps: none. Traps: tests use the existing `cli` helper and the temp repo; never touch the real `plan/`.
+2. `scripts/check_plan_evidence.py`: add `status(path)` returning the dict above, and handle `--status-json` in `main` (add `"status-json"` to the option loop at the `parser.add_argument("--" + option)` line; branch on it before the `supply --base and --head` error) → verify by the suite passing, and by the old and new checker giving byte-identical `--pr-body` output for every plan on main (the loop used in #3517, against `git show origin/main:scripts/check_plan_evidence.py`).
+   Deps: 1. Traps: `ruff format` and `ruff check` must pass; do not change `parse_plan`'s return value (the gate and #3517's tests use it).
+3. `home/development/claude-code-skills/artifact-workflow/SKILL.md`: in the Rules list next to "During implementation, cite the plan step being executed", add: write the step's `- <n>:` Evidence line in the commit that finishes the step, so `--status-json` shows progress during the work → verify by `npx --no-install markdownlint-cli2` on the file, then `just check-syntax` and `just validate`.
+   Deps: none. Traps: lines under 120 characters (MD013).
+
+## Post-merge
+
+1. `git -C ~/.config/nixos pull` when no `nhs` is running; the skill reaches agents on the next p620/razer switch.
+
+## Tests
+
+- `cd scripts && python3 -m unittest test_check_plan_evidence` → all pass.
+- The 206-plan `--pr-body` comparison → 0 differing.
+
+## Rollback
+
+Revert the PR; nothing else reads `--status-json` until #3519 lands.
+
+## Deviations
+
+None yet.
+
+## Evidence
+
+## Review triage
