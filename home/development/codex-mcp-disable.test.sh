@@ -77,4 +77,48 @@ python3 -I "$script" "$tmp/bad.toml" fetch 2>/dev/null || rc=$?
   echo "malformed file was written"; exit 1
 }
 
+# Triple quotes in a comment or an ordinary string do not open a multi-line string (#3552).
+cat >"$tmp/quotes.toml" <<'EOF'
+# delimiter: """
+[mcp_servers.browseros]
+url = "http://127.0.0.1:9000/mcp"
+
+[mcp_servers.a]
+x = "a \"\"\" b"
+
+[mcp_servers.fetch]
+command = "f"
+
+[mcp_servers.b]
+y = 'c """ d'
+
+[mcp_servers.git]
+command = "g"
+
+[mcp_servers.c]
+z = "a ''' b"
+w = """x""" # """
+
+[mcp_servers.other]
+command = "o"
+
+[mcp_servers.d]
+v = """foo"""" # " """ \"""
+u = '''bar''''' # '
+
+[mcp_servers.last]
+command = "l"
+EOF
+cp "$tmp/quotes.toml" "$tmp/quotes.orig"
+python3 -I "$script" "$tmp/quotes.toml" browseros fetch git other last
+python3 -I - "$tmp/quotes.orig" "$tmp/quotes.toml" <<'PY'
+import sys, tomllib
+want = tomllib.load(open(sys.argv[1], "rb"))
+got = tomllib.load(open(sys.argv[2], "rb"))
+for n in ("browseros", "fetch", "git", "other", "last"):
+    want["mcp_servers"][n]["enabled"] = False
+assert got == want, got
+assert got["mcp_servers"]["d"] == {"v": 'foo"', "u": "bar''"}, got["mcp_servers"]["d"]
+PY
+
 echo ok

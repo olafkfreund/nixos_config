@@ -142,7 +142,8 @@ in
         codexMcpEnsure github sh -c 'GITHUB_PERSONAL_ACCESS_TOKEN="$(gh auth token)" exec /run/current-system/sw/bin/github-mcp-server stdio'
         if [ -f "''${CODEX_HOME:-$HOME/.codex}/config.toml" ]; then
           $DRY_RUN_CMD ${pkgs.python3}/bin/python3 -I ${./codex-mcp-disable.py} "''${CODEX_HOME:-$HOME/.codex}/config.toml" \
-            mcp-server-fetch mcp-server-git browseros
+            mcp-server-fetch mcp-server-git browseros ||
+            echo "codexSystemMcp: could not disable mcp-server-fetch, mcp-server-git or browseros in ''${CODEX_HOME:-$HOME/.codex}/config.toml; left as it is" >&2
         fi
       fi
     '');
