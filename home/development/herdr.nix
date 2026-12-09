@@ -21,6 +21,35 @@
 let
   cfg = config.programs.herdrSkill;
   zoetropePlugin = "herdr/plugins/nixarchy.zoetrope";
+  planPlugin = "herdr/plugins/nixos.plan-progress";
+  planCommands = import ./plan-commands.nix { inherit pkgs; };
+  # herdr runs plugin commands with a minimal PATH, so the scripts carry their own.
+  planPluginPath = lib.makeBinPath [
+    pkgs.coreutils
+    pkgs.gnugrep
+    pkgs.findutils
+    pkgs.git
+    pkgs.jq
+    pkgs.ncurses
+    pkgs.python3
+    pkgs.herdr
+    planCommands.status
+    planCommands.report
+  ];
+  planProgressPlugin = pkgs.runCommand "herdr-plan-progress" { } ''
+    plugin="$out/share/${planPlugin}"
+    mkdir -p "$plugin"
+    cp ${./herdr-plugins/plan-progress}/{herdr-plugin.toml,plan-pane.sh,open.sh,open-plan.sh} "$plugin/"
+    chmod u+w "$plugin"/*
+    substituteInPlace "$plugin/herdr-plugin.toml" --replace-fail '@bash@' '${lib.getExe pkgs.bash}'
+    for script in plan-pane open open-plan; do
+      substituteInPlace "$plugin/$script.sh" --replace-fail '@path@' '${planPluginPath}'
+    done
+    if grep -rqE '@[A-Za-z0-9_]+@' "$out"; then
+      echo "herdr-plan-progress: a placeholder is left" >&2
+      exit 1
+    fi
+  '';
   managedRuns = config.features.development.enable && config.features.development.agentMcp;
   runViewer = pkgs.writeShellScriptBin "herdr-runs" ''
     export PATH="${lib.makeBinPath [ pkgs.agent-mcp pkgs.herdr ]}:$PATH"
@@ -408,6 +437,32 @@ in
         fi
       )
     '';
+
+    # nixos.plan-progress (#3535): unlike zoetrope's step, a herdr failure only warns, so the switch never fails here.
+    xdg.configFile.${planPlugin} = lib.mkIf cfg.enable { source = "${planProgressPlugin}/share/${planPlugin}"; };
+    home.activation.herdrPlanProgress = lib.mkIf cfg.enable (lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      (
+        export XDG_CONFIG_HOME=${lib.escapeShellArg config.xdg.configHome}
+        herdr=(${pkgs.coreutils}/bin/env -u HERDR_SOCKET_PATH -u HERDR_SESSION ${pkgs.herdr}/bin/herdr)
+        jq=${lib.getExe pkgs.jq}
+        manifest="${planProgressPlugin}/share/${planPlugin}/herdr-plugin.toml"
+        linked=0
+        if "''${herdr[@]}" plugin list --plugin nixos.plan-progress --json 2>/dev/null \
+            | "$jq" -e --arg manifest "$manifest" \
+                '.result.plugins[]? | select(.enabled and .source.kind == "local" and .manifest_path == $manifest)' >/dev/null; then
+          linked=1
+        elif run "''${herdr[@]}" plugin link "$XDG_CONFIG_HOME/${planPlugin}"; then
+          linked=1
+        else
+          echo "plan-progress: herdr plugin link failed; relinked on the next switch" >&2
+        fi
+        if [ "$linked" = 1 ] && "''${herdr[@]}" plugin list --plugin local.plan-progress --json 2>/dev/null \
+            | "$jq" -e '.result.plugins | length > 0' >/dev/null; then
+          run "''${herdr[@]}" plugin unlink local.plan-progress \
+            || echo "plan-progress: could not unlink the local.plan-progress prototype" >&2
+        fi
+      )
+    '');
 
     # radar's own settings. follow_appearance would drive [theme] name and
     # re-colour the frozen blocks above; variant must match the font glyphs

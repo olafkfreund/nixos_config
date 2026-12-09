@@ -19,7 +19,7 @@ This split is the thing to understand before changing anything:
 | --- | --- | --- |
 | `~/.config/herdr/config.toml` | `home/development/herdr.nix` | A Nix-store symlink. **Cannot be edited in place** — edit the repo and deploy. |
 | Everything else in `~/.config/herdr/` | herdr itself | Sessions, logs, pane history, plugin registry. |
-| Plugins | installed imperatively, per host | `herdr plugin install …` on *each* machine. Nothing in the flake pins them. |
+| Plugins | installed imperatively, per host | `herdr plugin install …` on *each* machine. Nothing in the flake pins them, except zoetrope and plan-progress (below). |
 
 The Nix module deliberately carries no host conditionals, so p620 and razer get
 a byte-identical `config.toml` — verify with `readlink -f
@@ -31,7 +31,7 @@ so **the two hosts drift apart silently**. Nothing warns you. Compare them with
 
 ## Installed plugins
 
-Ten, identical on both hosts:
+Eleven, identical on both hosts:
 
 | Plugin | What it is for |
 | --- | --- |
@@ -45,6 +45,7 @@ Ten, identical on both hosts:
 | `nikok6/herdr-mirror` | Mirrors remote herdr servers into the local sidebar |
 | `ogulcancelik/herdr-plugin-github-start` | GitHub entry points |
 | `andrewchng/herdr-sessionizer` | Project switcher |
+| `nixos.plan-progress` | The task plan beside the agent; Ctrl+click a plan link to open it. In this repo, installed by Home Manager |
 
 Install a plugin on both hosts:
 
@@ -61,6 +62,24 @@ which is the good case on NixOS: a plugin that shipped a prebuilt dynamically
 linked ELF would need `nix-ld` to run at all. zoetrope's build installs `zoe`
 into `~/.cargo/bin`. Verify a plugin actually works rather than trusting the
 installer — `ldd <binary> | grep "not found"` should be empty.
+
+## Plan progress (nixos.plan-progress)
+
+A split pane that shows a task's plan: its steps, its Done-when outcomes, and, once every step is done, the gap count
+from `plan-report`. It refreshes every 5 seconds and never edits the plan. It is the TUI counterpart of the herdr-app
+Plan block (#3535).
+
+- **Open it** from the command palette (`prefix+shift+p`, "plan-progress: open pane"), beside the focused pane.
+- **Ctrl+click** a `file://` link to `plan/<date>-<issue>-<slug>.md` to open that plan, on any branch. Plain-text paths
+  are not links in herdr, only OSC 8 links and `http(s)` URLs.
+- **Which plan:** the newest `plan/*-<n>-*.md` for the first number in the branch name, the herdr-app mod's rule.
+  Otherwise it says `no plan (<branch>)` or `no plan (not a git repo)`.
+
+The source is `home/development/herdr-plugins/plan-progress/`; `test.sh` there checks it. `home/development/herdr.nix`
+packages it with its own `PATH` (herdr runs plugin commands with a minimal one) and links it on every switch, like
+zoetrope. When herdr is not running, the link step only warns and the next switch links it. It reads plans through
+the deployed `plan-status` and `plan-report` (`home/development/plan-commands.nix`), so no task-branch code runs in
+the pane.
 
 ## Seeing what subagents are doing
 

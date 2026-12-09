@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Fixture test for the plan-progress herdr plugin: bash home/development/herdr-plugins/plan-progress/test.sh -> ok
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+checker=$(cd "$here/../../../.." && pwd)/scripts/check_plan_evidence.py
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+fail() {
+  echo "FAIL: $*" >&2; exit 1
+}
+unset HERDR_BIN_PATH HERDR_SOCKET_PATH HERDR_PLUGIN_ID # never reach a running herdr
+
+# The sources with @path@ set to fakes first, then this shell's PATH.
+mkdir -p "$work/bin" "$work/src"
+printf '#!/usr/bin/env bash\nexec python3 -I %q --status-json "$@"\n' "$checker" >"$work/bin/plan-status"
+printf '#!/usr/bin/env bash\nexec python3 -I %q --report "$@"\n' "$checker" >"$work/bin/plan-report"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" >"%s/herdr.args"\n' "$work" >"$work/bin/herdr"
+chmod +x "$work/bin/"*
+for s in plan-pane.sh open.sh open-plan.sh; do
+  sed "s|@path@|$work/bin:$PATH|" "$here/$s" >"$work/src/$s"
+done
+pane() { bash "$work/src/plan-pane.sh" --once; }
+
+# A task repository: a base commit as origin/main, then branch feat/42-x with a plan, step 2 not done.
+repo="$work/repo"
+git init -q -b main "$repo"
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m base
+git -C "$repo" update-ref refs/remotes/origin/main HEAD
+mkdir "$repo/plan"
+plan="$repo/plan/2026-12-09-42-fixture.md"
+cat >"$plan" <<'PLAN'
+---
+status: approved
+issue: 42
+tiers:
+  1: "light — fixture"
+  2: "light — fixture"
+files:
+  - code
+dependencies: []
+---
+
+# Plan: fixture
+
+## Done when
+
+| Outcome | Proven by | When |
+|---|---|---|
+| O1 the fixture works | test | pre-merge |
+| O2 it is deployed | check | post-merge |
+
+## Steps
+
+1. code: first step → verify by test
+2. code: second step → verify by test
+
+## Evidence
+
+- 1: `true` → ok
+- O1: `true` → ok
+- O2: `true` → early evidence
+PLAN
+
+# O3: no plan on main, none outside a repository.
+out=$(cd "$repo" && pane)
+[ "$out" = "no plan (main)" ] || fail "main: $out"
+mkdir "$work/empty"
+out=$(cd "$work/empty" && pane)
+[ "$out" = "no plan (not a git repo)" ] || fail "no repo: $out"
+
+# O1: the branch's plan, steps and outcomes marked; no gap line while a step is open.
+git -C "$repo" checkout -q -b feat/42-x
+out=$(cd "$repo" && pane)
+grep -qx '2026-12-09-42-fixture.md  \[approved\]' <<<"$out" || fail "title: $out"
+grep -qx '✓ 1\. code: first step → verify by test' <<<"$out" || fail "step 1: $out"
+grep -qx '· 2\. code: second step → verify by test' <<<"$out" || fail "step 2: $out"
+grep -qx '✓ O1 the fixture works' <<<"$out" || fail "O1: $out"
+grep -qx '◷ O2 it is deployed' <<<"$out" || fail "O2, post-merge with early evidence: $out"
+! grep -q '^Gaps:' <<<"$out" || fail "gap line before every step is done: $out"
+# shellcheck disable=SC2016 # a literal Evidence line
+echo '- 2: `true` → ok' >>"$plan"
+out=$(cd "$repo" && pane)
+[ "$(tail -n 1 <<<"$out")" = "Gaps: 0" ] || fail "gap line: $out"
+
+# O4: PLAN_FILE wins over the branch, even on main.
+git -C "$repo" checkout -q main
+out=$(cd "$repo" && PLAN_FILE="$plan" pane)
+grep -qx '2026-12-09-42-fixture.md  \[approved\]' <<<"$out" || fail "PLAN_FILE: $out"
+
+# O4: the link pattern matches plan files only.
+pattern=$(python3 -I -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["link_handlers"][0]["pattern"])' \
+  "$here/herdr-plugin.toml")
+python3 -I - "$pattern" <<'PY' || fail "link pattern"
+import re, sys
+r = re.compile(sys.argv[1])
+assert r.match("file:///home/u/repo/plan/2026-12-09-42-fixture.md")
+assert r.match("file://p620/home/u/repo/plan/2026-12-09-42-fixture.md")
+assert not r.match("file:///home/u/repo/spec/2026-12-09-42-fixture.md")
+assert not r.match("https://github.com/o/r/blob/main/plan/2026-12-09-42-fixture.md")
+assert not r.match("file:///home/u/repo/plan/notes.md")
+PY
+
+# O4: the click action opens the pane for that plan, in its repository; a missing file is refused.
+HERDR_PLUGIN_CLICKED_URL="file://${plan// /%20}" bash "$work/src/open-plan.sh"
+grep -qx -- "--cwd" "$work/herdr.args" || fail "no --cwd: $(cat "$work/herdr.args")"
+grep -qx -- "$repo" "$work/herdr.args" || fail "cwd: $(cat "$work/herdr.args")"
+grep -qx -- "PLAN_FILE=$plan" "$work/herdr.args" || fail "env: $(cat "$work/herdr.args")"
+if HERDR_PLUGIN_CLICKED_URL="file://$repo/plan/2026-12-09-1-missing.md" bash "$work/src/open-plan.sh" 2>/dev/null; then
+  fail "a missing plan was opened"
+fi
+# The open action uses the folder in the invocation context.
+HERDR_PLUGIN_CONTEXT_JSON="{\"focused_pane_cwd\":\"$repo\"}" bash "$work/src/open.sh"
+grep -qx -- "$repo" "$work/herdr.args" || fail "open cwd: $(cat "$work/herdr.args")"
+echo ok
