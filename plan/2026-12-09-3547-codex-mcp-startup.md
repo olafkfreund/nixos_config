@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3547
 spec: spec/2026-12-09-3547-codex-mcp-startup.md
 tiers:
