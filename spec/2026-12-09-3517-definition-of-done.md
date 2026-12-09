@@ -70,7 +70,7 @@ Outcomes get ids in the intent, rows in the plan and evidence lines in the plan'
 - Breaking plans already written: the rules apply only from issue 3517, the issue that adds them.
   This plan itself is the first one checked.
 - A plan whose `spec:` or the spec's `intent:` path is wrong now fails; that is a real error.
-- A Markdown table with a pipe inside a cell would mis-split; the parser reads only the first and
+- A Markdown table with a pipe inside a cell would split wrongly; the parser reads only the first and
   last cells and the skill says to avoid pipes in the table.
 
 ## Verification
