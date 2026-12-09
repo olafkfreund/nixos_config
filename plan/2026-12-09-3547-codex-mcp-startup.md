@@ -98,7 +98,7 @@ Revert the PR and deploy; the activation only rewrites the two entries and sets 
 - O1: `RUST_LOG=codex_mcp=debug codex exec "List the MCP servers whose tools you can call…" </dev/null` → before the deploy: aifactory and tfactory listed with no startup failure (nixos, github and atlassian not yet)
 
 - 1: a56ff8643
-- 1: `bash home/development/codex-mcp-disable.test.sh` (with multi-line string, quoted header, inline comment and exit-1 cases) → ok
+- 1: `bash home/development/codex-mcp-disable.test.sh` → ok, now with multi-line string, quoted header, inline comment and exit-1 cases
 - 2: `the codexSystemMcp script with nixos set to enabled = false in the scratch config` → nixos enabled true after the rerun; second run unchanged; real config unchanged
 - 2: `AGENT_BUS_ANNOUNCED=1 just test-host p620` → builds nixos-system-p620 (after the review fixes)
 
