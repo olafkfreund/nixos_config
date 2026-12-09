@@ -305,6 +305,13 @@ in
       command = "ramarivera.pretty-which.open"
       description = "binding reference"
 
+      # The palette plugin declares no key, and prefix+p is herdr's previous tab.
+      [[keys.command]]
+      key = "prefix+shift+p"
+      type = "plugin_action"
+      command = "jt.command-palette.open"
+      description = "command palette"
+
       # Zoetrope reads Claude Code and Codex transcripts to show the live agent tree.
       [[keys.command]]
       key = "prefix+shift+z"
