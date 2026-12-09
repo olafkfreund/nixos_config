@@ -77,9 +77,16 @@ None yet.
 - 2: `AGENT_BUS_ANNOUNCED=1 just test-host p620` → builds nixos-system-p620
 - O2: `the codexSystemMcp script under bash -eu -o pipefail, DRY_RUN_CMD empty, with a fixed scratch config defining browseros by a dotted key` → exit 0; stderr has the script's refusal and the warning naming the exact scratch path; scratch and real config sha256 unchanged
 
+- 1: ec579d4f4
+- 1 red: `bash codex-mcp-disable.test.sh against the scanner before ec579d4f4` → exit 1 on the four- and five-quote closing case
+- O1: `bash home/development/codex-mcp-disable.test.sh` → ok, now comparing the whole parsed file and with four- and five-quote closing runs
+
 ## Review triage
 
 - codex-plan r1: 3 findings
 - codex-plan r1 F1 [blocker] the step 2 scratch run copied the live config, where BrowserOS is already disabled, so the script would not refuse; DRY_RUN_CMD could be unset under bash -u => fixed (ec1da972f)
 - codex-plan r1 F2 the escaped basic-string case cannot catch a scanner that treats ''' inside a basic string as a delimiter => fixed (ec1da972f)
 - codex-plan r1 F3 the post-merge step did not check that this deploy's Home Manager activation itself succeeded => fixed (ec1da972f)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 a multi-line string closing with four or five quotes left the scanner inside a string, so a later header was missed => fixed (ec579d4f4)
+- codex-diff r1 F2 the regression test compared single values, not the whole parsed file => fixed (ec579d4f4)
