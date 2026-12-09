@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3517
 author: olafkfreund
 ---
@@ -20,15 +20,15 @@ reached.
 
 ## Proposed outcome
 
-- Every intent states its outcomes as numbered, checkable statements: `O1`, `O2`, ...
-- The spec says how each outcome is proven.
-- Every plan has a **Done when** table: one row per outcome, naming the check that proves it and
+- **O1.** Every intent states its outcomes as numbered, checkable statements: `O1`, `O2`, ...
+- **O2.** The spec says how each outcome is proven.
+- **O3.** Every plan has a **Done when** table: one row per outcome, naming the check that proves it and
   whether it runs before or after merge.
-- CI fails a plan when an outcome has no row, or when a pre-merge outcome has no evidence line
+- **O4.** CI fails a plan when an outcome has no row, or when a pre-merge outcome has no evidence line
   (`- O<n>: ...`) once the PR implements something.
-- Post-merge outcomes are visible and tracked until checked, so an issue is closed only when every
+- **O5.** Post-merge outcomes are visible and tracked until checked, so an issue is closed only when every
   outcome is proven.
-- The numbered outcomes are the shared key for the follow-ups: the progress pane (#3519), the
+- **O6.** The numbered outcomes are the shared key for the follow-ups: the progress pane (#3519), the
   evidence report (#3520) and signed plans (#3521).
 
 ## Affected users and systems
