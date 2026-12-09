@@ -92,6 +92,22 @@ Rules:
     `codex`. A `[blocker]` tag precedes the text of a blocking finding. The
     outcome is `fixed (<item>)`, `rejected: <reason>` or `deferred: #<n>`;
     a deferred blocker fails.
+  - From issue 3517 on, the definition of done is checked too:
+    - The intent's `## Proposed outcome` bullets all start with
+      `- **O<n>.**`, numbered 1 to n. The spec's Verification is keyed by
+      the same ids (not machine-checked).
+    - The plan has a `## Done when` table, one row per intent outcome, the
+      ids in the same order. The first cell starts with the id; `When` is
+      `pre-merge` or `post-merge`. No `|` inside a cell. The table is
+      approved content, not a record section.
+    - When the PR implements something, each pre-merge outcome needs at
+      least one `- O<n>: <item>` line in `## Evidence` (same item grammar).
+      A line for a post-merge outcome is allowed and does not close it.
+  - Post-merge outcomes stay open until proven. A PR with any says
+    `Refs #<issue>`, not `Closes`, and the manager posts the PR block's
+    `- [ ] O<n> ...` lines as a checklist on the issue. After each check
+    on main, tick its line with the command and its result; close the
+    issue when every line is ticked.
   - The PR body holds one block per plan, made with
     `python3 -I scripts/check_plan_evidence.py --pr-body plan/<slug>.md` and
     pasted verbatim. Regenerate it after any plan change.
@@ -113,7 +129,11 @@ What is wrong or missing, in plain language. No solution yet.
 
 ## Proposed outcome
 
-What is true when this is done, observable by the user.
+What is true when this is done, observable by the user. One checkable
+statement per bullet, each with its id, numbered from 1:
+
+- **O1.** <observable result, e.g. "a killed deploy's lock ends within 5 minutes">
+- **O2.** <...>
 
 ## Affected users and systems
 
@@ -153,7 +173,10 @@ What could break, and on which host.
 
 ## Verification
 
-How "done" is proven: eval, build, test, runtime check.
+How each intent outcome is proven, keyed by its id:
+
+- O1: <eval, build, test or runtime check>
+- O2: <...>
 ```
 
 ## Plan template
@@ -178,6 +201,13 @@ dependencies:  # files whose change adds or bumps a dependency (lockfiles, flake
 # Plan: <title>
 
 Self-contained summary of the approved decisions.
+
+## Done when
+
+| Outcome | Proven by | When |
+|---|---|---|
+| O1 <the intent's statement> | <test, command or check> | pre-merge |
+| O2 <...> | <check after the deploy> | post-merge |
 
 ## Steps
 
@@ -205,6 +235,7 @@ None yet.
 
 - 1: `<check command>` → <result>
 - 1 red: `<command that failed before the fix>` → <failing output>
+- O1: `<check command>` → <result>
 
 ## Review triage
 

@@ -14,6 +14,7 @@ NAME = re.compile(r"plan/\d{4}-\d{2}-\d{2}-(\d+)-[a-z0-9-]+\.md")
 PLAN = re.compile(r"plan/[^/]*\.md")
 COMMAND = re.compile(r"`([^\n]+)` → (.+)")
 MARKER = re.compile(r"<!-- plan-gate:(start|end) (\S+) -->")
+DONE_WHEN_FROM = 3517  # plans from this issue on carry a checked Done when table
 
 
 def git(*args, check=True):
@@ -139,6 +140,56 @@ def parse_plan(source):
     return fields, steps, tiers, reviewers, sections
 
 
+def done_when(sections):
+    """The plan's Done when table as [(id, text, when)], in order."""
+    rows = []
+    for line in sections.get("Done when", []):
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if not line.lstrip().startswith("|") or set(cells[0]) <= set("-: "):
+            continue
+        if cells[0] == "Outcome":
+            continue
+        match = re.fullmatch(r"(O\d+)\s+(.*)", cells[0])
+        if not match or len(cells) != 3 or cells[-1] not in {"pre-merge", "post-merge"}:
+            raise ValueError("invalid Done when row")
+        rows.append((match[1], match[2].strip(), cells[-1]))
+    return rows
+
+
+def frontmatter_field(source, name):
+    lines = source.splitlines()
+    if lines and lines[0] == "---" and "---" in lines[1:]:
+        for line in lines[1 : lines.index("---", 1)]:
+            if match := re.match(rf"^{name}:(.*)$", line):
+                return scalar(match[1])
+    raise ValueError(f"missing {name}: field")
+
+
+def intent_ids(fields, head):
+    """The ids of the intent's Proposed outcome bullets, which must all have one."""
+    spec = scalar(fields.get("spec", ""))
+    if not spec:
+        raise ValueError("missing spec: field")
+    intent = frontmatter_field(git("show", f"{head}:{spec}").stdout.decode(), "intent")
+    ids, section, fence = [], "", ""
+    for line in git("show", f"{head}:{intent}").stdout.decode().splitlines():
+        if fence:
+            if line.strip().startswith(fence):
+                fence = ""
+        elif match := re.match(r" *(`{3,}|~{3,})", line):
+            fence = match[1]
+        elif line.startswith("## "):
+            section = line[3:].strip()
+        elif section == "Proposed outcome" and re.match(r" {0,3}[-*+]\s", line):
+            match = re.match(r"- \*\*O(\d+)\.\*\*\s+\S", line)
+            if not match:
+                raise ValueError("intent outcome without an id")
+            ids.append(f"O{match[1]}")
+    if ids != [f"O{n}" for n in range(1, len(ids) + 1)] or not ids:
+        raise ValueError("intent outcome ids are not O1..On")
+    return ids
+
+
 def valid_item(item, head):
     if match := COMMAND.fullmatch(item):
         return bool(match[1].strip() and match[2].strip())
@@ -153,9 +204,17 @@ def valid_item(item, head):
     )
 
 
-def evidence(lines, steps, tiers, head, errors):
+def evidence(lines, steps, tiers, head, errors, outcomes=()):
     items = defaultdict(list)
     for line in lines:
+        if match := re.fullmatch(r"- (O\d+):\s*(.*)", line.rstrip()):
+            if match[1] not in outcomes:
+                errors.append("invalid evidence line")
+                continue
+            items[match[1], False].append(match[2].strip())
+            if not valid_item(match[2].strip(), head):
+                errors.append(f"invalid evidence for outcome {match[1]}")
+            continue
         match = re.fullmatch(r"- (\d+)( red)?:\s*(.*)", line.rstrip())
         if not match or not 1 <= int(match[1]) <= len(steps):
             errors.append("invalid evidence line")
@@ -210,7 +269,7 @@ def triage(lines, reviewers, head, errors):
             errors.append(f"invalid findings for {key[0]} r{key[1]}")
 
 
-def render(path, repo, branch, steps, items, lines):
+def render(path, repo, branch, steps, items, lines, rows=()):
     slug = Path(path).stem
     base = f"https://github.com/{repo}/blob/{branch}"
     links = " · ".join(
@@ -222,6 +281,18 @@ def render(path, repo, branch, steps, items, lines):
         summary.append(
             f"{step} — evidence: {', '.join(items[n, False])}; red: {', '.join(items[n, True])}".rstrip()
         )
+    if rows:
+        summary.append("Done when:")
+        summary += [
+            f"{o} {text} — evidence: {', '.join(items[o, False])}"
+            for o, text, when in rows
+            if when == "pre-merge"
+        ]
+        summary += [
+            f"- [ ] {o} {text} — after merge"
+            for o, text, when in rows
+            if when == "post-merge"
+        ]
     return "\n".join(
         [*summary, "Review triage:", *lines, f"<!-- plan-gate:end {slug} -->"]
     )
@@ -336,10 +407,23 @@ def main():
                 raise ValueError("invalid status")
             if "tiers" not in fields:
                 errors.append("missing tiers")
+            rows = []
+            if int(match[1]) >= DONE_WHEN_FROM:
+                if "Done when" not in sections:
+                    errors.append("missing Done when")
+                rows = done_when(sections)
+                if [o for o, _, _ in rows] != intent_ids(fields, head):
+                    errors.append("Done when ids do not match the intent")
+            outcomes = [o for o, _, _ in rows]
             if implementing:
                 if status == "draft":
                     errors.append("implementation with a draft plan")
-                items = evidence(sections["Evidence"], steps, tiers, head, errors)
+                items = evidence(
+                    sections["Evidence"], steps, tiers, head, errors, outcomes
+                )
+                for o, _, when in rows:
+                    if when == "pre-merge" and not items[o, False]:
+                        errors.append(f"missing evidence for outcome {o}")
                 lines = sections["Review triage"]
                 triage(lines, reviewers, head, errors)
                 if args.pr_body or body is not None:
@@ -350,6 +434,7 @@ def main():
                         steps,
                         items,
                         lines,
+                        rows,
                     )
                     blocks[Path(path).stem] = "\n".join(
                         line.rstrip() for line in block.split("\n")

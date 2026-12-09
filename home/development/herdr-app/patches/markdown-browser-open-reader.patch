@@ -1,0 +1,23 @@
+diff --git a/mods/markdown-browser/open.js b/mods/markdown-browser/open.js
+index 6fe9a03..08a2452 100644
+--- a/mods/markdown-browser/open.js
++++ b/mods/markdown-browser/open.js
+@@ -1,5 +1,5 @@
+ // Hands a Markdown file to the system's default app for it.
+-import { exec, window } from "herdr";
++import { exec, run, window } from "herdr";
+ import { psLiteral } from "./list.js";
+ 
+ // Only a Markdown file goes to the default app: not a link named *.md to a program or an app
+@@ -38,6 +38,11 @@ function command(file) {
+ export async function openDefault(file) {
+   const { path, why } = await check(file).catch((e) => ({ why: String(e?.message ?? e) }));
+   if (why) return why;
++  // Linux: markdown-reader (draws Mermaid) in a herdr split to the right, not xdg-open.
++  if (window().platform === "linux") {
++    run("terminal.open", { argv: ["@markdownReader@", path], folder: path.replace(/\/[^/]*$/, "") || "/", place: "right" });
++    return null;
++  }
+   const [cmd, args] = command(path);
+   try {
+     const r = await exec(cmd, args);
