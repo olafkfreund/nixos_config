@@ -73,6 +73,10 @@ None yet.
 - 1: `bash home/development/codex-mcp-disable.test.sh` → ok (with the comment, escaped, literal and ''' cases)
 - O1: `bash home/development/codex-mcp-disable.test.sh` → ok: browseros, fetch, git and other disabled after triple quotes in a comment and in ordinary strings, their values unchanged
 
+- 2: c451ce3df
+- 2: `AGENT_BUS_ANNOUNCED=1 just test-host p620` → builds nixos-system-p620
+- O2: `the codexSystemMcp script under bash -eu -o pipefail, DRY_RUN_CMD empty, with a fixed scratch config defining browseros by a dotted key` → exit 0; stderr has the script's refusal and the warning naming the exact scratch path; scratch and real config sha256 unchanged
+
 ## Review triage
 
 - codex-plan r1: 3 findings
