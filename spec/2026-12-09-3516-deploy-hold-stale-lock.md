@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3516
 intent: intent/2026-12-09-3516-deploy-hold-stale-lock.md
 ---
@@ -23,11 +23,18 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
   deploy command (`nh os switch`, `nixos-rebuild`, ...) has ended, never just because
   `deploy-hold.sh` itself died: a `kill -9` of the wrapper alone leaves its background command
   running, and releasing the lock then would let a second switch start beside it. So the 15 s watch
-  loop moves out of the wrapper's main body into its own background watcher process. The watcher
-  refreshes the beat while the command is alive, and stops refreshing once the command has exited.
-  Killing the wrapper alone leaves the watcher and the command running, and the lock stays held for
-  as long as the command runs. Killing everything (a closed pane, which signals the whole process
-  group) stops both, and the lock ends within the TTL.
+  loop moves into a background **supervisor** process, and the supervisor itself starts the command
+  as its own child. There is no moment when the command runs without a supervisor: if the wrapper
+  dies before the supervisor starts, the command never started. The supervisor refreshes the beat
+  while the command is alive, and stops once it has exited, passing on its exit code. Killing the
+  wrapper alone leaves the supervisor and the command running, and the lock stays held for as long
+  as the command runs. Killing everything (a closed pane, which signals the whole process group)
+  stops all of them, and the lock ends within the TTL.
+- **Stopping a deploy stops its whole process tree.** When the hold is lost, or the wrapper is
+  interrupted, the command's descendants are stopped too (the razer recipe's direct child is
+  `sync-remote-checkout.sh`, which runs `nixos-rebuild` as its own child), and the wrapper waits up
+  to 30 s for them to exit before it releases the lock. Today only the direct child is signalled;
+  this fixes that too, since the heartbeat makes the gap matter.
 - **One refresh per round, failures counted.** Each round is one `on_host` call (no extra ssh
   connection): `sudo touch -c <beat>`, then check that the beat file still exists, then
   `systemctl is-active <unit>`. A missing beat or an inactive unit means the hold is gone (the
@@ -38,9 +45,10 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
   command starts, one refresh must report the hold alive; otherwise the run stops without starting
   the command. A slow drain check can therefore never start a deploy on an expired hold.
 - **TTL: 300 s** (approved in the intent). A dead deploy holds the lock for at most about 5 minutes
-  plus one 15 s round. A network drop of under 5 minutes during a switch does not end the hold,
-  because the deploy's touches resume when the host answers again.
-- **A live deploy whose target stays unreachable for over 5 minutes** loses the hold. When the host
+  plus one 15 s round. A network drop of up to TTL minus one tick (285 s at the default) during a
+  switch does not end the hold, because the last refresh can be one tick old when the drop starts
+  and the touches resume when the host answers again.
+- **A live deploy whose target stays unreachable for longer than that** loses the hold. When the host
   answers again, the watch loop sees the hold gone and stops the deploy, as it does today when a
   hold ends. That is the same rule as now ("a deploy whose hold ends is stopped"), reached sooner.
 - **Messages.** The "lock is held" refusal adds one line: a hold whose deploy has gone ends by
@@ -75,8 +83,12 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
 - `python3 -m unittest scripts/test_guarded_upgrade.py` passes, with new cases:
   - the real holder command, under `flock` on a temp lock with a 4 s TTL, keeps the lock (a second
     `flock -n` fails) for the whole of a 12 s command, then releases it within the TTL after;
-  - with the wrapper `kill -9`ed and its command still running, the lock stays held; once the
-    command ends, it is released within the TTL;
+  - with the wrapper `kill -9`ed and its command still running (the test waits for a marker the
+    command writes), the lock stays held; once the command ends, it is released within the TTL;
+  - through a fake ssh to a "remote" host: a drop shorter than TTL minus one tick keeps the hold
+    and the command finishes; a longer drop loses it, and the command and its descendants are
+    stopped;
+  - paths containing a space work;
   - the holder exits once its beat stops being touched, when the beat is removed, and on SIGTERM,
     removing the beat each time;
   - a drain check slower than the TTL stops the run before the command starts.
