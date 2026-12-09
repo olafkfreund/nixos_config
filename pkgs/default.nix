@@ -135,6 +135,7 @@
   herdr-app-sync = pkgs.callPackage ./herdr-app-sync { };
   hc-core-ensure = pkgs.callPackage ./hc-core-ensure { inherit (pkgs.customPkgs) herdr-core; };
   herdr-agent-plans = pkgs.callPackage ./herdr-agent-plans { };
+  markdown-reader = pkgs.callPackage ./markdown-reader { };
   zoetrope = pkgs.callPackage ./zoetrope { };
 
   # FlyCrys — GTK4-native GUI for Claude Code (Rust). Not in nixpkgs yet;
