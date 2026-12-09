@@ -128,3 +128,8 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- agy-plan r1: 2 findings
+- agy-plan r1 F1 [blocker] step 4 missed up_hc's launcher, the Herdr app path, and the kind is not passed into the
+  single-quoted launchers => fixed (12c1430a3)
+- agy-plan r1 F2 a colon after the gate in reviewers: entries breaks the checker's key parsing => fixed (12c1430a3)
