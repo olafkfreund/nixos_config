@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3516
 intent: intent/2026-12-09-3516-deploy-hold-stale-lock.md
 ---
@@ -17,12 +17,26 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
   file's age with the TTL; when the file is older than the TTL, or missing, remove it and exit 0.
   The unit ends, so flock exits and the lock is released. The unit keeps `RuntimeMaxSec=12h` as an
   outer cap and gets `PATH=/run/current-system/sw/bin`, since a transient unit has no `date` or
-  `stat` on its path.
-- **The deploy refreshes it.** The existing 15 s watch loop already makes one `on_host` call per
-  round (`systemctl is-active`). That same call now first runs `sudo touch -c <beat>`, so the
-  refresh costs no extra ssh connection. `-c` never creates the file, so a late touch after the
-  hold has ended leaves nothing behind. Before the watch loop starts (the runner-drain checks), the
-  file is fresh from the hold's start, well inside the TTL.
+  `stat` on its path. It is started with `--expand-environment=no`, so systemd passes the holder's
+  `$` text through unchanged (systemd 262 expands `$VAR` in arguments by default).
+- **The heartbeat follows the deploy command, not the wrapper.** The beat must stop only when the
+  deploy command (`nh os switch`, `nixos-rebuild`, ...) has ended, never just because
+  `deploy-hold.sh` itself died: a `kill -9` of the wrapper alone leaves its background command
+  running, and releasing the lock then would let a second switch start beside it. So the 15 s watch
+  loop moves out of the wrapper's main body into its own background watcher process. The watcher
+  refreshes the beat while the command is alive, and stops refreshing once the command has exited.
+  Killing the wrapper alone leaves the watcher and the command running, and the lock stays held for
+  as long as the command runs. Killing everything (a closed pane, which signals the whole process
+  group) stops both, and the lock ends within the TTL.
+- **One refresh per round, failures counted.** Each round is one `on_host` call (no extra ssh
+  connection): `sudo touch -c <beat>`, then check that the beat file still exists, then
+  `systemctl is-active <unit>`. A missing beat or an inactive unit means the hold is gone (the
+  deploy is stopped, as today); an unreachable host means "cannot tell" (keep going, as today); a
+  failed touch on a reachable host counts as gone. `-c` never creates the file, so a late touch
+  after the hold has ended leaves nothing behind.
+- **Recheck before starting the command.** After the runner-drain checks, and right before the
+  command starts, one refresh must report the hold alive; otherwise the run stops without starting
+  the command. A slow drain check can therefore never start a deploy on an expired hold.
 - **TTL: 300 s** (approved in the intent). A dead deploy holds the lock for at most about 5 minutes
   plus one 15 s round. A network drop of under 5 minutes during a switch does not end the hold,
   because the deploy's touches resume when the host answers again.
@@ -31,8 +45,9 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
   hold ends. That is the same rule as now ("a deploy whose hold ends is stopped"), reached sooner.
 - **Messages.** The "lock is held" refusal adds one line: a hold whose deploy has gone ends by
   itself within 5 minutes.
-- **Tests.** The TTL comes from `DEPLOY_HOLD_TTL` (default 300), only so a test can run with a few
-  seconds. Both loops (the hold's check and the deploy's refresh) tick every TTL/20 seconds, at
+- **Tests.** The TTL comes from `DEPLOY_HOLD_TTL` (default 300) and the lock path from
+  `DEPLOY_HOLD_LOCK` (default `/run/lock/nixos-deploy.lock`), only so a test can run the real holder
+  against a temp lock with a few seconds' TTL. Both loops (the hold's check and the deploy's refresh) tick every TTL/20 seconds, at
   least 1: 15 s at the default, so today's 15 s watch interval is unchanged. The holder loop is a
   single function so a test can run it directly against a temp file.
 
@@ -58,9 +73,15 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
 ## Verification
 
 - `python3 -m unittest scripts/test_guarded_upgrade.py` passes, with new cases:
-  - a live deploy with a 4 s TTL that runs for 12 s keeps its hold;
-  - the holder loop exits once its beat file stops being touched, and when it is removed.
+  - the real holder command, under `flock` on a temp lock with a 4 s TTL, keeps the lock (a second
+    `flock -n` fails) for the whole of a 12 s command, then releases it within the TTL after;
+  - with the wrapper `kill -9`ed and its command still running, the lock stays held; once the
+    command ends, it is released within the TTL;
+  - the holder exits once its beat stops being touched, when the beat is removed, and on SIGTERM,
+    removing the beat each time;
+  - a drain check slower than the TTL stops the run before the command starts.
 - `shellcheck scripts/deploy-hold.sh`, `just check-syntax`, `just validate`.
-- On p620, a real run: `./scripts/deploy-hold.sh p620 -- sleep 900`, then `kill -9` the script. Before
+- On p620, a real run: `./scripts/deploy-hold.sh p620 -- sleep 900`, then kill its whole process group (what a
+  closed pane does). Before
   the fix the `deploy-hold-*` unit is still active after 6 minutes (red); after it, the unit is gone
   within about 5 minutes and `flock -n /run/lock/nixos-deploy.lock true` succeeds.
