@@ -12,8 +12,10 @@ export function rowsOf(r) {
   const rows = [{ kind: "head", text: slugOf(s.plan), tone: "fg" }];
   for (const st of s.steps ?? []) rows.push({ kind: "step", text: `${MARK[st.state] ?? "○"} ${st.n} ${clip(st.text)}`, tone: st.state === "done" ? "dim" : "fg" });
   for (const o of s.outcomes ?? []) {
-    const state = o.evidence?.length ? "✓" : o.when === "post-merge" ? "after merge" : "○";
-    rows.push({ kind: "outcome", text: `${state} ${o.id} ${clip(o.text, 48)}`, tone: o.evidence?.length ? "dim" : "fg" });
+    // An early Evidence line never closes a post-merge outcome (check_plan_evidence.py does the same).
+    const post = o.when === "post-merge";
+    const state = post ? "after merge" : o.evidence?.length ? "✓" : "○";
+    rows.push({ kind: "outcome", text: `${state} ${o.id} ${clip(o.text, 48)}`, tone: !post && o.evidence?.length ? "dim" : "fg" });
   }
   return rows;
 }
