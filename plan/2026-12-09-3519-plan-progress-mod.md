@@ -65,7 +65,8 @@ Revert the PR and redeploy; the sidebar returns to its current blocks.
 
 ## Deviations
 
-None yet.
+- Step 1 (Claude worker): the pure status-to-rows function lives in `rows.js`, because `main.js` imports `herdr`, which `node` cannot load for the fixture run (the `inbox` mod does the same with `logic.js`). A 5 s timer refreshes the view as well as `watchFolder`, so a focus change re-resolves the task. The run was marked `denied_actions` by agent-mcp after one guard-hook timeout; the work was complete and the manager finished the step.
+- Step 1 (manager): an empty `evidence` array is truthy in JavaScript, so every outcome showed ✓; `rows.js` now tests `evidence?.length`.
 
 ## Evidence
 
