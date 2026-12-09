@@ -190,6 +190,43 @@ def intent_ids(fields, head):
     return ids
 
 
+def plan_status(path):
+    """The plan's state from the working tree, for --status-json; runs no git command."""
+    fields, steps, tiers, _, sections = parse_plan(Path(path).read_text())
+    items = defaultdict(list)
+    for line in sections["Evidence"]:
+        if match := re.fullmatch(r"- (\d+|O\d+)( red)?:\s*(.*)", line.rstrip()):
+            items[match[1], bool(match[2])].append(match[3].strip())
+    rows, seen = [], False
+    for n, line in enumerate(steps, 1):
+        done = bool(items[str(n), False])
+        state = "done" if done else "left" if seen else "in-progress"
+        seen = seen or not done
+        rows.append(
+            {
+                "n": n,
+                "text": re.sub(r"^\d+\.\s*", "", line),
+                "tier": tiers.get(n),
+                "state": state,
+                "evidence": items[str(n), False],
+                "red": items[str(n), True],
+            }
+        )
+    match = NAME.fullmatch(path)
+    return {
+        "plan": path,
+        "issue": int(match[1]) if match else None,
+        "status": scalar(fields.get("status", "")),
+        "steps": rows,
+        "outcomes": [
+            {"id": o, "text": text, "when": when, "evidence": items[o, False]}
+            for o, text, when in done_when(sections)
+        ],
+        "deviations": sections["Deviations"],
+        "triage": sections["Review triage"],
+    }
+
+
 def valid_item(item, head):
     if match := COMMAND.fullmatch(item):
         return bool(match[1].strip() and match[2].strip())
@@ -336,10 +373,26 @@ def origin():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for option in ("event", "body-file", "pr-body", "base", "head", "branch", "repo"):
+    for option in (
+        "event",
+        "body-file",
+        "pr-body",
+        "base",
+        "head",
+        "branch",
+        "repo",
+        "status-json",
+    ):
         parser.add_argument("--" + option)
     parser.add_argument("plans", nargs="*")
     args = parser.parse_args()
+    if args.status_json:
+        try:
+            print(json.dumps(plan_status(args.status_json), ensure_ascii=False))
+        except (OSError, ValueError) as error:
+            print(json.dumps({"plan": args.status_json, "error": str(error)}))
+            return 2
+        return 0
     base, head, branch, repo = args.base, args.head, args.branch, args.repo
     body = None
     if args.event:

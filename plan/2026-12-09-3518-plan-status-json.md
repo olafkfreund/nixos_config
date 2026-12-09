@@ -69,7 +69,7 @@ Revert the PR; nothing else reads `--status-json` until #3519 lands.
 
 ## Deviations
 
-None yet.
+- Step 2: the function is `plan_status`, not `status`, because `main` already has a local `status`. The step 1 tests were corrected in the same commit: the #3517 fixture moved into a shared `plan17()` helper (reusing `DoneWhen.setUp` across classes fails), and the states test replaces the evidence with its commit filled in.
 
 ## Evidence
 

@@ -368,14 +368,18 @@ def load_checker():
     return module
 
 
+def plan17(plan):
+    return (
+        plan.replace("issue: 3360", f"issue: 3517\nspec: spec/{SLUG17}.md")
+        .replace("## Steps", f"## Done when\n\n{DONE}\n\n## Steps")
+        .replace("- 3: code", "- 3: code\n- O1: code")
+    )
+
+
 class DoneWhen(GateCase):
     def setUp(self):
         super().setUp()
-        self.plan = (
-            self.plan.replace("issue: 3360", f"issue: 3517\nspec: spec/{SLUG17}.md")
-            .replace("## Steps", f"## Done when\n\n{DONE}\n\n## Steps")
-            .replace("- 3: code", "- 3: code\n- O1: code")
-        )
+        self.plan = plan17(self.plan)
 
     def record17(self, plan=None, intent=INTENT17, code=True):
         self.write(f"intent/{SLUG17}.md", intent)
@@ -465,7 +469,8 @@ class DoneWhen(GateCase):
 
 class StatusJson(GateCase):
     def setUp(self):
-        DoneWhen.setUp(self)
+        super().setUp()
+        self.plan = plan17(self.plan)
         self.empty = self.root / "no-git"
         self.empty.mkdir()
 
@@ -530,7 +535,9 @@ class StatusJson(GateCase):
     def test_status_states(self):
         plan = TEMPLATE.replace("COMMIT", self.base[:10])
         states = lambda s: [step["state"] for step in self.status(s)["steps"]]  # noqa: E731
-        none = plan.replace(EVIDENCE, f"- 3 red: {RED}")
+        none = plan.replace(
+            EVIDENCE.replace("COMMIT", self.base[:10]), f"- 3 red: {RED}"
+        )
         self.assertEqual(
             states(none), ["in-progress", "left", "left"]
         )  # a red line alone is not done
