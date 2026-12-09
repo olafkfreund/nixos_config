@@ -1,7 +1,8 @@
 """Set enabled = false on named [mcp_servers.<name>] tables of a Codex config.toml (#3547).
 
 Usage: python3 -I codex-mcp-disable.py <config.toml> <name>...
-Absent names are skipped; a file that does not parse is never written (exit 1).
+Absent names are skipped. A file that does not parse, or that the edit would change in any other
+way, is never written (exit 1).
 """
 
 import os
@@ -10,29 +11,46 @@ import sys
 import tempfile
 import tomllib
 
+HEADER = re.compile(r"\s*\[([^\[\]]+)\]\s*(#.*)?$")
+PART = re.compile(r"\s*(\"[^\"]*\"|'[^']*'|[^.\s]+)\s*(?:\.|$)")
+KEY = re.compile(r"^(\s*enabled\s*=\s*)(true|false)\b")
+
+
+def table_of(line):
+    """The decoded dotted key of a `[table]` header line, or None."""
+    m = HEADER.match(line)
+    if not m:
+        return None
+    parts = PART.findall(m.group(1))
+    return ".".join(p[1:-1] if p[0] in "\"'" else p for p in parts)
+
+
+def scan(text):
+    """Yield (line, table, is_header); a line inside a multi-line string never starts a table."""
+    table, quote = None, None
+    for line in text.split("\n"):
+        head = quote is None and table_of(line) is not None
+        if head:
+            table = table_of(line)
+        yield line, table, head
+        for q in ('"""', "'''"):
+            if quote in (None, q) and line.count(q) % 2:
+                quote = None if quote == q else q
+
 
 def disable(text, names):
-    """Replace an `enabled =` line inside each named table, or add one after its header."""
-    header = re.compile(r"\s*\[(.+?)\]\s*(#.*)?$")
-    key = re.compile(r"\s*enabled\s*=")
-    lines = text.split("\n")
-    has_key, table = set(), None
-    for line in lines:
-        m = header.match(line)
-        if m:
-            table = m.group(1).strip()
-        elif table in names and key.match(line):
-            has_key.add(table)
-    out, table = [], None
-    for line in lines:
-        m = header.match(line)
-        if m:
-            table = m.group(1).strip()
+    """Set the value of an `enabled =` line inside each named table, or add one after its header."""
+    has_key = {
+        t for line, t, head in scan(text) if not head and t in names and KEY.match(line)
+    }
+    out = []
+    for line, t, head in scan(text):
+        if head:
             out.append(line)
-            if table in names and table not in has_key:
+            if t in names and t not in has_key:
                 out.append("enabled = false")
-        elif table in names and key.match(line):
-            out.append("enabled = false")
+        elif t in names and KEY.match(line):
+            out.append(KEY.sub(r"\1false", line))
         else:
             out.append(line)
     return "\n".join(out)
@@ -49,18 +67,28 @@ def main(path, names):
             file=sys.stderr,
         )
         return 1
-    todo = {
-        f"mcp_servers.{n}"
+    todo = [
+        n
         for n in names
         if n in servers and servers[n].get("enabled", True) is not False
-    }
+    ]
     if not todo:
         return 0
-    new = disable(old, todo)
-    parsed = tomllib.loads(new)["mcp_servers"]
-    assert all(parsed[n].get("enabled") is False for n in names if n in servers), (
-        "edit did not disable every name"
-    )
+    new = disable(old, {f"mcp_servers.{n}" for n in todo})
+    # Exactly the named `enabled` values may change; anything else means the edit misread the file.
+    want = tomllib.loads(old)
+    for n in todo:
+        want["mcp_servers"][n]["enabled"] = False
+    try:
+        safe = tomllib.loads(new) == want
+    except tomllib.TOMLDecodeError:
+        safe = False
+    if not safe:
+        print(
+            f"codex-mcp-disable: could not edit {path} safely, left untouched",
+            file=sys.stderr,
+        )
+        return 1
     fd, tmp = tempfile.mkstemp(
         dir=os.path.dirname(os.path.abspath(path)), prefix=".config.toml."
     )

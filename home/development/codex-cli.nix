@@ -128,8 +128,8 @@ in
       if [ -x "${bin}/codex" ]; then
         codexMcpEnsure() {
           name=$1; shift
-          want=$(${pkgs.jq}/bin/jq -nc '$ARGS.positional' --args -- "$@")
-          cur=$("${bin}/codex" mcp get "$name" --json 2>/dev/null | ${pkgs.jq}/bin/jq -c '[.transport.command] + (.transport.args // [])' || true)
+          want=$(${pkgs.jq}/bin/jq -nc '[true] + $ARGS.positional' --args -- "$@")
+          cur=$("${bin}/codex" mcp get "$name" --json 2>/dev/null | ${pkgs.jq}/bin/jq -c '[.enabled != false, .transport.command] + (.transport.args // [])' || true)
           if [ -n "$cur" ] && [ "$cur" != "$want" ]; then
             $DRY_RUN_CMD "${bin}/codex" mcp remove "$name"
             cur=

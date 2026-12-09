@@ -16,10 +16,17 @@ startup_timeout_sec = 60.0
 
 [mcp_servers.git]
 command = "/nix/store/gone/bin/git"
-enabled = true
+  enabled = true # retain this
 
 [mcp_servers.keep]
 command = "keep"
+notes = """
+[mcp_servers.browseros]
+enabled = true
+"""
+
+[mcp_servers."quoted"]
+command = "q"
 
 [mcp_servers.off]
 command = "off"
@@ -30,7 +37,7 @@ url = "http://127.0.0.1:9000/mcp"
 EOF
 chmod 600 "$cfg"
 
-python3 -I "$script" "$cfg" fetch git off browseros absent
+python3 -I "$script" "$cfg" fetch git off browseros quoted absent
 python3 -I - "$cfg" <<'EOF'
 import sys, tomllib
 s = tomllib.load(open(sys.argv[1], "rb"))["mcp_servers"]
@@ -38,9 +45,14 @@ assert s["fetch"]["enabled"] is False and s["fetch"]["startup_timeout_sec"] == 6
 assert s["git"]["enabled"] is False, s["git"]
 assert s["off"]["enabled"] is False, s["off"]
 assert s["browseros"]["enabled"] is False, s["browseros"]
+assert s["quoted"]["enabled"] is False, s["quoted"]
 assert "enabled" not in s["keep"], s["keep"]
+assert s["keep"]["notes"] == "[mcp_servers.browseros]\nenabled = true\n", "a multi-line string changed"
 assert "absent" not in s
 EOF
+grep -q '^  enabled = false # retain this$' "$cfg" || {
+  echo "inline comment or indentation lost"; exit 1
+}
 [ "$(stat -c %a "$cfg")" = 600 ] || {
   echo "mode changed"; exit 1
 }
@@ -48,7 +60,7 @@ grep -q '^model = "x"$' "$cfg"
 
 # A second run changes nothing.
 before=$(sha256sum "$cfg")
-python3 -I "$script" "$cfg" fetch git off browseros absent
+python3 -I "$script" "$cfg" fetch git off browseros quoted absent
 [ "$(sha256sum "$cfg")" = "$before" ] || {
   echo "second run changed the file"; exit 1
 }
@@ -56,10 +68,11 @@ python3 -I "$script" "$cfg" fetch git off browseros absent
 # A file that does not parse is left as it is, even one the edit would repair.
 printf '[mcp_servers.fetch]\ncommand = "x"\nenabled =\n' >"$tmp/bad.toml"
 before=$(sha256sum "$tmp/bad.toml")
-if python3 -I "$script" "$tmp/bad.toml" fetch 2>/dev/null; then
-  echo "malformed file: expected exit 1"
-  exit 1
-fi
+rc=0
+python3 -I "$script" "$tmp/bad.toml" fetch 2>/dev/null || rc=$?
+[ "$rc" = 1 ] || {
+  echo "malformed file: expected exit 1, got $rc"; exit 1
+}
 [ "$(sha256sum "$tmp/bad.toml")" = "$before" ] || {
   echo "malformed file was written"; exit 1
 }
