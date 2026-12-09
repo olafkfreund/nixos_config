@@ -69,6 +69,10 @@ None yet.
 
 ## Evidence
 
+- 1: 0f5620635
+- 1: `bash home/development/codex-mcp-disable.test.sh` → ok (with the comment, escaped, literal and ''' cases)
+- O1: `bash home/development/codex-mcp-disable.test.sh` → ok: browseros, fetch, git and other disabled after triple quotes in a comment and in ordinary strings, their values unchanged
+
 ## Review triage
 
 - codex-plan r1: 3 findings
