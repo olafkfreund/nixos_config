@@ -25,6 +25,33 @@ def table_of(line):
     return ".".join(p[1:-1] if p[0] in "\"'" else p for p in parts)
 
 
+def string_state(line, quote):
+    """The multi-line string (None, '\"\"\"' or "'''") still open at the end of `line`, given the one open at its start."""
+    i = 0
+    while i < len(line):
+        if quote:  # inside a multi-line string: only its closing delimiter matters
+            if quote == '"""' and line[i] == "\\":
+                i += 2
+                continue
+            if line.startswith(quote, i):
+                quote, i = None, i + 3
+                continue
+            i += 1
+            continue
+        c = line[i]
+        if c == "#":
+            return None  # the rest of the line is a comment
+        if line.startswith('"""', i) or line.startswith("'''", i):
+            quote, i = line[i : i + 3], i + 3
+            continue
+        if c in "\"'":  # a single-line string ends on this line
+            i += 1
+            while i < len(line) and line[i] != c:
+                i += 2 if c == '"' and line[i] == "\\" else 1
+        i += 1
+    return quote
+
+
 def scan(text):
     """Yield (line, table, is_header); a line inside a multi-line string never starts a table."""
     table, quote = None, None
@@ -33,9 +60,7 @@ def scan(text):
         if head:
             table = table_of(line)
         yield line, table, head
-        for q in ('"""', "'''"):
-            if quote in (None, q) and line.count(q) % 2:
-                quote = None if quote == q else q
+        quote = string_state(line, quote)
 
 
 def disable(text, names):

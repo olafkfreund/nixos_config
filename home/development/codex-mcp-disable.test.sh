@@ -77,4 +77,40 @@ python3 -I "$script" "$tmp/bad.toml" fetch 2>/dev/null || rc=$?
   echo "malformed file was written"; exit 1
 }
 
+# Triple quotes in a comment or an ordinary string do not open a multi-line string (#3552).
+cat >"$tmp/quotes.toml" <<'EOF'
+# delimiter: """
+[mcp_servers.browseros]
+url = "http://127.0.0.1:9000/mcp"
+
+[mcp_servers.a]
+x = "a \"\"\" b"
+
+[mcp_servers.fetch]
+command = "f"
+
+[mcp_servers.b]
+y = 'c """ d'
+
+[mcp_servers.git]
+command = "g"
+
+[mcp_servers.c]
+z = "a ''' b"
+w = """x""" # """
+
+[mcp_servers.other]
+command = "o"
+EOF
+python3 -I "$script" "$tmp/quotes.toml" browseros fetch git other
+python3 -I - "$tmp/quotes.toml" <<'PY'
+import sys, tomllib
+s = tomllib.load(open(sys.argv[1], "rb"))["mcp_servers"]
+for n in ("browseros", "fetch", "git", "other"):
+    assert s[n]["enabled"] is False, (n, s[n])
+assert s["a"] == {"x": 'a """ b'}, s["a"]
+assert s["b"] == {"y": 'c """ d'}, s["b"]
+assert s["c"] == {"z": "a ''' b", "w": "x"}, s["c"]
+PY
+
 echo ok
