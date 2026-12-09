@@ -10,9 +10,9 @@ tiers:
   5: "light — documentation only; check is markdownlint"
   6: "light — an issue on the agent-mcp repository; check is its URL"
 reviewers:
-  - "agy (plan): agent-team plan review; Codex runs fail until #3560 lands"
-  - "codex (diff): agent-team diff review by a provider other than the implementer"
-  - "agy (diff): second diff review, in case Codex is still down"
+  - "agy (plan) — agent-team plan review; Codex runs fail until #3560 lands"
+  - "codex (diff) — agent-team diff review by a provider other than the implementer"
+  - "agy (diff) — second diff review, in case Codex is still down"
 files:
   - home/development/herdr-run.sh
   - home/development/herdr-run-test.sh
@@ -85,12 +85,16 @@ Repo facts for the steps:
    → verify by `AGENT_BUS_ANNOUNCED=1 just test-host p620` → builds.
    Deps: none
    Traps: activation runs under `set -eu`: every command keeps its `|| true` / `|| echo`.
-4. `home/development/agent-env.sh:11-12` and `home/development/herdr-team.sh` (the launcher around line 637): add
-   `HERDR_AGENT` to `agent_env_names`; export `HERDR_AGENT=<kind>` (`claude`, `codex`, `agy`) for the member in the
-   launcher. Add a `herdr-team-test.sh` assertion that the member's environment has it.
+4. `home/development/agent-env.sh:11-12` and `home/development/herdr-team.sh`, both member launchers: `up_tui`'s
+   `LAUNCH` heredoc (lines 603-650) and `up_hc`'s (lines 843-895, the Herdr app path). Add `HERDR_AGENT` to
+   `agent_env_names`. Both heredocs are single-quoted, so bake the member's kind into each launcher's header (as its
+   other values are) and export `HERDR_AGENT` from it: `codex` for `review`, `claude` for `claude-review` and
+   `claude-implement`. Add `herdr-team-test.sh` assertions that the member's environment has it, for a TUI and an hc
+   launch.
    → verify by `bash home/development/herdr-team-test.sh <built herdr-team>` and `herdr-run-test.sh` → all `ok`.
    Deps: none
-   Traps: `herdr-run-test.sh`'s `env-allow-list` case lists allowed names: keep it passing.
+   Traps: `herdr-run-test.sh`'s `env-allow-list` case reads `agent_env_names` from the built `herdr-run`, so it
+   follows the new name by itself.
 5. `docs/applications/herdr.md` (integrations section, about lines 179-190) and `docs/tooling/agent-mcp.md:57`: state
    detection and the integrations list as above; the `herdr.enabled` row says `true` and what the owner sees.
    → verify by `markdownlint` through the pre-commit hook → passes.
