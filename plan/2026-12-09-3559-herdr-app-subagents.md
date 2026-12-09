@@ -127,6 +127,12 @@ None yet.
 
 ## Evidence
 
+- 1: 8de682b87
+- 1: `bash home/development/herdr-run-test.sh <built herdr-run>` → all 30 cases ok, hc-io-status asserts --parent lead and --no-notify
+- 1 red: `bash home/development/herdr-run-test.sh <herdr-run before 8de682b87>` → exit 2: hc-tty missing, the fake hc refused "↳ codex" and the run went headless
+- O4: `herdr-run codex bash -c "echo o4; sleep 12"` from hc terminal t2g → t37 named codex-a0wvay with parent t2g, live while running, gone after; output o4 passed through
+- O3: `bash home/development/herdr-run-test.sh <built herdr-run>` → ok outside-herdr-exec
+
 ## Review triage
 
 - agy-plan r1: 2 findings
