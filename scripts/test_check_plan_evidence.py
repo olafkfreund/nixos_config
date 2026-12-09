@@ -632,5 +632,79 @@ class StatusJson(GateCase):
         self.assertEqual(result, {"plan": PLAN17, "error": "missing frontmatter"})
 
 
+class Report(GateCase):
+    def setUp(self):
+        super().setUp()
+        self.plan = (
+            plan17(self.plan)
+            .replace(
+                "\n---\n## Done when",
+                f"\nfiles:\n  - {PLAN17}\n  - code  # the code\n  - two words\n---\n## Done when",
+            )
+            .replace("## Evidence", "## Deviations\n\n- Step 1: x\n\n## Evidence")
+            .replace(
+                "- codex r1: not obtained (unavailable)",
+                "- codex r1: not obtained (unavailable)\n- codex r2: 2 findings\n"
+                "- codex r2 F1 rename => rejected: x\n- codex r2 F2 later => deferred: #7",
+            )
+        )
+        self.write(f"intent/{SLUG17}.md", INTENT17)
+        self.write(f"spec/{SLUG17}.md", SPEC17)
+        self.start = self.record(code=False, path=PLAN17)
+        self.write("code", "implementation")
+        self.write("extra", "undeclared")
+        self.write("two words", "declared")
+        self.write(
+            f"spec/{SLUG17}.md", SPEC17 + "\nedited\n"
+        )  # own artifact: not a gap
+        self.commit()
+
+    def report(self, source=None):
+        if source is not None:
+            self.write(PLAN17, source)
+        return self.cli(0, "--report", PLAN17, "--base", self.start)
+
+    def test_report_sections(self):
+        out = self.report()
+        self.assertIn(f"{SLUG17} (base {self.start})", out.splitlines()[0])
+        for row in [
+            f"| 1 | light | done | code; {RESULT} |  |  |",
+            f"| 2 | standard | done |  |  | {self.base[:10]} |",
+            f"| 3 | heavy | done | code | {RED} |  |",
+            "| O1 a | proven |",
+            "| O2 b | after merge |",
+            "- not declared: `extra`",
+            "- Step 1: x",
+            "- codex r2 F1 rename => rejected: x",
+            "- codex r2 F2 later => deferred: #7",
+        ]:
+            self.assertIn(row, out)
+        self.assertNotIn("not declared: `code`", out)
+        self.assertNotIn("`two`", out)  # a path with a space stays one path
+
+    def test_report_gaps(self):
+        gaps = lambda source=None: self.report(source).strip().splitlines()[-1]  # noqa: E731
+        self.assertEqual(gaps(), "Gaps: 2")  # extra + the deferred finding
+        self.assertEqual(
+            gaps(self.plan.replace(f"- 2: {self.base[:10]}\n", "")), "Gaps: 3"
+        )
+        self.assertEqual(gaps(self.plan.replace("- O1: code\n", "")), "Gaps: 3")
+        self.assertEqual(
+            gaps(self.plan.replace("  - code  # the code", "  - code\n  - extra")),
+            "Gaps: 1",
+        )
+
+    def test_report_errors(self):
+        self.write(PLAN, TEMPLATE.replace("COMMIT", self.base[:10]))
+        self.assertIn(
+            "## Done when\n\nNone (no Done when table).",
+            self.cli(0, "--report", PLAN, "--base", self.start),
+        )
+        self.write(PLAN17, "no frontmatter\n")
+        self.assertIn(
+            "missing frontmatter", self.cli(2, "--report", PLAN17, "--base", self.start)
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
