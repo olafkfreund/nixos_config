@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3535
 spec: spec/2026-12-09-3535-herdr-plan-plugin.md
 tiers:
