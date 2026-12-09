@@ -70,6 +70,12 @@ Revert the PR and redeploy; the sidebar returns to its current blocks.
 
 ## Evidence
 
+- 1: 9dfe9e8d9
+- 1: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
+- 1: `node rowsOf on three fixtures (status JSON, error object, exec failure)` → rows, one error line, one exec-error line
+- 2: 0e528322d
+- 2: `just test-host p620 && just test-host razer` → both built
+
 ## Review triage
 
 - codex-plan r1: 3 findings
