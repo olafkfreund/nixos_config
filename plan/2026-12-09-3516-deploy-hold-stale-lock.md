@@ -112,6 +112,11 @@ Revert the PR. The old `sleep infinity` hold comes back; a beat file left in `/r
 - Step 2: the command's `systemd-run --scope` also gets `--expand-environment=no`: the test caught systemd turning `$$` in the command's arguments into `$`.
 - Step 2: "scope running" reads `ActiveState` (active, activating, deactivating, reloading, refreshing) instead of `is-active`, so a scope still stopping counts as running.
 - Step 2: `release` reaps the supervisor with `wait`, counts only live children (`pgrep -r R,S,D,T`, so zombies do not count), and writes pgrep's output to a file: inside `$( )` it counted its own subshell as a child.
+- Step 2 (codex diff review r1): the command waits at a gate inside its scope and runs only once the scope is registered and the hold confirmed, so a slow registration can neither leave it unsupervised nor start it on an expired hold.
+- Step 2 (codex diff review r1): the scope state has three answers (running, gone, cannot tell); only a successful query saying inactive or failed counts as gone.
+- Step 2 (codex diff review r1): the supervisor stops the deploy once it has had no confirmed refresh for TTL/2 (150 s at the default), before the hold can end on the target. A remote refresh is bounded at two ticks (30 s at the default). The drop that keeps a deploy running is therefore under TTL/2 minus two rounds, about 1.5 minutes at the default, not 3.5: a shorter tolerance, but no deploy outlives its lock.
+- Step 2 (codex diff review r1): release has no time limit and refreshes the hold every tick until the scope is confirmed empty; systemd escalates to SIGKILL after its stop timeout, and a second interrupt still ends the script.
+- Step 2 (codex diff review r1): the markers live in a private `mktemp -d` directory, created only after the hold is confirmed.
 
 ## Evidence
 
@@ -139,3 +144,9 @@ Revert the PR. The old `sleep infinity` hold comes back; a beat file left in `/r
 - codex-plan r4: 2 findings
 - codex-plan r4 F1 [blocker] a PID snapshot at release misses processes started later, so the lock can be released while one still runs => fixed (spec/2026-12-09-3516-deploy-hold-stale-lock.md)
 - codex-plan r4 F2 the outage tolerance ignores a slow successful touch on each side of the drop => fixed (spec/2026-12-09-3516-deploy-hold-stale-lock.md)
+- codex-diff r1: 5 findings
+- codex-diff r1 F1 [blocker] during a long ssh outage the deploy keeps running after the hold expired on the target => fixed (scripts/deploy-hold.sh)
+- codex-diff r1 F2 [blocker] a scope registered after the supervisor gave up leaves the command unsupervised => fixed (scripts/deploy-hold.sh)
+- codex-diff r1 F3 [blocker] a failed scope query counts as an empty scope => fixed (scripts/deploy-hold.sh)
+- codex-diff r1 F4 [blocker] release stops refreshing while it waits for the scope to stop, and gives up after 120 rounds => fixed (scripts/deploy-hold.sh)
+- codex-diff r1 F5 temporary markers use an unreserved mktemp -u path => fixed (scripts/deploy-hold.sh)

@@ -1446,7 +1446,12 @@ exec bash -c "${!#}\"""",
 fi
 exec "$@\"""",
     # The command's --scope is the real user scope; the hold unit is faked, on the temp lock only.
-    "systemd-run": """for a; do [ "$a" = --scope ] && exec /run/current-system/sw/bin/systemd-run "$@"; done
+    "systemd-run": """for a; do
+  if [ "$a" = --scope ]; then
+    sleep "${SCOPE_DELAY:-0}"
+    exec /run/current-system/sw/bin/systemd-run "$@"
+  fi
+done
 name=
 while [ $# -gt 0 ]; do
   case $1 in
@@ -1467,7 +1472,12 @@ for a; do
 done
 setsid "${args[@]}" </dev/null >/dev/null 2>&1 &
 echo $! > "$FAKE_UNITS/$name\"""",
-    "systemctl": """for a; do [ "$a" = --user ] && exec /run/current-system/sw/bin/systemctl "$@"; done
+    "systemctl": """for a; do
+  if [ "$a" = --user ]; then
+    [ "$2" = show ] && [ -e "$FAKE_SHOW_FAIL" ] && exit 1
+    exec /run/current-system/sw/bin/systemctl "$@"
+  fi
+done
 f="$FAKE_UNITS/${!#}"
 case $1 in
   is-active) [ -f "$f" ] && kill -0 "$(cat "$f")" 2>/dev/null && exit 0; exit 3 ;;
@@ -1509,6 +1519,7 @@ class DeployHold(unittest.TestCase):
             "PATH": f"{self.tmp}:{os.environ['PATH']}",
             "FAKE_UNITS": str(self.tmp / "units"),
             "FAKE_DOWN": str(self.tmp / "down"),
+            "FAKE_SHOW_FAIL": str(self.tmp / "show-fails"),
             "FAKE_HOSTNAME": "testhost",
             "DEPLOY_HOLD_LOCK": str(self.lock),
             "DEPLOY_HOLD_TTL": "4",
@@ -1680,31 +1691,32 @@ class DeployHold(unittest.TestCase):
         )
 
     def test_remote_drop_within_tolerance_keeps_the_hold(self):
-        # TTL 12, tick 1, one round at most 2 s: a drop of up to 12 - 2 * 2 = 8 s keeps the hold.
+        # TTL 20, tick 1, ssh bounded at 2 s: the supervisor stops the deploy only after
+        # 10 s without a refresh, so a 4 s drop (at most about 7 s between refreshes) keeps it.
         proc = self.start(
             "sh",
             "-c",
             'touch "$M"; sleep 16',
             FAKE_HOSTNAME="elsewhere",
-            DEPLOY_HOLD_TTL="12",
+            DEPLOY_HOLD_TTL="20",
             SSH_FAIL_DELAY="1",
             SSH_OK_DELAY="1",
         )
-        self.wait_for(self.marker.exists, 15, "the command starts")
+        self.wait_for(self.marker.exists, 20, "the command starts")
         time.sleep(3)
         down = self.tmp / "down"
         down.touch()
-        for _ in range(12):
+        for _ in range(8):
             self.assertTrue(self.locked())
             time.sleep(0.5)
         down.unlink()
         for _ in range(4):
             self.assertTrue(self.locked())
             time.sleep(0.5)
-        _, err = proc.communicate(timeout=30)
+        _, err = proc.communicate(timeout=40)
         self.assertEqual(proc.returncode, 0, err)
 
-    def test_remote_long_drop_stops_the_whole_scope(self):
+    def test_remote_long_drop_stops_the_whole_scope_before_the_hold_ends(self):
         proc = self.start(
             "sh",
             "-c",
@@ -1715,14 +1727,42 @@ class DeployHold(unittest.TestCase):
         descendant = int((self.tmp / "pid").read_text())
         down = self.tmp / "down"
         down.touch()
-        time.sleep(7)
+        # While the target cannot be reached, a free lock must never meet a live deploy.
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            if not self.locked():
+                self.assertFalse(
+                    self.alive(descendant), "the lock ended under a live deploy"
+                )
+            time.sleep(0.2)
+        self.assertFalse(self.alive(descendant))
         down.unlink()
         _, err = proc.communicate(timeout=30)
         self.assertEqual(proc.returncode, 1, err)
-        self.assertIn("ended while the deploy was running", err)
-        self.wait_for(
-            lambda: not self.alive(descendant), 5, "the descendant is stopped"
-        )
+        self.assertIn("stopping the deploy before the hold ends", err)
+
+    def test_slow_scope_registration_keeps_the_hold(self):
+        proc = self.start("sh", "-c", 'touch "$M"; sleep 3', SCOPE_DELAY="7")
+        self.wait_for(self.locked, 5, "the hold is taken")
+        for _ in range(14):  # 7 s, longer than the 4 s TTL, before the command starts
+            self.assertTrue(self.locked())
+            time.sleep(0.5)
+        self.wait_for(self.marker.exists, 5, "the command starts")
+        _, err = proc.communicate(timeout=30)
+        self.assertEqual(proc.returncode, 0, err)
+
+    def test_failed_scope_query_keeps_the_hold(self):
+        proc = self.start("sh", "-c", 'touch "$M"; sleep 12')
+        self.wait_for(self.marker.exists, 10, "the command starts")
+        fails = self.tmp / "show-fails"
+        fails.touch()
+        for _ in range(12):  # 6 s of failed queries, longer than the TTL
+            self.assertTrue(self.locked())
+            time.sleep(0.5)
+        fails.unlink()
+        _, err = proc.communicate(timeout=30)
+        self.assertEqual(proc.returncode, 0, err)
+        self.wait_for(lambda: not self.locked(), 3, "the lock is released at exit")
 
     def test_slow_drain_check_never_starts_the_command(self):
         ran = self.tmp / "ran"

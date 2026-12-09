@@ -40,7 +40,6 @@ unit=deploy-hold-$(date +%s)-$$-$RANDOM
 beat=$(dirname "$lock")/$unit.beat
 qb=$(printf %q "$beat")
 scope=$unit-cmd.scope
-lost=$(mktemp -u)
 user=(--user)
 [ "$EUID" = 0 ] && user=()
 bin=/run/current-system/sw/bin # a transient unit's PATH does not have sleep in it
@@ -49,7 +48,7 @@ on_host() {
   if [ "$(hostname)" = "$host" ]; then
     bash -c "$1"
   else
-    timeout 30 ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" "bash -c $(printf '%q' "$1")"
+    timeout $((2 * tick)) ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" "bash -c $(printf '%q' "$1")"
   fi
 }
 # Refresh the beat, then report: 0 holding, 1 gone (no beat, failed touch or
@@ -88,11 +87,15 @@ hold_loop() {
   done
 }
 
-# Active, starting or still stopping: anything but gone.
-scope_running() {
-  case $(systemctl "${user[@]}" show -P ActiveState "$scope" 2>/dev/null) in
+# The deploy's scope: 0 running (active, starting or still stopping), 1 gone,
+# 2 cannot tell. Only a successful query that says inactive or failed is "gone".
+scope_state() {
+  local s
+  s=$(systemctl "${user[@]}" show -P ActiveState "$scope" 2>/dev/null) || return 2
+  case $s in
+    inactive | failed) return 1 ;;
     active | activating | deactivating | reloading | refreshing) return 0 ;;
-    *) return 1 ;;
+    *) return 2 ;;
   esac
 }
 
@@ -111,34 +114,43 @@ if ! holding; then
   exit 1
 fi
 
+work=$(mktemp -d) # private: the go, cancel, lost and kids markers live here
 super=
 # shellcheck disable=SC2329 # called from the traps below
 release() {
   trap - EXIT INT TERM HUP
+  touch "$work/cancel" # a command still at its gate never starts
   if [ -n "$super" ]; then
     kill "$super" 2>/dev/null || true
     wait "$super" 2>/dev/null || true
   fi
-  # Stop the scope until nothing of the deploy is left: a command whose scope was
-  # still being registered is a direct child of this script until it is. Zombies
-  # (children already gone) are not counted. pgrep writes to a file: inside $( )
-  # it would count that subshell as a child.
-  local waited=0
+  # Keep the hold until the scope is confirmed empty and no child is left (a
+  # command whose scope was still being registered is a child of this script
+  # until it is). Zombies do not count. pgrep writes to a file: inside $( ) it
+  # would count that subshell as a child. No time limit: systemd escalates to
+  # SIGKILL after its stop timeout, and a second interrupt still ends this script,
+  # after which the hold ends within the TTL.
+  local st last=-1 said=$SECONDS
   while
-    pgrep -P $$ -r R,S,D,T >"$lost.kids" || true
-    scope_running || [ -s "$lost.kids" ]
+    pgrep -P $$ -r R,S,D,T >"$work/kids" || true
+    st=0
+    scope_state || st=$?
+    [ "$st" != 1 ] || [ -s "$work/kids" ]
   do
-    if [ "$waited" -ge 120 ]; then
-      echo "deploy-hold: the deploy on $host did not stop; its hold ends within $(((ttl + 59) / 60)) minutes" >&2
-      rm -f "$lost" "$lost.kids"
-      return
+    if [ "$st" = 0 ]; then
+      systemctl "${user[@]}" stop --no-block "$scope" 2>/dev/null || true
     fi
-    systemctl "${user[@]}" stop "$scope" 2>/dev/null || true
-    hold_state || true
+    if [ "$last" = -1 ] || [ $((SECONDS - last)) -ge "$tick" ]; then
+      hold_state || true
+      last=$SECONDS
+    fi
+    if [ $((SECONDS - said)) -ge 30 ]; then
+      echo "deploy-hold: waiting for the deploy on $host to stop" >&2
+      said=$SECONDS
+    fi
     sleep 1
-    waited=$((waited + 1))
   done
-  rm -f "$lost" "$lost.kids"
+  rm -rf "$work"
   # A hold that has already ended needs no release.
   on_host "sudo systemctl stop $unit 2>/dev/null || ! systemctl is-active --quiet $unit" \
     || echo "deploy-hold: could not release $unit on $host; run: ssh $host sudo systemctl stop $unit" >&2
@@ -168,33 +180,76 @@ if ! hold_state; then
   exit 1
 fi
 
-# The supervisor keeps the beat fresh while the deploy's scope runs. A background
-# subshell does not inherit the EXIT trap, so it never runs release.
+# COMMAND starts in its own scope, behind a gate: it runs only once the scope is
+# registered and the hold confirmed, and never if this script is gone or has
+# cancelled. In the background, then wait: bash runs the INT/TERM/HUP trap only
+# between commands, and `wait` returns on a signal where a foreground command
+# would not.
+# shellcheck disable=SC2016 # expanded by the gate's own bash
+gate='g=$1 c=$2 w=$3; shift 3
+while [ ! -e "$g" ]; do
+  if [ -e "$c" ] || ! kill -0 "$w" 2>/dev/null; then exit 125; fi
+  sleep 0.2
+done
+exec "$@"'
+systemd-run "${user[@]}" --scope --quiet --expand-environment=no --unit="${scope%.scope}" \
+  -- bash -c "$gate" gate "$work/go" "$work/cancel" $$ "$@" &
+cmd=$!
+
+# Wait for the scope to be registered, keeping the hold fresh meanwhile.
+last=$SECONDS
+while :; do
+  st=0
+  scope_state || st=$?
+  [ "$st" = 0 ] && break
+  if ! kill -0 "$cmd" 2>/dev/null; then # systemd-run failed before the scope existed
+    rc=0
+    wait "$cmd" || rc=$?
+    exit "$rc"
+  fi
+  if [ $((SECONDS - last)) -ge "$tick" ]; then
+    hold_state || true
+    last=$SECONDS
+  fi
+  sleep 0.2
+done
+if ! hold_state; then
+  echo "deploy-hold: the hold on $host was lost before the deploy started" >&2
+  exit 1
+fi
+
+# The supervisor keeps the beat fresh while the scope runs. It follows the scope,
+# not this script. It stops the deploy when the hold is gone, and also when it
+# could not refresh it for TTL/2, well before the hold can end on HOST. A
+# background subshell does not inherit the EXIT trap, so it never runs release.
 (
-  for _ in $(seq 10); do
-    scope_running && break
-    sleep 1
-  done
-  while scope_running; do
+  ok=$SECONDS
+  while :; do
     sleep "$tick"
-    state=0
-    hold_state || state=$?
-    # Only a hold that is definitely gone stops the deploy: a switch often restarts
-    # the network, and an unreachable host says nothing about the lock.
-    if [ "$state" = 1 ]; then
+    st=0
+    scope_state || st=$?
+    [ "$st" = 1 ] && exit 0
+    hs=0
+    hold_state || hs=$?
+    if [ "$hs" = 0 ]; then
+      ok=$SECONDS
+    elif [ "$hs" = 1 ]; then
       echo "deploy-hold: the hold on $host ended while the deploy was running; stopping it" >&2
-      touch "$lost"
-      systemctl "${user[@]}" stop "$scope" 2>/dev/null || true
+      touch "$work/lost"
+      systemctl "${user[@]}" stop --no-block "$scope" 2>/dev/null || true
+      exit 0
+    elif [ $((SECONDS - ok)) -ge $((ttl / 2)) ]; then
+      echo "deploy-hold: could not refresh the hold on $host for $((SECONDS - ok)) s; stopping the deploy before the hold ends" >&2
+      touch "$work/lost"
+      systemctl "${user[@]}" stop --no-block "$scope" 2>/dev/null || true
       exit 0
     fi
   done
 ) &
 super=$!
+touch "$work/go"
 
-# In the background, then wait: bash runs the INT/TERM/HUP trap only between
-# commands, and `wait` returns on a signal where a foreground command would not.
-systemd-run "${user[@]}" --scope --quiet --expand-environment=no --unit="${scope%.scope}" -- "$@" &
 rc=0
-wait $! || rc=$?
-[ -e "$lost" ] && exit 1
+wait "$cmd" || rc=$?
+[ -e "$work/lost" ] && exit 1
 exit "$rc"
