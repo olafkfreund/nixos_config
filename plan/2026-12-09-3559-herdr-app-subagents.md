@@ -135,27 +135,22 @@ Revert the merge and deploy: `herdr.enabled = false` sends every run back to hea
 ## Evidence
 
 - 1: 8de682b87
-- 1: `bash home/development/herdr-run-test.sh <built herdr-run>` → all 30 cases ok, hc-io-status asserts --parent lead and --no-notify
-- 1 red: `bash home/development/herdr-run-test.sh <herdr-run before 8de682b87>` → exit 2: hc-tty missing, the fake hc refused "↳ codex" and the run went headless
-- O4: `herdr-run codex bash -c "echo o4; sleep 12"` from hc terminal t2g → t37 named codex-a0wvay with parent t2g, live while running, gone after; output o4 passed through
-- O3: `bash home/development/herdr-run-test.sh <built herdr-run>` → ok outside-herdr-exec
-
-- 1: d817b8627 (shellcheck SC2018/SC2019 in the package check)
-- 1: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.path` → builds; herdr-run check (shellcheck and herdr-run-test.sh) passes
-
+- 1: d817b8627
+- 1: `bash home/development/herdr-run-test.sh <built herdr-run>` → 30 cases ok; asserts --parent and --no-notify
+- 1 red: `bash home/development/herdr-run-test.sh <herdr-run at 32c029fdb>` → exit 2, fake hc refused ↳ codex
+- 1: `nix build <p620 home-manager home.path>` → builds, herdr-run check passes
 - 3: 3dd59266b
-- 3: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.path` → builds
-
+- 3: `nix build <p620 home-manager home.path>` → builds
 - 4: 672a06ce4
-- 4: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.path` → builds; herdr-team-test.sh asserts HERDR_AGENT=codex for a TUI and an hc launch, and herdr-run-test.sh env-allow-list passes with the new name
-
+- 4: `nix build <p620 home-manager home.path>` → builds; herdr-team-test.sh: HERDR_AGENT=codex, TUI and hc
 - 5: 8b45fc984
 - 5: `npx markdownlint-cli2 docs/applications/herdr.md docs/tooling/agent-mcp.md` → 0 issues
-- 6: https://github.com/olafkfreund/agent-mcp/issues/98
+- 6: `gh issue view 98 -R olafkfreund/agent-mcp` → open: Herdr mode from the Herdr app
+- O3: `bash home/development/herdr-run-test.sh <built herdr-run>` → ok outside-herdr-exec
+- O4: `herdr-run codex bash -c "echo o4; sleep 12"` from hc t2g → t37 codex-a0wvay, parent t2g, gone after
 
 ## Review triage
 
 - agy-plan r1: 2 findings
-- agy-plan r1 F1 [blocker] step 4 missed up_hc's launcher, the Herdr app path, and the kind is not passed into the
-  single-quoted launchers => fixed (12c1430a3)
-- agy-plan r1 F2 a colon after the gate in reviewers: entries breaks the checker's key parsing => fixed (12c1430a3)
+- agy-plan r1 F1 [blocker] step 4 missed up_hc's launcher, the Herdr app path => fixed (12c1430a3)
+- agy-plan r1 F2 a colon after the gate in reviewers: breaks the checker's keys => fixed (12c1430a3)
