@@ -159,16 +159,16 @@ None yet.
 ## Evidence
 
 - 1: 43e56f217
-- 1: `nix eval` of p620's home.packages plan-status and plan-report on main and on the branch → identical store paths (9lzknch064d9-plan-status, jc1rz55w0d12-plan-report)
+- 1: `nix eval p620 home.packages plan-status and plan-report, main and branch` → identical store paths (9lzknch064d9-plan-status, jc1rz55w0d12-plan-report)
 - 2: dc1fcce0d
 - 2: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok
 - 2: `shellcheck home/development/herdr-plugins/plan-progress/*.sh` → no findings
 - O3: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (no plan (main), no plan (not a git repo))
 - 3: 5b198a245
 - 3: `just test-host p620` and `just test-host razer` → both built
-- 3: packaged `plan-pane.sh --once` under `env -i PATH=/var/empty` on the fixture with every step done → full frame ending `Gaps: 0`
-- 3: the built activation `herdrPlanProgress` with a `herdr` that exits 1, under `set -euo pipefail` → warning printed, exit 0
-- 3: built package → no `@…@` placeholder left (the build's own grep guard)
+- 3: `env -i PATH=/var/empty bash <package>/plan-pane.sh --once` → full fixture frame ending Gaps: 0
+- 3: `bash -euo pipefail herdrPlanProgress-activation with a herdr that exits 1` → warning printed, exit 0
+- 3: `nix-store -r herdr-plan-progress.drv` → built; its placeholder guard found none
 - 4: 63d64862a
 - 4: `npx --no-install markdownlint-cli2 docs/applications/herdr.md` → 0 issues
 - O1: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (fixture frame: steps, outcomes, gap line); the palette check follows after merge
@@ -177,9 +177,9 @@ None yet.
 ## Review triage
 
 - codex-plan r1: 6 findings
-- codex-plan r1 F1 [blocker] zoetrope's activation copy can fail the switch when herdr is down => fixed (plan r1: failures warn, never fail; unlink only after a successful link)
-- codex-plan r1 F2 [blocker] O1 needs the palette on both hosts, so it is not pre-merge => fixed (plan r1: O1 post-merge, the fixture stays a step check)
-- codex-plan r1 F3 [blocker] the fixture has no base commit or origin/main, so plan-report cannot diff => fixed (plan r1: base commit and refs/remotes/origin/main in the fixture)
-- codex-plan r1 F4 [blocker] runtime commands besides the placeholders (coreutils, grep, git from the checker) are missing => fixed (plan r1: one store PATH per script, tested with env -i)
-- codex-plan r1 F5 O4's checks pass even if the pane ignores PLAN_FILE => fixed (plan r1: a PLAN_FILE fixture on main, and the real click on main)
-- codex-plan r1 F6 the placeholder guard misses @python3@ => fixed (plan r1: grep -E '@[A-Za-z0-9_]+@' exits 1)
+- codex-plan r1 F1 [blocker] zoetrope's activation copy can fail the switch when herdr is down => fixed (58bab9be6)
+- codex-plan r1 F2 [blocker] O1 needs the palette on both hosts, so it is not pre-merge => fixed (58bab9be6)
+- codex-plan r1 F3 [blocker] the fixture has no base commit or origin/main, so plan-report cannot diff => fixed (58bab9be6)
+- codex-plan r1 F4 [blocker] runtime commands besides the placeholders (coreutils, grep, git from the checker) are missing => fixed (58bab9be6)
+- codex-plan r1 F5 O4's checks pass even if the pane ignores PLAN_FILE => fixed (58bab9be6)
+- codex-plan r1 F6 the placeholder guard misses @python3@ => fixed (58bab9be6)
