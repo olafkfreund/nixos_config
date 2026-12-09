@@ -111,7 +111,7 @@ index 99c8f07..e54c4da 100644
  import { setTimeout as sleep } from "node:timers/promises";
  import { promisify } from "node:util";
 @@ -9,6 +10,7 @@ import { z } from "zod";
- import type { Adapter, BackendOutcome, RunEvent, RunHandle, RunSpec, Usage } from "./backends/types.ts";
+ import type { Adapter, BackendOutcome, Failure, RunEvent, RunHandle, RunSpec, Usage } from "./backends/types.ts";
  import { UnsupportedError } from "./backends/types.ts";
  import { fields as notifyFields, runOnFinish, type Fields } from "./notify.ts";
 +import { originSchema } from "./herdr.ts";
