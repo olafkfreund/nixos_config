@@ -548,6 +548,21 @@ class StatusJson(GateCase):
         self.assertEqual(states(plan), ["done", "done", "done"])
         self.assertEqual(self.status(plan)["outcomes"], [])
 
+    def test_status_paths_and_keys(self):
+        self.write(PLAN17, self.plan.replace("- 1: code", "- 01: code"))
+        result = subprocess.run(
+            [sys.executable, "-I", CHECKER, "--status-json", str(self.root / PLAN17)],
+            cwd=self.root,
+            env=self.env,
+            capture_output=True,
+            text=True,
+        )
+        data = json.loads(result.stdout)
+        self.assertEqual(data["issue"], 3517)  # absolute path
+        self.assertEqual(
+            data["steps"][0]["evidence"], ["code", RESULT]
+        )  # "01" is step 1
+
     def test_status_errors(self):
         result = self.status("no frontmatter\n", expected=2)
         self.assertEqual(result, {"plan": PLAN17, "error": "missing frontmatter"})

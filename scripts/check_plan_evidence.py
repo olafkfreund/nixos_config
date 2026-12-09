@@ -196,7 +196,8 @@ def plan_status(path):
     items = defaultdict(list)
     for line in sections["Evidence"]:
         if match := re.fullmatch(r"- (\d+|O\d+)( red)?:\s*(.*)", line.rstrip()):
-            items[match[1], bool(match[2])].append(match[3].strip())
+            key = match[1] if match[1][0] == "O" else str(int(match[1]))
+            items[key, bool(match[2])].append(match[3].strip())
     rows, seen = [], False
     for n, line in enumerate(steps, 1):
         done = bool(items[str(n), False])
@@ -212,7 +213,7 @@ def plan_status(path):
                 "red": items[str(n), True],
             }
         )
-    match = NAME.fullmatch(path)
+    match = NAME.fullmatch("plan/" + Path(path).name)
     return {
         "plan": path,
         "issue": int(match[1]) if match else None,
