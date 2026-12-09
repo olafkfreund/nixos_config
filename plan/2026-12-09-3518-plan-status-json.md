@@ -73,6 +73,18 @@ Revert the PR; nothing else reads `--status-json` until #3519 lands.
 
 ## Evidence
 
+- 1: 63464a4b3
+- 1: `python3 -m unittest test_check_plan_evidence` → 3 errors in StatusJson before the checker change (red)
+- 2: 416dc41c9
+- 2: `python3 -m unittest test_check_plan_evidence` → Ran 21 tests, OK
+- 2: `old vs new --pr-body and exit code for every plan/*.md` → compared 210, differing 0
+- 3: 34ec6c0a8
+- 3: `just check-syntax && just validate` → pass
+- O1: `python3 -m unittest test_check_plan_evidence.StatusJson.test_status_json` → OK
+- O2: `python3 -m unittest test_check_plan_evidence.StatusJson` → Ran 3 tests, OK
+- O3: home/development/claude-code-skills/artifact-workflow/SKILL.md
+- O4: `old vs new --pr-body and exit code for every plan/*.md` → compared 210, differing 0
+
 ## Review triage
 
 - codex-plan r1: 2 findings
