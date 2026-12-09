@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3539
 spec: spec/2026-12-09-3539-plan-block-post-merge.md
 tiers:
