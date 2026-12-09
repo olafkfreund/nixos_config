@@ -114,7 +114,7 @@ stop_child() {
   # shellcheck disable=SC2086 # one PID per word
   kill $pids 2>/dev/null || true
   end=$(($(now) + 30))
-  while left=$(for p in $pids; do kill -0 "$p" 2>/dev/null && echo "$p"; done) && [ -n "$left" ]; do
+  while left=$(for p in $pids; do if kill -0 "$p" 2>/dev/null; then echo "$p"; fi; done) && [ -n "$left" ]; do
     if [ "$(now)" -ge "$end" ]; then
       # shellcheck disable=SC2086 # one PID per word
       kill -9 $left 2>/dev/null || true

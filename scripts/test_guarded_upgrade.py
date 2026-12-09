@@ -1665,6 +1665,22 @@ class DeployHold(unittest.TestCase):
         _, err = proc.communicate(timeout=10)
         self.assertEqual(proc.returncode, 1, err)
 
+    def test_interrupt_waits_for_a_slow_descendant(self):
+        # The direct child exits at once on TERM; its own child takes 3 s to clean up.
+        proc = self.start(
+            "sh",
+            "-c",
+            'sh -c \'trap "sleep 3; exit 0" TERM; while :; do sleep 1; done\' & echo $! > "$P"; echo $$ > "$M"; wait',
+        )
+        self.started_pid()
+        inner = int((self.tmp / "pid").read_text())
+        proc.terminate()
+        while self.alive(inner):
+            self.assertTrue(self.locked(), "the lock ended under a live descendant")
+            time.sleep(0.2)
+        proc.communicate(timeout=40)
+        self.wait_for(lambda: not self.locked(), 3, "the lock is released")
+
     def test_slow_drain_check_never_starts_the_command(self):
         ran = self.tmp / "ran"
         proc = self.start("touch", str(ran), SLOW_DRAIN="6")
