@@ -1,0 +1,24 @@
+diff --git a/on-screen/mods/on-screen/config.json b/on-screen/mods/on-screen/config.json
+index 60443fc..b0df8bd 100644
+--- a/on-screen/mods/on-screen/config.json
++++ b/on-screen/mods/on-screen/config.json
+@@ -43,6 +43,7 @@
+     "bbedit": "b",
+     "textmate": "m",
+     "xcode": "x",
++    "mdreader": "m",
+     "nvim": "v",
+     "hx": "h",
+     "vim": "v",
+diff --git a/on-screen/mods/on-screen/editors.js b/on-screen/mods/on-screen/editors.js
+index 20c2211..d4bf889 100644
+--- a/on-screen/mods/on-screen/editors.js
++++ b/on-screen/mods/on-screen/editors.js
+@@ -32,6 +32,7 @@ export const EDITORS = [
+   { id: "bbedit", name: "BBEdit", mac: ["BBEdit.app"], cli: ["bbedit"] },
+   { id: "textmate", name: "TextMate", mac: ["TextMate.app"], cli: ["mate"] },
+   { id: "xcode", name: "Xcode", mac: ["Xcode.app"] },
++  { id: "mdreader", name: "Markdown reader", cli: ["@markdownReader@"], tui: true },
+   { id: "nvim", name: "Neovim", cli: ["nvim"], tui: true, icon: "icons/nvim.svg" },
+   { id: "hx", name: "Helix", cli: ["hx", "helix"], tui: true, icon: "icons/hx.svg" },
+   { id: "vim", name: "Vim", cli: ["vim"], tui: true, icon: "icons/vim.svg" },
