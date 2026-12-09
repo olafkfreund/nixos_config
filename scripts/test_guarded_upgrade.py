@@ -1606,10 +1606,9 @@ class DeployHold(unittest.TestCase):
 
     def test_killed_deploy_frees_the_lock(self):
         proc = self.start("sh", "-c", 'echo $$ > "$M"; exec sleep 30')
-        command = self.started_pid()
+        self.started_pid()
         os.killpg(proc.pid, signal.SIGKILL)  # a closed pane, a killed terminal
         proc.wait(timeout=5)
-        self.assertFalse(self.alive(command))
         self.wait_for(lambda: not self.locked(), 4 + 3, "the lock ends by itself")
         self.assertEqual(list(self.tmp.glob("*.beat")), [])
 
@@ -1638,14 +1637,15 @@ class DeployHold(unittest.TestCase):
         proc = self.start(
             "sh",
             "-c",
-            'sleep 60 & echo $! > "$P"; echo $$ > "$M"; wait',
+            # The inner process takes 3 s to clean up on TERM, after its parent has gone.
+            'sh -c \'trap "sleep 3; exit 0" TERM; while :; do sleep 1; done\' & echo $! > "$P"; echo $$ > "$M"; wait',
             FAKE_HOSTNAME="elsewhere",
-            DEPLOY_HOLD_TTL="8",
+            DEPLOY_HOLD_TTL="12",
         )
         command = self.started_pid()
         inner = int((self.tmp / "pid").read_text())
         (self.tmp / "down").touch()
-        deadline = time.monotonic() + 15
+        deadline = time.monotonic() + 20
         while time.monotonic() < deadline and (
             self.alive(command) or self.alive(inner)
         ):

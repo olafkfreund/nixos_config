@@ -83,8 +83,19 @@ Revert the PR. The old `sleep infinity` hold comes back; a beat file left in `/r
 ## Deviations
 
 - Step 2: a stop signals the child's whole process tree (`tree`, built from `pgrep -P`, deepest first) instead of a separate process group (`set -m`). With `set -m` the deploy would leave the caller's process group, so a SIGKILL of that group (step 3's check, a killed terminal) would leave the deploy running after its lock ended. The tree still reaches the razer recipe's foreground `nixos-rebuild` (`test_remote_long_drop_stops_the_command`).
+- Step 2 (codex diff review r5): the loop times refreshes with seconds since boot (`/proc/uptime`), not `$SECONDS`; a stop waits up to 30 s for every process in the tree, then sends SIGKILL; a command that finished during a refresh reports its own status. The long-drop test's inner process takes 3 s to clean up, at TTL 12.
 
 ## Evidence
+
+- 1: 2bad97d48
+- 1: `python3 -m unittest test_guarded_upgrade.DeployHold` → Ran 9 tests, OK
+- 2: 775f266b6
+- 2: `shellcheck scripts/deploy-hold.sh` → no output
+- 2 red: `python3 -m unittest test_guarded_upgrade.DeployHold` → with origin/main's deploy-hold.sh: FAILED (failures=5, errors=1)
+- 3: `python3 -m unittest test_guarded_upgrade` → OK
+- 3: `just check-syntax && just validate` → pass
+- 3: `realcheck.sh deploy-hold.sh green-simple` → on p620, process group killed after 20 s: lock held during run; after 6 min no deploy-hold unit, flock free, no sleep 900 left
+- 3 red: `realcheck.sh deploy-hold-main.sh red` → on p620, origin/main's script: after 6 min the deploy-hold unit still active, lock HELD
 
 ## Review triage
 
@@ -135,3 +146,8 @@ Revert the PR. The old `sleep infinity` hold comes back; a beat file left in `/r
 - codex-plan r5 F1 [blocker] stopping the direct child leaves the razer recipe's foreground nixos-rebuild running after the lock ends => fixed (plan/2026-12-09-3516-deploy-hold-stale-lock.md)
 - codex-plan r5 F2 the p620 check can pass without the hold ever being taken => fixed (plan/2026-12-09-3516-deploy-hold-stale-lock.md)
 - codex-plan r5 F3 no test covers a reachable host reporting the hold gone => fixed (plan/2026-12-09-3516-deploy-hold-stale-lock.md)
+- codex-diff r5: 4 findings
+- codex-diff r5 F1 [blocker] a backward wall-clock step on the deploy host pauses refreshes ($SECONDS) => fixed (scripts/deploy-hold.sh)
+- codex-diff r5 F2 [blocker] a descendant cleaning up on TERM can outlive the stop and the lock => fixed (scripts/deploy-hold.sh)
+- codex-diff r5 F3 a command finishing during a refresh is reported as failed => fixed (scripts/deploy-hold.sh)
+- codex-diff r5 F4 the killed-deploy test can see a zombie as alive => fixed (scripts/test_guarded_upgrade.py)

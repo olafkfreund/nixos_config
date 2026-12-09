@@ -99,12 +99,30 @@ tree() {
   for p in $(pgrep -P "$1"); do tree "$p"; done
   echo "$1"
 }
+# Seconds since boot: unlike $SECONDS, a wall-clock step cannot move it.
+now() {
+  local t
+  read -r t _ </proc/uptime
+  echo "${t%.*}"
+}
+# TERM the whole tree, wait up to 30 s for every process in it (one may clean
+# up on TERM after its parent has gone), then KILL what is left.
 stop_child() {
-  if [ -n "$child" ] && kill -0 "$child" 2>/dev/null; then
-    # shellcheck disable=SC2046 # one PID per word
-    kill $(tree "$child") 2>/dev/null || true
-    wait "$child" 2>/dev/null || true
-  fi
+  [ -n "$child" ] && kill -0 "$child" 2>/dev/null || return 0
+  local pids left end
+  pids=$(tree "$child")
+  # shellcheck disable=SC2086 # one PID per word
+  kill $pids 2>/dev/null || true
+  end=$(($(now) + 30))
+  while left=$(for p in $pids; do kill -0 "$p" 2>/dev/null && echo "$p"; done) && [ -n "$left" ]; do
+    if [ "$(now)" -ge "$end" ]; then
+      # shellcheck disable=SC2086 # one PID per word
+      kill -9 $left 2>/dev/null || true
+      break
+    fi
+    sleep 1
+  done
+  wait "$child" 2>/dev/null || true
 }
 # shellcheck disable=SC2329 # called from the traps below
 release() {
@@ -142,17 +160,19 @@ fi
 # 1 s waits let an INT/TERM/HUP trap run at once.
 "$@" &
 child=$!
-ok=$SECONDS last=$SECONDS
+ok=$(now) last=$ok
 while kill -0 "$child" 2>/dev/null; do
   sleep 1 &
   wait $! || true
-  [ $((SECONDS - last)) -ge "$tick" ] || continue
-  last=$SECONDS
+  [ $(($(now) - last)) -ge "$tick" ] || continue
+  last=$(now)
   state=0
   hold_state || state=$?
   if [ "$state" = 0 ]; then
-    ok=$SECONDS
-  elif [ "$state" = 1 ] || [ $((SECONDS - ok)) -ge $((ttl / 2)) ]; then
+    ok=$(now)
+  elif ! kill -0 "$child" 2>/dev/null; then
+    break # it finished under the lock: report its own status
+  elif [ "$state" = 1 ] || [ $(($(now) - ok)) -ge $((ttl / 2)) ]; then
     echo "deploy-hold: the hold on $host ended or could not be refreshed; stopping the deploy" >&2
     stop_child
     exit 1
