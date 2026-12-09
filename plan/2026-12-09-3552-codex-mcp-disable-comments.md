@@ -36,18 +36,19 @@ dependencies: []
 
 ## Steps
 
-1. `home/development/codex-mcp-disable.py:28-38`: replace the `"""` / `'''` counting in `scan()` with a helper `string_state(line, quote)` that walks the line one character at a time and returns the multi-line string still open at its end (`None`, `'"""'` or `"'''"`), following the rules above; `scan()` keeps its signature and calls it after yielding each line. `home/development/codex-mcp-disable.test.sh`: add a config with `# delimiter: """` before `[mcp_servers.browseros]`, `x = "a \"\"\" b"` before `[mcp_servers.fetch]` and `y = 'c """ d'` before `[mcp_servers.git]`, all three disabled with every other value unchanged (compare the parsed TOML with the expected dict); keep every existing case.
+1. `home/development/codex-mcp-disable.py:28-38`: replace the `"""` / `'''` counting in `scan()` with a helper `string_state(line, quote)` that walks the line one character at a time and returns the multi-line string still open at its end (`None`, `'"""'` or `"'''"`), following the rules above; `scan()` keeps its signature and calls it after yielding each line. `home/development/codex-mcp-disable.test.sh`: add a config with `# delimiter: """` before `[mcp_servers.browseros]`, `x = "a \"\"\" b"` before `[mcp_servers.fetch]`, `y = 'c """ d'` before `[mcp_servers.git]` and `z = "a ''' b"` before `[mcp_servers.other]`, all four disabled and `x`, `y`, `z` keeping their values with every other value unchanged (compare the parsed TOML with the expected dict); keep every existing case.
    → verify by `bash home/development/codex-mcp-disable.test.sh` → `ok`; before the change the new case fails (exit 1 from the script)
    Deps: none
    Traps: run Python with `-I`; a `#` inside a string is not a comment; a `"""` that closes and reopens on one line (`a = """x""" # """`) must leave the state outside.
 2. `home/development/codex-cli.nix:144-145`: end the disable call with `|| echo "codexSystemMcp: could not disable mcp-server-fetch, mcp-server-git or browseros in ''${CODEX_HOME:-$HOME/.codex}/config.toml; left as it is" >&2`.
-   → verify by `just test-host p620` → builds; then run the evaluated `codexSystemMcp` script under `bash -eu -o pipefail` with `HOME` and `CODEX_HOME` in a new scratch folder whose config is a copy of `~/.codex/config.toml` plus `mcp_servers.browseros.url` replaced by a dotted-key definition (no `[mcp_servers.browseros]` header, so the script refuses) → exit 0, the warning printed, the scratch config unchanged by the disable script, the real config's `sha256sum` unchanged
+   → verify by `just test-host p620` → builds; then run the evaluated `codexSystemMcp` script under `bash -eu -o pipefail` with `DRY_RUN_CMD=` (set, empty), `HOME` set to a new scratch folder and `CODEX_HOME` to its `.codex`, holding a fixed config (not a copy of the live one, where BrowserOS is already disabled): `[mcp_servers.nixos]` and `[mcp_servers.github]` matching the registrations the block wants, and BrowserOS enabled and defined only by a root-level dotted key `mcp_servers.browseros.url = "http://127.0.0.1:9000/mcp"` (no table header, so the script refuses) → exit 0; stderr has the script's refusal and the warning naming the exact scratch path; the scratch config's `sha256sum` is the same before and after; the real config's `sha256sum` unchanged
    Deps: 1
    Traps: `''${` escapes `${` in the Nix indented string; the guard matches command text that names hosts, so build with `AGENT_BUS_ANNOUNCED=1`.
 
 ## Post-merge
 
-1. Announce on `#agents:freundcloud.org.uk`, pull `main` into `~/.config/nixos`, `just p620`, then `just deploy-via-p620 razer`; confirm 0 failed units and that `codex mcp list` still shows fetch, git and BrowserOS disabled.
+1. Announce on `#agents:freundcloud.org.uk`, pull `main` into `~/.config/nixos`, `just p620`. Before razer: `journalctl -u home-manager-olafkfreund.service --since <deploy start>` shows this activation finished successfully, and `codex mcp list` still shows fetch, git and BrowserOS disabled.
+2. `just deploy-via-p620 razer`; 0 failed units on both hosts.
 
 ## Tests
 
