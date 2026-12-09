@@ -201,6 +201,13 @@
                       }
                     },
                     {
+                      "id": "markdown",
+                      "type": "block",
+                      "content": {
+                        "mod": "markdown-browser"
+                      }
+                    },
+                    {
                       "id": "plans",
                       "type": "block",
                       "content": {
@@ -283,5 +290,6 @@
     12,
     16
   ],
-  "toast": "notify"
+  "toast": "notify",
+  "terminal_menu": "on-screen"
 }

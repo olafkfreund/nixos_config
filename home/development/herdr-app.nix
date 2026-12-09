@@ -36,6 +36,33 @@ let
     hash = "sha256-EdfFHCGEbCO0JS6KgnjHhQRo7tOXuxLNIeIKQs5ZET4=";
   };
 
+  # Markdown files from herdr, Mermaid included (#3506): both mods open
+  # markdown-reader (by store path) in a split instead of a desktop app.
+  reader = lib.getExe pkgs.customPkgs.markdown-reader;
+  withReader = src: patch: file: pkgs.applyPatches {
+    inherit src;
+    patches = [ patch ];
+    postPatch = "substituteInPlace ${file} --subst-var-by markdownReader ${reader}";
+  };
+  markdownBrowser = withReader
+    (pkgs.fetchFromGitHub {
+      owner = "ohneda";
+      repo = "herdr-markdown-browser";
+      rev = "bb1f3c76882266837662b2f253a241c3ee94463a";
+      hash = "sha256-e9/0WxewAGxwdbnYy/nVnpJBzbLROHFaWxtwFDjM1Do=";
+    })
+    ./herdr-app/patches/markdown-browser-open-reader.patch
+    "mods/markdown-browser/open.js";
+  onScreen = withReader
+    (pkgs.fetchFromGitHub {
+      owner = "kerembakir";
+      repo = "herdr-mods";
+      rev = "a88ff07bb56b00233464fedb7ed81b5ec3a21fb2";
+      hash = "sha256-0e+l+sx9TZo3g7CJZ6AFFvEx9pCh7f84xOqyV+ts4wA=";
+    })
+    ./herdr-app/patches/on-screen-reader-entry.patch
+    "on-screen/mods/on-screen/editors.js";
+
   ours = [ "inbox" "notify" "splits" "freund-tabs" "freund-agents" "reviewer" ];
 
   open = argv: place: { command = "terminal.open"; args = { inherit argv place; }; };
@@ -56,6 +83,7 @@ let
       "ctrl-shift-u" = "splits.worktree-open";
       "ctrl-shift-i" = "mod.open:inbox";
       "ctrl-shift-d" = "splits.review-toggle";
+      "ctrl-shift-m" = "mod.open:on-screen";
     };
   };
 
@@ -67,6 +95,8 @@ let
       { name = "mods/agent-plans"; path = "${agentPlans}/mods/agent-plans"; }
       { name = "mods/terminal-ids"; path = "${terminalIds}/mods/terminal-ids"; }
       { name = "mods/tui"; path = "${tuiMode}/mods/tui"; }
+      { name = "mods/markdown-browser"; path = "${markdownBrowser}/mods/markdown-browser"; }
+      { name = "mods/on-screen"; path = "${onScreen}/on-screen/mods/on-screen"; }
       { name = "layouts/freund.json"; path = ./herdr-app/layouts/freund.json; }
       { name = "layouts/tui.json"; path = "${tuiMode}/layouts/tui.json"; }
       {
@@ -81,7 +111,7 @@ let
       {
         name = "managed.json";
         path = pkgs.writeText "managed.json" (builtins.toJSON {
-          mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" ];
+          mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" ];
           layouts = [ "freund" "tui" ];
           themes = [ "gruber-darker-renaissance" ];
           first_layout = "freund";
@@ -93,6 +123,7 @@ in
 {
   config = lib.mkIf cfg.enable {
     xdg.configFile."herdr-app-sync/source".source = source;
+    home.packages = [ pkgs.customPkgs.markdown-reader ];
 
     home.activation.herdrAppSync = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       # The sync runs `herdr-app check`, which is not on PATH during activation.
