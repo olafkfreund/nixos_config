@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3519
 spec: spec/2026-12-09-3519-plan-progress-mod.md
 coders:
