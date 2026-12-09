@@ -147,10 +147,14 @@ Revert the merge and deploy: `herdr.enabled = false` sends every run back to hea
 - 5: `npx markdownlint-cli2 docs/applications/herdr.md docs/tooling/agent-mcp.md` → 0 issues
 - 6: `gh issue view 98 -R olafkfreund/agent-mcp` → open: Herdr mode from the Herdr app
 - O3: `bash home/development/herdr-run-test.sh <built herdr-run>` → ok outside-herdr-exec
-- O4: `herdr-run codex bash -c "echo o4; sleep 12"` from hc t2g → t37 codex-a0wvay, parent t2g, gone after
+- O4: `herdr-run codex bash -c "echo o4; sleep 12"` → from hc t2g: t37 codex-a0wvay, parent t2g, gone after
 
 ## Review triage
 
 - agy-plan r1: 2 findings
 - agy-plan r1 F1 [blocker] step 4 missed up_hc's launcher, the Herdr app path => fixed (12c1430a3)
 - agy-plan r1 F2 a colon after the gate in reviewers: breaks the checker's keys => fixed (12c1430a3)
+- codex-diff r1: not obtained (agent-mcp review fails: bwrap cannot mount on the ~/.npmrc symlink, #3560 reopened)
+- agy-diff r1: 2 findings
+- agy-diff r1 F1 [blocker] step 2 and pre-merge O1/O2 have no evidence, blocked on agent-mcp#98 => deferred: #3559
+- agy-diff r1 F2 the O4 evidence line puts text between the command and the arrow => fixed (d6059eb05)
