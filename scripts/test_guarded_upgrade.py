@@ -1472,13 +1472,16 @@ for a; do
 done
 setsid "${args[@]}" </dev/null >/dev/null 2>&1 &
 echo $! > "$FAKE_UNITS/$name\"""",
-    "systemctl": """for a; do
-  if [ "$a" = --user ]; then
-    [ "$2" = show ] && [ -e "$FAKE_SHOW_FAIL" ] && exit 1
-    exec /run/current-system/sw/bin/systemctl "$@"
-  fi
-done
-f="$FAKE_UNITS/${!#}"
+    "systemctl": """f="$FAKE_UNITS/${!#}"
+if [ ! -f "$f" ]; then  # not a faked unit (the hold or the supervisor): the real user manager
+  for a; do
+    if [ "$a" = --user ]; then
+      [ "$2" = show ] && [ -e "$FAKE_SHOW_FAIL" ] && exit 1
+      [ "$2" = stop ] && [ -e "$FAKE_STOP_FAIL" ] && exit 1
+      exec /run/current-system/sw/bin/systemctl "$@"
+    fi
+  done
+fi
 case $1 in
   is-active) [ -f "$f" ] && kill -0 "$(cat "$f")" 2>/dev/null && exit 0; exit 3 ;;
   stop) [ -f "$f" ] && kill -TERM -- "-$(cat "$f")" 2>/dev/null; exit 0 ;;
@@ -1520,6 +1523,7 @@ class DeployHold(unittest.TestCase):
             "FAKE_UNITS": str(self.tmp / "units"),
             "FAKE_DOWN": str(self.tmp / "down"),
             "FAKE_SHOW_FAIL": str(self.tmp / "show-fails"),
+            "FAKE_STOP_FAIL": str(self.tmp / "stop-fails"),
             "FAKE_HOSTNAME": "testhost",
             "DEPLOY_HOLD_LOCK": str(self.lock),
             "DEPLOY_HOLD_TTL": "4",
@@ -1740,6 +1744,32 @@ class DeployHold(unittest.TestCase):
         _, err = proc.communicate(timeout=30)
         self.assertEqual(proc.returncode, 1, err)
         self.assertIn("stopping the deploy before the hold ends", err)
+
+    def test_rejected_stop_still_ends_the_deploy_before_the_hold(self):
+        # The manager refuses `stop` and the command ignores TERM: the supervisor must
+        # escalate to SIGKILL, and a free lock must never meet a live command.
+        (self.tmp / "stop-fails").touch()
+        proc = self.start(
+            "sh",
+            "-c",
+            'trap "" TERM; echo $$ > "$P"; touch "$M"; while :; do sleep 1; done',
+            FAKE_HOSTNAME="elsewhere",
+            DEPLOY_HOLD_TTL="8",
+        )
+        self.wait_for(self.marker.exists, 10, "the command starts")
+        command = int((self.tmp / "pid").read_text())
+        down = self.tmp / "down"
+        down.touch()
+        deadline = time.monotonic() + 14
+        while time.monotonic() < deadline and self.alive(command):
+            if not self.locked():
+                self.fail("the lock ended under a live command")
+            time.sleep(0.2)
+        self.assertFalse(self.alive(command), "the command outlived the watchdog")
+        down.unlink()
+        (self.tmp / "stop-fails").unlink()
+        _, err = proc.communicate(timeout=30)
+        self.assertEqual(proc.returncode, 1, err)
 
     def test_slow_scope_registration_keeps_the_hold(self):
         proc = self.start("sh", "-c", 'touch "$M"; sleep 3', SCOPE_DELAY="7")

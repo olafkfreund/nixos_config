@@ -99,6 +99,48 @@ scope_state() {
   esac
 }
 
+# The supervisor, run as its own transient unit so that it outlives this script
+# and whatever cgroup this script is in: it follows the scope, not the wrapper.
+# It keeps the beat fresh while the scope runs, and stops the scope when the hold
+# is gone or could not be refreshed for TTL/2 (well before the hold can end on
+# HOST). Once stopping, it keeps at it, escalating to SIGKILL after two ticks,
+# until the scope is confirmed gone; it never exits with the scope still running.
+# shellcheck disable=SC2329 # run as its own unit through declare -f
+supervise() {
+  local ok=$SECONDS st hs stopping=0 since=0 msg
+  while :; do
+    sleep "$tick"
+    st=0
+    scope_state || st=$?
+    [ "$st" = 1 ] && exit 0
+    if [ "$stopping" = 1 ]; then
+      if [ $((SECONDS - since)) -ge $((2 * tick)) ]; then
+        systemctl "${user[@]}" kill --signal=SIGKILL "$scope" 2>/dev/null || true
+      else
+        systemctl "${user[@]}" stop --no-block "$scope" 2>/dev/null || true
+      fi
+      hold_state || true
+      continue
+    fi
+    hs=0
+    hold_state || hs=$?
+    if [ "$hs" = 0 ]; then
+      ok=$SECONDS
+      continue
+    elif [ "$hs" = 1 ]; then
+      msg="the hold on $host ended while the deploy was running; stopping it"
+    elif [ $((SECONDS - ok)) -ge $((ttl / 2)) ]; then
+      msg="could not refresh the hold on $host for $((SECONDS - ok)) s; stopping the deploy before the hold ends"
+    else
+      continue
+    fi
+    echo "deploy-hold: $msg" >"$work/lost"
+    stopping=1
+    since=$SECONDS
+    systemctl "${user[@]}" stop --no-block "$scope" 2>/dev/null || true
+  done
+}
+
 holder=$(printf '%q ' "$bin/bash" -c "$(declare -f hold_loop); hold_loop $qb $ttl $tick")
 on_host "sudo systemd-run --quiet --unit=$unit --collect --expand-environment=no -p Type=exec -p RuntimeMaxSec=12h -p Environment=PATH=$bin $bin/flock -n $(printf %q "$lock") $holder" || {
   echo "deploy-hold: could not start a hold on $host" >&2
@@ -121,8 +163,7 @@ release() {
   trap - EXIT INT TERM HUP
   touch "$work/cancel" # a command still at its gate never starts
   if [ -n "$super" ]; then
-    kill "$super" 2>/dev/null || true
-    wait "$super" 2>/dev/null || true
+    systemctl "${user[@]}" stop "$super" 2>/dev/null || true
   fi
   # Keep the hold until the scope is confirmed empty and no child is left (a
   # command whose scope was still being registered is a child of this script
@@ -192,7 +233,7 @@ while [ ! -e "$g" ]; do
   sleep 0.2
 done
 exec "$@"'
-systemd-run "${user[@]}" --scope --quiet --expand-environment=no --unit="${scope%.scope}" \
+systemd-run "${user[@]}" --scope --quiet --collect --expand-environment=no -p RuntimeMaxSec=41400 --unit="${scope%.scope}" \
   -- bash -c "$gate" gate "$work/go" "$work/cancel" $$ "$@" &
 cmd=$!
 
@@ -218,38 +259,25 @@ if ! hold_state; then
   exit 1
 fi
 
-# The supervisor keeps the beat fresh while the scope runs. It follows the scope,
-# not this script. It stops the deploy when the hold is gone, and also when it
-# could not refresh it for TTL/2, well before the hold can end on HOST. A
-# background subshell does not inherit the EXIT trap, so it never runs release.
-(
-  ok=$SECONDS
-  while :; do
-    sleep "$tick"
-    st=0
-    scope_state || st=$?
-    [ "$st" = 1 ] && exit 0
-    hs=0
-    hold_state || hs=$?
-    if [ "$hs" = 0 ]; then
-      ok=$SECONDS
-    elif [ "$hs" = 1 ]; then
-      echo "deploy-hold: the hold on $host ended while the deploy was running; stopping it" >&2
-      touch "$work/lost"
-      systemctl "${user[@]}" stop --no-block "$scope" 2>/dev/null || true
-      exit 0
-    elif [ $((SECONDS - ok)) -ge $((ttl / 2)) ]; then
-      echo "deploy-hold: could not refresh the hold on $host for $((SECONDS - ok)) s; stopping the deploy before the hold ends" >&2
-      touch "$work/lost"
-      systemctl "${user[@]}" stop --no-block "$scope" 2>/dev/null || true
-      exit 0
-    fi
-  done
-) &
-super=$!
+# Start the supervisor (see supervise) before opening the gate. Its unit gets this
+# script's PATH and ssh agent, which a remote host needs.
+super=$unit-super
+# shellcheck disable=SC2016 # expanded by the supervisor's own bash
+sup="$(declare -f on_host hold_state scope_state supervise)"'
+host=$1 unit=$2 qb=$3 tick=$4 ttl=$5 scope=$6 work=$7; user=($8)
+supervise'
+if ! systemd-run "${user[@]}" --quiet --collect --expand-environment=no -p Type=exec \
+  --unit="$super" --setenv=PATH="$PATH" ${SSH_AUTH_SOCK:+--setenv=SSH_AUTH_SOCK="$SSH_AUTH_SOCK"} \
+  -- bash -c "$sup" supervise "$host" "$unit" "$qb" "$tick" "$ttl" "$scope" "$work" "${user[*]}"; then
+  echo "deploy-hold: could not start the supervisor" >&2
+  exit 1
+fi
 touch "$work/go"
 
 rc=0
 wait "$cmd" || rc=$?
-[ -e "$work/lost" ] && exit 1
+if [ -s "$work/lost" ]; then
+  cat "$work/lost" >&2
+  exit 1
+fi
 exit "$rc"

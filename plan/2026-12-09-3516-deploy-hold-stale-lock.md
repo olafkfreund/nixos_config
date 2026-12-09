@@ -117,6 +117,9 @@ Revert the PR. The old `sleep infinity` hold comes back; a beat file left in `/r
 - Step 2 (codex diff review r1): the supervisor stops the deploy once it has had no confirmed refresh for TTL/2 (150 s at the default), before the hold can end on the target. A remote refresh is bounded at two ticks (30 s at the default). The drop that keeps a deploy running is therefore under TTL/2 minus two rounds, about 1.5 minutes at the default, not 3.5: a shorter tolerance, but no deploy outlives its lock.
 - Step 2 (codex diff review r1): release has no time limit and refreshes the hold every tick until the scope is confirmed empty; systemd escalates to SIGKILL after its stop timeout, and a second interrupt still ends the script.
 - Step 2 (codex diff review r1): the markers live in a private `mktemp -d` directory, created only after the hold is confirmed.
+- Step 2 (codex diff review r2): the supervisor runs as its own transient unit (`<unit>-super`), not a subshell, so stopping the wrapper's cgroup (a closed herdr pane) cannot take the heartbeat down while the scope survives. It gets the wrapper's `PATH` and `SSH_AUTH_SOCK`; its stop reason goes to a marker the wrapper prints.
+- Step 2 (codex diff review r2): once the supervisor decides to stop the deploy it keeps at it, escalating to `systemctl kill --signal=SIGKILL` after two ticks, and exits only when the scope is confirmed gone.
+- Step 2 (codex diff review r2): the scope gets `RuntimeMaxSec=41400` (11.5 h), so it always ends before the hold's 12 h cap, and `--collect`, so a finished or failed scope does not linger.
 
 ## Evidence
 
@@ -150,3 +153,7 @@ Revert the PR. The old `sleep infinity` hold comes back; a beat file left in `/r
 - codex-diff r1 F3 [blocker] a failed scope query counts as an empty scope => fixed (scripts/deploy-hold.sh)
 - codex-diff r1 F4 [blocker] release stops refreshing while it waits for the scope to stop, and gives up after 120 rounds => fixed (scripts/deploy-hold.sh)
 - codex-diff r1 F5 temporary markers use an unreserved mktemp -u path => fixed (scripts/deploy-hold.sh)
+- codex-diff r2: 3 findings
+- codex-diff r2 F1 [blocker] stopping the wrapper's cgroup takes the subshell supervisor with it while the deploy scope survives => fixed (scripts/deploy-hold.sh)
+- codex-diff r2 F2 [blocker] the outage watchdog exits even when its stop request fails or has not finished => fixed (scripts/deploy-hold.sh)
+- codex-diff r2 F3 a deploy can outlive the hold's 12 h cap => fixed (scripts/deploy-hold.sh)
