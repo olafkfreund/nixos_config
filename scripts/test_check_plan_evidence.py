@@ -396,6 +396,7 @@ class DoneWhen(GateCase):
             INTENT17.replace("**O2.**", "**O1.**"),
             INTENT17.replace("- **O2.** b", "- b"),
             INTENT17.replace("- **O2.** b", "* b"),
+            INTENT17.replace("- **O2.** b", "- **O2.** b\n  - c"),
             INTENT17.replace("- **O2.** b", "- **O2.**"),
         ]:
             with self.subTest(intent=intent):

@@ -95,6 +95,7 @@ Revert the PR. The old checker ignores `## Done when`, but rejects `- O<n>:` evi
 
 - Step 1: the shared fixture setup moved into a base class (`GateCase`), so `DoneWhen` reuses it without rerunning `PlanGate`'s tests. A malformed intent or table row exits 2, like other malformed plans, so those tests expect 2.
 - Steps 1-2 (codex diff review r1): a Done when row has exactly three cells; any top-level bullet (`-`, `*`, `+`) under Proposed outcome must carry an id and a statement; fenced examples in the intent are skipped.
+- PR review (codex-diff r2): an indented bullet under Proposed outcome must carry an id too, instead of being skipped.
 
 ## Evidence
 
@@ -127,3 +128,5 @@ Revert the PR. The old checker ignores `## Done when`, but rejects `- O<n>:` evi
 - codex-diff r1 F2 an unnumbered outcome written with * is not seen => fixed (scripts/check_plan_evidence.py)
 - codex-diff r1 F3 a fenced example in the intent is read as an outcome => fixed (scripts/check_plan_evidence.py)
 - codex-diff r1 F4 an outcome id with no statement is accepted => fixed (scripts/check_plan_evidence.py)
+- codex-diff r2: 1 finding
+- codex-diff r2 F1 an indented outcome bullet is skipped, so its outcome needs no row => fixed (scripts/check_plan_evidence.py)

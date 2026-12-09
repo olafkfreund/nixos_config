@@ -180,7 +180,7 @@ def intent_ids(fields, head):
             fence = match[1]
         elif line.startswith("## "):
             section = line[3:].strip()
-        elif section == "Proposed outcome" and re.match(r"[-*+] ", line):
+        elif section == "Proposed outcome" and re.match(r" {0,3}[-*+]\s", line):
             match = re.match(r"- \*\*O(\d+)\.\*\*\s+\S", line)
             if not match:
                 raise ValueError("intent outcome without an id")
