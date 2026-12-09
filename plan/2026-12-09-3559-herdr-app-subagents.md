@@ -123,7 +123,14 @@ Revert the merge and deploy: `herdr.enabled = false` sends every run back to hea
 
 ## Deviations
 
-None yet.
+- Step 2 is blocked: agent-mcp's `herdrWrap()` (`dist/herdr.js`) only wraps when `HERDR_ENV=1`, which only the herdr
+  TUI sets; a Herdr app (hc) session sets `HC_TERMINAL_ID`. With `herdr.enabled = true` a Codex run from the app logs
+  `spawning codex directly, not through herdr: not running inside herdr`. `herdr.enabled` stays `false` until
+  olafkfreund/agent-mcp#98 (accept `HC_TERMINAL_ID`, pass it to the wrapper, probe there, wrap agy and claude) is
+  released; then step 2 and O1/O2 follow in a later PR. Step 6 became #98, filed early with these asks.
+- Step 3 keeps one `herdr integration status` call: it already lists the `outdated` and the `not installed` lines, so
+  `--outdated-only` adds nothing.
+- Step 5's `herdr.enabled` row stays `false`, naming agent-mcp#98.
 
 ## Evidence
 
