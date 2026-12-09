@@ -25,7 +25,7 @@ All steps are done by Claude (the manager): they are sequential, small, and #351
 
 ## Decisions (from the approved spec)
 
-- New mode `python3 -I scripts/check_plan_evidence.py --status-json plan/<slug>.md`. It reads the plan from the working tree (`Path.read_text`), runs no git command, and is handled in `main` before the `--base/--head` check.
+- New mode `python3 -I scripts/check_plan_evidence.py --status-json plan/<slug>.md`. It reads the plan from the working tree (`Path.read_text`), runs no git command, and is dispatched in `main` right after `parse_args()`, before any git call.
 - Parsing reuses `parse_plan` and `done_when` only. Evidence lines use the existing grammar (`- <n>: item`, `- <n> red: item`, `- O<n>: item`); items are not validated.
 - Output: one JSON object `{"plan", "issue", "status", "steps": [{"n", "text", "tier", "state", "evidence", "red"}], "outcomes": [{"id", "text", "when", "evidence"}], "deviations", "triage"}`. `text` is the step line without `<n>.`; `tier` is `null` without `tiers:`; `issue` is an int from the file name; `status` is the frontmatter scalar.
 - State: `done` with at least one non-red evidence line; the first step not done is `in-progress`; the rest `left`.
@@ -40,16 +40,16 @@ All steps are done by Claude (the manager): they are sequential, small, and #351
 | O1 --status-json prints the plan state as one JSON object | test_status_json | pre-merge |
 | O2 step states and older plans handled | test_status_states, test_status_errors | pre-merge |
 | O3 skill says to write Evidence with each step | SKILL.md diff, markdownlint | pre-merge |
-| O4 gate behaviour unchanged | full unittest suite, 206-plan --pr-body comparison | pre-merge |
+| O4 gate behaviour unchanged | full unittest suite, every-plan --pr-body comparison | pre-merge |
 
 ## Steps
 
 1. `scripts/test_check_plan_evidence.py`: add class `StatusJson(GateCase)` (the base class from #3517) → verify by running the suite and seeing the new tests fail (red).
-   - `test_status_json`: write the #3517 fixture plan (`PLAN17`, with its `DONE` table and `- O1: code`) to the temp repo and run the checker with `--status-json PLAN17` (no `--base`); `json.loads` the stdout and compare with the full expected object: steps 1-3 `done` with their evidence, outcomes O1 (evidence `["code"]`) and O2 (`[]`), `issue` 3517, `status` `approved`.
+   - `test_status_json`: write the #3517 fixture plan (`PLAN17`, with its `DONE` table and `- O1: code`) to the temp repo and run the checker with `--status-json PLAN17` (no `--base`); `json.loads` the stdout with `PATH` set to a directory without `git` (so any git call fails the test), and compare with the full expected object: steps 1-3 `done` with their evidence, outcomes O1 (evidence `["code"]`) and O2 (`[]`), `issue` 3517, `status` `approved`.
    - `test_status_states`: from the 3360 `TEMPLATE`: remove all `- <n>:` lines → states `in-progress, left, left`; keep only step 1's → `done, in-progress, left`; a step with only a `red` line is not done. The 3360 plan has `"outcomes": []`.
    - `test_status_errors`: a plan without frontmatter exits 2 with an `error` field naming `missing frontmatter`.
    Deps: none. Traps: tests use the existing `cli` helper and the temp repo; never touch the real `plan/`.
-2. `scripts/check_plan_evidence.py`: add `status(path)` returning the dict above, and handle `--status-json` in `main` (add `"status-json"` to the option loop at the `parser.add_argument("--" + option)` line; branch on it before the `supply --base and --head` error) → verify by the suite passing, and by the old and new checker giving byte-identical `--pr-body` output for every plan on main (the loop used in #3517, against `git show origin/main:scripts/check_plan_evidence.py`).
+2. `scripts/check_plan_evidence.py`: add `status(path)` returning the dict above, and handle `--status-json` in `main` (add `"status-json"` to the option loop at the `parser.add_argument("--" + option)` line; dispatch on it right after `parse_args()`, before the branch and `revision` git calls) → verify by the suite passing, and by the old and new checker give byte-identical `--pr-body` output and the same exit code for every `plan/*.md` on main (the loop used in #3517, against `git show origin/main:scripts/check_plan_evidence.py`).
    Deps: 1. Traps: `ruff format` and `ruff check` must pass; do not change `parse_plan`'s return value (the gate and #3517's tests use it).
 3. `home/development/claude-code-skills/artifact-workflow/SKILL.md`: in the Rules list next to "During implementation, cite the plan step being executed", add: write the step's `- <n>:` Evidence line in the commit that finishes the step, so `--status-json` shows progress during the work → verify by `npx --no-install markdownlint-cli2` on the file, then `just check-syntax` and `just validate`.
    Deps: none. Traps: lines under 120 characters (MD013).
@@ -61,7 +61,7 @@ All steps are done by Claude (the manager): they are sequential, small, and #351
 ## Tests
 
 - `cd scripts && python3 -m unittest test_check_plan_evidence` → all pass.
-- The 206-plan `--pr-body` comparison → 0 differing.
+- The every-plan `--pr-body` and exit-code comparison → 0 differing.
 
 ## Rollback
 
@@ -74,3 +74,7 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 2 findings
+- codex-plan r1 F1 [blocker] --status-json dispatched after main's git calls; tests in a git repo would not notice => fixed (plan/2026-12-09-3518-plan-status-json.md)
+- codex-plan r1 F2 the 206-plan count is stale (209) => fixed (plan/2026-12-09-3518-plan-status-json.md)
