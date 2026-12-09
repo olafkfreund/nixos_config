@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3559
 spec: spec/2026-12-09-3559-herdr-app-subagents.md
 tiers:
