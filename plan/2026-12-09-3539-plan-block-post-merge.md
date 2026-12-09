@@ -76,3 +76,5 @@ None yet.
 - O1: `node check of rowsOf with four outcomes (plan Tests)` → ✓ ○ after merge after merge
 
 ## Review triage
+
+- codex-diff r1: 0 findings
