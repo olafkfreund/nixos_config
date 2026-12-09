@@ -34,7 +34,11 @@ def string_state(line, quote):
                 i += 2
                 continue
             if line.startswith(quote, i):
-                quote, i = None, i + 3
+                # A closing run may be four or five quotes: one or two belong to the value.
+                end = i + 3
+                while end < len(line) and end < i + 5 and line[end] == quote[0]:
+                    end += 1
+                quote, i = None, end
                 continue
             i += 1
             continue

@@ -101,16 +101,24 @@ w = """x""" # """
 
 [mcp_servers.other]
 command = "o"
+
+[mcp_servers.d]
+v = """foo"""" # " """ \"""
+u = '''bar''''' # '
+
+[mcp_servers.last]
+command = "l"
 EOF
-python3 -I "$script" "$tmp/quotes.toml" browseros fetch git other
-python3 -I - "$tmp/quotes.toml" <<'PY'
+cp "$tmp/quotes.toml" "$tmp/quotes.orig"
+python3 -I "$script" "$tmp/quotes.toml" browseros fetch git other last
+python3 -I - "$tmp/quotes.orig" "$tmp/quotes.toml" <<'PY'
 import sys, tomllib
-s = tomllib.load(open(sys.argv[1], "rb"))["mcp_servers"]
-for n in ("browseros", "fetch", "git", "other"):
-    assert s[n]["enabled"] is False, (n, s[n])
-assert s["a"] == {"x": 'a """ b'}, s["a"]
-assert s["b"] == {"y": 'c """ d'}, s["b"]
-assert s["c"] == {"z": "a ''' b", "w": "x"}, s["c"]
+want = tomllib.load(open(sys.argv[1], "rb"))
+got = tomllib.load(open(sys.argv[2], "rb"))
+for n in ("browseros", "fetch", "git", "other", "last"):
+    want["mcp_servers"][n]["enabled"] = False
+assert got == want, got
+assert got["mcp_servers"]["d"] == {"v": 'foo"', "u": "bar''"}, got["mcp_servers"]["d"]
 PY
 
 echo ok
