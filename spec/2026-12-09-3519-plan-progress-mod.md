@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3519
 intent: intent/2026-12-09-3519-plan-progress-mod.md
 ---
@@ -18,8 +18,10 @@ existing `reviewer` mod, which already finds a pane's repository and watches a f
   options `reviewer` uses: `git rev-parse --show-toplevel` and `git rev-parse --abbrev-ref HEAD`. The first number
   in the branch (`feat/3518-…` gives 3518) selects `plan/*-<n>-*.md` under the top level; the newest by name wins.
   No number, no git repository, or no matching plan shows one dim line ("no plan for this pane").
-- **Reading.** `exec("python3", ["-I", "<top>/scripts/check_plan_evidence.py", "--status-json", <plan>])`
-  (#3518). The mod never parses the plan itself. An `error` field is shown as one line.
+- **Reading.** `exec("plan-status", [<plan>])`: a command deployed by `home/development/herdr-app.nix` that runs
+  the store copy of `check_plan_evidence.py --status-json` (#3518) from main, so code on a task branch never
+  runs in the sidebar. The mod never parses the plan itself. An `error` field, or a failure to start the
+  command, is shown as one line.
 - **Refreshing.** `watchFolder("<top>/plan")` re-runs the status on any change in that folder, and a focus change
   re-resolves the task. Results are kept per top level, so switching panes back is instant.
 - **Showing.** The plan title (slug), then one row per step: a mark (done ✓, in progress ●, left ○), the step

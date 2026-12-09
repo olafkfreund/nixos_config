@@ -15,6 +15,7 @@ files:
   - home/development/herdr-app/mods/plan-progress/*
   - home/development/herdr-app/layouts/freund.json
   - home/development/herdr-app.nix
+  - spec/2026-12-09-3519-plan-progress-mod.md  # one decision changed after the plan review, re-approved with the plan
 dependencies: []
 ---
 
@@ -28,7 +29,7 @@ Step 1 goes to a Claude worker (`coder`, through `handoff`); step 2, the build a
 
 - New mod `home/development/herdr-app/mods/plan-progress/` with `mod.json` (`{"place": "none", "title": "Plan"}`), `main.js`, `NIXOS.md`. Model it on `mods/reviewer/main.js`: same `herdr` imports (`focused`, `exec`, `watchFolder`, `theme`) and the same read-only git options (`READ`).
 - Task lookup: focused pane cwd → `git rev-parse --show-toplevel` and `--abbrev-ref HEAD`; the first number in the branch selects `plan/*-<n>-*.md` under the top level, newest by name. No number, no repository or no plan → one dim line "no plan for this pane".
-- Data: `exec("python3", ["-I", "<top>/scripts/check_plan_evidence.py", "--status-json", <plan>])`, JSON shape from #3518: `{plan, issue, status, steps: [{n, text, tier, state, evidence, red}], outcomes: [{id, text, when, evidence}], deviations, triage}` or `{plan, error}`. The mod never parses the plan.
+- Data: `exec("plan-status", [<plan>])`, a command deployed by `home/development/herdr-app.nix` (`pkgs.writeShellScriptBin "plan-status"` running `python3 -I ${../../scripts/check_plan_evidence.py} --status-json "$@"`, a store copy from main), so code on a task branch never runs in the sidebar. JSON shape from #3518: `{plan, issue, status, steps: [{n, text, tier, state, evidence, red}], outcomes: [{id, text, when, evidence}], deviations, triage}` or `{plan, error}`. The mod never parses the plan. Exit 2 with `{error}` shows the message as one line; a failure to start `plan-status` shows the exec error as one line.
 - Refresh: `watchFolder("<top>/plan")` re-runs the status; a focus change re-resolves the task; results cached per top level.
 - View: slug, then one row per step (✓ done, ● in-progress, ○ left, number, clipped text), then Done when rows (id, text, ✓ with evidence, "after merge" for post-merge). Colours from `theme()`.
 - Layout: block `{"id": "plan-progress", "type": "block", "content": {"mod": "plan-progress"}, "size": {"weight": 0.6}, "min": 80}` in `sidebar-lists` after `agents`. Nix: `"plan-progress"` added to `ours` in `home/development/herdr-app.nix`.
@@ -40,13 +41,13 @@ Step 1 goes to a Claude worker (`coder`, through `handoff`); step 2, the build a
 | O1 the sidebar shows the focused task's plan | screenshot on p620 | post-merge |
 | O2 a pane without a task plan shows "no plan" | screenshot on p620 | post-merge |
 | O3 an Evidence edit updates the view in seconds | live check on p620 | post-merge |
-| O4 passes herdr-app check, listed in ours, deployed | herdr-app check, just test-host p620 and razer | pre-merge |
+| O4 passes herdr-app check, listed in ours, deployed | herdr-app check and test-host before merge; the switch on p620 and razer | post-merge |
 
 ## Steps
 
-1. `home/development/herdr-app/mods/plan-progress/{mod.json,main.js,NIXOS.md}`: write the mod as decided above → verify by `herdr-app check` on the mod directory, and by running its status-to-rows function on a fixture JSON (the #3518 shape) with `node` to print the rows.
+1. `home/development/herdr-app/mods/plan-progress/{mod.json,main.js,NIXOS.md}`: write the mod as decided above → verify by `herdr-app check` on the mod directory, and by running its status-to-rows function with `node` on three fixtures: a #3518-shape JSON (rows printed), an `{error}` object, and an exec failure (each one line).
    Deps: none. Traps: read-only (no git command that changes state, never write the plan); no new npm dependency; keep `main.js` short, following `reviewer`'s structure.
-2. `home/development/herdr-app/layouts/freund.json` and `home/development/herdr-app.nix`: add the layout block and the `ours` entry → verify by `just check-syntax`, `just test-host p620` and `just test-host razer`.
+2. `home/development/herdr-app/layouts/freund.json` and `home/development/herdr-app.nix`: add the layout block, the `ours` entry and the `plan-status` command in `home.packages` → verify by `just check-syntax`, `just test-host p620` and `just test-host razer`.
    Deps: 1. Traps: the layout is JSON (no comments); `managed.json` picks the mod up from `ours`.
 
 ## Post-merge
@@ -69,3 +70,8 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 3 findings
+- codex-plan r1 F1 [blocker] the mod runs the checker from the focused worktree, so branch code runs => fixed (spec/2026-12-09-3519-plan-progress-mod.md)
+- codex-plan r1 F2 [blocker] O4 needs a deploy but was marked pre-merge => fixed (plan/2026-12-09-3519-plan-progress-mod.md)
+- codex-plan r1 F3 error and launch-failure display not checked => fixed (plan/2026-12-09-3519-plan-progress-mod.md)
