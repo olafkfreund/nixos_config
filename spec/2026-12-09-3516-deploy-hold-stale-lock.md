@@ -26,22 +26,28 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
   deploy command (`nh os switch`, `nixos-rebuild`, ...) has ended, never just because
   `deploy-hold.sh` itself died: a `kill -9` of the wrapper alone leaves its background command
   running, and releasing the lock then would let a second switch start beside it. So the 15 s watch
-  loop moves into a background **supervisor** process, and the supervisor itself starts the command
-  as its own child. There is no moment when the command runs without a supervisor: if the wrapper
-  dies before the supervisor starts, the command never started. The supervisor refreshes the beat
-  while the command is alive, and stops once it has exited, passing on its exit code. Killing the
-  wrapper alone leaves the supervisor and the command running, and the lock stays held for as long
-  as the command runs. Killing everything (a closed pane, which signals the whole process group)
-  stops all of them, and the lock ends within the TTL.
-- **Stopping a deploy stops its whole process tree.** When the hold is lost, or the wrapper is
-  interrupted, the command's descendants are stopped too (the razer recipe's direct child is
-  `sync-remote-checkout.sh`, which runs `nixos-rebuild` as its own child). On an interrupt the
-  wrapper finds every descendant of its own process (so it also catches a supervisor whose PID it
-  had not yet recorded), sends them TERM, and keeps refreshing the beat while any of them is alive,
-  for up to 30 s. Any still alive then get SIGKILL. The lock is released only once none of them is
-  alive. A process that survives SIGKILL (stuck in the kernel) stops being refreshed, so its hold
-  ends within the TTL, and the wrapper says so. Today only the direct child is signalled;
-  this fixes that too, since the heartbeat makes the gap matter.
+  loop moves into a background **supervisor** process, started before the command. The supervisor
+  follows the command's scope (below), not the wrapper: it refreshes the beat while the scope is
+  active, and stops once the scope has ended. If the wrapper dies before starting the command, the
+  supervisor sees no scope appear within 10 s and stops. Killing the wrapper alone leaves the
+  supervisor and the command running, and the lock stays held for as long as the command runs.
+  Killing everything (a closed pane, which signals the whole process group) stops all of them, and
+  the lock ends within the TTL.
+- **The deploy command runs in its own systemd scope.** The wrapper starts the command with
+  `systemd-run --user --scope --unit=<unit>-cmd` (a system scope, without `--user`, when run as
+  root, as in the runner-drain test VM). A scope is a cgroup: every process the command starts,
+  at any depth and at any time, is in it, and it stays in it when its parent exits. "The deploy is
+  running" means "the scope is active", so the supervisor refreshes the beat while the scope is
+  active, not while one PID lives.
+- **Stopping a deploy stops the whole scope.** When the hold is lost, or the wrapper is interrupted,
+  stopping `<unit>-cmd.scope` signals every process in it, and systemd escalates to SIGKILL after
+  its stop timeout (90 s). On an interrupt the wrapper first stops its supervisor, then stops the
+  scope again until the scope is inactive and the wrapper has no child process left (this covers a
+  command started a moment before the interrupt whose scope was still being registered), keeping
+  the beat fresh meanwhile; only then does it end the hold unit. If the scope cannot be stopped, the wrapper stops
+  refreshing and says so, and the hold ends within the TTL. Today only the direct child is
+  signalled (the razer recipe's direct child is `sync-remote-checkout.sh`, which runs
+  `nixos-rebuild` as its own child); this fixes that too.
 - **One refresh per round, failures counted.** Each round is one `on_host` call (no extra ssh
   connection): `sudo touch -c <beat>`, then check that the beat file still exists, then
   `systemctl is-active <unit>`. A missing beat or an inactive unit means the hold is gone (the
@@ -53,9 +59,9 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
   the command. A slow drain check can therefore never start a deploy on an expired hold.
 - **TTL: 300 s** (approved in the intent). A dead deploy holds the lock for at most about 5 minutes
   plus one 15 s round. Each remote refresh is bounded by `timeout 30`, so one round (tick plus
-  attempt) lasts at most 45 s. A network drop of up to TTL minus one round (255 s, about 4 minutes,
-  at the default) during a switch does not end the hold, because the touches resume when the host
-  answers again.
+  attempt) lasts at most 45 s. Two successful touches on the target can be up to one drop plus two
+  rounds apart (a slow last success before the drop, a slow first one after), so a drop of up to
+  TTL minus two rounds (210 s, 3.5 minutes, at the default) during a switch does not end the hold.
 - **A live deploy whose target stays unreachable for longer than that** loses the hold. When the host
   answers again, the watch loop sees the hold gone and stops the deploy, as it does today when a
   hold ends. That is the same rule as now ("a deploy whose hold ends is stopped"), reached sooner.
