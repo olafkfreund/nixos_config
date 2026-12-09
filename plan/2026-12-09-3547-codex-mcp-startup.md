@@ -84,3 +84,9 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 4 findings
+- codex-plan r1 F1 [blocker] the scratch activation passes $HOME/.codex/config.toml to the disable script, so it could edit the live config => fixed (bf11f0e0e)
+- codex-plan r1 F2 [blocker] codex exec </dev/null has no prompt, and no startup failure does not prove the five servers started => fixed (bf11f0e0e)
+- codex-plan r1 F3 [blocker] readlink -f accepts a missing path, and O3 checked only mcp-nixos => fixed (bf11f0e0e)
+- codex-plan r1 F4 the disable script parsed only the edited TOML, so a repairable malformed file could be overwritten => fixed (bf11f0e0e)
