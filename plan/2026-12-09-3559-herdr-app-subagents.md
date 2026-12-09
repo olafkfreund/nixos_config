@@ -133,6 +133,9 @@ None yet.
 - O4: `herdr-run codex bash -c "echo o4; sleep 12"` from hc terminal t2g → t37 named codex-a0wvay with parent t2g, live while running, gone after; output o4 passed through
 - O3: `bash home/development/herdr-run-test.sh <built herdr-run>` → ok outside-herdr-exec
 
+- 1: d817b8627 (shellcheck SC2018/SC2019 in the package check)
+- 1: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.path` → builds; herdr-run check (shellcheck and herdr-run-test.sh) passes
+
 ## Review triage
 
 - agy-plan r1: 2 findings
