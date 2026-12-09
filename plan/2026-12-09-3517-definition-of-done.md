@@ -97,6 +97,23 @@ None yet.
 
 ## Evidence
 
+- 1: eff2ad840
+- 1: `python3 -m unittest test_check_plan_evidence` → Ran 18 tests, OK
+- 2: 75baca1d4
+- 2: `old vs new --pr-body for every plan below 3517` → compared 206, differing 0
+- 3: 86f7de74a
+- 3: `just check-syntax && just validate` → pass
+- O1: `python3 -m unittest test_check_plan_evidence.DoneWhen.test_done_when_ids` → OK
+- O1: intent/2026-12-09-3517-definition-of-done.md
+- O2: spec/2026-12-09-3517-definition-of-done.md
+- O2: home/development/claude-code-skills/artifact-workflow/SKILL.md
+- O3: `python3 -m unittest test_check_plan_evidence.DoneWhen.test_done_when_table` → OK
+- O4: `python3 -m unittest test_check_plan_evidence.DoneWhen.test_done_when_evidence` → OK
+- O4: `old vs new --pr-body for every plan below 3517` → compared 206, differing 0
+- O5: `python3 -m unittest test_check_plan_evidence.DoneWhen.test_done_when_pr_body` → OK
+- O5: home/development/claude-code-skills/artifact-workflow/SKILL.md
+- O6: `python3 -m unittest test_check_plan_evidence.DoneWhen.test_done_when_rows` → OK
+
 ## Review triage
 
 - codex-plan r1: 4 findings
