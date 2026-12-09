@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3518
 intent: intent/2026-12-09-3518-plan-status-json.md
 ---
