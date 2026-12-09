@@ -92,18 +92,21 @@ hold_loop() {
 # left (systemd can leave one behind after its stop timeout).
 # shellcheck disable=SC2329 # used by the supervisor, through declare -f
 scope_state() {
-  local out s cg
+  local out s cg ev
   out=$(systemctl "${user[@]}" show -p ActiveState -p ControlGroup "$scope" 2>/dev/null) || return 2
   s=$(sed -n 's/^ActiveState=//p' <<<"$out")
   cg=$(sed -n 's/^ControlGroup=//p' <<<"$out")
   case $s in
     active | activating | deactivating | reloading | refreshing) return 0 ;;
     inactive | failed)
-      # cgroupfs files report size 0: read a line to see whether one is there.
-      if [ -n "$cg" ] && read -r _ <"/sys/fs/cgroup$cg/cgroup.procs" 2>/dev/null; then
-        return 0
-      fi
-      return 1
+      # cgroup.events covers child cgroups too; a cgroup that no longer exists is empty.
+      [ -n "$cg" ] && [ -e "/sys/fs/cgroup$cg" ] || return 1
+      ev=$(cat "/sys/fs/cgroup$cg/cgroup.events" 2>/dev/null) || return 2
+      case $ev in
+        *"populated 0"*) return 1 ;;
+        *"populated 1"*) return 0 ;;
+        *) return 2 ;;
+      esac
       ;;
     *) return 2 ;;
   esac
@@ -112,11 +115,14 @@ scope_state() {
 # SIGKILL every process in the scope, through systemd and through its cgroup.
 # shellcheck disable=SC2329 # used by the supervisor, through declare -f
 scope_kill() {
-  local cg p
+  local cg p f
   systemctl "${user[@]}" kill --signal=SIGKILL "$scope" 2>/dev/null || true
   cg=$(systemctl "${user[@]}" show -P ControlGroup "$scope" 2>/dev/null) || return 0
   [ -n "$cg" ] || return 0
-  while read -r p; do kill -9 "$p" 2>/dev/null || true; done <"/sys/fs/cgroup$cg/cgroup.procs" 2>/dev/null
+  # shellcheck disable=SC2044 # cgroup paths have no newlines
+  for f in $(find "/sys/fs/cgroup$cg" -name cgroup.procs 2>/dev/null); do
+    while read -r p; do kill -9 "$p" 2>/dev/null || true; done <"$f"
+  done
 }
 
 # The supervisor owns the hold from before the command's scope exists until that
@@ -132,7 +138,7 @@ scope_kill() {
 # A scope that never registers ends it once the wrapper cancels ($work/cancel).
 # shellcheck disable=SC2329,SC2154 # run as its own unit through declare -f; its unit sets deadline and wrapper
 supervise() {
-  local ok=$SECONDS last=-1 st hs seen=0 opened=0 stopping=0 since=0
+  local ok=$SECONDS last=-1 st hs seen=0 opened=0 stopping=0 since=0 up
   stop_scope() {
     [ "$stopping" = 1 ] && return
     [ -n "$1" ] && echo "deploy-hold: $1" >"$work/lost"
@@ -145,11 +151,14 @@ supervise() {
     st=0
     scope_state || st=$?
     [ "$st" = 0 ] && seen=1
+    # A wrapper gone before its scope registered never opens it: its gate refuses.
+    [ "$seen" = 0 ] && ! kill -0 "$wrapper" 2>/dev/null && touch "$work/cancel"
     if [ "$st" = 1 ] && { [ "$seen" = 1 ] || [ -e "$work/cancel" ]; }; then
       break
     fi
     [ -e "$work/stop" ] && stop_scope ""
-    [ "$(date +%s)" -ge "$deadline" ] \
+    read -r up _ </proc/uptime
+    [ "${up%.*}" -ge "$deadline" ] \
       && stop_scope "the deploy on $host reached the hold's time limit; stopping it"
     if [ "$stopping" = 1 ] && [ "$st" != 1 ]; then
       if [ $((SECONDS - since)) -ge $((2 * tick)) ]; then
@@ -182,7 +191,8 @@ supervise() {
   touch "$work/done"
   kill -0 "$wrapper" 2>/dev/null || rm -rf "$work"
 }
-born=$(date +%s) # the hold's 12 h cap starts after this
+read -r born _ </proc/uptime # monotonic; the hold's 12 h cap starts after this
+born=${born%.*}
 holder=$(printf '%q ' "$bin/bash" -c "$(declare -f hold_loop); hold_loop $qb $ttl $tick")
 on_host "sudo systemd-run --quiet --unit=$unit --collect --expand-environment=no -p Type=exec -p RuntimeMaxSec=12h -p Environment=PATH=$bin $bin/flock -n $(printf %q "$lock") $holder" || {
   echo "deploy-hold: could not start a hold on $host" >&2
@@ -276,14 +286,25 @@ fi
 # returns on a signal where a foreground command would not.
 # shellcheck disable=SC2016 # expanded by the gate's own bash
 gate='g=$1 c=$2 w=$3; shift 3
-while [ ! -e "$g" ]; do
+while :; do
   if [ -e "$c" ] || ! kill -0 "$w" 2>/dev/null; then exit 125; fi
+  [ -e "$g" ] && break
   sleep 0.2
 done
 exec "$@"'
 systemd-run "${user[@]}" --scope --quiet --collect --expand-environment=no --unit="${scope%.scope}" \
   -- bash -c "$gate" gate "$work/go" "$work/cancel" $$ "$@" &
 cmd=$!
+while kill -0 "$cmd" 2>/dev/null; do
+  if [ ! -e "$work/done" ] && ! systemctl "${user[@]}" is-active --quiet "$super"; then
+    echo "deploy-hold: the supervisor $super ended; stopping the deploy on $host" >"$work/lost"
+    touch "$work/cancel"
+    systemctl "${user[@]}" stop "$scope" 2>/dev/null || scope_kill
+    super=""
+    break
+  fi
+  sleep 1
+done
 rc=0
 wait "$cmd" || rc=$?
 # COMMAND has ended (or never registered): release stops what it left behind.

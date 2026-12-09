@@ -124,6 +124,9 @@ Revert the PR. The old `sleep infinity` hold comes back; a beat file left in `/r
 - Step 2 (codex diff review r3): a failed scope counts as gone only when its cgroup has no process left (`cgroup.procs` read through `ControlGroup`); `scope_kill` SIGKILLs through systemd and through the cgroup.
 - Step 2 (codex diff review r3): the 12 h cap is enforced by the supervisor from a time taken before the hold starts (`born + 12 h - 10 min`), replacing the scope's `RuntimeMaxSec`.
 - Step 2 (codex diff review r3, owner decision): a deploy host suspended for longer than the TTL is a known limit. The target frees the lock on its own, and a remote command can resume before the supervisor checks. Covering it needs the expiry enforced on the target, a different design.
+- Step 2 (codex diff review r4): a scope counts as empty from its cgroup's `cgroup.events` (`populated 0`, which covers child cgroups); an unreadable file is "cannot tell". `scope_kill` kills every process in the subtree.
+- Step 2 (codex diff review r4): the 12 h cutoff counts boot time from `/proc/uptime`, not the wall clock.
+- Step 2 (codex diff review r4): the wrapper watches the supervisor while the command runs and stops the deploy itself if the supervisor ends early; the supervisor cancels a scope whose wrapper died before it registered; the gate checks cancellation before it opens, every time.
 
 ## Evidence
 
@@ -167,3 +170,8 @@ Revert the PR. The old `sleep infinity` hold comes back; a beat file left in `/r
 - codex-diff r3 F3 [blocker] a slow supervisor start can open the gate on an expired hold => fixed (scripts/deploy-hold.sh)
 - codex-diff r3 F4 [blocker] the hold's and the scope's 12 h caps start at different times => fixed (scripts/deploy-hold.sh)
 - codex-diff r3 F5 [blocker] a deploy host suspended past the TTL can resume a remote deploy after its lock expired => rejected: known limit by owner decision 2026-12-09; needs target-side expiry, recorded in Deviations
+- codex-diff r4: 4 findings
+- codex-diff r4 F1 [blocker] a failed scope reads as empty while a child cgroup still has processes => fixed (scripts/deploy-hold.sh)
+- codex-diff r4 F2 [blocker] a killed supervisor leaves a running deploy without a refreshed hold => fixed (scripts/deploy-hold.sh)
+- codex-diff r4 F3 [blocker] the 12 h cutoff uses the wall clock => fixed (scripts/deploy-hold.sh)
+- codex-diff r4 F4 a wrapper killed before its scope launches leaves the hold refreshed until the deadline => fixed (scripts/deploy-hold.sh)

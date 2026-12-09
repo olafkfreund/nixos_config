@@ -1671,6 +1671,40 @@ class DeployHold(unittest.TestCase):
         self.wait_for(lambda: not self.alive(command), 10, "the command ends")
         self.wait_for(lambda: not self.locked(), 7, "the hold ends after its command")
 
+    def test_killed_supervisor_stops_the_deploy_before_the_hold_ends(self):
+        proc = self.start("sh", "-c", 'echo $$ > "$M"; exec sleep 60')
+        self.wait_for(
+            lambda: self.marker.exists() and self.marker.read_text().strip(),
+            10,
+            "the command starts",
+        )
+        command = int(self.marker.read_text())
+        (supervisor,) = (self.tmp / "units").glob("*-super")
+        os.killpg(int(supervisor.read_text()), signal.SIGKILL)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and self.alive(command):
+            if not self.locked():
+                self.fail("the lock ended under a live command")
+            time.sleep(0.2)
+        self.assertFalse(self.alive(command), "the deploy outlived its supervisor")
+        _, err = proc.communicate(timeout=15)
+        self.assertEqual(proc.returncode, 1, err)
+        self.assertIn("supervisor", err)
+        self.wait_for(lambda: not self.locked(), 5, "the hold is released")
+
+    def test_wrapper_killed_before_its_scope_registers_frees_the_lock(self):
+        proc = self.start("sh", "-c", 'touch "$M"', SCOPE_DELAY="3")
+        self.wait_for(
+            lambda: list((self.tmp / "units").glob("*-super")),
+            10,
+            "the supervisor starts",
+        )
+        os.kill(proc.pid, signal.SIGKILL)
+        proc.wait(timeout=5)
+        self.wait_for(lambda: not self.locked(), 10, "the hold ends")
+        time.sleep(4)
+        self.assertFalse(self.marker.exists(), "the command ran without its wrapper")
+
     def test_interrupt_waits_for_every_process_in_the_scope(self):
         script = self.tmp / "late-child.sh"
         script.write_text(
