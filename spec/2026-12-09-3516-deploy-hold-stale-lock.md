@@ -13,8 +13,11 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
 - **Heartbeat file.** Each run has its own file on the target, `/run/lock/<unit>.beat`, named after
   its unit, so runs never share one.
 - **The hold watches it.** The transient unit still takes the lock with `flock -n LOCK`, but instead
-  of `sleep infinity` it runs a short bash loop: create the beat file, then every tick compare the
-  file's age with the TTL; when the file is older than the TTL, or missing, remove it and exit 0.
+  of `sleep infinity` it runs a short bash loop: create the beat file, then every tick look at the
+  file's mtime. If the mtime changed since the last tick, the deploy is alive and the count resets;
+  if it did not, one tick is counted as missed. After TTL/tick missed ticks in a row, or when the
+  file is missing, remove it and exit 0. Counting ticks instead of comparing timestamps means a
+  wall-clock jump on the target can never expire a healthy hold.
   The unit ends, so flock exits and the lock is released. The unit keeps `RuntimeMaxSec=12h` as an
   outer cap and gets `PATH=/run/current-system/sw/bin`, since a transient unit has no `date` or
   `stat` on its path. It is started with `--expand-environment=no`, so systemd passes the holder's
@@ -32,8 +35,12 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
   stops all of them, and the lock ends within the TTL.
 - **Stopping a deploy stops its whole process tree.** When the hold is lost, or the wrapper is
   interrupted, the command's descendants are stopped too (the razer recipe's direct child is
-  `sync-remote-checkout.sh`, which runs `nixos-rebuild` as its own child), and the wrapper waits up
-  to 30 s for them to exit before it releases the lock. Today only the direct child is signalled;
+  `sync-remote-checkout.sh`, which runs `nixos-rebuild` as its own child). On an interrupt the
+  wrapper finds every descendant of its own process (so it also catches a supervisor whose PID it
+  had not yet recorded), sends them TERM, and keeps refreshing the beat while any of them is alive,
+  for up to 30 s. Any still alive then get SIGKILL. The lock is released only once none of them is
+  alive. A process that survives SIGKILL (stuck in the kernel) stops being refreshed, so its hold
+  ends within the TTL, and the wrapper says so. Today only the direct child is signalled;
   this fixes that too, since the heartbeat makes the gap matter.
 - **One refresh per round, failures counted.** Each round is one `on_host` call (no extra ssh
   connection): `sudo touch -c <beat>`, then check that the beat file still exists, then
@@ -45,9 +52,10 @@ The hold gets a heartbeat. Everything is in `scripts/deploy-hold.sh`.
   command starts, one refresh must report the hold alive; otherwise the run stops without starting
   the command. A slow drain check can therefore never start a deploy on an expired hold.
 - **TTL: 300 s** (approved in the intent). A dead deploy holds the lock for at most about 5 minutes
-  plus one 15 s round. A network drop of up to TTL minus one tick (285 s at the default) during a
-  switch does not end the hold, because the last refresh can be one tick old when the drop starts
-  and the touches resume when the host answers again.
+  plus one 15 s round. Each remote refresh is bounded by `timeout 30`, so one round (tick plus
+  attempt) lasts at most 45 s. A network drop of up to TTL minus one round (255 s, about 4 minutes,
+  at the default) during a switch does not end the hold, because the touches resume when the host
+  answers again.
 - **A live deploy whose target stays unreachable for longer than that** loses the hold. When the host
   answers again, the watch loop sees the hold gone and stops the deploy, as it does today when a
   hold ends. That is the same rule as now ("a deploy whose hold ends is stopped"), reached sooner.
