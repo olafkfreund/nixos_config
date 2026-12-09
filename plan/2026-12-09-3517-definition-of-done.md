@@ -54,7 +54,7 @@ All steps are done by Claude (the manager) in this session: they are sequential 
 
 1. `scripts/test_check_plan_evidence.py`: add a fixture and tests for plans of issue 3517 or higher → verify by `python3 -m unittest test_check_plan_evidence` (from `scripts/`), where the new tests fail against today's checker (red) and the old ones pass.
    - Fixture: a `BRANCH3517 = "feat/3517-example"` plan `plan/2026-12-02-3517-example.md` with `spec: spec/2026-12-02-3517-example.md`, that spec with `intent: intent/2026-12-02-3517-example.md`, that intent with `- **O1.** a` and `- **O2.** b`, and a plan `## Done when` table with `O1 a | t | pre-merge` and `O2 b | t | post-merge`, plus `- O1: code` in Evidence. Reuse `TEMPLATE`'s other parts.
-   - `test_done_when_ids`: intent ids `O1, O3` (gap) and `O1, O1` (repeat) each fail.
+   - `test_done_when_ids`: intent ids `O1, O3` (gap), `O1, O1` (repeat), and `O1` plus an unnumbered bullet each fail.
    - `test_done_when_table`: no `## Done when`; a missing O2 row; an extra O3 row; `When` = `later`: each fails with its own message.
    - `test_done_when_evidence`: with code, removing `- O1:` fails ("missing evidence for outcome O1"); the post-merge O2 needs none; a bad `- O1:` item fails.
    - `test_done_when_pr_body`: `--pr-body` output contains `O1 a — evidence: code` and `- [ ] O2 b — after merge`.
@@ -63,16 +63,16 @@ All steps are done by Claude (the manager) in this session: they are sequential 
    Deps: none
    Traps: tests import the checker module for `done_when` (`importlib` from `CHECKER`), and run it as a subprocess for everything else, like the existing tests.
 
-2. `scripts/check_plan_evidence.py`: the rules above → verify by step 1's tests passing and `for p in plan/*.md; do python3 -I scripts/check_plan_evidence.py --pr-body "$p" >/dev/null || echo "$p"; done` printing nothing new for plans below 3517.
+2. `scripts/check_plan_evidence.py`: the rules above → verify by step 1's tests passing, and by the old and new checkers giving byte-identical `--pr-body` output for every plan below 3517: `for p in plan/*.md; do diff <(git show origin/main:scripts/check_plan_evidence.py | python3 -I - --pr-body "$p" --repo o/r --branch b 2>&1) <(python3 -I scripts/check_plan_evidence.py --pr-body "$p" --repo o/r --branch b 2>&1) >/dev/null || echo "$p"; done` prints nothing (use the checker's real flag names for repo and branch, or its defaults on both sides).
    - `done_when(sections)`: rows from `sections["Done when"]` lines starting with `|`, skipping the header and the `|---` line; first cell `O(\d+)\s+(.*)`, last cell the `When`. Raise `ValueError` on a bad row or `When`.
-   - `intent_ids(fields, head)`: `git show head:<spec>`, its frontmatter `intent:`, `git show head:<intent>`, then `- **O(\d+).**` lines under `## Proposed outcome`; ids must be 1..n.
+   - `intent_ids(fields, head)`: `git show head:<spec>`, its frontmatter `intent:`, `git show head:<intent>`, then every top-level bullet under `## Proposed outcome` must start with `- **O<n>.**`, the ids 1..n in order; an unnumbered bullet is an error (`intent outcome without an id`).
    - In `main`, for issue ≥ 3517: check rule 1 and 2 (errors `missing Done when`, `Done when ids do not match the intent`, `invalid Done when row`); when implementing, rule 3 (`missing evidence for outcome O<n>`).
    - `evidence`: accept `- O<n>: <item>` lines (no `red`), stored under key `("O<n>", False)`, validated with `valid_item`; an id not in the table is `invalid evidence line`.
    - `render`: when rows exist, add `Done when:` lines after the steps, as decided above.
    Deps: 1
    Traps: the 3360-era rules and messages stay as they are; the PR-body block of every older plan must not change.
 
-3. `home/development/claude-code-skills/artifact-workflow/SKILL.md`: the template and rule edits above → verify by `grep -c 'Done when' home/development/claude-code-skills/artifact-workflow/SKILL.md` ≥ 3 and `just check-syntax`.
+3. `home/development/claude-code-skills/artifact-workflow/SKILL.md`: the template and rule edits above → verify by reading the diff for each item: the intent template's `- **O1.**` bullets, the spec template's Verification keyed `O1: <how>`, the plan template's `## Done when` table, the three checker rules, and the post-merge rule (`Refs #<issue>`, the issue checklist, ticking with command and result, closing when all are ticked); then `just check-syntax` and `just validate`.
    Deps: 2
    Traps: markdownlint lints the whole file on push.
 
@@ -83,12 +83,13 @@ All steps are done by Claude (the manager) in this session: they are sequential 
 ## Tests
 
 - `python3 -m unittest test_check_plan_evidence` (from `scripts/`) → OK.
+- `just check-syntax`, `just validate` → pass.
 - The older-plans loop in step 2 → no output.
 - This PR's own `plan-evidence` CI job passes on this plan, the first one checked by the new rules.
 
 ## Rollback
 
-Revert the PR. Plans written with `## Done when` stay valid under the old checker, which ignores unknown sections.
+Revert the PR. The old checker ignores `## Done when`, but rejects `- O<n>:` evidence lines as invalid: a plan of issue 3517 or higher with an open PR then needs those lines removed (its step evidence stays). Only this task's plan has them at merge time.
 
 ## Deviations
 
@@ -97,3 +98,9 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 4 findings
+- codex-plan r1 F1 [blocker] an intent with one numbered and one unnumbered outcome passes with the second dropped => fixed (plan/2026-12-09-3517-definition-of-done.md)
+- codex-plan r1 F2 [blocker] the older-plans check reads only exit codes, so a changed PR block would go unseen => fixed (plan/2026-12-09-3517-definition-of-done.md)
+- codex-plan r1 F3 step 3's grep cannot show the id mapping or the post-merge rule, and just validate was missing => fixed (plan/2026-12-09-3517-definition-of-done.md)
+- codex-plan r1 F4 the rollback wrongly says O-evidence lines stay valid under the old checker => fixed (plan/2026-12-09-3517-definition-of-done.md)
