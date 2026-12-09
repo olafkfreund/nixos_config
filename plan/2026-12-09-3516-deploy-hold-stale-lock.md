@@ -108,7 +108,10 @@ Revert the PR. The old `sleep infinity` hold comes back; a beat file left in `/r
 
 ## Deviations
 
-None yet.
+- Step 2: the command starts in the background and the wrapper `wait`s for it, not in the foreground: bash runs the INT/TERM/HUP trap only between commands, so a foreground command would delay the release until it ended.
+- Step 2: the command's `systemd-run --scope` also gets `--expand-environment=no`: the test caught systemd turning `$$` in the command's arguments into `$`.
+- Step 2: "scope running" reads `ActiveState` (active, activating, deactivating, reloading, refreshing) instead of `is-active`, so a scope still stopping counts as running.
+- Step 2: `release` reaps the supervisor with `wait`, counts only live children (`pgrep -r R,S,D,T`, so zombies do not count), and writes pgrep's output to a file: inside `$( )` it counted its own subshell as a child.
 
 ## Evidence
 
