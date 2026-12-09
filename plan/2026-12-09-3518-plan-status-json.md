@@ -70,12 +70,14 @@ Revert the PR; nothing else reads `--status-json` until #3519 lands.
 ## Deviations
 
 - Step 2: the function is `plan_status`, not `status`, because `main` already has a local `status`. The step 1 tests were corrected in the same commit: the #3517 fixture moved into a shared `plan17()` helper (reusing `DoneWhen.setUp` across classes fails), and the states test replaces the evidence with its commit filled in.
+- Codex diff review r1: `--status-json` takes the issue number from the file name, so `./plan/…` and absolute paths work, and step keys like `01` count as step 1, as in the gate (2c9810e8e). The parked #2974 intent, flipped to approved by a glob in the intent-approval command, is restored to draft (f79ee3131).
 
 ## Evidence
 
 - 1: 63464a4b3
 - 1: `python3 -m unittest test_check_plan_evidence` → 3 errors in StatusJson before the checker change (red)
 - 2: 416dc41c9
+- 2: 2c9810e8e
 - 2: `python3 -m unittest test_check_plan_evidence` → Ran 21 tests, OK
 - 2: `old vs new --pr-body and exit code for every plan/*.md` → compared 210, differing 0
 - 3: 34ec6c0a8
@@ -90,3 +92,8 @@ Revert the PR; nothing else reads `--status-json` until #3519 lands.
 - codex-plan r1: 2 findings
 - codex-plan r1 F1 [blocker] --status-json dispatched after main's git calls; tests in a git repo would not notice => fixed (plan/2026-12-09-3518-plan-status-json.md)
 - codex-plan r1 F2 the 206-plan count is stale (209) => fixed (plan/2026-12-09-3518-plan-status-json.md)
+- codex-diff r1: 4 findings
+- codex-diff r1 F1 [blocker] the parked #2974 intent was flipped to approved outside the plan => fixed (f79ee3131)
+- codex-diff r1 F2 --status-json loses the issue for ./plan/ or absolute paths => fixed (2c9810e8e)
+- codex-diff r1 F3 fenced lines in Deviations and Review triage are dropped => rejected: the gate reads those sections the same way (parse_plan skips fenced blocks); the view stays consistent with the gate
+- codex-diff r1 F4 a step key like 01 is not counted as step 1 => fixed (2c9810e8e)
