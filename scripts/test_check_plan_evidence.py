@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -65,7 +66,7 @@ coders:
 """
 
 
-class PlanGate(unittest.TestCase):
+class GateCase(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -131,6 +132,8 @@ class PlanGate(unittest.TestCase):
     def check(self, expected, *args):
         return self.cli(expected, "--base", self.base, "--head", "HEAD", *args)
 
+
+class PlanGate(GateCase):
     def test_implementation(self):
         self.record()
         output = self.check(0)
@@ -324,6 +327,125 @@ Review triage:
                 self.assertFalse((self.root / "injected").exists())
                 if body and "unknown" in body:
                     self.assertIn("unknown block: unknown", output)
+
+
+SLUG17 = "2026-12-02-3517-example"
+PLAN17 = f"plan/{SLUG17}.md"
+INTENT17 = """---
+status: approved
+issue: 3517
+---
+
+# Intent: example
+
+## Proposed outcome
+
+- **O1.** a
+- **O2.** b
+
+## Constraints
+
+- **O9.** not an outcome
+"""
+SPEC17 = f"""---
+status: approved
+issue: 3517
+intent: intent/{SLUG17}.md
+---
+
+# Spec: example
+"""
+DONE = """| Outcome | Proven by | When |
+|---|---|---|
+| O1 a | t | pre-merge |
+| O2 b | t | post-merge |"""
+
+
+def load_checker():
+    spec = importlib.util.spec_from_file_location("check_plan_evidence", CHECKER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class DoneWhen(GateCase):
+    def setUp(self):
+        super().setUp()
+        self.plan = (
+            self.plan.replace("issue: 3360", f"issue: 3517\nspec: spec/{SLUG17}.md")
+            .replace("## Steps", f"## Done when\n\n{DONE}\n\n## Steps")
+            .replace("- 3: code", "- 3: code\n- O1: code")
+        )
+
+    def record17(self, plan=None, intent=INTENT17, code=True):
+        self.write(f"intent/{SLUG17}.md", intent)
+        self.write(f"spec/{SLUG17}.md", SPEC17)
+        return self.record(plan, code=code, path=PLAN17)
+
+    def test_done_when_ids(self):
+        self.record17()
+        self.check(0)
+        for intent in [
+            INTENT17.replace("**O2.**", "**O3.**"),
+            INTENT17.replace("**O2.**", "**O1.**"),
+            INTENT17.replace("- **O2.** b", "- b"),
+        ]:
+            with self.subTest(intent=intent):
+                self.record17(intent=intent)
+                self.check(2)
+
+    def test_done_when_table(self):
+        for old, new, message, code in [
+            (f"## Done when\n\n{DONE}\n\n", "", "missing Done when", 1),
+            (
+                "| O2 b | t | post-merge |",
+                "",
+                "Done when ids do not match the intent",
+                1,
+            ),
+            (
+                "| O2 b | t | post-merge |",
+                "| O2 b | t | post-merge |\n| O3 c | t | pre-merge |",
+                "Done when ids do not match the intent",
+                1,
+            ),
+            ("| t | post-merge |", "| t | later |", "invalid Done when row", 2),
+        ]:
+            with self.subTest(old=old, new=new):
+                self.record17(self.plan.replace(old, new), code=False)
+                self.assertIn(message, self.check(code))
+
+    def test_done_when_evidence(self):
+        self.record17(self.plan.replace("\n- O1: code", ""), code=False)
+        self.check(0)  # nothing implemented yet
+        self.record17(self.plan.replace("\n- O1: code", ""))
+        self.assertIn("missing evidence for outcome O1", self.check(1))
+        self.record17(self.plan.replace("- O1: code", "- O1: missing"))
+        self.check(1)
+        self.record17(self.plan.replace("- O1: code", "- O1: code\n- O3: code"))
+        self.check(1)
+        self.record17(self.plan.replace("- O1: code", "- O1: code\n- O2: code"))
+        self.check(0)
+
+    def test_done_when_pr_body(self):
+        self.record17()
+        block = self.cli(0, "--pr-body", PLAN17)
+        self.assertIn(
+            "Done when:\nO1 a — evidence: code\n- [ ] O2 b — after merge\n", block
+        )
+
+    def test_done_when_rows(self):
+        checker = load_checker()
+        sections = checker.parse_plan(self.plan)[4]
+        self.assertEqual(
+            checker.done_when(sections),
+            [("O1", "a", "pre-merge"), ("O2", "b", "post-merge")],
+        )
+
+    def test_older_plans_unchanged(self):
+        # the 3360 fixture: no Done when, no intent needed
+        self.record(TEMPLATE.replace("COMMIT", self.base[:10]))
+        self.check(0)
 
 
 if __name__ == "__main__":
