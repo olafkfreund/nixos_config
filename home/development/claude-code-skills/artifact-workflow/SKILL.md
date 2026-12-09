@@ -108,6 +108,11 @@ Rules:
     `- [ ] O<n> ...` lines as a checklist on the issue. After each check
     on main, tick its line with the command and its result; close the
     issue when every line is ticked.
+  - From issue 3522 on, an approved plan is locked to its approval commit
+    (subject `docs(plan): approve <slug> (#<n>)`). After approval change only
+    `## Evidence`, `## Deviations` and `## Review triage`; any other edit
+    fails CI until a new approval commit follows it. A plan marked approved
+    without such a commit fails too.
   - The PR body holds one block per plan, made with
     `python3 -I scripts/check_plan_evidence.py --pr-body plan/<slug>.md` and
     pasted verbatim. Regenerate it after any plan change.
