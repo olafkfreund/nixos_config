@@ -385,10 +385,18 @@ class DoneWhen(GateCase):
     def test_done_when_ids(self):
         self.record17()
         self.check(0)
+        self.record17(
+            intent=INTENT17.replace(
+                "## Constraints", "```md\n- example\n```\n\n## Constraints"
+            )
+        )
+        self.check(0)  # a fenced example is not an outcome
         for intent in [
             INTENT17.replace("**O2.**", "**O3.**"),
             INTENT17.replace("**O2.**", "**O1.**"),
             INTENT17.replace("- **O2.** b", "- b"),
+            INTENT17.replace("- **O2.** b", "* b"),
+            INTENT17.replace("- **O2.** b", "- **O2.**"),
         ]:
             with self.subTest(intent=intent):
                 self.record17(intent=intent)
@@ -410,6 +418,12 @@ class DoneWhen(GateCase):
                 1,
             ),
             ("| t | post-merge |", "| t | later |", "invalid Done when row", 2),
+            (
+                "| t | post-merge |",
+                "| t | pre-merge | post-merge |",
+                "invalid Done when row",
+                2,
+            ),
         ]:
             with self.subTest(old=old, new=new):
                 self.record17(self.plan.replace(old, new), code=False)

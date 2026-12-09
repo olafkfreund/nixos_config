@@ -93,7 +93,8 @@ Revert the PR. The old checker ignores `## Done when`, but rejects `- O<n>:` evi
 
 ## Deviations
 
-None yet.
+- Step 1: the shared fixture setup moved into a base class (`GateCase`), so `DoneWhen` reuses it without rerunning `PlanGate`'s tests. A malformed intent or table row exits 2, like other malformed plans, so those tests expect 2.
+- Steps 1-2 (codex diff review r1): a Done when row has exactly three cells; any top-level bullet (`-`, `*`, `+`) under Proposed outcome must carry an id and a statement; fenced examples in the intent are skipped.
 
 ## Evidence
 
@@ -121,3 +122,8 @@ None yet.
 - codex-plan r1 F2 [blocker] the older-plans check reads only exit codes, so a changed PR block would go unseen => fixed (plan/2026-12-09-3517-definition-of-done.md)
 - codex-plan r1 F3 step 3's grep cannot show the id mapping or the post-merge rule, and just validate was missing => fixed (plan/2026-12-09-3517-definition-of-done.md)
 - codex-plan r1 F4 the rollback wrongly says O-evidence lines stay valid under the old checker => fixed (plan/2026-12-09-3517-definition-of-done.md)
+- codex-diff r1: 4 findings
+- codex-diff r1 F1 [blocker] a row with an extra cell reads its last cell as When, waiving pre-merge evidence => fixed (scripts/check_plan_evidence.py)
+- codex-diff r1 F2 an unnumbered outcome written with * is not seen => fixed (scripts/check_plan_evidence.py)
+- codex-diff r1 F3 a fenced example in the intent is read as an outcome => fixed (scripts/check_plan_evidence.py)
+- codex-diff r1 F4 an outcome id with no statement is accepted => fixed (scripts/check_plan_evidence.py)

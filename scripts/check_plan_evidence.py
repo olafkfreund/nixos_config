@@ -150,7 +150,7 @@ def done_when(sections):
         if cells[0] == "Outcome":
             continue
         match = re.fullmatch(r"(O\d+)\s+(.*)", cells[0])
-        if not match or len(cells) < 3 or cells[-1] not in {"pre-merge", "post-merge"}:
+        if not match or len(cells) != 3 or cells[-1] not in {"pre-merge", "post-merge"}:
             raise ValueError("invalid Done when row")
         rows.append((match[1], match[2].strip(), cells[-1]))
     return rows
@@ -171,12 +171,17 @@ def intent_ids(fields, head):
     if not spec:
         raise ValueError("missing spec: field")
     intent = frontmatter_field(git("show", f"{head}:{spec}").stdout.decode(), "intent")
-    ids, section = [], ""
+    ids, section, fence = [], "", ""
     for line in git("show", f"{head}:{intent}").stdout.decode().splitlines():
-        if line.startswith("## "):
+        if fence:
+            if line.strip().startswith(fence):
+                fence = ""
+        elif match := re.match(r" *(`{3,}|~{3,})", line):
+            fence = match[1]
+        elif line.startswith("## "):
             section = line[3:].strip()
-        elif section == "Proposed outcome" and line.startswith("- "):
-            match = re.match(r"- \*\*O(\d+)\.\*\*", line)
+        elif section == "Proposed outcome" and re.match(r"[-*+] ", line):
+            match = re.match(r"- \*\*O(\d+)\.\*\*\s+\S", line)
             if not match:
                 raise ValueError("intent outcome without an id")
             ids.append(f"O{match[1]}")
