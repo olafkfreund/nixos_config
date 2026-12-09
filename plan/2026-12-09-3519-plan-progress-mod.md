@@ -67,6 +67,7 @@ Revert the PR and redeploy; the sidebar returns to its current blocks.
 
 - Step 1 (Claude worker): the pure status-to-rows function lives in `rows.js`, because `main.js` imports `herdr`, which `node` cannot load for the fixture run (the `inbox` mod does the same with `logic.js`). A 5 s timer refreshes the view as well as `watchFolder`, so a focus change re-resolves the task. The run was marked `denied_actions` by agent-mcp after one guard-hook timeout; the work was complete and the manager finished the step.
 - Step 1 (manager): an empty `evidence` array is truthy in JavaScript, so every outcome showed ✓; `rows.js` now tests `evidence?.length`.
+- Codex diff review r1 (627dc209e): a remote pane shows "no plan (remote pane)" (machine found as the reviewer mod does) instead of looking its path up locally; a pane without a working directory clears the view, and a sequence number keeps an older lookup from restoring stale rows; the list scrolls; an outcome's state comes before its clipped text. The `busy` guard is gone: overlapping refreshes are harmless because only the newest one is shown. The parked #2974 intent, flipped by the intent-approval glob, is restored to draft.
 
 ## Evidence
 
@@ -74,6 +75,8 @@ Revert the PR and redeploy; the sidebar returns to its current blocks.
 - 1: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
 - 1: `node rowsOf on three fixtures (status JSON, error object, exec failure)` → rows, one error line, one exec-error line
 - 2: 0e528322d
+- 1: 627dc209e
+- 1: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed (after r1 fixes)
 - 2: `just test-host p620 && just test-host razer` → both built
 
 ## Review triage
@@ -82,3 +85,8 @@ Revert the PR and redeploy; the sidebar returns to its current blocks.
 - codex-plan r1 F1 [blocker] the mod runs the checker from the focused worktree, so branch code runs => fixed (spec/2026-12-09-3519-plan-progress-mod.md)
 - codex-plan r1 F2 [blocker] O4 needs a deploy but was marked pre-merge => fixed (plan/2026-12-09-3519-plan-progress-mod.md)
 - codex-plan r1 F3 error and launch-failure display not checked => fixed (plan/2026-12-09-3519-plan-progress-mod.md)
+- codex-diff r1: 4 findings
+- codex-diff r1 F1 a remote pane's path is looked up on the local machine => fixed (627dc209e)
+- codex-diff r1 F2 a pane without a working directory keeps the previous plan => fixed (627dc209e)
+- codex-diff r1 F3 rows below the block's height cannot be reached => fixed (627dc209e)
+- codex-diff r1 F4 clipping hides an outcome's state => fixed (627dc209e)
