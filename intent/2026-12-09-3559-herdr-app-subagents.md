@@ -45,6 +45,9 @@ it failed. Two causes:
 
 ## Open questions
 
-1. The herdr TUI too, or the Herdr app only? (`herdr-run` has a TUI path that opens a `↳` tab per run.)
-2. Fold in the smaller findings from the same review (integration refresh beyond claude, codex and agy; `HERDR_AGENT`
-   on wrapped launches; the doc's state-reporting claim), or keep them for a separate issue?
+Answered by the owner ("fix all that right now, starting with agent-mcp settings so it works in herdr-app, then do
+everything else"):
+
+1. The Herdr app first; the herdr TUI path of `herdr-run` keeps working and is not made worse.
+2. The smaller findings are in scope: integration refresh beyond claude, codex and agy, `HERDR_AGENT` on wrapped
+   launches, and the doc's state-reporting claim. Each is checked before it is changed.
