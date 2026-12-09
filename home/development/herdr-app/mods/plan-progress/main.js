@@ -45,7 +45,7 @@ export default class PlanProgress extends View {
         if (steps.length && steps.every((st) => st.state === "done")) {
           // Every step done: the report's gap count, opened on click (plan-report runs git, so cwd is the worktree).
           const r = await exec("plan-report", [plan], { cwd: root }).catch((e) => ({ error: e }));
-          const gaps = r.stdout?.match(/^Gaps: (\d+)$/m)?.[1];
+          const gaps = r.stdout?.trimEnd().split("\n").pop().match(/^Gaps: (\d+)$/)?.[1];  // the report's last line
           rows.push(gaps == null
             ? { kind: "msg", text: `report: ${String(r.error ?? r.stderr ?? "no output").slice(0, 60)}`, tone: "error" }
             : { kind: "gaps", text: `Gaps: ${gaps} — open report`, tone: gaps === "0" ? "dim" : "fg", report: r.stdout });

@@ -639,7 +639,7 @@ class Report(GateCase):
             plan17(self.plan)
             .replace(
                 "\n---\n## Done when",
-                f"\nfiles:\n  - {PLAN17}\n  - code  # the code\n---\n## Done when",
+                f"\nfiles:\n  - {PLAN17}\n  - code  # the code\n  - two words\n---\n## Done when",
             )
             .replace("## Evidence", "## Deviations\n\n- Step 1: x\n\n## Evidence")
             .replace(
@@ -653,6 +653,7 @@ class Report(GateCase):
         self.start = self.record(code=False, path=PLAN17)
         self.write("code", "implementation")
         self.write("extra", "undeclared")
+        self.write("two words", "declared")
         self.write(
             f"spec/{SLUG17}.md", SPEC17 + "\nedited\n"
         )  # own artifact: not a gap
@@ -679,6 +680,7 @@ class Report(GateCase):
         ]:
             self.assertIn(row, out)
         self.assertNotIn("not declared: `code`", out)
+        self.assertNotIn("`two`", out)  # a path with a space stays one path
 
     def test_report_gaps(self):
         gaps = lambda source=None: self.report(source).strip().splitlines()[-1]  # noqa: E731
@@ -693,6 +695,11 @@ class Report(GateCase):
         )
 
     def test_report_errors(self):
+        self.write(PLAN, TEMPLATE.replace("COMMIT", self.base[:10]))
+        self.assertIn(
+            "## Done when\n\nNone (no Done when table).",
+            self.cli(0, "--report", PLAN, "--base", self.start),
+        )
         self.write(PLAN17, "no frontmatter\n")
         self.assertIn(
             "missing frontmatter", self.cli(2, "--report", PLAN17, "--base", self.start)

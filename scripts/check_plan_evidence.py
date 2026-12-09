@@ -302,8 +302,11 @@ def report(path, base):
             f"| {cell(step['red'])} | {cell(commits)} |"
         )
     open_outcomes = 0
-    if data["outcomes"]:
-        lines += ["", "## Done when", "", "| Outcome | State |", "|---|---|"]
+    lines += ["", "## Done when", ""]
+    if not data["outcomes"]:
+        lines.append("None (no Done when table).")
+    else:
+        lines += ["| Outcome | State |", "|---|---|"]
         for o in data["outcomes"]:
             if o["when"] == "post-merge":
                 state = "after merge"
@@ -311,7 +314,13 @@ def report(path, base):
                 state = "proven" if o["evidence"] else "open"
                 open_outcomes += not o["evidence"]
             lines.append(f"| {o['id']} {o['text']} | {state} |")
-    changed = git("diff", "--name-only", f"{base}...HEAD").stdout.decode().split()
+    changed = [
+        f
+        for f in git("diff", "--name-only", "-z", f"{base}...HEAD")
+        .stdout.decode()
+        .split("\0")
+        if f
+    ]
     declared = declared_files(Path(path).read_text())
     own = {
         f"{d}/{Path(path).name}" for d in ("intent", "spec", "plan")
