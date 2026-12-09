@@ -46,6 +46,9 @@ Rules:
   commit as the code. The approval digest ignores that section and the other
   two record sections, `## Evidence` and `## Review triage`. Any other edit
   to an approved plan needs re-approval.
+- Write a step's `- <n>:` Evidence line in the commit that finishes the step,
+  not at the end, so `check_plan_evidence.py --status-json` shows progress
+  while the work goes on.
 - A plan may name who implements a step (`coders:`) and extra read-only
   reviewers (`reviewers:`), each with a one-line reason in the plan. Only
   Claude proposes and dispatches them. The user's plan approval is the
