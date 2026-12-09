@@ -9,7 +9,7 @@ agent_env_markers=(CODEX_CODER AGY_CODER AGY_WORKTREE AGY_GUARD_LOG)
 # What a herdr pane or agent-env passes on from its caller (#2762). Not NIX_CONFIG or NIX_REMOTE: the
 # sandbox sets its own, and a login shell's NIX_CONFIG carries the GitHub access token.
 agent_env_names=(PATH HOME LANG TERM TMPDIR SSL_CERT_FILE "${agent_env_markers[@]}" XDG_RUNTIME_DIR
-  XDG_CACHE_HOME XDG_CONFIG_HOME XDG_DATA_HOME USER LOGNAME SHELL AGY_IMPLEMENT_PROBING HERDR_TEAM_MEMBER)
+  XDG_CACHE_HOME XDG_CONFIG_HOME XDG_DATA_HOME USER LOGNAME SHELL AGY_IMPLEMENT_PROBING HERDR_TEAM_MEMBER HERDR_AGENT)
 # Prints, NUL-separated, each name on agent_env_names that the caller exported.
 agent_env_exported() {
   local -A exported=()
