@@ -139,6 +139,9 @@ None yet.
 - 3: 3dd59266b
 - 3: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.path` → builds
 
+- 4: 672a06ce4
+- 4: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.path` → builds; herdr-team-test.sh asserts HERDR_AGENT=codex for a TUI and an hc launch, and herdr-run-test.sh env-allow-list passes with the new name
+
 ## Review triage
 
 - agy-plan r1: 2 findings
