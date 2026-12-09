@@ -46,6 +46,17 @@
                 "weight": 1
               },
               "min": 90
+            },
+            {
+              "id": "plan-progress",
+              "type": "block",
+              "content": {
+                "mod": "plan-progress"
+              },
+              "size": {
+                "weight": 0.6
+              },
+              "min": 80
             }
           ]
         },
