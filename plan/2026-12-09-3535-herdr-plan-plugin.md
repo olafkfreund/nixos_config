@@ -158,6 +158,9 @@ None yet.
 
 ## Evidence
 
+- 1: 43e56f217
+- 1: `nix eval` of p620's home.packages plan-status and plan-report on main and on the branch → identical store paths (9lzknch064d9-plan-status, jc1rz55w0d12-plan-report)
+
 ## Review triage
 
 - codex-plan r1: 6 findings
