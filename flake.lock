@@ -25,11 +25,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796752625,
-        "narHash": "sha256-k03DXmcjXSwx3xnwNKs6YzddF5maF0K6ikpueTiTjcg=",
+        "lastModified": 1796773577,
+        "narHash": "sha256-2p22WM0BA5uI9y3xdPI0uoCGYEi3ASlTi9hZrH7ZijE=",
         "owner": "olafkfreund",
         "repo": "agent-mcp",
-        "rev": "0846dfc00467f8fd0b9577be711b4d6ba7974a52",
+        "rev": "e45a0ea19d8b03712881ee9b7c477f4cba5c802e",
         "type": "github"
       },
       "original": {
@@ -2278,11 +2278,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796758073,
-        "narHash": "sha256-wZptDjmCcFAd41TeTPQ9rHgVgqOIC8BiCvw31Tuh1RM=",
+        "lastModified": 1796783129,
+        "narHash": "sha256-0FxVoSIQ55AbIGL5hI6RaqWP3ezRc+Ndwu8TflIF4BM=",
         "owner": "olafkfreund",
         "repo": "nixarchy",
-        "rev": "6689a9bd411a241ea4584efbdb33c47fb4c19ae2",
+        "rev": "bda5da797f1d2ced2cd8f594df3524a2e60e333a",
         "type": "github"
       },
       "original": {
@@ -2752,11 +2752,11 @@
         "systems": "systems_8"
       },
       "locked": {
-        "lastModified": 1796769744,
-        "narHash": "sha256-GbS5msCVUqj7J6AZQ8rMb4LVTXGOzl4tPwYyEtGdyJM=",
+        "lastModified": 1796776812,
+        "narHash": "sha256-UlwW8a6+vGCFPt9dodgc0RfP55C1Zmo1yzLuvZb41WU=",
         "owner": "olafkfreund",
         "repo": "nixarchy-meetingai",
-        "rev": "7523478a8bf4de159f0a083759044c0ca723b858",
+        "rev": "aa0515720bb9dfcca592326f4282562cac17228c",
         "type": "github"
       },
       "original": {
@@ -3751,17 +3751,17 @@
     "omarchy": {
       "flake": false,
       "locked": {
-        "lastModified": 1796683722,
-        "narHash": "sha256-TzJHQTqEx3QICtuVyB0x+3CWdDtMoT22wK/+fUgyunY=",
+        "lastModified": 1796743842,
+        "narHash": "sha256-RL3blUQ8nxmF1EFrb5dT4IDksOfQLX/Et+lyp6mbpsc=",
         "owner": "basecamp",
         "repo": "omarchy",
-        "rev": "7efcaf1359c8d35720708692a5b4d3c2297a2489",
+        "rev": "d10a20835bf00ea3b1ad68135ab534b06b1261a7",
         "type": "github"
       },
       "original": {
         "owner": "basecamp",
         "repo": "omarchy",
-        "rev": "7efcaf1359c8d35720708692a5b4d3c2297a2489",
+        "rev": "d10a20835bf00ea3b1ad68135ab534b06b1261a7",
         "type": "github"
       }
     },
