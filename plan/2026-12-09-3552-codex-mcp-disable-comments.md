@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3552
 spec: spec/2026-12-09-3552-codex-mcp-disable-comments.md
 tiers:
