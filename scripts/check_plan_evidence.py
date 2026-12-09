@@ -16,6 +16,7 @@ PLAN = re.compile(r"plan/[^/]*\.md")
 COMMAND = re.compile(r"`([^\n]+)` → (.+)")
 MARKER = re.compile(r"<!-- plan-gate:(start|end) (\S+) -->")
 DONE_WHEN_FROM = 3517  # plans from this issue on carry a checked Done when table
+LOCKED_FROM = 3522
 
 
 def git(*args, check=True):
@@ -85,6 +86,47 @@ def scalar(raw):
     return raw.partition("#")[0].strip()
 
 
+def plan_lines(lines):
+    fence = ""
+    for line in lines:
+        if fence:
+            yield line, True
+            if re.fullmatch(r" *" + fence[0] + "{" + str(len(fence)) + r",}\s*", line):
+                fence = ""
+        elif match := re.match(r" *(`{3,}|~{3,})", line):
+            fence = match[1]
+            yield line, True
+        else:
+            yield line, False
+
+
+def canonical(source):
+    lines = source.splitlines()
+    start = (
+        lines.index("---", 1) + 1 if lines[:1] == ["---"] and "---" in lines[1:] else 0
+    )
+    lines = source.splitlines(keepends=True)
+    kept = lines[:start]
+    record = False
+    for line, fenced in plan_lines(lines[start:]):
+        if not fenced and line.startswith("## "):
+            record = line[3:].strip() in {"Evidence", "Deviations", "Review triage"}
+        if not record:
+            kept.append(line)
+    return "".join(kept)
+
+
+def approval_commit(path, slug, head):
+    """Return the plan's Git object name at the newest approval commit."""
+    subject = re.compile(rf"docs\(plan\): approve {re.escape(slug)} \(#\d+\)")
+    history = git("log", "--format=%H %s", head).stdout.decode(errors="surrogateescape")
+    for line in history.split("\n"):
+        commit, _, message = line.partition(" ")
+        if subject.fullmatch(message):
+            return f"{commit}:{path}"
+    return None
+
+
 def parse_plan(source):
     lines = source.splitlines()
     if not lines or lines[0] != "---" or "---" not in lines[1:]:
@@ -115,14 +157,11 @@ def parse_plan(source):
             reviewers["-".join(s for s in review.groups() if s)] += 1
 
     sections = defaultdict(list)
-    section = fence = ""
-    for line in lines[end + 1 :]:
-        if fence:
-            if re.fullmatch(r" *" + fence[0] + "{" + str(len(fence)) + r",}\s*", line):
-                fence = ""
-        elif match := re.match(r" *(`{3,}|~{3,})", line):
-            fence = match[1]
-        elif line.startswith("## "):
+    section = ""
+    for line, fenced in plan_lines(lines[end + 1 :]):
+        if fenced:
+            continue
+        if line.startswith("## "):
             section = line[3:].strip()
         elif line.strip():
             sections[section].append(line)
@@ -525,9 +564,8 @@ def main():
                 print(f"{'covered' if covered(path) else 'skipped'}: {path}")
             if not covered(path):
                 continue
-            fields, steps, tiers, reviewers, sections = parse_plan(
-                git("show", head + ":" + path).stdout.decode()
-            )
+            source = git("show", head + ":" + path).stdout.decode()
+            fields, steps, tiers, reviewers, sections = parse_plan(source)
             issue_value = re.split(
                 r"\s+#", fields.get("issue", "").strip(), maxsplit=1
             )[0]
@@ -537,6 +575,22 @@ def main():
             status = scalar(fields.get("status", ""))
             if status not in {"draft", "approved"}:
                 raise ValueError("invalid status")
+            if (
+                not args.pr_body
+                and int(match[1]) >= LOCKED_FROM
+                and status == "approved"
+            ):
+                approved = approval_commit(path, Path(path).stem, head)
+                if approved is None:
+                    errors.append(f"approved without an approval commit: {path}")
+                else:
+                    snapshot = git("show", approved, check=False)
+                    if snapshot.returncode or canonical(
+                        snapshot.stdout.decode()
+                    ) != canonical(source):
+                        errors.append(
+                            f"plan changed after approval: {path}; re-approve"
+                        )
             if "tiers" not in fields:
                 errors.append("missing tiers")
             rows = []

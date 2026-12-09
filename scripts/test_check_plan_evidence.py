@@ -107,9 +107,9 @@ class GateCase(unittest.TestCase):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(content)
 
-    def commit(self):
+    def commit(self, message="fixture", *args):
         self.git("add", "-A")
-        self.git("commit", "--allow-empty", "-m", "fixture")
+        self.git("commit", "--allow-empty", "-m", message, *args)
         return self.git("rev-parse", "HEAD")
 
     def record(self, source=None, code=True, path=PLAN):
@@ -465,6 +465,70 @@ class DoneWhen(GateCase):
         # the 3360 fixture: no Done when, no intent needed
         self.record(TEMPLATE.replace("COMMIT", self.base[:10]))
         self.check(0)
+
+
+class Locked(GateCase):
+    slug = "2026-12-09-3522-example"
+    path = f"plan/{slug}.md"
+    subject = f"docs(plan): approve {slug} (#3522)"
+
+    def setUp(self):
+        super().setUp()
+        self.plan = (
+            self.plan.replace("issue: 3360", f"issue: 3522\nspec: spec/{self.slug}.md")
+            .replace("## Steps", f"## Done when\n\n{DONE}\n\n## Steps")
+            .replace("- 3: code", "- 3: code\n- O1: code")
+            .replace("## Evidence", "## Deviations\n\nNone yet.\n\n## Evidence")
+        )
+        self.write(f"intent/{self.slug}.md", INTENT17.replace("3517", "3522"))
+        self.write(
+            f"spec/{self.slug}.md",
+            SPEC17.replace(SLUG17, self.slug).replace("3517", "3522"),
+        )
+        self.record(
+            self.plan.replace("status: approved", "status: draft"),
+            code=False,
+            path=self.path,
+        )
+
+    def approve(self):
+        self.write(self.path, self.plan)
+        self.commit(self.subject)
+
+    def test_locked_edit_fails(self):
+        self.approve()
+        self.record(self.plan.replace("First step.", "Edited step."), path=self.path)
+        self.assertIn(
+            f"plan changed after approval: {self.path}; re-approve", self.check(1)
+        )
+
+    def test_locked_record_sections_free(self):
+        self.approve()
+        plan = self.plan
+        for old, new in [
+            (RESULT, "`check` → passed again"),
+            ("None yet.", "```md\n## Fenced example\n```\n\nA deviation."),
+            ("unavailable", "timed out"),
+        ]:
+            plan = plan.replace(old, new)
+            self.record(plan, path=self.path)
+            self.check(0)
+
+    def test_locked_reapproval_passes(self):
+        self.approve()
+        self.record(self.plan.replace("First step.", "Edited step."), path=self.path)
+        self.commit(self.subject)
+        self.check(0)
+
+    def test_locked_no_approval_commit(self):
+        self.record(path=self.path, code=False)
+        for quote_subject in (False, True):
+            with self.subTest(quote_subject=quote_subject):
+                if quote_subject:
+                    self.commit("Ordinary commit", "-m", self.subject)
+                self.assertIn(
+                    f"approved without an approval commit: {self.path}", self.check(1)
+                )
 
 
 class StatusJson(GateCase):
