@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3516
 intent: intent/2026-12-09-3516-deploy-hold-stale-lock.md
 ---
