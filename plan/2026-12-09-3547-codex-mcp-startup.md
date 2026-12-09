@@ -97,6 +97,11 @@ Revert the PR and deploy; the activation only rewrites the two entries and sets 
 - 4: `bash ~/Source/GitHub/TFactory/scripts/start-tfactory-mcp.sh </dev/null` → no list_tools error (venv mcp 1.30.0)
 - O1: `RUST_LOG=codex_mcp=debug codex exec "List the MCP servers whose tools you can call…" </dev/null` → before the deploy: aifactory and tfactory listed with no startup failure (nixos, github and atlassian not yet)
 
+- 1: a56ff8643
+- 1: `bash home/development/codex-mcp-disable.test.sh` (with multi-line string, quoted header, inline comment and exit-1 cases) → ok
+- 2: `the codexSystemMcp script with nixos set to enabled = false in the scratch config` → nixos enabled true after the rerun; second run unchanged; real config unchanged
+- 2: `AGENT_BUS_ANNOUNCED=1 just test-host p620` → builds nixos-system-p620 (after the review fixes)
+
 ## Review triage
 
 - codex-plan r1: 4 findings
@@ -104,3 +109,9 @@ Revert the PR and deploy; the activation only rewrites the two entries and sets 
 - codex-plan r1 F2 [blocker] codex exec </dev/null has no prompt, and no startup failure does not prove the five servers started => fixed (bf11f0e0e)
 - codex-plan r1 F3 [blocker] readlink -f accepts a missing path, and O3 checked only mcp-nixos => fixed (bf11f0e0e)
 - codex-plan r1 F4 the disable script parsed only the edited TOML, so a repairable malformed file could be overwritten => fixed (bf11f0e0e)
+- codex-diff r1: 5 findings
+- codex-diff r1 F1 the disable script took a header-like line inside a multi-line string for a table => fixed (a56ff8643)
+- codex-diff r1 F2 a quoted table header such as [mcp_servers."browseros"] was not matched => fixed (a56ff8643)
+- codex-diff r1 F3 a nixos or github entry with the right command but enabled = false stayed disabled => fixed (a56ff8643)
+- codex-diff r1 F4 replacing the enabled line dropped its inline comment => fixed (a56ff8643)
+- codex-diff r1 F5 the malformed-file test accepted any nonzero exit, not exactly 1 => fixed (a56ff8643)
