@@ -83,6 +83,10 @@ None yet.
 
 ## Evidence
 
+- 1: a9a778347
+- 1: `bash home/development/codex-mcp-disable.test.sh` → ok
+- 1: `python3 -I home/development/codex-mcp-disable.py <copy of ~/.codex/config.toml> mcp-server-fetch mcp-server-git browseros` → three `enabled = false` lines, each directly after its table header; nothing else changed
+
 ## Review triage
 
 - codex-plan r1: 4 findings
