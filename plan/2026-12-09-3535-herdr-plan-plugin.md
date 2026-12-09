@@ -173,6 +173,10 @@ None yet.
 - 4: `npx --no-install markdownlint-cli2 docs/applications/herdr.md` → 0 issues
 - O1: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (fixture frame: steps, outcomes, gap line); the palette check follows after merge
 - O4: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (pattern, PLAN_FILE on main, click action args); the real Ctrl+click follows after merge
+- 2: fbe41ec51
+- 2: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (after r1 fixes)
+- 2 red: `bash test.sh against the pre-r1 plan-pane.sh and open.sh` → FAIL: O2, post-merge with early evidence; FAIL: open cwd
+- 3: `nix-store -r herdr-plan-progress.drv` → built after r1 fixes
 
 ## Review triage
 
@@ -183,3 +187,7 @@ None yet.
 - codex-plan r1 F4 [blocker] runtime commands besides the placeholders (coreutils, grep, git from the checker) are missing => fixed (58bab9be6)
 - codex-plan r1 F5 O4's checks pass even if the pane ignores PLAN_FILE => fixed (58bab9be6)
 - codex-plan r1 F6 the placeholder guard misses @python3@ => fixed (58bab9be6)
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 a post-merge outcome with early evidence shows done instead of pending => fixed (fbe41ec51)
+- codex-diff r1 F2 the open action ignores focused_pane_cwd from the invocation context => fixed (fbe41ec51)
+- codex-diff r1 F3 the refresh footer is not clipped to the pane width => fixed (fbe41ec51)
