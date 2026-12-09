@@ -589,6 +589,9 @@ class Report(GateCase):
         self.start = self.record(code=False, path=PLAN17)
         self.write("code", "implementation")
         self.write("extra", "undeclared")
+        self.write(
+            f"spec/{SLUG17}.md", SPEC17 + "\nedited\n"
+        )  # own artifact: not a gap
         self.commit()
 
     def report(self, source=None):

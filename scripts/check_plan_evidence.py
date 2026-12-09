@@ -274,8 +274,13 @@ def report(path, base):
             lines.append(f"| {o['id']} {o['text']} | {state} |")
     changed = git("diff", "--name-only", f"{base}...HEAD").stdout.decode().split()
     declared = declared_files(Path(path).read_text())
+    own = {
+        f"{d}/{Path(path).name}" for d in ("intent", "spec", "plan")
+    }  # the task's own artifacts
     undeclared = [
-        f for f in changed if not any(fnmatch.fnmatchcase(f, d) for d in declared)
+        f
+        for f in changed
+        if f not in own and not any(fnmatch.fnmatchcase(f, d) for d in declared)
     ]
     unused = [
         d for d in declared if not any(fnmatch.fnmatchcase(f, d) for f in changed)
