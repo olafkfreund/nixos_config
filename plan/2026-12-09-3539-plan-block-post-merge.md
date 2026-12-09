@@ -69,4 +69,10 @@ None yet.
 
 ## Evidence
 
+- 1: da3a2dde3
+- 1: `node check of rowsOf with four outcomes (plan Tests)` → ✓ ○ after merge after merge
+- 1 red: `the same node check before the fix` → ✓ ○ ✓ after merge
+- 1: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
+- O1: `node check of rowsOf with four outcomes (plan Tests)` → ✓ ○ after merge after merge
+
 ## Review triage
