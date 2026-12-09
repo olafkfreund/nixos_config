@@ -70,3 +70,8 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 3 findings
+- codex-plan r1 F1 [blocker] the step 2 scratch run copied the live config, where BrowserOS is already disabled, so the script would not refuse; DRY_RUN_CMD could be unset under bash -u => fixed (ec1da972f)
+- codex-plan r1 F2 the escaped basic-string case cannot catch a scanner that treats ''' inside a basic string as a delimiter => fixed (ec1da972f)
+- codex-plan r1 F3 the post-merge step did not check that this deploy's Home Manager activation itself succeeded => fixed (ec1da972f)
