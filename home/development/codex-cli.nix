@@ -122,6 +122,31 @@ in
       fi
     '');
 
+    # nixos and github point at /run/current-system, which no rebuild or GC leaves stale; the optional
+    # fetch, git and BrowserOS registrations stay but do not start (#3547).
+    codexSystemMcp = lib.mkIf (mcpCfg.enable or false) (lib.hm.dag.entryAfter [ "codexNixdMcp" "codexAgentMcp" ] ''
+      if [ -x "${bin}/codex" ]; then
+        codexMcpEnsure() {
+          name=$1; shift
+          want=$(${pkgs.jq}/bin/jq -nc '[true] + $ARGS.positional' --args -- "$@")
+          cur=$("${bin}/codex" mcp get "$name" --json 2>/dev/null | ${pkgs.jq}/bin/jq -c '[.enabled != false, .transport.command] + (.transport.args // [])' || true)
+          if [ -n "$cur" ] && [ "$cur" != "$want" ]; then
+            $DRY_RUN_CMD "${bin}/codex" mcp remove "$name"
+            cur=
+          fi
+          if [ -z "$cur" ]; then
+            $DRY_RUN_CMD "${bin}/codex" mcp add "$name" -- "$@"
+          fi
+        }
+        codexMcpEnsure nixos /run/current-system/sw/bin/mcp-nixos
+        codexMcpEnsure github sh -c 'GITHUB_PERSONAL_ACCESS_TOKEN="$(gh auth token)" exec /run/current-system/sw/bin/github-mcp-server stdio'
+        if [ -f "''${CODEX_HOME:-$HOME/.codex}/config.toml" ]; then
+          $DRY_RUN_CMD ${pkgs.python3}/bin/python3 -I ${./codex-mcp-disable.py} "''${CODEX_HOME:-$HOME/.codex}/config.toml" \
+            mcp-server-fetch mcp-server-git browseros
+        fi
+      fi
+    '');
+
     codexNixFormatHook = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       hooks="$HOME/.codex/hooks.json"
       if [ -d "$HOME/.codex" ]; then
