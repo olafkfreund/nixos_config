@@ -63,7 +63,11 @@ let
     ./herdr-app/patches/on-screen-reader-entry.patch
     "on-screen/mods/on-screen/editors.js";
 
-  ours = [ "inbox" "notify" "splits" "freund-tabs" "freund-agents" "reviewer" ];
+  ours = [ "inbox" "notify" "splits" "freund-tabs" "freund-agents" "reviewer" "plan-progress" ];
+  # plan-progress runs this store copy of the checker, so code on a task branch never runs in the sidebar.
+  planStatus = pkgs.writeShellScriptBin "plan-status" ''
+    exec ${pkgs.python3}/bin/python3 -I ${../../scripts/check_plan_evidence.py} --status-json "$@"
+  '';
 
   open = argv: place: { command = "terminal.open"; args = { inherit argv place; }; };
   dirs = [ "left" "down" "up" "right" ];
@@ -123,7 +127,7 @@ in
 {
   config = lib.mkIf cfg.enable {
     xdg.configFile."herdr-app-sync/source".source = source;
-    home.packages = [ pkgs.customPkgs.markdown-reader ];
+    home.packages = [ pkgs.customPkgs.markdown-reader planStatus ];
 
     home.activation.herdrAppSync = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       # The sync runs `herdr-app check`, which is not on PATH during activation.
