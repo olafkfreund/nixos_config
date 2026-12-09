@@ -8,8 +8,8 @@ tiers:
   3: "standard — a package and an activation step copied from the zoetrope pattern; checked by host builds"
   4: "light — documentation only"
 reviewers:
-  - codex # plan review: not every step is light
-  - codex-diff # diff review by a provider other than the implementer (Claude)
+  - codex (plan) # not every step is light, so the plan review runs
+  - codex (diff) # a different provider from the implementer (Claude, the manager)
 files:
   - home/development/plan-commands.nix # new: the shared plan-status and plan-report wrappers
   - home/development/herdr-app.nix # imports plan-commands.nix instead of defining them
@@ -19,6 +19,8 @@ files:
   - plan/2026-12-09-3535-herdr-plan-plugin.md
 dependencies: []
 ---
+
+<!-- markdownlint-disable MD013 -->
 
 # Plan: herdr TUI plan-progress plugin with Ctrl+click on plan links
 
@@ -45,7 +47,7 @@ Make the p620 prototype permanent as the herdr plugin `nixos.plan-progress`:
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 the palette action opens a split pane showing the folder's plan: steps, outcomes and the gap count | `bash home/development/herdr-plugins/plan-progress/test.sh` passes (fixture frames), then the palette check on p620 and razer | pre-merge |
+| O1 the palette action opens a split pane showing the folder's plan: steps, outcomes and the gap count | the palette action on p620 and razer after the deploy (`test.sh` checks the frame before merge) | post-merge |
 | O2 the pane updates within 10 seconds of an Evidence change | edit a task plan's Evidence on p620 and watch the pane | post-merge |
 | O3 a folder without a task plan says no plan and why | `test.sh` checks `no plan (main)` and `no plan (not a git repo)` | pre-merge |
 | O4 Ctrl+click on a file:// plan link opens that plan's pane; other links unchanged | `test.sh` pattern and fake-herdr checks, then a real Ctrl+click on p620 | post-merge |
@@ -68,20 +70,24 @@ Make the p620 prototype permanent as the herdr plugin `nixos.plan-progress`:
    - `herdr-plugin.toml`: id `nixos.plan-progress`, `min_herdr_version = "0.9.0"`, `platforms = ["linux"]`. It has
      pane `pane` (split, command `@bash@ $HERDR_PLUGIN_ROOT/plan-pane.sh`), actions `open` and `open-plan`, and link
      handler `plan-link` with the pattern above.
-   - `plan-pane.sh`: the prototype's loop. Tools are `@jq@`, `@git@`, `@tput@`, `@planStatus@` and `@planReport@`;
-     `--once` prints one frame without clearing the screen.
-   - `open.sh`: reads the focused pane's `cwd` from `HERDR_PLUGIN_CONTEXT_JSON`, falling back to `@herdr@ pane current`,
-     then runs `@herdr@ plugin pane open --plugin nixos.plan-progress --entrypoint pane --placement split --direction
+   - Each script starts with `export PATH=@path@:$PATH`. Step 3 replaces `@path@` with a store `PATH` holding every
+     command the scripts and `check_plan_evidence.py` run by name: coreutils, gnugrep, findutils, git, jq, ncurses,
+     python3, herdr, and the `plan-status` and `plan-report` wrappers.
+   - `plan-pane.sh`: the prototype's loop. `--once` prints one frame without clearing the screen.
+   - `open.sh`: reads the focused pane's `cwd` from `HERDR_PLUGIN_CONTEXT_JSON`, falling back to `herdr pane current`,
+     then runs `herdr plugin pane open --plugin nixos.plan-progress --entrypoint pane --placement split --direction
      right --cwd <dir>`.
-   - `open-plan.sh`: percent-decodes `HERDR_PLUGIN_CLICKED_URL` with `@python3@ -I`, exits 1 with a message if the
+   - `open-plan.sh`: percent-decodes `HERDR_PLUGIN_CLICKED_URL` with `python3 -I`, exits 1 with a message if the
      file is missing, then opens the pane with `--cwd <repo> --env PLAN_FILE=<path>`.
-   - `test.sh`: runs on the unsubstituted sources, with each `@tool@` replaced by its `PATH` name. It uses fake
+   - `test.sh`: runs on the sources with `@path@` replaced by the test's own `PATH`. It uses fake
      `plan-status` and `plan-report` that run `scripts/check_plan_evidence.py` and a fake `herdr` that logs its
      arguments. It checks:
-     - **fixture plan:** a temporary repository on branch `feat/42-x` with a plan of two steps, one done. The frame
+     - **fixture plan:** a temporary repository with a base commit, `refs/remotes/origin/main` pointing at it, and
+       branch `feat/42-x` holding a plan of two steps, one done (the report diffs against `origin/main`). The frame
        shows `✓ 1.` and `· 2.` and the outcomes, and no `Gaps:` line. With both steps done, the last line is
        `Gaps: <n>`.
      - **no plan:** `no plan (main)` on `main`, and `no plan (not a git repo)` in an empty temporary folder.
+     - **PLAN_FILE:** on `main`, `PLAN_FILE=<fixture plan> plan-pane.sh --once` shows that plan's name.
      - **link pattern:** it matches a plan `file://` URL, including one with a host, and does not match a `spec/`
        URL or an `https` plan URL.
      - **click action:** `open-plan.sh` passes `--cwd <repo>` and `--env PLAN_FILE=<path>` to the fake `herdr`, and
@@ -89,24 +95,28 @@ Make the p620 prototype permanent as the herdr plugin `nixos.plan-progress`:
 
    → verify by `bash home/development/herdr-plugins/plan-progress/test.sh` → `ok`, and `shellcheck` on the four scripts.
    Deps: none
-   Traps: herdr runs plugin commands with a minimal `PATH`, so every tool is an `@placeholder@` replaced in step 3;
+   Traps: herdr runs plugin commands with a minimal `PATH`, so every command comes from the `@path@` set in step 3;
    the pane must never write to a plan.
 3. `home/development/herdr.nix`: add the package and the install.
    - A `planProgressPlugin = pkgs.runCommand "herdr-plan-progress" { } ''…''` copies the plugin folder (without
-     `test.sh`) to `$out/share/herdr/plugins/nixos.plan-progress` and runs `substituteInPlace` for every placeholder.
-     Each placeholder becomes a store path: bash, jq, git, ncurses `tput`, python3, herdr, and the
-     `plan-commands.nix` wrappers' `bin/` paths. The build fails if any `@…@` is left (`! grep -r '@[a-zA-Z]*@'`).
+     `test.sh`) to `$out/share/herdr/plugins/nixos.plan-progress`. It replaces `@bash@` in the manifest and
+     `@path@` in the scripts with `lib.makeBinPath` of the step 2 list. The build fails if any placeholder is left:
+     `if grep -rqE '@[A-Za-z0-9_]+@' "$out"; then exit 1; fi`.
    - `xdg.configFile."herdr/plugins/nixos.plan-progress".source` points at it.
    - A `home.activation.herdrPlanProgress` step, after `linkGeneration`, copies the zoetrope block (`herdr.nix:398-412`):
-     it runs `plugin link` when the registered manifest path is not the package's. It also runs
-     `plugin unlink local.plan-progress` when that prototype is registered.
+     it runs `plugin link` when the registered manifest path is not the package's. Unlike zoetrope's, a failed `herdr`
+     call never fails the switch: it prints a warning and goes on (`|| echo "plan-progress: herdr plugin link failed;
+     relinked on the next switch" >&2`). Only after the link succeeds does it run `plugin unlink local.plan-progress`,
+     when that prototype is registered.
    - All of it sits under `lib.mkIf cfg.enable`.
 
    → verify by `just test-host p620` and `just test-host razer`, and by
-   `nix build` of the package then `grep -r '@[a-z]' result/` → no output.
+   building the package and running its `plan-pane.sh --once` with `env -i PATH=/var/empty` on the fixture from step 2
+   with every step done → a frame ending in `Gaps:`. Also, an activation run with a `herdr` that exits 1 still ends
+   with exit 0.
    Deps: 1, 2
    Traps: home-manager is a flake module, never `home-manager switch`; the activation must not fail the switch, so it
-   keeps zoetrope's `run` and env handling; p510 is not built.
+   keeps zoetrope's env handling but catches failures; p510 is not built.
 4. `docs/applications/herdr.md`: in `## Installed plugins`, add `nixos.plan-progress` to the table and note that it
    is installed by Home Manager like zoetrope. Add a short `### Plan progress (nixos.plan-progress)` section: open it
    from the palette or by Ctrl+click on a plan link; the plan rule; it reuses `plan-status` and `plan-report`.
@@ -123,9 +133,9 @@ Make the p620 prototype permanent as the herdr plugin `nixos.plan-progress`:
 3. On p620:
    - O1: open the palette action in a task worktree.
    - O2: edit a test worktree plan's Evidence and watch the pane within 10 s.
-   - O4: Ctrl+click an OSC 8 plan link.
+   - O4: on `main`, Ctrl+click an OSC 8 link to a task plan; the pane shows that plan's name, not `no plan (main)`.
    - O5: check `herdr plugin list` again after the next reboot.
-4. On razer, O1: run the palette action.
+4. On razer, O1: run the palette action in a task worktree.
 5. Tick each outcome on #3535 with its command and result; close the issue when all are ticked. Remove the scratch
    prototype directory and the test worktree `~/.config/nixos-plan-pane`.
 
@@ -149,3 +159,11 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 6 findings
+- codex-plan r1 F1 [blocker] zoetrope's activation copy can fail the switch when herdr is down => fixed (plan r1: failures warn, never fail; unlink only after a successful link)
+- codex-plan r1 F2 [blocker] O1 needs the palette on both hosts, so it is not pre-merge => fixed (plan r1: O1 post-merge, the fixture stays a step check)
+- codex-plan r1 F3 [blocker] the fixture has no base commit or origin/main, so plan-report cannot diff => fixed (plan r1: base commit and refs/remotes/origin/main in the fixture)
+- codex-plan r1 F4 [blocker] runtime commands besides the placeholders (coreutils, grep, git from the checker) are missing => fixed (plan r1: one store PATH per script, tested with env -i)
+- codex-plan r1 F5 O4's checks pass even if the pane ignores PLAN_FILE => fixed (plan r1: a PLAN_FILE fixture on main, and the real click on main)
+- codex-plan r1 F6 the placeholder guard misses @python3@ => fixed (plan r1: grep -E '@[A-Za-z0-9_]+@' exits 1)
