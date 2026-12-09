@@ -368,14 +368,18 @@ def load_checker():
     return module
 
 
+def plan17(plan):
+    return (
+        plan.replace("issue: 3360", f"issue: 3517\nspec: spec/{SLUG17}.md")
+        .replace("## Steps", f"## Done when\n\n{DONE}\n\n## Steps")
+        .replace("- 3: code", "- 3: code\n- O1: code")
+    )
+
+
 class DoneWhen(GateCase):
     def setUp(self):
         super().setUp()
-        self.plan = (
-            self.plan.replace("issue: 3360", f"issue: 3517\nspec: spec/{SLUG17}.md")
-            .replace("## Steps", f"## Done when\n\n{DONE}\n\n## Steps")
-            .replace("- 3: code", "- 3: code\n- O1: code")
-        )
+        self.plan = plan17(self.plan)
 
     def record17(self, plan=None, intent=INTENT17, code=True):
         self.write(f"intent/{SLUG17}.md", intent)
@@ -525,6 +529,107 @@ class Locked(GateCase):
                 self.assertIn(
                     f"approved without an approval commit: {self.path}", self.check(1)
                 )
+
+
+class StatusJson(GateCase):
+    def setUp(self):
+        super().setUp()
+        self.plan = plan17(self.plan)
+        self.empty = self.root / "no-git"
+        self.empty.mkdir()
+
+    def status(self, source, expected=0):
+        self.write(PLAN17, source)
+        result = subprocess.run(
+            [sys.executable, "-I", CHECKER, "--status-json", PLAN17],
+            cwd=self.root,
+            env={**self.env, "PATH": str(self.empty)},  # any git call fails
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+        return json.loads(result.stdout)
+
+    def test_status_json(self):
+        step = {"tier": None, "state": "done", "evidence": [], "red": []}
+        self.assertEqual(
+            self.status(self.plan),
+            {
+                "plan": PLAN17,
+                "issue": 3517,
+                "status": "approved",
+                "steps": [
+                    {
+                        **step,
+                        "n": 1,
+                        "text": "First step.",
+                        "tier": "light",
+                        "evidence": ["code", RESULT],
+                    },
+                    {
+                        **step,
+                        "n": 2,
+                        "text": "Second step.",
+                        "tier": "standard",
+                        "evidence": [self.base[:10]],
+                    },
+                    {
+                        **step,
+                        "n": 3,
+                        "text": "Third step.",
+                        "tier": "heavy",
+                        "evidence": ["code"],
+                        "red": [RED],
+                    },
+                ],
+                "outcomes": [
+                    {
+                        "id": "O1",
+                        "text": "a",
+                        "when": "pre-merge",
+                        "evidence": ["code"],
+                    },
+                    {"id": "O2", "text": "b", "when": "post-merge", "evidence": []},
+                ],
+                "deviations": [],
+                "triage": TRIAGE.splitlines(),
+            },
+        )
+
+    def test_status_states(self):
+        plan = TEMPLATE.replace("COMMIT", self.base[:10])
+        states = lambda s: [step["state"] for step in self.status(s)["steps"]]  # noqa: E731
+        none = plan.replace(
+            EVIDENCE.replace("COMMIT", self.base[:10]), f"- 3 red: {RED}"
+        )
+        self.assertEqual(
+            states(none), ["in-progress", "left", "left"]
+        )  # a red line alone is not done
+        self.assertEqual(
+            states(none.replace("- 3 red", "- 1: code\n- 3 red")),
+            ["done", "in-progress", "left"],
+        )
+        self.assertEqual(states(plan), ["done", "done", "done"])
+        self.assertEqual(self.status(plan)["outcomes"], [])
+
+    def test_status_paths_and_keys(self):
+        self.write(PLAN17, self.plan.replace("- 1: code", "- 01: code"))
+        result = subprocess.run(
+            [sys.executable, "-I", CHECKER, "--status-json", str(self.root / PLAN17)],
+            cwd=self.root,
+            env=self.env,
+            capture_output=True,
+            text=True,
+        )
+        data = json.loads(result.stdout)
+        self.assertEqual(data["issue"], 3517)  # absolute path
+        self.assertEqual(
+            data["steps"][0]["evidence"], ["code", RESULT]
+        )  # "01" is step 1
+
+    def test_status_errors(self):
+        result = self.status("no frontmatter\n", expected=2)
+        self.assertEqual(result, {"plan": PLAN17, "error": "missing frontmatter"})
 
 
 if __name__ == "__main__":
