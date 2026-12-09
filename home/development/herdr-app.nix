@@ -68,6 +68,9 @@ let
   planStatus = pkgs.writeShellScriptBin "plan-status" ''
     exec ${pkgs.python3}/bin/python3 -I ${../../scripts/check_plan_evidence.py} --status-json "$@"
   '';
+  planReport = pkgs.writeShellScriptBin "plan-report" ''
+    exec ${pkgs.python3}/bin/python3 -I ${../../scripts/check_plan_evidence.py} --report "$@"
+  '';
 
   open = argv: place: { command = "terminal.open"; args = { inherit argv place; }; };
   dirs = [ "left" "down" "up" "right" ];
@@ -127,7 +130,7 @@ in
 {
   config = lib.mkIf cfg.enable {
     xdg.configFile."herdr-app-sync/source".source = source;
-    home.packages = [ pkgs.customPkgs.markdown-reader planStatus ];
+    home.packages = [ pkgs.customPkgs.markdown-reader planStatus planReport ];
 
     home.activation.herdrAppSync = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       # The sync runs `herdr-app check`, which is not on PATH during activation.
