@@ -82,7 +82,7 @@ Revert the PR. The old `sleep infinity` hold comes back; a beat file left in `/r
 
 ## Deviations
 
-None yet.
+- Step 2: a stop signals the child's whole process tree (`tree`, built from `pgrep -P`, deepest first) instead of a separate process group (`set -m`). With `set -m` the deploy would leave the caller's process group, so a SIGKILL of that group (step 3's check, a killed terminal) would leave the deploy running after its lock ended. The tree still reaches the razer recipe's foreground `nixos-rebuild` (`test_remote_long_drop_stops_the_command`).
 
 ## Evidence
 

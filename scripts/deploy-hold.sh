@@ -10,18 +10,11 @@
 # The hold is a transient unit on HOST running `flock -n LOCK` around a heartbeat
 # loop (hold_loop): it keeps the lock while its beat file keeps being touched, and
 # lets go once the beat stops for the TTL, so a deploy that died cannot keep the
-# lock (#3516).
-# - Each run names its own unit, so flock alone decides who holds the lock; a
-#   run can never mistake another run's hold for its own.
-# - COMMAND runs in its own systemd scope (a cgroup), so everything it starts is
-#   tracked, however deep and however late. A supervisor touches the beat while
-#   that scope is active; it follows the scope, not this script, so killing only
-#   this script leaves the lock held for as long as the deploy still runs.
-# - If the hold ends while COMMAND runs, the whole scope is stopped rather than
-#   left switching unguarded.
-# - On exit and on INT, TERM and HUP the scope is stopped, and the hold is
-#   released only once nothing in it is left.
-# - Refused while HOST's runner drain journal or closed marker exists (nixarchy#1967).
+# lock (#3516). COMMAND runs as a child of this script, which touches the beat
+# while it waits; if the hold ends, or cannot be refreshed for TTL/2, COMMAND and
+# everything under it are stopped. Each run names its own unit, so flock alone
+# decides who holds the lock. Refused while HOST's runner drain journal or
+# closed marker exists (nixarchy#1967).
 set -euo pipefail
 
 host=${1:?usage: deploy-hold.sh HOST -- COMMAND...}
@@ -39,11 +32,7 @@ tick=$((ttl / 20 > 0 ? ttl / 20 : 1))
 unit=deploy-hold-$(date +%s)-$$-$RANDOM
 beat=$(dirname "$lock")/$unit.beat
 qb=$(printf %q "$beat")
-scope=$unit-cmd.scope
-user=(--user)
-[ "$EUID" = 0 ] && user=()
 bin=/run/current-system/sw/bin # a transient unit's PATH does not have sleep in it
-
 on_host() {
   if [ "$(hostname)" = "$host" ]; then
     bash -c "$1"
@@ -87,112 +76,6 @@ hold_loop() {
   done
 }
 
-# The deploy's scope: 0 running, 1 gone, 2 cannot tell. Gone needs a successful
-# query, and a failed scope counts as gone only once its cgroup has no process
-# left (systemd can leave one behind after its stop timeout).
-# shellcheck disable=SC2329 # used by the supervisor, through declare -f
-scope_state() {
-  local out s cg ev
-  out=$(systemctl "${user[@]}" show -p ActiveState -p ControlGroup "$scope" 2>/dev/null) || return 2
-  s=$(sed -n 's/^ActiveState=//p' <<<"$out")
-  cg=$(sed -n 's/^ControlGroup=//p' <<<"$out")
-  case $s in
-    active | activating | deactivating | reloading | refreshing) return 0 ;;
-    inactive | failed)
-      # cgroup.events covers child cgroups too; a cgroup that no longer exists is empty.
-      [ -n "$cg" ] && [ -e "/sys/fs/cgroup$cg" ] || return 1
-      ev=$(cat "/sys/fs/cgroup$cg/cgroup.events" 2>/dev/null) || return 2
-      case $ev in
-        *"populated 0"*) return 1 ;;
-        *"populated 1"*) return 0 ;;
-        *) return 2 ;;
-      esac
-      ;;
-    *) return 2 ;;
-  esac
-}
-
-# SIGKILL every process in the scope, through systemd and through its cgroup.
-# shellcheck disable=SC2329 # used by the supervisor, through declare -f
-scope_kill() {
-  local cg p f
-  systemctl "${user[@]}" kill --signal=SIGKILL "$scope" 2>/dev/null || true
-  cg=$(systemctl "${user[@]}" show -P ControlGroup "$scope" 2>/dev/null) || return 0
-  [ -n "$cg" ] || return 0
-  # shellcheck disable=SC2044 # cgroup paths have no newlines
-  for f in $(find "/sys/fs/cgroup$cg" -name cgroup.procs 2>/dev/null); do
-    while read -r p; do kill -9 "$p" 2>/dev/null || true; done <"$f"
-  done
-}
-
-# The supervisor owns the hold from before the command's scope exists until that
-# scope is empty. It runs as its own transient unit, so neither the end of this
-# script nor of its cgroup (a closed pane) takes it away. It:
-# - refreshes the beat every tick, and opens the command's gate only right after
-#   a refresh succeeded, once the scope is registered;
-# - stops the scope when asked ($work/stop), when the hold is gone, when no
-#   refresh succeeded for TTL/2, or at DEADLINE (10 minutes before the hold's
-#   12 h cap, counted from before the hold started), escalating to SIGKILL after
-#   two ticks, until the scope is confirmed empty;
-# - then releases the hold and writes $work/done.
-# A scope that never registers ends it once the wrapper cancels ($work/cancel).
-# shellcheck disable=SC2329,SC2154 # run as its own unit through declare -f; its unit sets deadline and wrapper
-supervise() {
-  local ok=$SECONDS last=-1 st hs seen=0 opened=0 stopping=0 since=0 up
-  stop_scope() {
-    [ "$stopping" = 1 ] && return
-    [ -n "$1" ] && echo "deploy-hold: $1" >"$work/lost"
-    stopping=1
-    since=$SECONDS
-    touch "$work/cancel" # a command still at its gate never starts
-    systemctl "${user[@]}" stop --no-block "$scope" 2>/dev/null || true
-  }
-  while :; do
-    st=0
-    scope_state || st=$?
-    [ "$st" = 0 ] && seen=1
-    # A wrapper gone before its scope registered never opens it: its gate refuses.
-    [ "$seen" = 0 ] && ! kill -0 "$wrapper" 2>/dev/null && touch "$work/cancel"
-    if [ "$st" = 1 ] && { [ "$seen" = 1 ] || [ -e "$work/cancel" ]; }; then
-      break
-    fi
-    [ -e "$work/stop" ] && stop_scope ""
-    read -r up _ </proc/uptime
-    [ "${up%.*}" -ge "$deadline" ] \
-      && stop_scope "the deploy on $host reached the hold's time limit; stopping it"
-    if [ "$stopping" = 1 ] && [ "$st" != 1 ]; then
-      if [ $((SECONDS - since)) -ge $((2 * tick)) ]; then
-        scope_kill
-      else
-        systemctl "${user[@]}" stop --no-block "$scope" 2>/dev/null || true
-      fi
-    fi
-    if [ "$last" = -1 ] || [ $((SECONDS - last)) -ge "$tick" ]; then
-      last=$SECONDS
-      hs=0
-      hold_state || hs=$?
-      if [ "$hs" = 0 ]; then
-        ok=$SECONDS
-        if [ "$seen" = 1 ] && [ "$opened" = 0 ] && [ "$stopping" = 0 ]; then
-          touch "$work/go"
-          opened=1
-        fi
-      elif [ "$hs" = 1 ]; then
-        stop_scope "the hold on $host ended while the deploy was running; stopping it"
-      elif [ $((SECONDS - ok)) -ge $((ttl / 2)) ]; then
-        stop_scope "could not refresh the hold on $host for $((SECONDS - ok)) s; stopping the deploy before the hold ends"
-      fi
-    fi
-    sleep 1
-  done
-  # A hold that has already ended needs no release.
-  on_host "sudo systemctl stop $unit 2>/dev/null || ! systemctl is-active --quiet $unit" \
-    || echo "deploy-hold: could not release $unit on $host; run: ssh $host sudo systemctl stop $unit" >"$work/warn"
-  touch "$work/done"
-  kill -0 "$wrapper" 2>/dev/null || rm -rf "$work"
-}
-read -r born _ </proc/uptime # monotonic; the hold's 12 h cap starts after this
-born=${born%.*}
 holder=$(printf '%q ' "$bin/bash" -c "$(declare -f hold_loop); hold_loop $qb $ttl $tick")
 on_host "sudo systemd-run --quiet --unit=$unit --collect --expand-environment=no -p Type=exec -p RuntimeMaxSec=12h -p Environment=PATH=$bin $bin/flock -n $(printf %q "$lock") $holder" || {
   echo "deploy-hold: could not start a hold on $host" >&2
@@ -208,37 +91,28 @@ if ! holding; then
   exit 1
 fi
 
-work=$(mktemp -d) # private: the go, cancel, stop, lost, warn and done markers live here
-super="" lost=0
+child=
+# COMMAND and every process under it, deepest first: the razer recipe's direct
+# child runs nixos-rebuild in the foreground, so signalling the child alone is not enough.
+tree() {
+  local p
+  for p in $(pgrep -P "$1"); do tree "$p"; done
+  echo "$1"
+}
+stop_child() {
+  if [ -n "$child" ] && kill -0 "$child" 2>/dev/null; then
+    # shellcheck disable=SC2046 # one PID per word
+    kill $(tree "$child") 2>/dev/null || true
+    wait "$child" 2>/dev/null || true
+  fi
+}
 # shellcheck disable=SC2329 # called from the traps below
 release() {
   trap - EXIT INT TERM HUP
-  touch "$work/cancel" "$work/stop" # a command at its gate never starts; a running one stops
-  if [ -n "$super" ]; then
-    # The supervisor keeps the hold until the scope is empty, then releases it.
-    # No time limit: it escalates to SIGKILL; a second interrupt ends this script,
-    # and the supervisor carries on without it.
-    local said=$SECONDS
-    while [ ! -e "$work/done" ] && systemctl "${user[@]}" is-active --quiet "$super"; do
-      if [ $((SECONDS - said)) -ge 30 ]; then
-        echo "deploy-hold: waiting for the deploy on $host to stop" >&2
-        said=$SECONDS
-      fi
-      sleep 1
-    done
-    if [ ! -e "$work/done" ]; then
-      echo "deploy-hold: the supervisor $super ended early; check $scope and $unit on $host" >&2
-    fi
-  else
-    on_host "sudo systemctl stop $unit 2>/dev/null || ! systemctl is-active --quiet $unit" \
-      || echo "deploy-hold: could not release $unit on $host; run: ssh $host sudo systemctl stop $unit" >&2
-  fi
-  if [ -s "$work/lost" ]; then
-    cat "$work/lost" >&2
-    lost=1
-  fi
-  [ -s "$work/warn" ] && cat "$work/warn" >&2
-  rm -rf "$work"
+  stop_child
+  # A hold that has already ended needs no release.
+  on_host "sudo systemctl stop $unit 2>/dev/null || ! systemctl is-active --quiet $unit" \
+    || echo "deploy-hold: could not release $unit on $host; run: ssh $host sudo systemctl stop $unit" >&2
 }
 trap release EXIT
 trap 'release; exit 130' INT TERM HUP
@@ -264,50 +138,27 @@ if ! hold_state; then
   exit 1
 fi
 
-# The supervisor (see supervise) takes over the hold before COMMAND's scope
-# exists. Its unit gets this script's PATH and ssh agent, which a remote host needs.
-super=$unit-super
-# shellcheck disable=SC2016 # expanded by the supervisor's own bash
-sup="$(declare -f on_host hold_state scope_state scope_kill supervise)"'
-host=$1 unit=$2 qb=$3 tick=$4 ttl=$5 scope=$6 work=$7 deadline=$8 wrapper=$9; user=(${10})
-supervise'
-if ! systemd-run "${user[@]}" --quiet --collect --expand-environment=no -p Type=exec \
-  --unit="$super" --setenv=PATH="$PATH" ${SSH_AUTH_SOCK:+--setenv=SSH_AUTH_SOCK="$SSH_AUTH_SOCK"} \
-  -- bash -c "$sup" supervise "$host" "$unit" "$qb" "$tick" "$ttl" "$scope" "$work" \
-  $((born + 43200 - 600)) $$ "${user[*]}"; then
-  super=
-  echo "deploy-hold: could not start the supervisor" >&2
-  exit 1
-fi
-
-# COMMAND starts in its own scope, behind a gate that the supervisor opens; it
-# never starts once cancelled or once this script is gone. In the background,
-# then wait: bash runs the INT/TERM/HUP trap only between commands, and `wait`
-# returns on a signal where a foreground command would not.
-# shellcheck disable=SC2016 # expanded by the gate's own bash
-gate='g=$1 c=$2 w=$3; shift 3
-while :; do
-  if [ -e "$c" ] || ! kill -0 "$w" 2>/dev/null; then exit 125; fi
-  [ -e "$g" ] && break
-  sleep 0.2
-done
-exec "$@"'
-systemd-run "${user[@]}" --scope --quiet --collect --expand-environment=no --unit="${scope%.scope}" \
-  -- bash -c "$gate" gate "$work/go" "$work/cancel" $$ "$@" &
-cmd=$!
-while kill -0 "$cmd" 2>/dev/null; do
-  if [ ! -e "$work/done" ] && ! systemctl "${user[@]}" is-active --quiet "$super"; then
-    echo "deploy-hold: the supervisor $super ended; stopping the deploy on $host" >"$work/lost"
-    touch "$work/cancel"
-    systemctl "${user[@]}" stop "$scope" 2>/dev/null || scope_kill
-    super=""
-    break
+# COMMAND runs in the background so the beat can be touched while it runs. The
+# 1 s waits let an INT/TERM/HUP trap run at once.
+"$@" &
+child=$!
+ok=$SECONDS last=$SECONDS
+while kill -0 "$child" 2>/dev/null; do
+  sleep 1 &
+  wait $! || true
+  [ $((SECONDS - last)) -ge "$tick" ] || continue
+  last=$SECONDS
+  state=0
+  hold_state || state=$?
+  if [ "$state" = 0 ]; then
+    ok=$SECONDS
+  elif [ "$state" = 1 ] || [ $((SECONDS - ok)) -ge $((ttl / 2)) ]; then
+    echo "deploy-hold: the hold on $host ended or could not be refreshed; stopping the deploy" >&2
+    stop_child
+    exit 1
   fi
-  sleep 1
 done
 rc=0
-wait "$cmd" || rc=$?
-# COMMAND has ended (or never registered): release stops what it left behind.
-release
-[ "$lost" = 1 ] && exit 1
+wait "$child" || rc=$?
+child=
 exit "$rc"
