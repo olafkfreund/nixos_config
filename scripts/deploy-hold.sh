@@ -7,14 +7,14 @@
 # another machine and is invisible to the target until it activates, so only a
 # lock on the target can exclude it.
 #
-# The hold is a transient unit on HOST running `flock -n LOCK sleep`, because the
-# lock must outlive any one ssh call and last the whole build and activation.
-# - Each run names its own unit, so flock alone decides who holds the lock; a
-#   run can never mistake another run's hold for its own.
-# - While COMMAND runs, the hold is watched: if it ends (its RuntimeMaxSec, or
-#   someone stopped it), COMMAND is stopped rather than left switching unguarded.
-# - The hold is released on exit and on INT, TERM and HUP.
-# - Refused while HOST's runner drain journal or closed marker exists (nixarchy#1967).
+# The hold is a transient unit on HOST running `flock -n LOCK` around a heartbeat
+# loop (hold_loop): it keeps the lock while its beat file keeps being touched, and
+# lets go once the beat stops for the TTL, so a deploy that died cannot keep the
+# lock (#3516). COMMAND runs as a child of this script, which touches the beat
+# while it waits; if the hold ends, or cannot be refreshed for TTL/2, COMMAND and
+# everything under it are stopped. Each run names its own unit, so flock alone
+# decides who holds the lock. Refused while HOST's runner drain journal or
+# closed marker exists (nixarchy#1967).
 set -euo pipefail
 
 host=${1:?usage: deploy-hold.sh HOST -- COMMAND...}
@@ -25,21 +25,26 @@ shift
   exit 2
 }
 
-lock=/run/lock/nixos-deploy.lock
+# DEPLOY_HOLD_LOCK and DEPLOY_HOLD_TTL exist for the tests only.
+lock=${DEPLOY_HOLD_LOCK:-/run/lock/nixos-deploy.lock}
+ttl=${DEPLOY_HOLD_TTL:-300}
+tick=$((ttl / 20 > 0 ? ttl / 20 : 1))
 unit=deploy-hold-$(date +%s)-$$-$RANDOM
+beat=$(dirname "$lock")/$unit.beat
+qb=$(printf %q "$beat")
 bin=/run/current-system/sw/bin # a transient unit's PATH does not have sleep in it
-
 on_host() {
   if [ "$(hostname)" = "$host" ]; then
     bash -c "$1"
   else
-    ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" "bash -c $(printf '%q' "$1")"
+    timeout $((2 * tick)) ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" "bash -c $(printf '%q' "$1")"
   fi
 }
-# 0 holding, 1 gone (inactive or no such unit), 2 cannot tell (host unreachable).
+# Refresh the beat, then report: 0 holding, 1 gone (no beat, failed touch or
+# inactive unit), 2 cannot tell (host unreachable or too slow).
 hold_state() {
   local rc=0
-  on_host "systemctl is-active --quiet $unit" || rc=$?
+  on_host "sudo touch -c $qb && test -e $qb || exit 3; systemctl is-active --quiet $unit" || rc=$?
   case $rc in
     0) return 0 ;;
     3 | 4) return 1 ;;
@@ -48,7 +53,31 @@ hold_state() {
 }
 holding() { hold_state; }
 
-on_host "sudo systemd-run --quiet --unit=$unit --collect -p Type=exec -p RuntimeMaxSec=12h $bin/flock -n $lock $bin/sleep infinity" || {
+# The hold itself, run on HOST under flock: exits once BEAT is gone or has not
+# changed for TTL seconds. Counting unchanged ticks, rather than comparing
+# timestamps, keeps a clock step on HOST from ending a healthy hold.
+# shellcheck disable=SC2329 # run on HOST through declare -f
+hold_loop() {
+  local beat=$1 ttl=$2 tick=$3 seen now missed=0
+  touch "$beat"
+  # shellcheck disable=SC2064 # the path is fixed now, on purpose
+  trap "rm -f $(printf %q "$beat")" EXIT
+  trap 'exit 0' TERM
+  seen=$(stat -c %y "$beat")
+  while sleep "$tick"; do
+    now=$(stat -c %y "$beat" 2>/dev/null) || exit 0
+    if [ "$now" = "$seen" ]; then
+      missed=$((missed + 1))
+    else
+      missed=0
+      seen=$now
+    fi
+    [ $((missed * tick)) -lt "$ttl" ] || exit 0
+  done
+}
+
+holder=$(printf '%q ' "$bin/bash" -c "$(declare -f hold_loop); hold_loop $qb $ttl $tick")
+on_host "sudo systemd-run --quiet --unit=$unit --collect --expand-environment=no -p Type=exec -p RuntimeMaxSec=12h -p Environment=PATH=$bin $bin/flock -n $(printf %q "$lock") $holder" || {
   echo "deploy-hold: could not start a hold on $host" >&2
   exit 1
 }
@@ -58,20 +87,53 @@ sleep 2
 if ! holding; then
   echo "deploy-hold: $host's deploy lock is held by its guarded upgrade or another deploy." >&2
   echo "  see: ssh $host systemctl list-units 'deploy-hold-*' nixos-upgrade.service" >&2
+  echo "  a hold whose deploy has gone ends by itself within $(((ttl + 59) / 60)) minutes." >&2
   exit 1
 fi
 
 child=
+# COMMAND and every process under it, deepest first: the razer recipe's direct
+# child runs nixos-rebuild in the foreground, so signalling the child alone is not enough.
+tree() {
+  local p
+  for p in $(pgrep -P "$1"); do tree "$p"; done
+  echo "$1"
+}
+# Seconds since boot: unlike $SECONDS, a wall-clock step cannot move it.
+now() {
+  local t
+  read -r t _ </proc/uptime
+  echo "${t%.*}"
+}
+# TERM the whole tree, wait up to 30 s for every process in it (one may clean
+# up on TERM after its parent has gone), then KILL what is left.
+stop_child() {
+  [ -n "$child" ] && kill -0 "$child" 2>/dev/null || return 0
+  local pids left end
+  pids=$(tree "$child")
+  # shellcheck disable=SC2086 # one PID per word
+  kill $pids 2>/dev/null || true
+  end=$(($(now) + 30))
+  while left=$(for p in $pids; do if kill -0 "$p" 2>/dev/null; then echo "$p"; fi; done) && [ -n "$left" ]; do
+    if [ "$(now)" -ge "$end" ]; then
+      # shellcheck disable=SC2086 # one PID per word
+      kill -9 $left 2>/dev/null || true
+      break
+    fi
+    sleep 1
+  done
+  wait "$child" 2>/dev/null || true
+}
+# shellcheck disable=SC2329 # called from the traps below
 release() {
   trap - EXIT INT TERM HUP
-  [ -n "$child" ] && kill "$child" 2>/dev/null || true
+  stop_child
   # A hold that has already ended needs no release.
   on_host "sudo systemctl stop $unit 2>/dev/null || ! systemctl is-active --quiet $unit" \
     || echo "deploy-hold: could not release $unit on $host; run: ssh $host sudo systemctl stop $unit" >&2
 }
 trap release EXIT
 trap 'release; exit 130' INT TERM HUP
-
 # Checked while holding the lock, so no drain can start afterwards. A check that
 # fails refuses too.
 for left in /var/lib/guarded-upgrade/{drain,runners-closed}; do
@@ -88,19 +150,31 @@ for left in /var/lib/guarded-upgrade/{drain,runners-closed}; do
   fi
 done
 
+# The drain checks may have taken a while: start only on a hold that is still ours.
+if ! hold_state; then
+  echo "deploy-hold: the hold on $host was lost before the deploy started" >&2
+  exit 1
+fi
+
+# COMMAND runs in the background so the beat can be touched while it runs. The
+# 1 s waits let an INT/TERM/HUP trap run at once.
 "$@" &
 child=$!
+ok=$(now) last=$ok
 while kill -0 "$child" 2>/dev/null; do
-  sleep 15
-  kill -0 "$child" 2>/dev/null || break
+  sleep 1 &
+  wait $! || true
+  [ $(($(now) - last)) -ge "$tick" ] || continue
+  last=$(now)
   state=0
   hold_state || state=$?
-  # Only a hold that is definitely gone stops the deploy: a switch often restarts
-  # the network, and an unreachable host says nothing about the lock.
-  if [ "$state" = 1 ]; then
-    echo "deploy-hold: the hold on $host ended while the deploy was running; stopping it" >&2
-    kill "$child" 2>/dev/null || true
-    wait "$child" 2>/dev/null || true
+  if [ "$state" = 0 ]; then
+    ok=$(now)
+  elif ! kill -0 "$child" 2>/dev/null; then
+    break # it finished under the lock: report its own status
+  elif [ "$state" = 1 ] || [ $(($(now) - ok)) -ge $((ttl / 2)) ]; then
+    echo "deploy-hold: the hold on $host ended or could not be refreshed; stopping the deploy" >&2
+    stop_child
     exit 1
   fi
 done
