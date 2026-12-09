@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3517
 spec: spec/2026-12-09-3517-definition-of-done.md
 tiers:
