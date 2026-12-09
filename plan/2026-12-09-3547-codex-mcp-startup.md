@@ -91,6 +91,12 @@ Revert the PR and deploy; the activation only rewrites the two entries and sets 
 - 2: `AGENT_BUS_ANNOUNCED=1 just test-host p620` → builds nixos-system-p620
 - 2: `the codexSystemMcp script run twice with HOME and CODEX_HOME in a scratch folder` → nixos `["/run/current-system/sw/bin/mcp-nixos"]`, github `["sh","-c","GITHUB_PERSONAL_ACCESS_TOKEN=\"$(gh auth token)\" exec /run/current-system/sw/bin/github-mcp-server stdio"]`, fetch, git and BrowserOS disabled; second run unchanged; real ~/.codex/config.toml sha256 unchanged
 
+- 3: `gh pr view 2324 -R olafkfreund/AIFactory` → open, pins mcp>=1.27,<2 in apps/backend/requirements.txt
+- 3: `bash ~/Source/GitHub/AIFactory/scripts/start-aifactory-mcp.sh </dev/null` → no list_tools error (venv mcp 1.30.0)
+- 4: `gh pr view 1763 -R olafkfreund/TFactory` → open, the same pin
+- 4: `bash ~/Source/GitHub/TFactory/scripts/start-tfactory-mcp.sh </dev/null` → no list_tools error (venv mcp 1.30.0)
+- O1: `RUST_LOG=codex_mcp=debug codex exec "List the MCP servers whose tools you can call…" </dev/null` → before the deploy: aifactory and tfactory listed with no startup failure (nixos, github and atlassian not yet)
+
 ## Review triage
 
 - codex-plan r1: 4 findings
