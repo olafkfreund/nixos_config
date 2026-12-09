@@ -261,8 +261,10 @@ if [[ $backend == hc ]]; then
   [[ -n $location ]] || headless "$@"
   space=$(jq -r .space <<<"$location")
   tab=$(jq -r .tab <<<"$location")
-  created=$(hc run --bg --keep --name "↳ $label" --label "herdr.space=$space" \
-    --label "herdr.tab=$tab" -- bash "$dir/run" 2>/dev/null) || created=
+  # hc names: 1-32 of a-z 0-9 - _ ., so no ↳ here. The parent nests it under the caller in the Agents panel.
+  suffix=$(printf '%s' "${dir##*/}" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9' | tail -c 6)
+  created=$(hc run --bg --keep --name "$label-${suffix:-run}" --parent "$HC_TERMINAL_ID" --no-notify \
+    --label "herdr.space=$space" --label "herdr.tab=$tab" -- bash "$dir/run" 2>/dev/null) || created=
   pane=$(jq -r '.address // empty' <<<"$created" 2>/dev/null) || pane=
   herdr-app 'do' tab.select --id "$tab" >/dev/null 2>&1 || :
   [[ -n $pane ]] || headless "$@"
