@@ -160,6 +160,10 @@ None yet.
 
 - 1: 43e56f217
 - 1: `nix eval` of p620's home.packages plan-status and plan-report on main and on the branch → identical store paths (9lzknch064d9-plan-status, jc1rz55w0d12-plan-report)
+- 2: dc1fcce0d
+- 2: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok
+- 2: `shellcheck home/development/herdr-plugins/plan-progress/*.sh` → no findings
+- O3: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (no plan (main), no plan (not a git repo))
 
 ## Review triage
 
