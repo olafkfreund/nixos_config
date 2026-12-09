@@ -136,6 +136,9 @@ None yet.
 - 1: d817b8627 (shellcheck SC2018/SC2019 in the package check)
 - 1: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.path` → builds; herdr-run check (shellcheck and herdr-run-test.sh) passes
 
+- 3: 3dd59266b
+- 3: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.path` → builds
+
 ## Review triage
 
 - agy-plan r1: 2 findings
