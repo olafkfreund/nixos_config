@@ -79,13 +79,17 @@ Revert the PR and deploy; the activation only rewrites the two entries and sets 
 
 ## Deviations
 
-None yet.
+- Step 2: the block reads `${CODEX_HOME:-$HOME/.codex}/config.toml`, not a fixed `$HOME/.codex/config.toml`, so the disable script edits the same file as `codex` itself. `jq --args` needs `--` before the command, or it reads `sh -c`'s `-c` as its own option (found by the second scratch run, which re-added `github`).
 
 ## Evidence
 
 - 1: a9a778347
 - 1: `bash home/development/codex-mcp-disable.test.sh` → ok
 - 1: `python3 -I home/development/codex-mcp-disable.py <copy of ~/.codex/config.toml> mcp-server-fetch mcp-server-git browseros` → three `enabled = false` lines, each directly after its table header; nothing else changed
+
+- 2: 4b8ecde75
+- 2: `AGENT_BUS_ANNOUNCED=1 just test-host p620` → builds nixos-system-p620
+- 2: `the codexSystemMcp script run twice with HOME and CODEX_HOME in a scratch folder` → nixos `["/run/current-system/sw/bin/mcp-nixos"]`, github `["sh","-c","GITHUB_PERSONAL_ACCESS_TOKEN=\"$(gh auth token)\" exec /run/current-system/sw/bin/github-mcp-server stdio"]`, fetch, git and BrowserOS disabled; second run unchanged; real ~/.codex/config.toml sha256 unchanged
 
 ## Review triage
 
