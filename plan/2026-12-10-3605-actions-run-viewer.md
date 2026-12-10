@@ -210,6 +210,8 @@ None yet.
 ## Evidence
 
 - 1: `node home/development/herdr-app/mods/actions/test.mjs` → ok
+- 2: `herdr-app check home/development/herdr-app/mods/actions` → check passed: home/development/herdr-app/mods/actions
+- 2: home/development/herdr-app/mods/actions/viewer.js
 
 ## Review triage
 
