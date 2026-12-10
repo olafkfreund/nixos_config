@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3562
 spec: spec/2026-12-10-3562-herdr-focus-request.md
 tiers:
