@@ -178,3 +178,7 @@ take their mods, keys and layout edits out; the sync restores our `freund.json`.
 
 - codex-plan r1: not obtained (agent-mcp codex runs fail before starting: bwrap cannot mount on the
   ~/.npmrc symlink after agent-mcp 5b7cceb, four attempts)
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 [blocker] activation PATH lacks git and hc, so gitview's installer refuses => fixed (099425284)
+- codex-diff r1 F2 on the tui layout every sync restores it and herdr-nvim patches it again => fixed (099425284)
+- codex-diff r1 F3 no evidence of full p620 and razer builds => fixed (099425284)
