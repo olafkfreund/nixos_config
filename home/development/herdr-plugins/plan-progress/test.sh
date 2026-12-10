@@ -125,7 +125,8 @@ dependencies: []
 
 # Plan: no steps
 PLAN
-out=$(cd "$repo" && PLAN_FILE="$no_steps" pane) || fail "no_steps exited non-zero"
+out=$(cd "$repo" && PLAN_FILE="$no_steps" pane 2>"$work/err") || fail "no_steps exited non-zero"
+[ ! -s "$work/err" ] || fail "no_steps stderr: $(cat "$work/err")"
 grep -qx 'steps could not be read' <<<"$out" || fail "no_steps: $out"
 
 # O3: a plan with a bad Done when row prints without a jq error.
@@ -152,7 +153,8 @@ dependencies: []
 
 1. code: first step → verify by test
 PLAN
-out=$(cd "$repo" && PLAN_FILE="$bad_dw" pane) || fail "bad_dw exited non-zero"
+out=$(cd "$repo" && PLAN_FILE="$bad_dw" pane 2>"$work/err") || fail "bad_dw exited non-zero"
+[ ! -s "$work/err" ] || fail "bad_dw stderr: $(cat "$work/err")"
 grep -qx '· 1\. code: first step → verify by test' <<<"$out" || fail "bad_dw: $out"
 
 # Loose all-done plan: no report line and plan-report is never called.
@@ -187,7 +189,8 @@ dependencies: []
 - O1: `true` → ok
 PLAN
 rm -f "$work/plan-report.calls"
-out=$(cd "$repo" && PLAN_FILE="$loose_done" pane) || fail "loose_done exited non-zero"
+out=$(cd "$repo" && PLAN_FILE="$loose_done" pane 2>"$work/err") || fail "loose_done exited non-zero"
+[ ! -s "$work/err" ] || fail "loose_done stderr: $(cat "$work/err")"
 ! grep -q '^Gaps:' <<<"$out" || fail "loose_done showed report line: $out"
 [ ! -e "$work/plan-report.calls" ] || fail "plan-report was called on loose plan"
 

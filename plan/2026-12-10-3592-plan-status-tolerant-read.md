@@ -175,6 +175,16 @@ Revert the merge commit and redeploy p620 and razer. No state is stored; the pan
   loose all-done cases, strict all-done still shows Gaps). Implemented by agy (gemini-4-hydrogen-low, tier light),
   run 59f4186a.
 - 4: `npx -y markdownlint-cli2 docs/applications/herdr.md` → 0 issues (manager)
+- 3: `bash home/development/herdr-plugins/plan-progress/test.sh` with `.outcomes[]` or `.steps[]` restored → FAIL
+  bad_dw / no_steps stderr "Cannot iterate over null"; with the guards → ok (manager, after claude-diff r1 F1)
+- O2: `python3 -I scripts/test_check_plan_evidence.py` → OK (LooseStatus bad reviewer, bad tier and bad Done when
+  cases keep their steps and name the part in skipped)
+- O2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok (skipped row)
+- O3: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok (steps unknown, outcomes unknown, steps
+  could not be read)
+- O3: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (null steps and outcomes, no jq error)
+- O4: `python3 -I scripts/test_check_plan_evidence.py` → OK (test_strict_main_parity against origin/main)
+- O4: `--pr-body` on this plan, new checker vs main's copy → cmp identical
 
 ## Review triage
 
@@ -194,3 +204,9 @@ Revert the merge commit and redeploy p620 and razer. No state is stored; the pan
 - agy-plan r1 F4 the manager's steps lack a non-Claude diff reviewer => fixed (as codex-plan r1 F7)
 - agy-plan r1 F5 no bad-tier fixture => fixed (as codex-plan r1 F4)
 - agy-plan r1 F6 leftOf ends at line 92, not 91 => fixed (step 2 cites 83-92)
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 docs: ? shows only with no Evidence heading => fixed (docs/applications/herdr.md)
+- claude-diff r1: 3 findings
+- claude-diff r1 F1 test.sh passes without the null guards => fixed (home/development/herdr-plugins/plan-progress/test.sh)
+- claude-diff r1 F2 a strict heading plan with a body list gets plan-report => rejected: the approved strict rule
+- claude-diff r1 F3 a duplicate loose tier key nulls a valid tier => rejected: a bad entry gives tier null

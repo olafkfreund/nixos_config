@@ -422,9 +422,9 @@ plan file changed last in the past 7 days, and says `following <branch>`. Below 
 merge` and the steps (#3588). With two tasks moving at once it shows the one that changed last.
 
 It reads any repository's plan, not only one that passes this repository's CI check, which stays strict. Older step
-layouts are read too; a step with no recorded Evidence shows `?`, a part it could not read is named on a `skipped:`
-line, and a count it could not read shows as `steps unknown` or `outcomes unknown` (#3592). The gap count appears
-only for a plan that passes the strict check.
+layouts are read too; in a plan with no `## Evidence` heading every step shows `?`, a part it could not read is named
+on a `skipped:` line, and a count it could not read shows as `steps unknown` or `outcomes unknown` (#3592). The gap
+count appears only for a plan that passes the strict check.
 
 The window title is `<machine or host>: <space>`, set by `freund-tabs`. For a remote space it shows the machine
 name, not the remote's hostname. In other layouts it stays "Herdr".
