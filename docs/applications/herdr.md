@@ -398,7 +398,7 @@ so nothing there is a store symlink.
 | `inbox` | ours: GitHub + gitlab.com issues and PRs/MRs, assigned, authored or review-requested | GitHub Start |
 | `issues` | jankeesvw/herdr-issues, pinned | GitHub Start, per repo |
 | `gitlab` | rem-aster/herdr-gitlab, pinned | — |
-| `notify` | ours: alerts go to `notify-send`; Open runs the alert's action; a blocked agent marks the window urgent | `[ui.toast] delivery = "system"` |
+| `notify` | ours: alerts go to `notify-send`; Open runs the alert's action; blocked agents: urgent | `[ui.toast] delivery = "system"` |
 | `splits` | ours: ctrl/alt+hjkl through Neovim | herdr-splits |
 | `reviewer` | herdr-reviewer + reviewr's turns, read-only git; diff line comments pasted to an agent | reviewr |
 | settings | `theme = "omarchy"` (Omarchy keeps `themes/omarchy.json` current), sounds on | `[theme] name = "terminal"` |

@@ -99,6 +99,7 @@ Revert the merge and deploy; remove the `pcall(require, "hypr.herdr-app-rules")`
   `hyprctl eval` prints only `ok`, so the probe wrote `hl.get_urgent_window()` to a file to read it.
 - Step 3: the `require` line goes into `~/.config/hypr/bindings.lua`, not `hyprland.lua`: every other managed Lua
   file (gog, meet, ai-mirror, agent-voice) is loaded from there.
+  Rollback removes the `pcall(require, "hypr.herdr-app-rules")` line from `bindings.lua` accordingly.
 - Step 2: the mod runs the raise through `sh -c '... &'`, detached, so a slow raise never holds the toast.
 
 ## Evidence
