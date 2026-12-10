@@ -12,7 +12,8 @@ printf '#!%s\n' "$(command -v bash)" >"$root/bin/herdr-app"
 cat >>"$root/bin/herdr-app" <<'EOF'
 case $1 in
   check) [[ -f $2/main.js && ! -e $2/BAD ]] || exit 1; touch "$2/gpui-kit.d.ts" "$2/jsconfig.json" ;;
-  status|do) printf '%s\n' "$*" >> "$HOME/calls" ;;
+  status) [[ ! -e $HOME/app-down ]] || exit 1; printf '%s\n' "$*" >> "$HOME/calls" ;;
+  do) printf '%s\n' "$*" >> "$HOME/calls" ;;
 esac
 EOF
 chmod +x "$root/bin/herdr-app"
@@ -153,6 +154,17 @@ jq '.themes += ["occupied"]' <<<"$managed" >"$source_dir/managed.json"
 [[ -d "$HERDR_APP_HOME/themes/occupied.json" ]]
 [[ -z $(find "$HERDR_APP_HOME/themes" -name '.sync-occupied.*' -print -quit) ]]
 jq -e '.themes | has("occupied") | not' "$state/manifest.json" >/dev/null
+
+# An executable addons script runs with the app home when the app answers, and not when it is down.
+# shellcheck disable=SC2016 # expanded when the addons script runs
+printf '#!%s\nprintf "%%s\\n" "$HERDR_APP_HOME" >>"$HOME/addons-ran"\nexit 3\n' "$(command -v bash)" >"$source_dir/addons"
+chmod +x "$source_dir/addons"
+"$target" "$source_dir"
+[[ $(cat "$HOME/addons-ran") == "$HERDR_APP_HOME" ]]
+touch "$HOME/app-down"
+"$target" "$source_dir"
+[[ $(wc -l <"$HOME/addons-ran") -eq 1 ]]
+rm "$HOME/app-down" "$source_dir/addons"
 
 [[ -f "$root/outside/sentinel" ]]
 [[ ! -e "$root/outside/manifest.json" ]]
