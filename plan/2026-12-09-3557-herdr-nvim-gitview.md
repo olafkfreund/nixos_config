@@ -138,6 +138,9 @@ take their mods, keys and layout edits out; the sync restores our `freund.json`.
 - Step 2: herdr-nvim also links libgit2 (`libgit2-sys`), so `libgit2` joins `buildInputs`.
 - Step 1: `herdr-gitview --help` is not a mode (it lists its modes instead), so the check reads that list.
 - Step 4: both installers also get `--app-bin` and `--source`, so neither depends on `PATH` or its own location.
+- Step 4: herdr-nvim's installer runs from a writable temporary copy of its tree. `herdr-app check` writes into the
+  staged mod, and a copy of read-only store files failed with "Permission denied"; the installer copies the binaries
+  and runtime into the app home, so the copy is removed afterwards.
 
 ## Evidence
 

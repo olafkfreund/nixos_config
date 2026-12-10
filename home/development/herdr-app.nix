@@ -30,8 +30,14 @@ let
       app = "${pkgs.customPkgs.herdr-app}/bin/herdr-app";
     in
     pkgs.writeShellScript "herdr-app-addons" ''
-      ${nvim}/share/herdr-nvim/bin/herdr-nvim app-install --home "$HERDR_APP_HOME" --app-bin ${app} \
-        --source ${nvim}/share/herdr-nvim || echo "herdr-nvim install failed" >&2
+      # herdr-app check writes into the staged mod, so the tree must not be read-only store files; the installer
+      # copies the binaries and runtime into the app home, so the temporary tree can go afterwards.
+      tree=$(mktemp -d)
+      cp -r --no-preserve=mode ${nvim}/share/herdr-nvim/. "$tree"
+      chmod +x "$tree"/bin/*
+      "$tree"/bin/herdr-nvim app-install --home "$HERDR_APP_HOME" --app-bin ${app} --source "$tree" \
+        || echo "herdr-nvim install failed" >&2
+      rm -rf "$tree"
       ${lib.getExe gitview} app-install --home "$HERDR_APP_HOME" --app-bin ${app} \
         --source ${gitview}/share/herdr-gitview || echo "herdr-gitview install failed" >&2
     '';
