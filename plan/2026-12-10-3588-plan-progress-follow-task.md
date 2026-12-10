@@ -139,6 +139,8 @@ None yet.
 
 ## Evidence
 
+- 1: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
+
 ## Review triage
 
 - codex-plan r1: 6 findings

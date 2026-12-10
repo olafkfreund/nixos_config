@@ -19,3 +19,83 @@ export function rowsOf(r) {
   }
   return rows;
 }
+
+// `git worktree list --porcelain -z` → [{ path, branch }]; branch is null when detached.
+export function parseWorktrees(z) {
+  const out = [];
+  for (const f of String(z ?? "").split("\0")) {
+    if (f.startsWith("worktree ")) out.push({ path: f.slice(9), branch: null });
+    else if (f.startsWith("branch refs/heads/") && out.length) out[out.length - 1].branch = f.slice(18);
+  }
+  return out;
+}
+
+export const issueOf = (branch) => String(branch ?? "").match(/\d+/)?.[0] ?? null;
+
+// find argv listing intent/spec/plan/*.md under each root as NUL-separated "<secs> <path>"; recent: last 7 days only.
+export const scanArgs = (roots, recent) => [...roots, "-mindepth", "2", "-maxdepth", "2", ...(recent ? ["-mmin", "-10080"] : []),
+  "(", "-path", "*/intent/*.md", "-o", "-path", "*/spec/*.md", "-o", "-path", "*/plan/*.md", ")", "-printf", "%T@ %p\\0"];
+
+const WEEK = 7 * 86400;
+
+// The task to show: own ({ path, branch, n, followed? }) → that checkout at any age; else the numbered worktree with
+// the newest task file, null past 7 days. files: the newest path per stage, or null.
+export function pickTask(worktrees, scan, now, own) {
+  const cands = own ? [own] : worktrees.map((w) => ({ ...w, n: issueOf(w.branch) })).filter((w) => w.n);
+  const recs = String(scan ?? "").split("\0").filter(Boolean).map((r) => {
+    const i = r.indexOf(" ");
+    return { t: parseFloat(r.slice(0, i)), p: r.slice(i + 1) };
+  });
+  let best = null;
+  for (const w of cands) {
+    const re = new RegExp(`^(intent|spec|plan)/\\d{4}-\\d{2}-\\d{2}-${w.n}-[^/]*\\.md$`);
+    const files = { intent: null, spec: null, plan: null }, times = {};
+    let newest = -Infinity;
+    for (const { t, p } of recs) {
+      if (!p.startsWith(`${w.path}/`)) continue;
+      const m = p.slice(w.path.length + 1).match(re);
+      if (!m || (times[m[1]] ?? -Infinity) >= t) continue;
+      files[m[1]] = p; times[m[1]] = t; newest = Math.max(newest, t);
+    }
+    if (newest > -Infinity && (!best || newest > best.newest))
+      best = { path: w.path, branch: w.branch, n: w.n, followed: !!own?.followed || !own, files, newest };
+  }
+  if (!best || (!own && now - best.newest > WEEK)) return null;
+  return best;
+}
+
+// awk program: "<file>\t<status>" from each file's opening frontmatter only.
+export const FRONT_STATUS = 'FNR == 1 { if ($0 != "---") nextfile; next } $0 == "---" { nextfile } ' +
+  '/^status:/ { s = $0; sub(/^status:[ \\t]*/, "", s); print FILENAME "\\t" s; nextfile }';
+
+export function stageOf(st) {
+  const mark = (v) => (v == null ? "—" : v === "approved" ? "✓" : v || "?");
+  return { kind: "stage", text: ["intent", "spec", "plan"].map((k) => `${k} ${mark(st[k])}`).join(" · "), tone: "fg" };
+}
+
+export function leftOf(s) {
+  const steps = s.steps ?? [], outs = s.outcomes ?? [];
+  const a = steps.filter((st) => st.state !== "done").length;
+  const pre = outs.filter((o) => o.when !== "post-merge" && !o.evidence?.length).length;
+  const post = outs.filter((o) => o.when === "post-merge").length;
+  const text = a === 0 && pre === 0
+    ? `left: nothing before merge · ${post} after merge`
+    : `left: ${a} of ${steps.length} steps · ${pre} outcome${pre === 1 ? "" : "s"} before merge · ${post} after merge`;
+  return { kind: "left", text, tone: "fg" };
+}
+
+// The whole panel. task: pickTask's result; stages: { intent, spec, plan } status values (null = missing);
+// status: plan-status's exec result (absent without a plan); gaps: the report row or null.
+export function panelRows({ remote, task, stages, status, gaps } = {}) {
+  if (remote) return [{ kind: "msg", text: "no plan (remote pane)", tone: "dim" }];
+  if (!task) return [{ kind: "msg", text: "no plan for this pane", tone: "dim" }];
+  const f = task.files, rows = [];
+  if (task.followed) rows.push({ kind: "msg", text: `following ${task.branch}`, tone: "dim" });
+  rows.push({ kind: "head", text: slugOf(f.plan ?? f.spec ?? f.intent), tone: "fg" }, stageOf(stages ?? {}));
+  if (!status) return rows;
+  const r = rowsOf(status);
+  if (r[0]?.kind !== "head") return [...rows, ...r];
+  rows.push(leftOf(JSON.parse(status.stdout)), ...r.slice(1));
+  if (gaps) rows.push(gaps);
+  return rows;
+}
