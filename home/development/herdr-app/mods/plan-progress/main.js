@@ -7,6 +7,9 @@ import { panelRows, parseWorktrees, pickTask, scanArgs, FRONT_STATUS, statusMap,
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
 
 // The focused pane's folder and machine (null when local), as the reviewer mod finds them.
+// The focus key: machine and folder of the focused pane, from app state only (no command).
+const locKey = () => { const { cwd, on } = location(); return `${on}|${cwd}`; };
+
 function location() {
   const space = spaces().find((s) => s.active), f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
@@ -17,22 +20,19 @@ function location() {
 export default class PlanProgress extends View {
   init(_props, cx) {
     if (props()?.report) return;  // the report dialog: render() shows props().report
-    this.rows = panelRows(); this.watched = null; this.cache = new Map(); this.byLoc = new Map(); this.tick = 0;
+    this.watched = null; this.cache = new Map(); this.byLoc = new Map(); this.tick = 0;
     if (!checking()) { this.refresh(cx); cx.timer.every(1000, (cx) => this.onTick(cx)); }
   }
 
-  // Each second: a focus change refreshes at once (showing that pane's last rows, or none); else every fifth tick.
+  // Each second: a focus change refreshes at once, else every fifth tick. render() shows only the focused key's rows.
   onTick(cx) {
-    const { cwd, on } = location(), key = `${on}|${cwd}`;
-    if (key !== this.loc) {
-      this.loc = key; this.tick = 0; this.rows = this.byLoc.get(key) ?? []; cx.notify(); this.refresh(cx);
-    } else if (++this.tick % 5 === 0) this.refresh(cx);
+    if (locKey() !== this.loc || ++this.tick % 5 === 0) this.refresh(cx);
   }
 
   refresh(cx) {
     const { cwd, on } = location(), seq = (this.seq = (this.seq ?? 0) + 1), key = `${on}|${cwd}`;
-    this.loc ??= key;
-    const show = (rows) => { if (seq === this.seq) { this.rows = rows; this.byLoc.set(key, rows); cx.notify(); } };
+    if (key !== this.loc) { this.loc = key; this.tick = 0; }  // timer and watcher refreshes alike
+    const show = (rows) => { if (seq === this.seq) { this.byLoc.set(key, rows); cx.notify(); } };
     if (on) return show(panelRows({ remote: true }));
     if (!cwd) return show(panelRows());
     cx.spawn(async (cx) => {
@@ -97,7 +97,7 @@ export default class PlanProgress extends View {
     }
     const open = (r) => () => openOverlay({ mod: "plan-progress", kind: "dialog", width: 760, height: 560, props: { report: r.report } });
     return v_flex().id("plan-progress").size_full().min_h(0).overflow_y_scrollbar().p(8).gap(3).text_size(12)
-      .children(this.rows.map((r, i) => div().id(`plan-row-${i}`).truncate().text_color(tone[r.tone]).when(r.kind === "head", (el) => el.font_semibold())
+      .children((this.byLoc.get(locKey()) ?? []).map((r, i) => div().id(`plan-row-${i}`).truncate().text_color(tone[r.tone]).when(r.kind === "head", (el) => el.font_semibold())
         .when(r.kind === "gaps", (el) => el.cursor_pointer().on_click(open(r))).child(r.text)));
   }
 }
