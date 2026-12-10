@@ -137,7 +137,7 @@ main() {
   local source_dir=${1:-"$HOME/.config/herdr-app-sync/source"}
   local app=${HERDR_APP_HOME:-"$HOME/.config/herdr-app"}
   local state="$HOME/.local/state/herdr-app-sync"
-  local manifest="$state/manifest.json" backup kind name suffix
+  local manifest="$state/manifest.json" backup kind name suffix waiter=
   local failed='{"mods":[],"themes":[]}'
   [[ -d $app ]] || return 0
   [[ -f $source_dir/managed.json ]] || {
@@ -190,11 +190,22 @@ main() {
         jq '.layout_switched = true' "$manifest" >"$temp" && mv "$temp" "$manifest"
       fi
     elif [[ -n ${HERDR_APP_SYNC_RUNNING:-} ]]; then
-      # Window launch: the app is not up yet, so switch once it answers.
-      # shellcheck disable=SC2016 # expanded by the inner sh
-      setsid -f sh -c 'for _ in $(seq 60); do herdr-app status >/dev/null 2>&1 && exec "$0" "$1"; sleep 1; done' \
-        "$0" "$source_dir" >/dev/null 2>&1 || :
+      waiter=1
     fi
+  fi
+  # Add-on installers (herdr-nvim, herdr-gitview) refuse unless the app answers.
+  if [[ -x $source_dir/addons ]]; then
+    if herdr-app status >/dev/null 2>&1; then
+      HERDR_APP_HOME="$app" timeout 120 "$source_dir/addons" || log "addons failed"
+    elif [[ -n ${HERDR_APP_SYNC_RUNNING:-} ]]; then
+      waiter=1
+    fi
+  fi
+  if [[ -n $waiter ]]; then
+    # Window launch: the app is not up yet, so sync again once it answers.
+    # shellcheck disable=SC2016 # expanded by the inner sh
+    setsid -f sh -c 'for _ in $(seq 60); do herdr-app status >/dev/null 2>&1 && exec "$0" "$1"; sleep 1; done' \
+      "$0" "$source_dir" >/dev/null 2>&1 || :
   fi
 }
 
