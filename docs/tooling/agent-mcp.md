@@ -54,7 +54,7 @@ a config that agent-mcp rejects fails the build.
 | `policy.required_guards` | the coder guard of each backend | table below |
 | `policy.guard_probe.codex` | a shell check | `/etc/codex/requirements.toml` registers the guard as `PreToolUse` |
 | `policy.coder_markers` | `CODEX_CODER=1`, `AGY_CODER=1` | set on `implement` children so the guard hooks know them |
-| `herdr.enabled` | `false` | runs never go through herdr (the app needs agent-mcp#98 first); `herdr-team` is separate |
+| `herdr.enabled` | `true` | delegated runs go through `herdr-run` and show as subagents in the Herdr app and the TUI |
 
 `modules/programs/claude-code-managed.nix` installs the guards:
 

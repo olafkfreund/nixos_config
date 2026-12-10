@@ -180,6 +180,9 @@ Repo facts for the steps:
   - one ask each: `succeeded`;
   - children of `t34` while running: `codex-nl3khq` (t43), `agy-oqczga` (t46), `claude-evxjgb` (t48); none after.
 
+- 2: markdownlint passes on both files (agy ran `markdownlint-cli2`; the pre-commit hook reruns it). Implemented by
+  agy (`gemini-4-hydrogen-low`, tier light), run 9319e182; the manager added `claude-<suffix>` to the terminal names.
+
 ## Deviations
 
 - Step 1: `herdr-run` accepted only the labels `codex` and `agy`, so agent-mcp's claude probe exited 2 (usage) and
