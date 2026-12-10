@@ -9,8 +9,8 @@ tiers:
   4: "light — wiring in one Nix file under 40 lines; check is the p620 build"
   5: "standard — edits the owner's live app home once, with a backup; check is a converging second run"
 reviewers:
-  - "codex (plan): agent-team plan review"
-  - "codex (diff): agent-team diff review, a provider other than the implementer"
+  - "codex (plan) — agent-team plan review"
+  - "codex (diff) — agent-team diff review, a provider other than the implementer"
 files:
   - pkgs/herdr-gitview/default.nix
   - pkgs/herdr-nvim/default.nix
