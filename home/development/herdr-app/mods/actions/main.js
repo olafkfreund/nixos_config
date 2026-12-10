@@ -22,11 +22,10 @@ function find(node, id) {
   return null;
 }
 
-// Shown unless it's the side panel's block and the panel is hidden or on another child (the gitlab mod's test).
+// Shown only while the side panel is open on the actions block: this mod lives nowhere else.
 function visible() {
   const root = layout(), panel = find(root, "panel"), body = find(root, "panel-body");
-  if (!panel || !body || !find(body, "actions")) return true;
-  return !panel.hidden && body.active === "actions";
+  return !!panel && !!body && !panel.hidden && body.active === "actions";
 }
 
 const json = (r) => { try { return JSON.parse(r.stdout ?? ""); } catch { return null; } };
@@ -38,14 +37,16 @@ export default class Actions extends View {
     if (!checking()) { this.refresh(cx); cx.timer.every(1000, (cx) => this.onTick(cx)); }
   }
 
-  // Each second: a new focus refreshes at once; every fifth tick the branch is read and a change refreshes;
-  // otherwise the interval decides (10 s with a run going, 60 s idle, 300 s hidden).
+  // Each second, while the panel shows: a new focus refreshes at once; every fifth tick the branch is read and a
+  // change refreshes; otherwise the interval decides (10 s with a run going, 60 s idle). Hidden, only the 300 s
+  // interval runs (for notifications), and opening the panel refreshes at once.
   onTick(cx) {
-    const loc = locKey();
-    if (loc !== this.loc) return this.refresh(cx);
-    if (++this.tick % 5 === 0) this.checkBranch(cx);
+    const hidden = !visible(), opened = this.hidden && !hidden;
+    this.hidden = hidden;
+    if (!hidden && (opened || locKey() !== this.loc)) return this.refresh(cx);
+    if (!hidden && ++this.tick % 5 === 0) this.checkBranch(cx);
     const shown = this.byKey.get(this.key);
-    if (!this.busy && Date.now() - this.at >= intervalOf({ anyActive: !!shown?.anyActive, hidden: !visible() })) this.refresh(cx);
+    if (!this.busy && Date.now() - this.at >= intervalOf({ anyActive: !!shown?.anyActive, hidden })) this.refresh(cx);
   }
 
   checkBranch(cx) {
