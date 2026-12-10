@@ -148,6 +148,7 @@ printf '%s %s\n' "$(basename "$0")" "$*" >> "$TEST_STATE/launched"
 env | grep -E '^(NIX_CONFIG|GITHUB_API_TOKEN|OPENAI_API_KEY|ANTHROPIC_API_KEY|ANTHROPIC_API_KEY_FILE)=' >> "$TEST_STATE/env-dump" || :
 if [[ -e $TEST_STATE/refuse ]]; then echo 'agent: refused: test reason' >&2; exit 2; fi
 printenv HERDR_TEAM_MEMBER > "$TEST_STATE/marker" || :
+printenv HERDR_AGENT > "$TEST_STATE/herdr-agent" || :
 : > "$TEST_STATE/agent-up"
 exec "${0%/*}/member-loop" "$TEST_STATE/quit"
 FAKE
@@ -382,6 +383,7 @@ is '.member == "review"'
 w=$(field t1 review work)
 [[ $(cat "$TEST_STATE/launched") == "codex --dangerously-bypass-approvals-and-sandbox -c forced_login_method=chatgpt -c model=\"gpt-6.2-astra\" -c model_reasoning_effort=\"medium\" -c notify=[\"$sink\",\"$w/turns\"] -c projects={\"$repo\"={trust_level=\"trusted\"},\"$checkout\"={trust_level=\"trusted\"}}" ]] || die "review launch line: $(cat "$TEST_STATE/launched")"
 [[ $(cat "$TEST_STATE/marker") == "$(field t1 review ctl)" ]] || die "member marker"
+[[ $(cat "$TEST_STATE/herdr-agent") == codex ]] || die "member HERDR_AGENT (tui)"
 [[ -e $TEST_STATE/agent-env-used && $(stat -c %a "$w/turns") == 700 && $(stat -c %a "$w") == 700 ]]
 "$tool" status t1 | jq -e '.live.review == true and .members.review.pid != null and .reservation == null' >/dev/null
 arm t1 review
@@ -1746,6 +1748,7 @@ up h1 review
 grep -q -- '--label herdr.space=space --label herdr.tab=team-tab' "$TEST_STATE/hc-log" || die 'hc labels'
 grep -q -- '--no-daemon' "$TEST_STATE/launched" || die 'hc codex daemon'
 grep -qF -- '-c model="gpt-6.2-astra" -c model_reasoning_effort="medium"' "$TEST_STATE/launched" || die 'hc review model'
+wait_until test -s "$TEST_STATE/herdr-agent" && [[ $(cat "$TEST_STATE/herdr-agent") == codex ]] || die 'member HERDR_AGENT (hc)'
 arm h1 review
 printf 'TO: lead\nreview complete\nEND\n' >"$TEST_STATE/reply"
 team ask h1 review "$tmp/prompt" --timeout 5

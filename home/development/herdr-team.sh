@@ -597,6 +597,7 @@ up_tui() {
     printf 'ctl=%q\nlead_pid=%q\nlead_start=%q\nscale=%q\nmaxsecs=%q\n' "$ctl" "$lead" "$lead_start" "$scale" \
       "$(awk -v n="$max" -v s="$scale" 'BEGIN { printf "%d", n*s }')"
     printf 'scope=%q\ncontainment=%q\nstop_secs=%q\n' "$scope" "$containment" "$stop_secs"
+    printf 'export HERDR_AGENT=%q\n' "$kind" # the wrapped agent, for herdr's detection
     printf 'argv=('
     printf '%q ' "${argv[@]}"
     printf ')\n'
@@ -837,6 +838,7 @@ up_hc() {
     printf 'ctl=%q\nlead_pid=%q\nlead_start=%q\nscale=%q\nmaxsecs=%q\n' "$ctl" "$lead" "$lead_start" "$scale" \
       "$(awk -v n="$max" -v s="$scale" 'BEGIN { printf "%d", n*s }')"
     printf 'scope=%q\ncontainment=%q\nstop_secs=%q\nstate_file=%q\n' "$scope" "$containment" "$stop_secs" "$f"
+    printf 'export HERDR_AGENT=%q\n' "$kind" # the wrapped agent, for herdr's detection
     printf 'argv=('
     printf '%q ' "${argv[@]}"
     printf ')\n'
@@ -1467,8 +1469,8 @@ finish() {
     for ((i = 1; i <= retries + 1; i++)); do
       branch=$(lg branch --show-current)
       if [[ $(realpath "$root") == "$(realpath -m "$HOME/.config/nixos")" || $branch == main ]] \
-        || [[ -z $branch && -n $(lg rev-parse -q --verify origin/main 2>/dev/null) &&
-        $(lg rev-parse HEAD) == "$(lg rev-parse origin/main)" ]]; then
+        || [[ -z $branch && -n $(lg rev-parse -q --verify origin/main 2>/dev/null)
+          && $(lg rev-parse HEAD) == "$(lg rev-parse origin/main)" ]]; then
         unsafe=true
         break
       fi

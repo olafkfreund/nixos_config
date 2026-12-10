@@ -1,20 +1,20 @@
 diff --git a/src/cli.ts b/src/cli.ts
-index 7ad8117..0729bc4 100644
+index 8e1d192..c5d9f4f 100644
 --- a/src/cli.ts
 +++ b/src/cli.ts
-@@ -27,6 +27,7 @@ Commands:
+@@ -27,6 +27,7 @@
    runs    [list [--state S] [--limit N]] | show <id>
    runs    --active [--short] | result <id> | news --project <dir>
    runs    --follow [<id>]
 +  runs    observe [<id> [--after-event N]]
    runs    report --since <UTC timestamp> [--until <UTC timestamp>]
    runs    prune [--dry-run]
-   worktree clean [--dry-run]
+   runs    why <id> | --last [n]
 diff --git a/src/commands.ts b/src/commands.ts
-index 8b8a504..01b89ca 100644
+index 03374df..275a2f1 100644
 --- a/src/commands.ts
 +++ b/src/commands.ts
-@@ -10,7 +10,7 @@ import { doctor } from "./doctor.ts";
+@@ -11,7 +11,7 @@
  import { displayText, inspectProject } from "./project.ts";
  import { clients, install, type Client } from "./install.ts";
  import { PolicyError } from "./policy.ts";
@@ -23,7 +23,7 @@ index 8b8a504..01b89ca 100644
  import { backendAdapters } from "./server.ts";
  import { cleanWorktrees } from "./worktrees.ts";
  
-@@ -294,6 +294,18 @@ async function news(args: string[]): Promise<number> {
+@@ -341,6 +341,18 @@
  
  async function runsCommand(args: string[]): Promise<number> {
    const [action = "list", ...rest] = args[0]?.startsWith("-") ? ["list", ...args] : args;
@@ -57,7 +57,7 @@ index 867e2ba..11e163d 100644
  import { stateDir, type Config } from "./config.ts";
  import { stripSecrets } from "./policy.ts";
  import { readProbesOrEmpty } from "./probes.ts";
-@@ -78,3 +82,38 @@ export function probeHerdr(
+@@ -78,3 +82,38 @@
      child.stdin.write(`${sentinel}\n`);
    });
  }
@@ -97,7 +97,7 @@ index 867e2ba..11e163d 100644
 +  } catch { return; }
 +}
 diff --git a/src/runs.ts b/src/runs.ts
-index 99c8f07..e54c4da 100644
+index 9ba3242..63eaca1 100644
 --- a/src/runs.ts
 +++ b/src/runs.ts
 @@ -1,7 +1,8 @@
@@ -110,7 +110,7 @@ index 99c8f07..e54c4da 100644
  import { isAbsolute, join } from "node:path";
  import { setTimeout as sleep } from "node:timers/promises";
  import { promisify } from "node:util";
-@@ -9,6 +10,7 @@ import { z } from "zod";
+@@ -9,6 +10,7 @@
  import type { Adapter, BackendOutcome, Failure, RunEvent, RunHandle, RunSpec, Usage } from "./backends/types.ts";
  import { UnsupportedError } from "./backends/types.ts";
  import { fields as notifyFields, runOnFinish, type Fields } from "./notify.ts";
@@ -118,7 +118,7 @@ index 99c8f07..e54c4da 100644
  import { reviewPrompt, roleContract } from "./roles.ts";
  import type { Config } from "./config.ts";
  import {
-@@ -219,6 +221,7 @@ export type Meta = RunLabels & Refusal & {
+@@ -226,6 +228,7 @@
    created_at: number;
    started_at?: number;
    finished_at?: number;
@@ -126,7 +126,7 @@ index 99c8f07..e54c4da 100644
    owner: ProcessOwner;
    server_id: string;
    pgid?: number;
-@@ -285,6 +288,79 @@ async function readJson<T>(path: string): Promise<T | undefined> {
+@@ -297,6 +300,79 @@
    }
  }
  
@@ -206,7 +206,7 @@ index 99c8f07..e54c4da 100644
  async function atomicMeta(dir: string, meta: Meta | BatchRecord, filename = "meta.json"): Promise<void> {
    const temp = join(dir, `${randomUUID()}.tmp`);
    await writeFile(temp, JSON.stringify(meta), { mode: 0o600 });
-@@ -546,14 +622,14 @@ export class RunManager {
+@@ -571,14 +647,14 @@
      }
    }
  
@@ -223,7 +223,7 @@ index 99c8f07..e54c4da 100644
        expired = true;
        return undefined;
      });
-@@ -711,7 +787,7 @@ export class RunManager {
+@@ -736,7 +812,7 @@
    }
  
    private async prepareRun(
@@ -232,7 +232,7 @@ index 99c8f07..e54c4da 100644
      link?: { review_of: string; exclude: string[]; policy?: ProjectPolicy; project?: Run["project"]; project_policy?: Meta["project_policy"] },
    ) {
      const review_of = link?.review_of;
-@@ -853,7 +929,7 @@ export class RunManager {
+@@ -887,7 +963,7 @@
          // Codex's native review takes a target or instructions, never both (ReviewTarget), so the prompt is dropped.
          ...(backend === "codex" && kind === "review" && request.review_target && { prompt_ignored: true as const }),
          ...(made && { worktree: { path: made.path, branch: made.branch } }), ...(review_of && { review_of }),
@@ -241,7 +241,7 @@ index 99c8f07..e54c4da 100644
          worktree_lock: workspace.workspace_unverified ? undefined : workspace.lock,
        };
        await mkdir(runDir, { mode: 0o700 });
-@@ -1181,7 +1257,7 @@ export class RunManager {
+@@ -1241,7 +1317,7 @@
            backend, kind: "review", role: "reviewer", prompt, cwd: run.spec.cwd, wait_s: 0,
          });
          // A stop asked for meanwhile counts as expiry, so the review is never queued.
@@ -250,7 +250,7 @@ index 99c8f07..e54c4da 100644
            review_of: run.meta.run_id, exclude: run.exclude,
            policy: run.policy, project: run.project, project_policy: run.meta.project_policy,
          });
-@@ -1382,13 +1458,7 @@ export class RunManager {
+@@ -1445,13 +1521,7 @@
    }
  
    private async log(id: string): Promise<string[]> {
@@ -266,7 +266,7 @@ index 99c8f07..e54c4da 100644
  
    async status(id: string, options: Deadline & { after_event?: number; wait_s?: number; until?: "event" | "terminal" }) {
 diff --git a/src/server.ts b/src/server.ts
-index e4dfebd..8f4c99d 100644
+index 164703d..cb7e19f 100644
 --- a/src/server.ts
 +++ b/src/server.ts
 @@ -1,3 +1,4 @@
@@ -274,7 +274,7 @@ index e4dfebd..8f4c99d 100644
  // The MCP surface over the run manager. stdout carries protocol traffic only.
  import { randomUUID } from "node:crypto";
  import { readFileSync, statSync } from "node:fs";
-@@ -512,7 +513,9 @@ function createServer({ source, manager, version, deadlineMs, progressMs, stale,
+@@ -520,7 +521,9 @@
  
    tool("run_start", "Start a subagent run; waits up to wait_s for its result.", startInput,
      async (input, at, ctx) => ({
@@ -286,7 +286,7 @@ index e4dfebd..8f4c99d 100644
      }),
      (_input, reason) => ({ state: "failed" as const, reason, ...stale() && { stale_server: true as const } }));
 diff --git a/test/cli.test.ts b/test/cli.test.ts
-index 20e8e09..9a7b52b 100644
+index ec51279..079b06b 100644
 --- a/test/cli.test.ts
 +++ b/test/cli.test.ts
 @@ -1,5 +1,5 @@
@@ -296,7 +296,7 @@ index 20e8e09..9a7b52b 100644
  import { existsSync, lstatSync, readFileSync } from "node:fs";
  import { mkdir, mkdtemp, readdir, readFile, readlink, realpath, rm, rmdir, stat, symlink, utimes, writeFile } from "node:fs/promises";
  import { tmpdir } from "node:os";
-@@ -8,6 +8,9 @@ import { test, type TestContext } from "node:test";
+@@ -8,6 +8,9 @@
  import { fileURLToPath } from "node:url";
  import type { RunSpec } from "../src/backends/types.ts";
  import { agyAdapter, agyTestedVersion } from "../src/backends/agy.ts";
@@ -306,10 +306,10 @@ index 20e8e09..9a7b52b 100644
  import { pinnedBinary } from "../src/binary.ts";
  import { main } from "../src/cli.ts";
  import { configSchema } from "../src/config.ts";
-@@ -1176,3 +1179,70 @@ test("run --dry-run writes no state and reaps nothing (#65)", { timeout: 30_000,
-   assert.equal(await readFile(join(stateDir, "runs", id, "meta.json"), "utf8"), meta);
-   assert.ok(existsSync(join(stateDir, "active", id)));
- });
+@@ -1284,3 +1287,70 @@
+     assert.ok(!usage.stderr.includes("\u001b"), JSON.stringify(usage.stderr));
+     assert.match(usage.stderr, /\\u001bbad/);
+   });
 +
 +test("observe is metadata only, replays complete events and leaves an orphan untouched", async (t) => {
 +  const { root, stateDir, env } = await home(t);

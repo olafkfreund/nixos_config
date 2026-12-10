@@ -176,17 +176,21 @@ or `az` unlock its PR tab; this repo's hosts have `gh` and `glab`.
 
 ## Agent integrations
 
-Without an integration, herdr guesses agent state by scraping the screen. With
-one, the agent reports its own lifecycle, so `blocked` means a real approval
-prompt rather than a pattern match. Install per agent:
+herdr reads agent state (`idle`, `working`, `blocked`, `done`) from the screen. For Claude Code, Codex and agy
+an integration adds session reporting and resume; their state still comes from the screen, so `blocked` is a
+pattern match and an unknown prompt can show as `idle`. Only Pi, OMP, Kimi, OpenCode, Kilo and MastraCode report
+state themselves. Install per agent:
 
 ```bash
 herdr integration install claude
 herdr integration status            # or --outdated-only
 ```
 
-Current state on both hosts — `claude` v9, `codex` v8, `copilot` v3,
-`opencode` v12. Of the seven AI CLIs installed here (claude, codex, gemini,
+Home Manager activation (`home/development/herdr.nix`) installs or refreshes the `claude`, `codex`, `copilot`,
+`opencode` and `antigravity-cli` integrations when they are outdated or missing, each only where its CLI is
+installed. On 2026-12-09 p620 had `claude` v11, `codex` v10, `copilot` v4 and `opencode` v13. `herdr-team`
+members start through wrappers, so their launcher sets `HERDR_AGENT` to the agent they run, the hint herdr's docs
+give for wrapped agents. Of the seven AI CLIs installed here (claude, codex, gemini,
 opencode, copilot, crush, grok):
 
 - `grok` has an integration but it **cannot be installed until the CLI has run
@@ -208,6 +212,10 @@ A headless Codex or agy run shows up as a `↳ codex` or `↳ agy` row under the
 Claude lead. The row is *working* while the run lasts, *done* for about 3 s,
 then its background tab closes. The tab streams the run's live progress.
 
+In the Herdr app, the run is an hc terminal named `codex-<suffix>` or `agy-<suffix>` whose parent is the calling
+agent's terminal, so the Agents panel nests it under that agent while it runs. It does not type an `<hc>` note into
+the caller when it ends (`--no-notify`).
+
 The rows come from `herdr-run <codex|agy> <command…>`, which the
 fallback commands of the `second-opinion` skill put in front of themselves.
 Outside Herdr it runs the command directly. Managed agent-mcp runs appear in
@@ -219,7 +227,7 @@ the **prefix+alt+r** view. [agent-mcp](../tooling/agent-mcp.md)
   up front, so a stdin that never closes (Claude Code's Bash tool gives a
   socket) only matters to a command that actually reads it (#2679).
 - The pane's command gets only the variables named in
-  `home/development/agent-env.sh` (no tokens, no `HERDR_*`, no `SSH_AUTH_SOCK`),
+  `home/development/agent-env.sh` (no tokens, no `HERDR_*` but `HERDR_AGENT`, no `SSH_AUTH_SOCK`),
   not the caller's whole environment. Outside herdr it gets the caller's
   (#2762).
 
