@@ -213,8 +213,8 @@ Claude lead. The row is *working* while the run lasts, *done* for about 3 s,
 then its background tab closes. The tab streams the run's live progress.
 
 In the Herdr app, the run is an hc terminal named `codex-<suffix>`, `agy-<suffix>` or `claude-<suffix>` whose
-parent is the calling agent's terminal, so the Agents panel nests it under that agent while it runs. It does not type an `<hc>` note into
-the caller when it ends (`--no-notify`).
+parent is the calling agent's terminal, so the Agents panel nests it under that agent while it runs. It does not
+type an `<hc>` note into the caller when it ends (`--no-notify`).
 
 The rows come from `herdr-run <codex|agy|claude> <command…>`, which the
 fallback commands of the `second-opinion` skill put in front of themselves.
