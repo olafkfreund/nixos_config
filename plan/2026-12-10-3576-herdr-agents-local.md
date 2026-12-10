@@ -109,6 +109,10 @@ Revert the merge and deploy; the live `AGENTS.local.md` stays until removed by h
 - 2 red: `bash pkgs/herdr-app-sync/test.sh <sync before 9282d956a>` → exit 1, no AGENTS.local.md copy
 - 2: `nix build <p620 home-manager home.path>` → builds, herdr-app-sync check passes
 
+- 2: c166fc35f
+- 2: `bash pkgs/herdr-app-sync/test.sh <built sync>` → passes, incl. a symlink to a directory left empty
+- 1: `sed -n "/### Settings/,/### Keys/p" AGENTS.local.md` → sounds.enabled and theme, equal to settings.json
+
 ## Review triage
 
 - codex-plan r1: 6 findings
