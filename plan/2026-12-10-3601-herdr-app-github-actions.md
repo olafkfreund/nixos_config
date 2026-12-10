@@ -188,11 +188,12 @@ its seen-run map in memory only).
 
 ## Evidence
 
+- O6: `node home/development/herdr-app/mods/actions/test.mjs` → ok (every messageOf case)
 - 1: aa4c35495
 - 1: `node home/development/herdr-app/mods/actions/test.mjs` → ok
 - 2: home/development/herdr-app/mods/actions/main.js
 - 2: `herdr-app check home/development/herdr-app/mods/actions` → check passed
-- 3: `jq -e '.. | objects | select(.id? == "actions") | .content.mod == "actions"' home/development/herdr-app/layouts/freund.json` → true
+- 3: `jq -e '.. | objects | select(.id? == "actions") | .content.mod' <freund.json>` → "actions", exit 0
 - 3: `herdr-app check home/development/herdr-app/mods/freund-tabs` → check passed
 - 3: `npx -y markdownlint-cli2 docs/applications/herdr.md` → 0 issues
 - 3: `nix-store -qR <p620 toplevel> | grep herdr-app-sync-source` → its mods/actions holds main.js, rows.js, mod.json
@@ -202,7 +203,7 @@ its seen-run map in memory only).
 - 4: `just test-host p620` → exit 0
 - 4: `just test-host razer` → exit 0
 - 4: `nix build .#nixosConfigurations.p510.config.system.build.toplevel --no-link` → exit 0, after the owner's go
-- 4: `nix eval --json <host>.home.packages --apply 'map (p: p.name)'`, HEAD vs branch → p620 589 = 589, razer 567 = 567
+- 4: `sorted home.packages names of p620 and razer, HEAD vs branch` → p620 589 = 589, razer 567 = 567, 0 diffs
 
 ## Review triage
 
