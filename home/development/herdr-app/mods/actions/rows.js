@@ -1,5 +1,6 @@
 // Pure: GitHub CLI JSON → display rows and completion notifications.
 const QUEUED = new Set(["queued", "waiting", "requested", "pending"]);
+const FAILED = new Set(["failure", "timed_out", "startup_failure"]);
 const isActive = (status) => status === "in_progress" || QUEUED.has(status);
 const clip = (s, n = 60) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -34,6 +35,61 @@ export function ageOf(iso, now) {
   return `${Math.floor(minutes / 1440)}d`;
 }
 
+export function durationOf(startIso, endIso, now) {
+  const seconds = Math.max(0, Math.floor(((endIso ? Date.parse(endIso) : now) - Date.parse(startIso)) / 1000));
+  if (!Number.isFinite(seconds)) return "";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes >= 60) return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  if (minutes > 0) return `${minutes}m ${seconds % 60}s`;
+  return `${seconds}s`;
+}
+
+export function runHeader(run, now) {
+  const { displayTitle: title, number, status, conclusion, workflowName, headBranch, event, startedAt, updatedAt } = run;
+  let state = conclusion || "completed";
+  let tone = "dim";
+  if (isActive(status)) {
+    state = status === "in_progress" ? "running" : "queued";
+    tone = "live";
+  } else if (FAILED.has(conclusion)) {
+    state = "failure";
+    tone = "bad";
+  } else if (conclusion === "success") {
+    tone = "ok";
+  }
+  const took = durationOf(startedAt, status === "completed" ? updatedAt : null, now);
+  const meta = [workflowName, headBranch, event, startedAt && `started ${ageOf(startedAt, now)} ago`, took && `took ${took}`]
+    .filter(Boolean).join(" · ");
+  return { title, number, state, tone, meta };
+}
+
+export function jobBlocks(jobs, now) {
+  return jobs.map((job) => {
+    const done = job.status === "completed";
+    return {
+      id: job.databaseId,
+      mark: markOf(job.status, job.conclusion),
+      name: job.name,
+      took: durationOf(job.startedAt, done ? job.completedAt : null, now),
+      failed: FAILED.has(job.conclusion),
+      done,
+      steps: (job.steps ?? []).map((step) => ({
+        mark: markOf(step.status, step.conclusion), text: `${step.number}. ${step.name}`,
+      })),
+    };
+  });
+}
+
+export function dialogOf(row, view) {
+  const { id, url, title } = row;
+  const { repo, root } = view;
+  return { mod: "actions", kind: "dialog", width: 0.86, height: 0.9, props: { run: { id, repo, root, url, title } } };
+}
+
+export function logsToFetch(blocks, asked) {
+  return blocks.filter(({ id, failed, done }) => failed && done && !asked.has(id)).map(({ id }) => id);
+}
+
 // jobs maps each databaseId to the `gh run view --json jobs` response.
 export function runRows({ branchRuns, recentRuns, jobs = new Map(), branch, now }) {
   const rows = [], shown = new Set();
@@ -46,7 +102,7 @@ export function runRows({ branchRuns, recentRuns, jobs = new Map(), branch, now 
       const mark = markOf(run.status, run.conclusion);
       const branchText = recent ? ` · ${run.headBranch}` : "";
       const text = `${mark} ${run.workflowName} · ${clip(run.displayTitle)}${branchText} · ${ageOf(run.createdAt, now)}`;
-      rows.push({ kind: "run", text, id, url: run.url, failed: mark === "✗" });
+      rows.push({ kind: "run", text, id, url: run.url, title: run.displayTitle, failed: mark === "✗" });
       if (!isActive(run.status)) continue;
       for (const job of jobs.get(id)?.jobs ?? []) {
         const steps = job.steps ?? [];
@@ -69,6 +125,10 @@ export function active(runs) {
 export function intervalOf({ anyActive, hidden }) {
   if (hidden) return 300000;
   return anyActive ? 10000 : 60000;
+}
+
+export function shouldPoll({ run, loading, closed, lastEnd, now }) {
+  return Boolean(run && !loading && !closed && active([run]).length && now - lastEnd >= intervalOf({ anyActive: true }));
 }
 
 export function finished(seen, runs, branch) {
