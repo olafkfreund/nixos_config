@@ -146,7 +146,7 @@ copy_file() {
     log "backup: $backup/$name"
   fi
   temp=$(mktemp "$app/.sync-$name.XXXXXX") || return 1
-  if ! install -m 0644 "$src" "$temp" || ! mv -f "$temp" "$dest"; then
+  if ! install -m 0644 "$src" "$temp" || ! mv -fT "$temp" "$dest"; then
     rm -f "${temp:?}"
     return 1
   fi

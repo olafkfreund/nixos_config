@@ -93,7 +93,8 @@ Revert the merge and deploy; the live `AGENTS.local.md` stays until removed by h
 
 ## Deviations
 
-None yet.
+- Step 1: the file also lists the settings we own (`theme`, `sounds.enabled`, from one `settings` value), so
+  "free to change" is correct for settings too (Codex diff review r1).
 
 ## Evidence
 

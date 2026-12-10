@@ -183,6 +183,12 @@ check_copy
 chmod 600 "$dest"
 "$target" "$source_dir"
 check_copy
+mkdir "$root/linked-dir"
+rm "$dest"
+ln -s "$root/linked-dir" "$dest"
+"$target" "$source_dir"
+check_copy
+[[ -z $(ls -A "$root/linked-dir") ]]
 n=$(backups)
 "$target" "$source_dir"
 [[ $(backups) -eq $n ]]
