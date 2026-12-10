@@ -174,7 +174,7 @@ Revert the merge commit and redeploy p620 and razer. No state is stored; the pan
 - 2: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
 - 3: 15e1e0087
 - 3: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (agy run 59f4186a, manager rerun)
-- 3: `bash test.sh` with `.steps[]` or `.outcomes[]` restored → FAIL no_steps / bad_dw stderr (after review)
+- 3: `bash home/development/herdr-plugins/plan-progress/test.sh` → FAIL on stderr with the null guards removed
 - 4: 687aa7b22
 - 4: `npx -y markdownlint-cli2 docs/applications/herdr.md` → 0 issues
 - O2: `python3 -I scripts/test_check_plan_evidence.py` → OK (bad reviewer, tier and Done when cases)
