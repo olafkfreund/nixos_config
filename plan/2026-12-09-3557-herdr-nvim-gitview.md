@@ -145,6 +145,10 @@ take their mods, keys and layout edits out; the sync restores our `freund.json`.
 - 1: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-gitview` → builds
 - 1: `herdr-gitview --help` → lists its modes, app-install among them
 
+- 2: eb2af7057
+- 2: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-nvim` → builds
+- 2: `ls share/herdr-nvim/herdr-app/mods` → herdr-nvim herdr-nvim-header; bin/ lua/ plugin/ present
+
 ## Review triage
 
 - codex-plan r1: not obtained (agent-mcp codex runs fail before starting: bwrap cannot mount on the
