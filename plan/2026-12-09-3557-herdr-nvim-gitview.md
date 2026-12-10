@@ -141,6 +141,10 @@ take their mods, keys and layout edits out; the sync restores our `freund.json`.
 
 ## Evidence
 
+- 1: f84c6748f
+- 1: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-gitview` → builds
+- 1: `herdr-gitview --help` → lists its modes, app-install among them
+
 ## Review triage
 
 - codex-plan r1: not obtained (agent-mcp codex runs fail before starting: bwrap cannot mount on the
