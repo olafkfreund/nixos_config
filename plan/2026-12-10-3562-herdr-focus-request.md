@@ -103,6 +103,15 @@ Revert the merge and deploy; remove the `pcall(require, "hypr.herdr-app-rules")`
 
 ## Evidence
 
+- 1: `HERDR_APP_SYNC_RUNNING=1 herdr-app` → with run-time rule, Herdr unfocused: urgent = Herdr, active window unchanged
+- 1: `herdr-app status` → tab and focused_pane unchanged across the raise; urgency cleared when Herdr focused
+- 2: 04d1b4e4a
+- 2: `herdr-app check home/development/herdr-app/mods/notify` → check passed
+- 3: 04d1b4e4a
+- 3: `nix build <p620 home-manager home.path>` → builds; herdr-app-rules.lua holds the herdr-attention rule
+- 4: 04d1b4e4a
+- 4: `npx markdownlint-cli2 docs/applications/herdr.md` → 0 issues
+
 ## Review triage
 
 - codex-plan r1: 4 findings
