@@ -142,9 +142,9 @@ None yet.
 ## Review triage
 
 - codex-plan r1: 6 findings
-- codex-plan r1 F1 [blocker] step 2's checks cannot prove pane routing => fixed (SHA)
-- codex-plan r1 F2 [blocker] name-sorted plan vs newest stage; status read past frontmatter => fixed (SHA)
-- codex-plan r1 F3 [blocker] scan exit code and newline-separated paths are ambiguous => fixed (SHA)
-- codex-plan r1 F4 [blocker] O1 and O4 lack a controlled live check => fixed (SHA)
-- codex-plan r1 F5 matching -n- anywhere follows a December date => fixed (SHA)
-- codex-plan r1 F6 deploy sequence omits validate and the razer build => fixed (SHA)
+- codex-plan r1 F1 [blocker] step 2's checks cannot prove pane routing => fixed (1348cb43e)
+- codex-plan r1 F2 [blocker] name-sorted plan vs newest stage; status read past frontmatter => fixed (1348cb43e)
+- codex-plan r1 F3 [blocker] scan exit code and newline-separated paths are ambiguous => fixed (1348cb43e)
+- codex-plan r1 F4 [blocker] O1 and O4 lack a controlled live check => fixed (1348cb43e)
+- codex-plan r1 F5 matching -n- anywhere follows a December date => fixed (1348cb43e)
+- codex-plan r1 F6 deploy sequence omits validate and the razer build => fixed (1348cb43e)
