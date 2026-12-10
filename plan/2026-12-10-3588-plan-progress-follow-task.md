@@ -137,7 +137,8 @@ Revert the merge and deploy; the mod returns to the own-branch rule.
 
 - Step 2: following a task scans twice: across the numbered worktrees for files changed in the last 7 days
   (`find -mmin -10080`, so 41 worktrees of mostly merged artifacts stay cheap), then the chosen checkout in full,
-  so a stage file older than 7 days still shows. `rows.js` also exports `scanArgs`, `issueOf` and `statusMap` (FRONT_STATUS prints NUL-separated pairs).
+  so a stage file older than 7 days still shows. `rows.js` also exports `scanArgs`, `issueOf` and `statusMap`
+  (`FRONT_STATUS` prints NUL-separated pairs).
 
 ## Evidence
 
@@ -155,3 +156,8 @@ Revert the merge and deploy; the mod returns to the own-branch rule.
 - codex-plan r1 F4 [blocker] O1 and O4 lack a controlled live check => fixed (1348cb43e)
 - codex-plan r1 F5 matching -n- anywhere follows a December date => fixed (1348cb43e)
 - codex-plan r1 F6 deploy sequence omits validate and the razer build => fixed (1348cb43e)
+- codex-diff r1: 4 findings
+- codex-diff r1 F1 cached rows show the wrong header between own and followed views => fixed (be1207df8)
+- codex-diff r1 F2 scans match directories and FIFOs, not only regular files => fixed (be1207df8)
+- codex-diff r1 F3 tab or newline in a path breaks the status map => fixed (be1207df8)
+- codex-diff r1 F4 a followed task renders two header rows => fixed (be1207df8)
