@@ -189,21 +189,21 @@ Revert the merge commit and redeploy p620 and razer. No state is stored; the pan
 ## Review triage
 
 - codex-plan r1: 8 findings
-- codex-plan r1 F1 [blocker] strict-first never falls back on a wrongly parsed nested list => fixed (always loose)
-- codex-plan r1 F2 the new Evidence rules change report() output => fixed (rules apply with loose=True only)
-- codex-plan r1 F3 strict parse_plan does not raise on every loose fixture => fixed (main-parity test instead)
-- codex-plan r1 F4 no bad-tier-word fixture => fixed (fixture added to step 1)
-- codex-plan r1 F5 the report-guard checks could pass with the old guard => fixed (wantsReport and test.sh cases)
-- codex-plan r1 F6 a sixth return value breaks the caller at line 577 => fixed (return shape unchanged)
-- codex-plan r1 F7 the manager's step 2 has no different-provider diff review => fixed (codex (diff) added)
-- codex-plan r1 F8 the docs step names the TUI section for app-only rows => fixed (step 4 names both)
+- codex-plan r1 F1 [blocker] strict-first never falls back on a wrongly parsed nested list => fixed (6b4f9a644)
+- codex-plan r1 F2 the new Evidence rules change report() output => fixed (6b4f9a644)
+- codex-plan r1 F3 strict parse_plan does not raise on every loose fixture => fixed (6b4f9a644)
+- codex-plan r1 F4 no bad-tier-word fixture => fixed (6b4f9a644)
+- codex-plan r1 F5 the report-guard checks could pass with the old guard => fixed (6b4f9a644)
+- codex-plan r1 F6 a sixth return value breaks the caller at line 577 => fixed (6b4f9a644)
+- codex-plan r1 F7 the manager's step 2 has no different-provider diff review => fixed (6b4f9a644)
+- codex-plan r1 F8 the docs step names the TUI section for app-only rows => fixed (6b4f9a644)
 - agy-plan r1: 6 findings
-- agy-plan r1 F1 the Evidence rules in plan_status change report() => fixed (as codex-plan r1 F2)
-- agy-plan r1 F2 the docs step targets the TUI section => fixed (as codex-plan r1 F8)
-- agy-plan r1 F3 a sixth return value breaks line 577 => fixed (as codex-plan r1 F6)
-- agy-plan r1 F4 the manager's steps lack a non-Claude diff reviewer => fixed (as codex-plan r1 F7)
-- agy-plan r1 F5 no bad-tier fixture => fixed (as codex-plan r1 F4)
-- agy-plan r1 F6 leftOf ends at line 92, not 91 => fixed (step 2 cites 83-92)
+- agy-plan r1 F1 the Evidence rules in plan_status change report() => fixed (6b4f9a644)
+- agy-plan r1 F2 the docs step targets the TUI section => fixed (6b4f9a644)
+- agy-plan r1 F3 a sixth return value breaks line 577 => fixed (6b4f9a644)
+- agy-plan r1 F4 the manager's steps lack a non-Claude diff reviewer => fixed (6b4f9a644)
+- agy-plan r1 F5 no bad-tier fixture => fixed (6b4f9a644)
+- agy-plan r1 F6 leftOf ends at line 92, not 91 => fixed (6b4f9a644)
 - codex-diff r1: 1 finding
 - codex-diff r1 F1 docs: ? shows only with no Evidence heading => fixed (docs/applications/herdr.md)
 - claude-diff r1: 3 findings
