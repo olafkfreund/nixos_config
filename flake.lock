@@ -2628,11 +2628,11 @@
     "nixarchy-herdr": {
       "flake": false,
       "locked": {
-        "lastModified": 1795181977,
-        "narHash": "sha256-K+w6zmGs4D+cu9Z+F+saksO1NmZRj2QPAhMoJi/1Dts=",
+        "lastModified": 1796894997,
+        "narHash": "sha256-wdJ5Jm+q7K4Q00xxwEjKegiBGgTRxmxaTKKhXpgif2g=",
         "owner": "olafkfreund",
         "repo": "nixarchy-herdr",
-        "rev": "ef6387f11458c8b6ce0ff145f3b29f0b83c566f6",
+        "rev": "ff1c9240e90829acad7cd6c3895aa36a6a66b553",
         "type": "github"
       },
       "original": {
@@ -2752,11 +2752,11 @@
         "systems": "systems_8"
       },
       "locked": {
-        "lastModified": 1796863518,
-        "narHash": "sha256-7BBBI3VAoz+1hfgLRTHpCXYWQk3In0HpJ/bCPYH7hCQ=",
+        "lastModified": 1796899509,
+        "narHash": "sha256-72p3uzRfDkTwljqMWrZnwlqL9x1uUd6knRuo1KWLeI4=",
         "owner": "olafkfreund",
         "repo": "nixarchy-meetingai",
-        "rev": "17c13422c9e8d42a2b4a50de13b7368afdc56bf0",
+        "rev": "8cc526bde3b151cf2f268f32b1d8eb68b55fec17",
         "type": "github"
       },
       "original": {

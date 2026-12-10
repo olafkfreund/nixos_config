@@ -118,6 +118,72 @@ let
     };
   };
 
+  settings = { theme = "omarchy"; sounds.enabled = true; };
+  # Dotted leaf paths, as the merge owns them: sounds.enabled, not all of sounds.
+  leaves = attrs: lib.concatLists (lib.mapAttrsToList
+    (k: v: if lib.isAttrs v then map (p: "${k}.${p}") (leaves v) else [ k ])
+    attrs);
+
+  managed = {
+    mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" ];
+    layouts = [ "freund" "tui" ];
+    themes = [ "gruber-darker-renaissance" ];
+    first_layout = "freund";
+  };
+
+  # The app's own AGENTS.md tells agents to read this; the lists come from managed and keys, so they cannot drift (#3576).
+  items = names: lib.concatMapStringsSep "\n" (n: "- `${n}`") names;
+  agentsLocal = pkgs.writeText "AGENTS.local.md" (''
+    # This machine's Herdr app setup
+
+    This file is managed too: herdr-app-sync replaces it on every run, after a backup. Change it in the repository.
+
+    Read `AGENTS.md` first. This file only adds what is particular to this machine.
+
+    ## Managed from the repository
+
+    herdr-app-sync (`pkgs/herdr-app-sync`) installs these from `home/development/herdr-app.nix` and
+    `home/development/herdr-app/` in `~/.config/nixos`, at every Home Manager switch and window launch:
+
+    - The mods, layouts and themes listed below are replaced on every sync. A local edit is first backed up in
+      `~/.local/state/herdr-app-sync/backups/`, then lost from the app.
+    - `settings.json` and `keys.json` are merged: our values win for the settings and keys listed below (keys per
+      section); every other setting and key stays as it is.
+
+    Make lasting changes to any of them in the repository: a task worktree and a PR, never the live copy here, and
+    never `~/.config/nixos` itself (it is the deployed checkout).
+
+    The herdr-nvim and herdr-gitview installers run on every sync while the `freund` layout is on screen. Their
+    mods (`herdr-nvim*`, `gitview*`), keys and layout edits are theirs: do not edit them.
+
+    ## Free to change here
+
+    - New mods, layouts and themes whose names are not listed below.
+    - Settings and keys not listed below.
+
+    Check every edit with `herdr-app check <mod folder>` and the `.error` files, as `AGENTS.md` says. Never stop,
+    restart or signal the owner's app or the `hc` core.
+
+    ## Managed names
+
+    ### Mods
+
+    ${items managed.mods}
+
+    ### Layouts
+
+    ${items managed.layouts}
+
+    ### Themes
+
+    ${items managed.themes}
+
+    ### Settings
+
+    ${items (leaves settings)}
+  '' + lib.concatMapStrings (section: "\n### Keys: ${section}\n\n${items (lib.attrNames keys.${section})}\n")
+    (lib.attrNames keys));
+
   source = pkgs.linkFarm "herdr-app-sync-source" (
     map (name: { name = "mods/${name}"; path = ./herdr-app/mods + "/${name}"; }) ours
     ++ [
@@ -136,18 +202,14 @@ let
       }
       {
         name = "settings.json";
-        path = pkgs.writeText "settings.json" (builtins.toJSON { theme = "omarchy"; sounds.enabled = true; });
+        path = pkgs.writeText "settings.json" (builtins.toJSON settings);
       }
       { name = "keys.json"; path = pkgs.writeText "keys.json" (builtins.toJSON keys); }
       { name = "addons"; path = addons; }
+      { name = "AGENTS.local.md"; path = agentsLocal; }
       {
         name = "managed.json";
-        path = pkgs.writeText "managed.json" (builtins.toJSON {
-          mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" ];
-          layouts = [ "freund" "tui" ];
-          themes = [ "gruber-darker-renaissance" ];
-          first_layout = "freund";
-        });
+        path = pkgs.writeText "managed.json" (builtins.toJSON managed);
       }
     ]
   );
@@ -155,6 +217,20 @@ in
 {
   config = lib.mkIf cfg.enable {
     xdg.configFile."herdr-app-sync/source".source = source;
+    # The notify mod raises the window for a blocked agent; for Herdr only, an activation marks it urgent instead of
+    # taking focus (the global focus_on_activate stays on for other apps, #3562).
+    home.file.".config/hypr/herdr-app-rules.lua".text = ''
+      hl.window_rule({ name = "herdr-attention", match = { class = "^(herdr-app)$" }, focus_on_activate = false })
+    '';
+    # Append-only, so the owner's edits to bindings.lua stay theirs (as agent-voice and gog do).
+    home.activation.herdrAppRulesRequire = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      f="$HOME/.config/hypr/bindings.lua"
+      if [ -f "$f" ] && ! grep -qF '"hypr.herdr-app-rules"' "$f"; then
+        # The redirect lives inside run, so a dry run cannot append to the file.
+        run ${pkgs.bash}/bin/bash -c 'printf "\n%s\n" "$2" >> "$1"' _ "$f" \
+          'pcall(require, "hypr.herdr-app-rules") -- managed by NixOS (#3562)'
+      fi
+    '';
     home.packages = [ pkgs.customPkgs.markdown-reader planCommands.status planCommands.report ];
 
     home.activation.herdrAppSync = lib.hm.dag.entryAfter [ "writeBoundary" ] ''

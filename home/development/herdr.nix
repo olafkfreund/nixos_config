@@ -89,6 +89,26 @@ let
       bash ${./herdr-argv-guard-test.sh} ${./hc-argv-guard.bash} </dev/null
     substitute ${./hc-argv-guard.bash} $out --replace-fail @hcShell@ ${hcShell}
   '';
+  # herdr-here (#3573): panes beside the calling agent, never the focused pane. The test runs
+  # against a fake herdr-app in the build, and the installed package depends on it passing.
+  herdrHereRaw = pkgs.writeShellApplication {
+    name = "herdr-here";
+    runtimeInputs = [ pkgs.jq pkgs.coreutils ];
+    text = lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ./herdr-here.sh);
+  };
+  herdrHereCheck = pkgs.runCommand "herdr-here-check" { } ''
+    bash -n ${./herdr-here.test.sh}
+    ${lib.getExe pkgs.shellcheck-minimal} ${./herdr-here.test.sh}
+    PATH=${lib.makeBinPath [ pkgs.bash pkgs.coreutils pkgs.jq pkgs.gnugrep pkgs.gnused pkgs.diffutils ]} \
+      bash ${./herdr-here.test.sh} ${lib.getExe herdrHereRaw} </dev/null
+    touch $out
+  '';
+  herdrHere = pkgs.symlinkJoin {
+    name = "herdr-here";
+    paths = [ herdrHereRaw ];
+    postBuild = "echo ${herdrHereCheck} > /dev/null";
+    meta.mainProgram = "herdr-here";
+  };
   claudeLauncher = ''
     claude() {
       # Inside the TUI, or a herdr-app terminal (hc backend, #2978).
@@ -112,6 +132,8 @@ in
       ".agents/skills/hc".source = pkgs.customPkgs.herdr-core.skill;
       ".claude/skills/herdr-app".source = pkgs.customPkgs.herdr-app.skill;
       ".agents/skills/herdr-app".source = pkgs.customPkgs.herdr-app.skill;
+      ".claude/skills/herdr-here".source = ./herdr-here;
+      ".agents/skills/herdr-here".source = ./herdr-here;
     };
 
     home.activation.herdrSkillCleanup = lib.mkIf cfg.enable (lib.hm.dag.entryBefore [ "linkGeneration" ] ''
@@ -124,7 +146,7 @@ in
     '');
 
     home.packages = [ pkgs.customPkgs.herdr-claude-teams ]
-      ++ lib.optional cfg.enable pkgs.customPkgs.hc-core-ensure
+      ++ lib.optionals cfg.enable [ pkgs.customPkgs.hc-core-ensure herdrHere ]
       ++ lib.optional managedRuns runViewer;
 
     # A user oneshot that must act on the user's own hc state, so no system-service hardening applies.

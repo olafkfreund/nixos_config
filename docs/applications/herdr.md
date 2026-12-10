@@ -400,11 +400,17 @@ so nothing there is a store symlink.
 | `inbox` | ours: GitHub + gitlab.com issues and PRs/MRs, assigned, authored or review-requested | GitHub Start |
 | `issues` | jankeesvw/herdr-issues, pinned | GitHub Start, per repo |
 | `gitlab` | rem-aster/herdr-gitlab, pinned | — |
-| `notify` | ours: alerts go to `notify-send`; Open runs the alert's action | `[ui.toast] delivery = "system"` |
+| `notify` | ours: alerts go to `notify-send`; Open runs the alert's action; blocked agents: urgent | `[ui.toast] delivery = "system"` |
 | `splits` | ours: ctrl/alt+hjkl through Neovim | herdr-splits |
 | `reviewer` | herdr-reviewer + reviewr's turns, read-only git; diff line comments pasted to an agent | reviewr |
 | settings | `theme = "omarchy"` (Omarchy keeps `themes/omarchy.json` current), sounds on | `[theme] name = "terminal"` |
 | hc config | `history_mb = 48`, `restore_screen = true`, per-shell systemd scope | scrollback, pane history, #2959 |
+
+When an agent waits for approval or asks something (`blocked`), `notify` also raises the Herdr window. A Hyprland
+rule for class `herdr-app` (`~/.config/hypr/herdr-app-rules.lua`, loaded from `bindings.lua`) sets
+`focus_on_activate = false` for that window only, so the raise marks it urgent instead of taking focus: the bar marks
+its workspace until you focus the window. The global `misc:focus_on_activate` stays on, so other apps (a link
+opening the browser) still take focus (#3562).
 
 The window title is `<machine or host>: <space>`, set by `freund-tabs`. For a remote space it shows the machine
 name, not the remote's hostname. In other layouts it stays "Herdr".
@@ -490,6 +496,40 @@ New bar code loads after `omarchy-restart-shell` (a plugin reload keeps the old 
 | lazygit opens as a tab, not a float | #2986 |
 | herdr-team's provider-error scan can match its own source on screen | #2988 |
 | an hc command before login can still start a core with a dirty environment (see below) | #2989 |
+
+### herdr-here: panes beside the calling agent
+
+`herdr-app do pane.split`, `pane.close`, `pane.zoom`, `pane.resize` and `terminal.open --place right|down` act on the
+focused pane when no pane is given, which is usually the owner's, often in another space (#3573). `herdr-here`
+(`home/development/herdr-here.sh`, installed on p620 and razer with the `herdr-here` skill for Claude, Codex and agy)
+finds the caller's own pane from `$HC_TERMINAL_ID` in `herdr-app ls` and names it in every call:
+
+```bash
+herdr-here pane                          # my pane ID
+herdr-here split right -- just test      # a terminal right of me running `just test`
+herdr-here show t8 down                  # a pane below me showing terminal t8; prints {"pane": ...}
+herdr-here close <pane>                  # a pane in my tab, not mine: puts back its terminal, then closes
+herdr-here zoom
+```
+
+It fails closed: with no `HC_TERMINAL_ID`, no pane for it, a failing `herdr-app ls`, or a `null` or empty ID, it
+exits 1 and makes no `herdr-app do` call. `herdr-here.test.sh` runs in the build against a fake `herdr-app`.
+Tested live in 0.1.18: a `split` in a space the owner was not viewing left the view alone; `show` followed by
+`close` moved the view to that space.
+
+### Upstream requests
+
+Gaps in herdr-app 0.1.18 that `herdr-here` works around, each with the herdr TUI feature it mirrors. For the owner
+to send with `herdr-app feedback`:
+
+1. A caller-relative default: when the command comes from a terminal (`HC_TERMINAL_ID` set), pane commands target
+   that terminal's pane, or accept `--pane self`. TUI: `HERDR_PANE_ID` and `--current`.
+2. `focus: false` on `pane.split`, `terminal.show`, `terminal.open` and `terminal.keep`, so background work does
+   not move the owner. TUI: `pane split --no-focus`.
+3. A `pane` argument on `terminal.open` and `terminal.keep`; both only place beside the focused pane today.
+4. A current-pane lookup (`herdr-app current`), so an agent need not parse `herdr-app ls`. TUI: `pane.current`.
+5. Pane geometry and neighbours in the CLI, so an agent can choose right or down without making slivers.
+   TUI: `pane.layout`, `pane.neighbor`.
 
 ### hc keeps the environment of whoever started it first
 
