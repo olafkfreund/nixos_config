@@ -52,7 +52,7 @@ let
         agy.AGY_CODER = "1";
       };
     };
-    herdr.enabled = false;
+    herdr.enabled = true;
     # agent-mcp #38: the backend a run gets when the caller names none (team policy: research and reviews go
     # to Codex from a Claude manager; workers are Claude).
     defaults = {
