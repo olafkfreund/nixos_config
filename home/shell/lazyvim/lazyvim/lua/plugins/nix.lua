@@ -10,6 +10,8 @@ return {
     "neovim/nvim-lspconfig",
     opts = {
       servers = {
+        -- The LazyVim lang.nix extra adds nil_ls; it asks about autoArchive on every flake (#3585).
+        nil_ls = { enabled = false },
         nixd = {
           settings = {
             nixd = {
