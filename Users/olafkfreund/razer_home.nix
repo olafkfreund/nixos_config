@@ -6,6 +6,7 @@
 {
   imports = [
     ./profile.nix
+    ./herdr.nix
   ];
 
   # The nixi-plugin skill (nixoarchy-snowflake#127): one directory link, so template/ holds real files.

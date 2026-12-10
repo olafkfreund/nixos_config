@@ -226,6 +226,13 @@
                       }
                     },
                     {
+                      "id": "actions",
+                      "type": "block",
+                      "content": {
+                        "mod": "actions"
+                      }
+                    },
+                    {
                       "id": "markdown",
                       "type": "block",
                       "content": {

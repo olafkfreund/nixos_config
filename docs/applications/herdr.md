@@ -384,7 +384,7 @@ validate with `herdr config check` — note that it does *not* validate
 
 ## Herdr app (herdr-app + hc)
 
-On p620 and razer the desktop app runs next to the TUI (issue 2978). The TUI is unchanged and stays the fallback.
+On p620, razer and p510 the desktop app runs next to the TUI (issue 2978). The TUI is unchanged and stays the fallback.
 The app has its own extension model (gpui-kit mods), so the TUI plugins are replaced by app mods and app settings.
 
 ### What is managed
@@ -406,8 +406,16 @@ so nothing there is a store symlink.
 | `splits` | ours: ctrl/alt+hjkl through Neovim | herdr-splits |
 | `reviewer` | herdr-reviewer + reviewr's turns, read-only git; diff line comments pasted to an agent | reviewr |
 | `plan-progress` | ours: the task's intent, spec and plan stage, its steps and what is left | the TUI's plan-progress |
+| `actions` | ours: GitHub Actions runs for the focused repository, jobs while running, a notification when one on your branch ends | — |
 | settings | `theme = "omarchy"` (Omarchy keeps `themes/omarchy.json` current), sounds on | `[theme] name = "terminal"` |
 | hc config | `history_mb = 48`, `restore_screen = true`, per-shell systemd scope | scrollback, pane history, #2959 |
+
+#### Actions panel
+
+The `actions` panel in `herdr-app` opens from the Actions button in the tab bar and shows this branch's and recent
+GitHub Actions runs for the focused repository, along with each running run's jobs. Clicking a run opens it in the
+browser, a `log` link on a failed run opens the failed-step log tail, and a run on your branch that finishes sends a
+notification. It is read-only and reads through `gh` only.
 
 When an agent waits for approval or asks something (`blocked`), `notify` also raises the Herdr window. A Hyprland
 rule for class `herdr-app` (`~/.config/hypr/herdr-app-rules.lua`, loaded from `bindings.lua`) sets

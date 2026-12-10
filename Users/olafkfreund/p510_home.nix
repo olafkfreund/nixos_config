@@ -3,6 +3,7 @@
   imports = [
     ../common/default.nix
     ./private.nix
+    ./herdr.nix
     {
       imports = [
         ../../home/browsers/default.nix
