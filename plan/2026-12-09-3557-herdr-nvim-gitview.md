@@ -159,6 +159,9 @@ take their mods, keys and layout edits out; the sync restores our `freund.json`.
 - 4: 8bcf93d22
 - 4: `nix build <p620 home-manager home.path>` → builds, herdr-app-sync check passes
 
+- 4: 80ca8a75e
+- 4: `herdr-app-addons` on the live p620 app home → herdr-nvim installed (was: check failed, Permission denied)
+
 ## Review triage
 
 - codex-plan r1: not obtained (agent-mcp codex runs fail before starting: bwrap cannot mount on the
