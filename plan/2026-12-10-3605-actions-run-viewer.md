@@ -205,7 +205,9 @@ panel goes back to opening runs in the browser and to its `log` link.
 
 ## Deviations
 
-None yet.
+- Step 3: `main.js` also gets `close()` (the View hook the host calls when it closes the copy), which sets the
+  viewer's `closed`, so Esc and a click beside the dialog stop polling as ✕ does (claude-diff r1 F1). Step 4
+  checks both close paths in the gh trace.
 
 ## Evidence
 
@@ -227,3 +229,8 @@ None yet.
 - codex-plan r1 F7 O6 lacks a named check per host => fixed (Post-merge 1 and 2)
 - codex-plan r1 F8 no label for neutral or stale conclusions => fixed (D5 runHeader fallback and fixture)
 - agy-plan r1: not obtained (agent-mcp run failed: denied_actions)
+- claude-diff r1: 3 findings
+- claude-diff r1 F1 Esc or a click beside the dialog skips ✕, so polling may outlive it => fixed (main.js close hook)
+- claude-diff r1 F2 the log tail block sets no monospace font => rejected: no font_family in use in these mods
+- claude-diff r1 F3 a failed log fetch is never retried on Refresh => rejected: D3 requests each job's log once, by design
+- codex-diff r1: 0 findings

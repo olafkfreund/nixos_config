@@ -112,6 +112,9 @@ export default class Actions extends View {
     });
   }
 
+  // Esc and a click beside the dialog close it without its ✕: stop the viewer's polling there too.
+  close() { if (this.viewer) this.viewer.closed = true; }
+
   render(cx) {
     if (this.viewer) return this.viewer.render(cx);
     const t = theme();
