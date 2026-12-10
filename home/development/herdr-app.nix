@@ -21,6 +21,36 @@ let
     hash = "sha256-AKSirvOamYWeNBtsGkVzZUtlF2zlr9lr/xxr+fTCRN0=";
   };
 
+  # herdr-nvim and herdr-gitview install themselves through their own app-install, which needs the app
+  # running; herdr-app-sync runs this when the app answers (#3557).
+  addons =
+    let
+      nvim = pkgs.customPkgs.herdr-nvim;
+      gitview = pkgs.customPkgs.herdr-gitview;
+      app = "${pkgs.customPkgs.herdr-app}/bin/herdr-app";
+    in
+    pkgs.writeShellScript "herdr-app-addons" ''
+      # Activation's PATH has neither: gitview needs git, both installers need hc.
+      PATH=${lib.makeBinPath [ pkgs.git pkgs.customPkgs.herdr-core ]}:$PATH
+      # Both patch the layout on screen; only freund is baked with their edits, so another would be restored and
+      # patched again on every sync.
+      shown=$(${app} status | ${lib.getExe pkgs.jq} -r '.layout // empty')
+      if [ "$shown" != freund ]; then
+        echo "add-ons wait for the freund layout (on screen: ''${shown:-none})" >&2
+        exit 0
+      fi
+      # herdr-app check writes into the staged mod, so the tree must not be read-only store files; the installer
+      # copies the binaries and runtime into the app home, so the temporary tree can go afterwards.
+      tree=$(mktemp -d)
+      cp -r --no-preserve=mode ${nvim}/share/herdr-nvim/. "$tree"
+      chmod +x "$tree"/bin/*
+      "$tree"/bin/herdr-nvim app-install --home "$HERDR_APP_HOME" --app-bin ${app} --source "$tree" \
+        || echo "herdr-nvim install failed" >&2
+      rm -rf "$tree"
+      ${lib.getExe gitview} app-install --home "$HERDR_APP_HOME" --app-bin ${app} \
+        --source ${gitview}/share/herdr-gitview || echo "herdr-gitview install failed" >&2
+    '';
+
   # Owner-requested additions (plan step 12b).
   agentPlans = pkgs.customPkgs.herdr-agent-plans;
   terminalIds = pkgs.fetchFromGitHub {
@@ -109,6 +139,7 @@ let
         path = pkgs.writeText "settings.json" (builtins.toJSON { theme = "omarchy"; sounds.enabled = true; });
       }
       { name = "keys.json"; path = pkgs.writeText "keys.json" (builtins.toJSON keys); }
+      { name = "addons"; path = addons; }
       {
         name = "managed.json";
         path = pkgs.writeText "managed.json" (builtins.toJSON {
