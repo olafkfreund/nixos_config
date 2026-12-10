@@ -124,3 +124,9 @@ Revert the merge and deploy; remove the `pcall(require, "hypr.herdr-app-rules")`
 - codex-plan r1 F2 [blocker] the probe can pick the wrong command, no fresh urgency => fixed (71ffdd5a9)
 - codex-plan r1 F3 the probe leaves its run-time rule and focus behind => fixed (71ffdd5a9)
 - codex-plan r1 F4 line references for main.js, herdr-app.nix and the docs => fixed (71ffdd5a9)
+- codex-diff r1: 5 findings
+- codex-diff r1 F1 [blocker] no recorded p620 and razer host builds => fixed (bd45ace06)
+- codex-diff r1 F2 without bindings.lua the rule is not loaded => rejected: every switch re-adds it; both hosts have it
+- codex-diff r1 F3 rollback names hyprland.lua, not bindings.lua => fixed (bd45ace06)
+- codex-diff r1 F4 evidence landed one commit after its step => rejected: same push, written right after by the helper
+- codex-diff r1 F5 the docs table row is 153 characters => fixed (bd45ace06)
