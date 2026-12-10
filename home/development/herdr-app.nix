@@ -21,6 +21,21 @@ let
     hash = "sha256-AKSirvOamYWeNBtsGkVzZUtlF2zlr9lr/xxr+fTCRN0=";
   };
 
+  # herdr-nvim and herdr-gitview install themselves through their own app-install, which needs the app
+  # running; herdr-app-sync runs this when the app answers (#3557).
+  addons =
+    let
+      nvim = pkgs.customPkgs.herdr-nvim;
+      gitview = pkgs.customPkgs.herdr-gitview;
+      app = "${pkgs.customPkgs.herdr-app}/bin/herdr-app";
+    in
+    pkgs.writeShellScript "herdr-app-addons" ''
+      ${nvim}/share/herdr-nvim/bin/herdr-nvim app-install --home "$HERDR_APP_HOME" --app-bin ${app} \
+        --source ${nvim}/share/herdr-nvim || echo "herdr-nvim install failed" >&2
+      ${lib.getExe gitview} app-install --home "$HERDR_APP_HOME" --app-bin ${app} \
+        --source ${gitview}/share/herdr-gitview || echo "herdr-gitview install failed" >&2
+    '';
+
   # Owner-requested additions (plan step 12b).
   agentPlans = pkgs.customPkgs.herdr-agent-plans;
   terminalIds = pkgs.fetchFromGitHub {
@@ -109,6 +124,7 @@ let
         path = pkgs.writeText "settings.json" (builtins.toJSON { theme = "omarchy"; sounds.enabled = true; });
       }
       { name = "keys.json"; path = pkgs.writeText "keys.json" (builtins.toJSON keys); }
+      { name = "addons"; path = addons; }
       {
         name = "managed.json";
         path = pkgs.writeText "managed.json" (builtins.toJSON {
