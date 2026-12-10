@@ -64,7 +64,7 @@ return {
 
     -- LazyVim ships snacks as its picker; naming it explicitly stops
     -- obsidian.nvim guessing when telescope/fzf are also on the runtimepath.
-    picker = { name = "snacks.pick" },
+    picker = { name = "snacks.picker" },
 
     daily_notes = {
       date_format = "%Y-%m-%d",
@@ -79,11 +79,5 @@ return {
       -- longer debounce than the 200ms default keeps large files smooth.
       update_debounce = 400,
     },
-
-    -- Hand non-note links (http, images) to the desktop handler instead of
-    -- failing inside Neovim.
-    follow_url_func = function(url)
-      vim.ui.open(url)
-    end,
   },
 }
