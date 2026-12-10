@@ -133,6 +133,25 @@ merge_json() {
   mv "$merged" "$dest"
 }
 
+# A plain file the app never writes (AGENTS.local.md): a real 0644 copy of the source.
+copy_file() {
+  local name=$1 src="$source_dir/$1" dest="$app/$1" temp
+  [[ -f $src ]] || return 0
+  if [[ -f $dest && ! -L $dest && $(stat -c %a "$dest") == 644 ]] && cmp -s "$src" "$dest"; then
+    return 0
+  fi
+  if [[ -e $dest || -L $dest ]]; then
+    mkdir -p "$backup" || return 1
+    cp -P "$dest" "$backup/$name" || return 1
+    log "backup: $backup/$name"
+  fi
+  temp=$(mktemp "$app/.sync-$name.XXXXXX") || return 1
+  if ! install -m 0644 "$src" "$temp" || ! mv -f "$temp" "$dest"; then
+    rm -f "${temp:?}"
+    return 1
+  fi
+}
+
 main() {
   local source_dir=${1:-"$HOME/.config/herdr-app-sync/source"}
   local app=${HERDR_APP_HOME:-"$HOME/.config/herdr-app"}
@@ -179,6 +198,7 @@ main() {
   done < <(jq -r '.layouts[]' "$source_dir/managed.json")
   merge_json settings.json || log "sync failed: settings.json"
   merge_json keys.json || log "sync failed: keys.json"
+  copy_file AGENTS.local.md || log "sync failed: AGENTS.local.md"
 
   name=$(jq -r '.first_layout // empty' "$source_dir/managed.json")
   if [[ -n $name && $(jq -r '.layout_switched // false' "$manifest") == false && -f $app/layouts/$name.json ]] \

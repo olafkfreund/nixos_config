@@ -166,6 +166,28 @@ touch "$HOME/app-down"
 [[ $(wc -l <"$HOME/addons-ran") -eq 1 ]]
 rm "$HOME/app-down" "$source_dir/addons"
 
+# AGENTS.local.md: a real 0644 copy; local edits, a symlink or another mode are backed up and replaced.
+printf 'notes\n' >"$source_dir/AGENTS.local.md"
+"$target" "$source_dir"
+dest=$HERDR_APP_HOME/AGENTS.local.md
+check_copy() { [[ -f $dest && ! -L $dest && $(stat -c %a "$dest") == 644 ]] && cmp -s "$source_dir/AGENTS.local.md" "$dest"; }
+check_copy
+backups() { find "$state/backups" -name AGENTS.local.md | wc -l; }
+printf 'local edit\n' >"$dest"
+"$target" "$source_dir"
+check_copy
+[[ $(backups) -eq 1 && $(cat "$(find "$state/backups" -name AGENTS.local.md)") == 'local edit' ]]
+ln -sf "$source_dir/AGENTS.local.md" "$dest"
+"$target" "$source_dir"
+check_copy
+chmod 600 "$dest"
+"$target" "$source_dir"
+check_copy
+n=$(backups)
+"$target" "$source_dir"
+[[ $(backups) -eq $n ]]
+rm "$source_dir/AGENTS.local.md"
+
 [[ -f "$root/outside/sentinel" ]]
 [[ ! -e "$root/outside/manifest.json" ]]
 HERDR_APP_HOME="$root/absent-home" "$target" "$source_dir"
