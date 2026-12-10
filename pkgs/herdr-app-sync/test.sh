@@ -156,6 +156,7 @@ jq '.themes += ["occupied"]' <<<"$managed" >"$source_dir/managed.json"
 jq -e '.themes | has("occupied") | not' "$state/manifest.json" >/dev/null
 
 # An executable addons script runs with the app home when the app answers, and not when it is down.
+# shellcheck disable=SC2016 # expanded when the addons script runs
 printf '#!%s\nprintf "%%s\\n" "$HERDR_APP_HOME" >>"$HOME/addons-ran"\nexit 3\n' "$(command -v bash)" >"$source_dir/addons"
 chmod +x "$source_dir/addons"
 "$target" "$source_dir"
