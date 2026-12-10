@@ -64,12 +64,19 @@ Revert the merge and deploy; the panel returns to the 5 s timer.
 
 ## Deviations
 
-None yet.
+- Step 1 (eadcf42d7): `render()` shows `byLoc.get(<focused key>)` itself, read from live app state, instead of
+  `onTick` copying the rows into `this.rows`; `refresh()` (timer and watcher alike) records the key change and
+  resets the tick. A switch now never shows the previous pane's rows, not even until the next 1 s tick.
 
 ## Evidence
 
 - 1: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
 - 1: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
+- 1: eadcf42d7
 - O3: home/development/herdr-app/mods/plan-progress/main.js
 
 ## Review triage
+
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 the previous pane's rows stay up to 1 s and a late result can still land => fixed (eadcf42d7)
+- codex-diff r1 F2 a watcher refresh can show rows without updating the focus key => fixed (eadcf42d7)
