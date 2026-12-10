@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3564
 intent: intent/2026-12-10-3564-herdr-run-stream.md
 ---
