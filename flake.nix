@@ -76,9 +76,9 @@
       inputs.nixarchy-omatheme.url = "github:olafkfreund/nixarchy-omatheme/ceec6fded1f2df1fb82a48054028dbfbc1b549c7";
       inputs.nixarchy-omatheme.inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixarchy-omatheme.inputs.home-manager.follows = "home-manager";
-      # herdr 1.5.0: one shared HerdrStore for every bar and the menu (nixarchy-herdr#37); remove once nixarchy edge pins 7963182 or later (nixarchy#2215).
+      # herdr 1.6.0: the w key explains why a classic agent is in its state (nixarchy-herdr#40); remove once nixarchy edge pins b2a7109 or later (nixarchy#2217).
       # Pins live here, not only in flake.lock: `nix flake update` re-resolves a lock-only pin (#3080).
-      inputs.nixarchy-herdr.url = "github:olafkfreund/nixarchy-herdr/7963182bfd0185e10d2a1b4cf7832d0d03e5b006";
+      inputs.nixarchy-herdr.url = "github:olafkfreund/nixarchy-herdr/b2a710926f50fe47d4a713542674f53c90de03a9";
       inputs.nixarchy-herdr.flake = false;
       # gltui v1.17.0 ahead of edge; remove once nixarchy pins 81be198 or later.
       inputs.nixarchy-gltui.url = "github:olafkfreund/nixarchy-gltui/81be1989835bab8131341673e3efed4e23693789";
