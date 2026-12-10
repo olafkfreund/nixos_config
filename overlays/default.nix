@@ -26,7 +26,8 @@
   (_final: prev: {
     agent-mcp = inputs.agent-mcp.packages.${prev.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [ ../pkgs/agent-mcp/herdr-observation.patch ];
-      nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ prev.git ];
+      # util-linux: setsid for the herdr probe tests (agent-mcp#98).
+      nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ prev.git prev.util-linux ];
       doCheck = true;
       checkPhase = ''
         runHook preCheck

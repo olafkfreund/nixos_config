@@ -93,6 +93,57 @@ assert_code() { [[ $code == "$1" ]] || {
 assert_bytes() { cmp -s "$tmp/out" "$tmp/want-out" && cmp -s "$tmp/err" "$tmp/want-err"; }
 count_runs() { [[ $(wc -l <"$TEST_STATE/runs") == "$1" ]]; }
 
+cat >"$tmp/stream.py" <<'PY'
+import asyncio
+import os
+import signal
+import sys
+from pathlib import Path
+
+
+async def check(tool, case):
+    lost = case == "lost-drain"
+    command = (
+        r"""trap 'printf "tail"; exit' TERM; printf "partial\0"; IFS= read -r unused"""
+        if lost else r'while IFS= read -r l; do printf "%s\n" "$l"; done'
+    )
+    pipe = asyncio.subprocess.PIPE
+    proc = await asyncio.create_subprocess_exec(
+        tool, "codex", "bash", "-c", command,
+        stdin=pipe, stdout=pipe, stderr=pipe, start_new_session=True,
+    )
+    try:
+        prefix = b"partial\0" if lost else b"one\n"
+        if not lost:
+            proc.stdin.write(prefix)
+        first = await asyncio.wait_for(proc.stdout.readexactly(len(prefix)), 10)
+        assert first == prefix and proc.returncode is None
+        if lost:
+            Path(os.environ["TEST_STATE"], "vanish").touch()
+            await proc.wait()  # Keep stdin open until stop_group triggers the tail.
+        rest, err = await proc.communicate(None if lost else b"two\n")
+        assert first + rest == prefix + (b"tail" if lost else b"two\n")
+        assert proc.returncode == (1 if lost else 0), (proc.returncode, err)
+        if lost:
+            assert b"run lost" in err, err
+    finally:
+        if proc.returncode is None:
+            os.killpg(proc.pid, signal.SIGKILL)
+            await proc.wait()
+
+
+try:
+    asyncio.run(asyncio.wait_for(check(*sys.argv[1:]), 30))
+except asyncio.TimeoutError:
+    sys.exit(f"{sys.argv[2]} timed out")
+PY
+
+stream_case() {
+  reset_state
+  python3 "$tmp/stream.py" "$tool" "$1"
+  ok "$1"
+}
+
 reset_state
 printf 'prompt\0bytes\n' >"$tmp/input"
 printf 'stdout\0bytes\n' >"$tmp/want-out"
@@ -106,6 +157,15 @@ for expected in 0 3 124; do
 done
 ok outside-herdr
 
+for name in codex agy claude; do
+  HERDR_ENV=0 "$tool" "$name" true
+done
+code=0
+HERDR_ENV=0 "$tool" other true 2>"$tmp/err" || code=$?
+assert_code 2
+grep -qF 'usage: herdr-run <codex|agy|claude>' "$tmp/err"
+ok labels
+
 reset_state
 for expected in 0 3 124; do
   run_capture bash -c 'cat; printf "stderr\0bytes\n" >&2; exit "$1"' _ "$expected" <"$tmp/input"
@@ -113,6 +173,7 @@ for expected in 0 3 124; do
   assert_bytes
 done
 ok pane-io
+stream_case pane-stream
 
 reset_state
 : >"$TEST_STATE/fail-tab-create"
@@ -154,6 +215,7 @@ grep -qF partial "$tmp/out"
 grep -qF 'run lost (pane closed or runner died); not re-run' "$tmp/err"
 count_runs 1
 ok pane-vanishes
+stream_case lost-drain
 
 reset_state
 "$tool" codex bash -c 'printf "x\n" >> "$TMPDIR/state/runs"; sleep 2' >"$tmp/out" 2>"$tmp/err" &
@@ -488,6 +550,7 @@ grep -qF 'state=error:app=herdr-run' "$TEST_STATE/hc-tty"
 grep -qx -- --no-notify "$TEST_STATE/hc-argv"
 grep -A1 -x -- --parent "$TEST_STATE/hc-argv" | grep -qx lead
 ok hc-io-status
+stream_case hc-stream
 
 reset_state
 run_capture true
