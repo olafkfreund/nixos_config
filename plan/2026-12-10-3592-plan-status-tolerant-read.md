@@ -167,7 +167,7 @@ Revert the merge commit and redeploy p620 and razer. No state is stored; the pan
 
 - 1: `python3 -I scripts/test_check_plan_evidence.py` → Ran 31 tests, OK (manager rerun; includes LooseStatus and the
   main-parity test). Implemented by Codex (gpt-6.2-sol, medium, tier standard), run 8ff6bed9.
-- 1: `cmp` of `--pr-body` output on this plan, this checker vs `git show origin/main:` copy → identical (manager rerun)
+- 1: `cmp <(python3 -I scripts/check_plan_evidence.py --pr-body PLAN) <(python3 -I main-copy.py --pr-body PLAN)` → identical (manager rerun)
 - 1: `plan-status` on agent-mcp's 2026-12-10-98-herdr-app-mode.md → strict false, skipped tiers, steps 1-6 done
 - 2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok (manager)
 - 2: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
@@ -184,7 +184,7 @@ Revert the merge commit and redeploy p620 and razer. No state is stored; the pan
   could not be read)
 - O3: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (null steps and outcomes, no jq error)
 - O4: `python3 -I scripts/test_check_plan_evidence.py` → OK (test_strict_main_parity against origin/main)
-- O4: `cmp` of `--pr-body` output on this plan, this checker vs `git show origin/main:` copy → identical
+- O4: `cmp <(python3 -I scripts/check_plan_evidence.py --pr-body PLAN) <(python3 -I main-copy.py --pr-body PLAN)` → identical
 
 ## Review triage
 
