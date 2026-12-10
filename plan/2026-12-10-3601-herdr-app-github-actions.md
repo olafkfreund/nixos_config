@@ -187,6 +187,11 @@ None yet.
 
 ## Evidence
 
+- 1: aa4c35495
+- 1: `node home/development/herdr-app/mods/actions/test.mjs` → ok
+- 2: home/development/herdr-app/mods/actions/main.js
+- 2: `herdr-app check home/development/herdr-app/mods/actions` → check passed
+
 ## Review triage
 
 - codex-plan r1: not obtained (server_exited: the agent-mcp server restarted mid-run; retried as r2)
