@@ -149,6 +149,10 @@ take their mods, keys and layout edits out; the sync restores our `freund.json`.
 - 2: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-nvim` → builds
 - 2: `ls share/herdr-nvim/herdr-app/mods` → herdr-nvim herdr-nvim-header; bin/ lua/ plugin/ present
 
+- 3: cc0f7eb10
+- 3: `bash pkgs/herdr-app-sync/test.sh <built sync>` → passes, addons case runs when up and not when down
+- 3 red: `bash pkgs/herdr-app-sync/test.sh <sync before cc0f7eb10>` → fails, addons-ran missing
+
 ## Review triage
 
 - codex-plan r1: not obtained (agent-mcp codex runs fail before starting: bwrap cannot mount on the
