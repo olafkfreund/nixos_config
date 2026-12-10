@@ -225,3 +225,16 @@ its seen-run map in memory only).
 - agy-plan r2 F4 a detached HEAD passes an empty branch => fixed (plan/2026-12-10-3601-herdr-app-github-actions.md)
 - agy-plan r2 F5 a log overlay copy would start its own timer => fixed (plan/2026-12-10-3601-herdr-app-github-actions.md)
 - agy-plan r2 F6 docs line 387 names only p620 and razer => fixed (plan/2026-12-10-3601-herdr-app-github-actions.md)
+- codex-diff r1: 5 findings
+- codex-diff r1 F1 [blocker] a result can notify after focus left its folder => fixed (9123f6242)
+- codex-diff r1 F2 an uncached new branch keeps the old branch's rows => fixed (9123f6242)
+- codex-diff r1 F3 gh reads ignore the origin's owner/repo (forks) => fixed (9123f6242)
+- codex-diff r1 F4 hidden runs take job reads and set the 10 s pace => fixed (9123f6242)
+- codex-diff r1 F5 the Actions paragraph sits in the TUI section => fixed (9123f6242)
+- claude-diff r1: 6 findings
+- claude-diff r1 F1 [blocker] show() repaints on the outer cx after awaits => rejected: plan-progress/main.js:35 does the same and works deployed
+- claude-diff r1 F2 busy stays set when a newer refresh returns early => fixed (9123f6242)
+- claude-diff r1 F3 a run left in progress notifies when its branch is next focused => rejected: the plan's focused-branch rule; watched in the O3 check
+- claude-diff r1 F4 the Actions paragraph sits in the TUI section => fixed (9123f6242)
+- claude-diff r1 F5 ghTarget rejects ssh:// and user@ GitHub origins => fixed (9123f6242)
+- claude-diff r1 F6 summary that steps 1-4 match the plan => rejected: not a defect
