@@ -72,7 +72,8 @@ Plan block (#3535).
 - **Open it** from the command palette (`prefix+shift+p`, "plan-progress: open pane"), beside the focused pane.
 - **Ctrl+click** a `file://` link to `plan/<date>-<issue>-<slug>.md` to open that plan, on any branch. Plain-text paths
   are not links in herdr, only OSC 8 links and `http(s)` URLs.
-- **Which plan:** the newest `plan/*-<n>-*.md` for the first number in the branch name, the herdr-app mod's rule.
+- **Which plan:** the newest `plan/*-<n>-*.md` by name for the first number in the branch name. The herdr-app mod
+  also follows a task from an unnumbered branch (below); this plugin does not.
   Otherwise it says `no plan (<branch>)` or `no plan (not a git repo)`.
 
 The source is `home/development/herdr-plugins/plan-progress/`; `test.sh` there checks it. `home/development/herdr.nix`
@@ -403,6 +404,7 @@ so nothing there is a store symlink.
 | `notify` | ours: alerts go to `notify-send`; Open runs the alert's action; blocked agents: urgent | `[ui.toast] delivery = "system"` |
 | `splits` | ours: ctrl/alt+hjkl through Neovim | herdr-splits |
 | `reviewer` | herdr-reviewer + reviewr's turns, read-only git; diff line comments pasted to an agent | reviewr |
+| `plan-progress` | ours: the task's intent, spec and plan stage, its steps and what is left | the TUI's plan-progress |
 | settings | `theme = "omarchy"` (Omarchy keeps `themes/omarchy.json` current), sounds on | `[theme] name = "terminal"` |
 | hc config | `history_mb = 48`, `restore_screen = true`, per-shell systemd scope | scrollback, pane history, #2959 |
 
@@ -411,6 +413,12 @@ rule for class `herdr-app` (`~/.config/hypr/herdr-app-rules.lua`, loaded from `b
 `focus_on_activate = false` for that window only, so the raise marks it urgent instead of taking focus: the bar marks
 its workspace until you focus the window. The global `misc:focus_on_activate` stays on, so other apps (a link
 opening the browser) still take focus (#3562).
+
+`plan-progress` shows the focused pane's task: the first number in its branch. A pane on a branch without one, such
+as a manager session on `main` that works in `../nixos-<issue>`, follows the numbered worktree whose intent, spec or
+plan file changed last in the past 7 days, and says `following <branch>`. Below that: `intent ✓ · spec draft · plan
+—` from each file's `status:`, then, once the plan exists, `left: 2 of 5 steps · 1 outcome before merge · 3 after
+merge` and the steps (#3588). With two tasks moving at once it shows the one that changed last.
 
 The window title is `<machine or host>: <space>`, set by `freund-tabs`. For a remote space it shows the machine
 name, not the remote's hostname. In other layouts it stays "Herdr".

@@ -2,11 +2,9 @@
 import { View, div } from "gpui-kit";
 import { v_flex } from "gpui-base";
 import { focused, panes, spaces, exec, watchFolder, theme, checking, props, openOverlay, closeOverlay } from "herdr";
-import { rowsOf } from "./rows.js";
+import { panelRows, parseWorktrees, pickTask, scanArgs, FRONT_STATUS, statusMap, issueOf } from "./rows.js";
 
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
-const NO_PLAN = [{ kind: "msg", text: "no plan for this pane", tone: "dim" }];
-const REMOTE = [{ kind: "msg", text: "no plan (remote pane)", tone: "dim" }];
 
 // The focused pane's folder and machine (null when local), as the reviewer mod finds them.
 function location() {
@@ -19,40 +17,58 @@ function location() {
 export default class PlanProgress extends View {
   init(_props, cx) {
     if (props()?.report) return;  // the report dialog: render() shows props().report
-    this.rows = NO_PLAN; this.key = null; this.watched = null; this.cache = new Map();
+    this.rows = panelRows(); this.key = null; this.watched = null; this.cache = new Map();
     if (!checking()) { this.refresh(cx); cx.timer.every(5000, (cx) => this.refresh(cx)); }
   }
 
   refresh(cx) {
     const { cwd, on } = location(), seq = (this.seq = (this.seq ?? 0) + 1);
     const show = (rows) => { if (seq === this.seq) { this.rows = rows; cx.notify(); } };
-    if (on) return show(REMOTE);
-    if (!cwd) return show(NO_PLAN);
+    if (on) return show(panelRows({ remote: true }));
+    if (!cwd) return show(panelRows());
     cx.spawn(async (cx) => {
       try {
         const git = (args) => exec("git", [...READ, ...args], { cwd });
-        const top = await git(["rev-parse", "--show-toplevel"]), br = await git(["rev-parse", "--abbrev-ref", "HEAD"]);
-        const n = br.stdout.match(/\d+/)?.[0], root = top.stdout.trim();
-        const found = top.code === 0 && n ? await exec("sh", ["-c", 'ls -1 "$1"/plan/*-"$2"-*.md 2>/dev/null | sort | tail -n 1', "sh", root, n]) : null;
-        const plan = found?.stdout.trim();
-        if (!plan) return show(NO_PLAN);
+        const top = await git(["rev-parse", "--show-toplevel"]);
+        if (top.code !== 0) return show(panelRows());
+        const br = (await git(["rev-parse", "--abbrev-ref", "HEAD"])).stdout.trim(), n = issueOf(br);
+        // find exits 1 on a missing folder; its records still count.
+        const scan = async (roots, recent) => (await exec("find", scanArgs(roots, recent)).catch(() => ({}))).stdout ?? "";
+        const now = Date.now() / 1000;
+        let own = n ? { path: top.stdout.trim(), branch: br, n } : null;
+        if (!own) {
+          // A pane on an unnumbered branch follows the newest task across the worktrees (last 7 days only).
+          const wts = parseWorktrees((await git(["worktree", "list", "--porcelain", "-z"])).stdout).filter((w) => issueOf(w.branch));
+          const pick = wts.length ? pickTask(wts, await scan(wts.map((w) => w.path), true), now, null) : null;
+          if (!pick) return show(panelRows());
+          own = { path: pick.path, branch: pick.branch, n: pick.n, followed: true };
+        }
+        const task = pickTask([], await scan([own.path], false), now, own);
+        if (!task) return show(panelRows());
+        const root = task.path, plan = task.files.plan, found = Object.values(task.files).filter(Boolean);
+        const st = await exec("awk", [FRONT_STATUS, ...found]).catch(() => ({}));
+        const byFile = statusMap(st.stdout);
+        const stages = Object.fromEntries(Object.entries(task.files).map(([k, f]) => [k, f ? byFile.get(f) ?? "" : null]));
         if (this.watched !== root) { this.watched = root; this.watch(root, cx); }
-        if (this.cache.has(root)) show(this.cache.get(root));
+        if (!plan) return show(panelRows({ task, stages }));
+        const key = `${task.followed}\0${plan}`;  // the header differs between own and followed views
+        if (this.cache.has(key)) show(this.cache.get(key));
         const status = await exec("plan-status", [plan]).catch((e) => ({ error: e }));
-        const rows = rowsOf(status);
         let steps = [];
-        try { steps = JSON.parse(status.stdout ?? "").steps ?? []; } catch { /* rowsOf already shows the error */ }
-        if (steps.length && steps.every((st) => st.state === "done")) {
+        try { steps = JSON.parse(status.stdout ?? "").steps ?? []; } catch { /* panelRows shows the error */ }
+        let gaps = null;
+        if (steps.length && steps.every((s) => s.state === "done")) {
           // Every step done: the report's gap count, opened on click (plan-report runs git, so cwd is the worktree).
           const r = await exec("plan-report", [plan], { cwd: root }).catch((e) => ({ error: e }));
-          const gaps = r.stdout?.trimEnd().split("\n").pop().match(/^Gaps: (\d+)$/)?.[1];  // the report's last line
-          rows.push(gaps == null
+          const g = r.stdout?.trimEnd().split("\n").pop().match(/^Gaps: (\d+)$/)?.[1];  // the report's last line
+          gaps = g == null
             ? { kind: "msg", text: `report: ${String(r.error ?? r.stderr ?? "no output").slice(0, 60)}`, tone: "error" }
-            : { kind: "gaps", text: `Gaps: ${gaps} — open report`, tone: gaps === "0" ? "dim" : "fg", report: r.stdout });
+            : { kind: "gaps", text: `Gaps: ${g} — open report`, tone: g === "0" ? "dim" : "fg", report: r.stdout };
         }
-        this.cache.set(root, rows);
+        const rows = panelRows({ task, stages, status, gaps });
+        this.cache.set(key, rows);
         show(rows);
-      } catch (e) { show(rowsOf({ error: e })); }
+      } catch (e) { show([{ kind: "msg", text: String(e).slice(0, 60), tone: "error" }]); }
     });
   }
 
