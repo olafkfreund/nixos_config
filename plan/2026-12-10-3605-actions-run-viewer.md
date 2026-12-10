@@ -212,6 +212,8 @@ None yet.
 - 1: `node home/development/herdr-app/mods/actions/test.mjs` → ok
 - 2: `herdr-app check home/development/herdr-app/mods/actions` → check passed: home/development/herdr-app/mods/actions
 - 2: home/development/herdr-app/mods/actions/viewer.js
+- 3: `herdr-app check home/development/herdr-app/mods/actions` → check passed
+- 3: `npx -y markdownlint-cli2 docs/applications/herdr.md home/development/herdr-app/mods/actions/NIXOS.md` → 0 issues
 
 ## Review triage
 
