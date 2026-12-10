@@ -13,9 +13,9 @@ sidebar.
   and age. A running run lists its jobs with `steps n/m`.
 - A click on a run opens it in the browser. A failed run has a `log` link: the last 40 lines of
   `gh run view <id> --log-failed` in a dialog.
-- Polling, while the panel shows: the focus is checked every 1 s and the branch every 5 s; either changing refreshes
-  at once. Otherwise every 10 s while a run is queued or running, 60 s when none is. Hidden (or not found), only a
-  300 s refresh runs, for notifications; opening the panel refreshes at once.
+- Polling, while the panel shows: the focus is checked every 2.5 s (#3606) and the branch every 5 s; either changing
+  refreshes at once. Otherwise every 10 s while a run is queued or running, 60 s when none is. Hidden (or not found),
+  only a 300 s refresh runs, for notifications; opening the panel refreshes at once.
 - A run on the focused branch that goes from queued or running to finished sends a notification: `✓ <workflow>
   passed` or `✗ <workflow> failed`. A run seen for the first time never notifies.
 - `rows.js` holds the pure functions; `node test.mjs` checks them on fixtures.

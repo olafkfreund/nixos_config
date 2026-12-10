@@ -217,6 +217,14 @@ None yet.
 
 ## Evidence
 
+- 1: https://github.com/olafkfreund/nixos_config/issues/3606#issuecomment-7602681364
+- 1: `gh api repos/olafkfreund/nixos_config/issues/comments/7602681364 --jq .body | grep -c 'cx.timer.every(250'` → 2
+- O1: `gh api repos/olafkfreund/nixos_config/issues/comments/7602681364 --jq .body | grep -c '| Instance | RSS change | CPU |'` → 1
+- 2: `herdr-app check home/development/herdr-app/mods/reviewer` → check passed: reviewer
+- 3: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
+- 3: `node home/development/herdr-app/mods/actions/test.mjs` → ok
+- 3: `herdr-app check home/development/herdr-app/mods/actions` → check passed
+
 ## Review triage
 
 - codex-plan r1: 8 findings

@@ -21,12 +21,13 @@ export default class PlanProgress extends View {
   init(_props, cx) {
     if (props()?.report) return;  // the report dialog: render() shows props().report
     this.watched = null; this.cache = new Map(); this.byLoc = new Map(); this.tick = 0;
-    if (!checking()) { this.refresh(cx); cx.timer.every(1000, (cx) => this.onTick(cx)); }
+    if (!checking()) { this.refresh(cx); cx.timer.every(2500, (cx) => this.onTick(cx)); }
   }
 
-  // Each second: a focus change refreshes at once, else every fifth tick. render() shows only the focused key's rows.
+  // Every 2.5 s (timer callbacks cost the app memory and CPU, #3606): a focus change refreshes at once, else every
+  // second tick (5 s). render() shows only the focused key's rows.
   onTick(cx) {
-    if (locKey() !== this.loc || ++this.tick % 5 === 0) this.refresh(cx);
+    if (locKey() !== this.loc || ++this.tick % 2 === 0) this.refresh(cx);
   }
 
   refresh(cx) {
