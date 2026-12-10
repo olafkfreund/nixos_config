@@ -30,6 +30,15 @@ let
       app = "${pkgs.customPkgs.herdr-app}/bin/herdr-app";
     in
     pkgs.writeShellScript "herdr-app-addons" ''
+      # Activation's PATH has neither: gitview needs git, both installers need hc.
+      PATH=${lib.makeBinPath [ pkgs.git pkgs.customPkgs.herdr-core ]}:$PATH
+      # Both patch the layout on screen; only freund is baked with their edits, so another would be restored and
+      # patched again on every sync.
+      shown=$(${app} status | ${lib.getExe pkgs.jq} -r '.layout // empty')
+      if [ "$shown" != freund ]; then
+        echo "add-ons wait for the freund layout (on screen: ''${shown:-none})" >&2
+        exit 0
+      fi
       # herdr-app check writes into the staged mod, so the tree must not be read-only store files; the installer
       # copies the binaries and runtime into the app home, so the temporary tree can go afterwards.
       tree=$(mktemp -d)

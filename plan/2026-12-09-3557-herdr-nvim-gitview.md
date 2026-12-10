@@ -141,6 +141,9 @@ take their mods, keys and layout edits out; the sync restores our `freund.json`.
 - Step 4: herdr-nvim's installer runs from a writable temporary copy of its tree. `herdr-app check` writes into the
   staged mod, and a copy of read-only store files failed with "Permission denied"; the installer copies the binaries
   and runtime into the app home, so the copy is removed afterwards.
+- Step 4: the addons script puts `git` and `hc` (herdr-core) on `PATH`, which activation lacks, and installs only while
+  `freund` is the layout on screen: both installers patch the shown layout, and only `freund` is baked with their
+  edits, so on `tui` every sync would restore and re-patch it (Codex diff review r1).
 
 ## Evidence
 
