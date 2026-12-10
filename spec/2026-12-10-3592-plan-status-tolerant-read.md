@@ -75,7 +75,7 @@ non-null array, so a null never breaks the pane.
 - The new JSON fields reach both consumers on p620 and razer: the app mod and the TUI plugin. A
   consumer that is not updated would break on `steps: null`; both are in this change, and a grep for
   `plan-status` finds no others.
-- A loose layout guess can mis-number steps in an unusual plan. The panel is read-only, so the worst
+- A loose layout guess can number steps wrongly in an unusual plan. The panel is read-only, so the worst
   case is a wrong row, not a wrong gate.
 - `plan-status` is the store copy from main, so the change reaches the panel only after merge and a
   deploy of both hosts.
