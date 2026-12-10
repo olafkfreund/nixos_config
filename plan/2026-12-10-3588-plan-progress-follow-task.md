@@ -144,6 +144,7 @@ Revert the merge and deploy; the mod returns to the own-branch rule.
 - 1: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
 - 2: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
 - 2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
+- 3: `npx markdownlint-cli2 docs/applications/herdr.md home/development/herdr-app/mods/plan-progress/NIXOS.md` → 0 issues
 
 ## Review triage
 
