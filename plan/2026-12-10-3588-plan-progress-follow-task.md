@@ -137,7 +137,7 @@ Revert the merge and deploy; the mod returns to the own-branch rule.
 
 - Step 2: following a task scans twice: across the numbered worktrees for files changed in the last 7 days
   (`find -mmin -10080`, so 41 worktrees of mostly merged artifacts stay cheap), then the chosen checkout in full,
-  so a stage file older than 7 days still shows. `rows.js` also exports `scanArgs` and `issueOf` for this.
+  so a stage file older than 7 days still shows. `rows.js` also exports `scanArgs`, `issueOf` and `statusMap` (FRONT_STATUS prints NUL-separated pairs).
 
 ## Evidence
 

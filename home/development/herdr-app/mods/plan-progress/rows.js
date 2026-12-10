@@ -33,8 +33,8 @@ export function parseWorktrees(z) {
 export const issueOf = (branch) => String(branch ?? "").match(/\d+/)?.[0] ?? null;
 
 // find argv listing intent/spec/plan/*.md under each root as NUL-separated "<secs> <path>"; recent: last 7 days only.
-export const scanArgs = (roots, recent) => [...roots, "-mindepth", "2", "-maxdepth", "2", ...(recent ? ["-mmin", "-10080"] : []),
-  "(", "-path", "*/intent/*.md", "-o", "-path", "*/spec/*.md", "-o", "-path", "*/plan/*.md", ")", "-printf", "%T@ %p\\0"];
+export const scanArgs = (roots, recent) => [...roots, "-mindepth", "2", "-maxdepth", "2", "-type", "f",
+  ...(recent ? ["-mmin", "-10080"] : []), "(", "-path", "*/intent/*.md", "-o", "-path", "*/spec/*.md", "-o", "-path", "*/plan/*.md", ")", "-printf", "%T@ %p\\0"];
 
 const WEEK = 7 * 86400;
 
@@ -64,9 +64,16 @@ export function pickTask(worktrees, scan, now, own) {
   return best;
 }
 
-// awk program: "<file>\t<status>" from each file's opening frontmatter only.
+// awk program: NUL-separated "<file>" "<status>" pairs from each file's opening frontmatter only.
 export const FRONT_STATUS = 'FNR == 1 { if ($0 != "---") nextfile; next } $0 == "---" { nextfile } ' +
-  '/^status:/ { s = $0; sub(/^status:[ \\t]*/, "", s); print FILENAME "\\t" s; nextfile }';
+  '/^status:/ { s = $0; sub(/^status:[ \\t]*/, "", s); printf "%s%c%s%c", FILENAME, 0, s, 0; nextfile }';
+
+// FRONT_STATUS output → Map(file → status).
+export function statusMap(out) {
+  const f = String(out ?? "").split("\0"), m = new Map();
+  for (let i = 0; i + 1 < f.length; i += 2) m.set(f[i], f[i + 1]);
+  return m;
+}
 
 export function stageOf(st) {
   const mark = (v) => (v == null ? "—" : v === "approved" ? "✓" : v || "?");
@@ -90,8 +97,9 @@ export function panelRows({ remote, task, stages, status, gaps } = {}) {
   if (remote) return [{ kind: "msg", text: "no plan (remote pane)", tone: "dim" }];
   if (!task) return [{ kind: "msg", text: "no plan for this pane", tone: "dim" }];
   const f = task.files, rows = [];
-  if (task.followed) rows.push({ kind: "msg", text: `following ${task.branch}`, tone: "dim" });
-  rows.push({ kind: "head", text: slugOf(f.plan ?? f.spec ?? f.intent), tone: "fg" }, stageOf(stages ?? {}));
+  // One header: the followed branch, else the plan's slug, else the branch.
+  rows.push(task.followed ? { kind: "msg", text: `following ${task.branch}`, tone: "dim" }
+    : { kind: "head", text: f.plan ? slugOf(f.plan) : task.branch, tone: "fg" }, stageOf(stages ?? {}));
   if (!status) return rows;
   const r = rowsOf(status);
   if (r[0]?.kind !== "head") return [...rows, ...r];

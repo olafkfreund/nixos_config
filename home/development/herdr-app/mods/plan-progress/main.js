@@ -2,7 +2,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex } from "gpui-base";
 import { focused, panes, spaces, exec, watchFolder, theme, checking, props, openOverlay, closeOverlay } from "herdr";
-import { panelRows, parseWorktrees, pickTask, scanArgs, FRONT_STATUS, issueOf } from "./rows.js";
+import { panelRows, parseWorktrees, pickTask, scanArgs, FRONT_STATUS, statusMap, issueOf } from "./rows.js";
 
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
 
@@ -47,11 +47,12 @@ export default class PlanProgress extends View {
         if (!task) return show(panelRows());
         const root = task.path, plan = task.files.plan, found = Object.values(task.files).filter(Boolean);
         const st = await exec("awk", [FRONT_STATUS, ...found]).catch(() => ({}));
-        const byFile = new Map((st.stdout ?? "").split("\n").filter(Boolean).map((l) => l.split("\t")));
+        const byFile = statusMap(st.stdout);
         const stages = Object.fromEntries(Object.entries(task.files).map(([k, f]) => [k, f ? byFile.get(f) ?? "" : null]));
         if (this.watched !== root) { this.watched = root; this.watch(root, cx); }
         if (!plan) return show(panelRows({ task, stages }));
-        if (this.cache.has(root)) show(this.cache.get(root));
+        const key = `${task.followed}\0${plan}`;  // the header differs between own and followed views
+        if (this.cache.has(key)) show(this.cache.get(key));
         const status = await exec("plan-status", [plan]).catch((e) => ({ error: e }));
         let steps = [];
         try { steps = JSON.parse(status.stdout ?? "").steps ?? []; } catch { /* panelRows shows the error */ }
@@ -65,7 +66,7 @@ export default class PlanProgress extends View {
             : { kind: "gaps", text: `Gaps: ${g} — open report`, tone: g === "0" ? "dim" : "fg", report: r.stdout };
         }
         const rows = panelRows({ task, stages, status, gaps });
-        this.cache.set(root, rows);
+        this.cache.set(key, rows);
         show(rows);
       } catch (e) { show([{ kind: "msg", text: String(e).slice(0, 60), tone: "error" }]); }
     });

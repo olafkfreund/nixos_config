@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, utimesSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseWorktrees, pickTask, scanArgs, FRONT_STATUS, stageOf, leftOf, panelRows, issueOf } from "./rows.js";
+import { parseWorktrees, pickTask, scanArgs, FRONT_STATUS, statusMap, stageOf, leftOf, panelRows, issueOf } from "./rows.js";
 
 const now = 1_800_000_000, day = 86400;
 const rec = (t, p) => `${t} ${p}\0`;
@@ -56,7 +56,8 @@ assert.deepEqual(panelRows({ remote: true }).map((r) => r.text), ["no plan (remo
 assert.deepEqual(panelRows({}).map((r) => r.text), ["no plan for this pane"]);
 const intentOnly = { branch: "fix/2-y", followed: true, files: { intent: "/r 2/intent/2026-12-02-2-y.md", spec: null, plan: null } };
 assert.deepEqual(panelRows({ task: intentOnly, stages: { intent: "draft" } }).map((r) => r.text),
-  ["following fix/2-y", "2026-12-02-2-y", "intent draft · spec — · plan —"]);
+  ["following fix/2-y", "intent draft · spec — · plan —"]);
+assert.deepEqual(panelRows({ task: { ...intentOnly, followed: false }, stages: {} }).map((r) => [r.kind, r.text])[0], ["head", "fix/2-y"]);
 const withPlan = { branch: "feat/1-x", followed: false, files: { intent: "i", spec: "s", plan: "/r-1/plan/2026-12-10-1-x.md" } };
 const rows = panelRows({ task: withPlan, stages: { intent: "approved", spec: "approved", plan: "approved" },
   status: { code: 0, stdout: JSON.stringify(status) }, gaps: { kind: "gaps", text: "Gaps: 0 — open report", tone: "dim" } });
@@ -68,12 +69,13 @@ assert.deepEqual(err.map((r) => [r.kind, r.text]).slice(2), [["msg", "boom"]]);
 // command level: find over a root with a space and no spec/; awk reads only the opening frontmatter
 const dir = mkdtempSync(join(tmpdir(), "plan-progress-"));
 try {
-  const root = join(dir, "work tree");
+  const root = join(dir, "work\ttree");
   for (const d of ["intent", "plan", "docs"]) mkdirSync(join(root, d), { recursive: true });
   const fm = (st) => `---\nstatus: ${st}\nissue: 5\n---\n\n# x\n`;
   writeFileSync(join(root, "intent/2026-12-01-5-a.md"), fm("approved"));
   writeFileSync(join(root, "plan/2026-12-01-5-a.md"), "# no frontmatter\n\nstatus: approved\n");
   writeFileSync(join(root, "docs/2026-12-01-5-a.md"), fm("draft"));
+  mkdirSync(join(root, "spec/2026-12-01-5-dir.md"), { recursive: true });  // a directory never counts
   const old = join(root, "plan/2026-01-01-5-old.md");
   writeFileSync(old, fm("draft")); utimesSync(old, now / 1000, now / 1000);  // far in the past
   const out = (recent) => execFileSync("find", [...scanArgs([root, join(dir, "missing")], recent)].slice(0), { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
@@ -86,8 +88,9 @@ try {
   assert.ok(!recent.includes("5-old"));
   const task = pickTask([], all, Date.now() / 1000, { path: root, branch: "feat/5-a", n: "5" });
   assert.equal(task.files.plan, join(root, "plan/2026-12-01-5-a.md"));
+  assert.equal(task.files.spec, null);
   const st = execFileSync("awk", [FRONT_STATUS, task.files.intent, task.files.plan], { encoding: "utf8" });
-  assert.equal(st, `${task.files.intent}\tapproved\n`);
+  assert.deepEqual([...statusMap(st)], [[task.files.intent, "approved"]]);
 } finally { rmSync(dir, { recursive: true, force: true }); }
 
 console.log("ok");
