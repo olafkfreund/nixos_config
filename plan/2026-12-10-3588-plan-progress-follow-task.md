@@ -135,11 +135,15 @@ Revert the merge and deploy; the mod returns to the own-branch rule.
 
 ## Deviations
 
-None yet.
+- Step 2: following a task scans twice: across the numbered worktrees for files changed in the last 7 days
+  (`find -mmin -10080`, so 41 worktrees of mostly merged artifacts stay cheap), then the chosen checkout in full,
+  so a stage file older than 7 days still shows. `rows.js` also exports `scanArgs` and `issueOf` for this.
 
 ## Evidence
 
 - 1: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
+- 2: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
+- 2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
 
 ## Review triage
 
