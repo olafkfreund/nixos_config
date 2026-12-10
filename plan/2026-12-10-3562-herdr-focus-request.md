@@ -100,3 +100,9 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 4 findings
+- codex-plan r1 F1 [blocker] O2 marked pre-merge but proven after the deploy => fixed (71ffdd5a9)
+- codex-plan r1 F2 [blocker] the probe can pick the wrong command, no fresh urgency => fixed (71ffdd5a9)
+- codex-plan r1 F3 the probe leaves its run-time rule and focus behind => fixed (71ffdd5a9)
+- codex-plan r1 F4 line references for main.js, herdr-app.nix and the docs => fixed (71ffdd5a9)
