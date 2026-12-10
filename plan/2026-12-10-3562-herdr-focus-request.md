@@ -113,6 +113,10 @@ Revert the merge and deploy; remove the `pcall(require, "hypr.herdr-app-rules")`
 - 4: 04d1b4e4a
 - 4: `npx markdownlint-cli2 docs/applications/herdr.md` → 0 issues
 
+- 4: bd45ace06
+- 3: `AGENT_BUS_ANNOUNCED=1 just test-host p620` → builds
+- 3: `AGENT_BUS_ANNOUNCED=1 just test-host razer` → builds
+
 ## Review triage
 
 - codex-plan r1: 4 findings
