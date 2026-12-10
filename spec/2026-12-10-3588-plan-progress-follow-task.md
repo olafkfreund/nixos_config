@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3588
 intent: intent/2026-12-10-3588-plan-progress-follow-task.md
 ---
