@@ -133,7 +133,11 @@ take their mods, keys and layout edits out; the sync restores our `freund.json`.
 
 ## Deviations
 
-None yet.
+- Step 1: the bundled Oniguruma build failed, so the plan's fallback is in (system `oniguruma`,
+  `RUSTONIG_SYSTEM_LIBONIG`).
+- Step 2: herdr-nvim also links libgit2 (`libgit2-sys`), so `libgit2` joins `buildInputs`.
+- Step 1: `herdr-gitview --help` is not a mode (it lists its modes instead), so the check reads that list.
+- Step 4: both installers also get `--app-bin` and `--source`, so neither depends on `PATH` or its own location.
 
 ## Evidence
 
