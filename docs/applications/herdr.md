@@ -398,11 +398,17 @@ so nothing there is a store symlink.
 | `inbox` | ours: GitHub + gitlab.com issues and PRs/MRs, assigned, authored or review-requested | GitHub Start |
 | `issues` | jankeesvw/herdr-issues, pinned | GitHub Start, per repo |
 | `gitlab` | rem-aster/herdr-gitlab, pinned | — |
-| `notify` | ours: alerts go to `notify-send`; Open runs the alert's action | `[ui.toast] delivery = "system"` |
+| `notify` | ours: alerts go to `notify-send`; Open runs the alert's action; a blocked agent marks the window urgent | `[ui.toast] delivery = "system"` |
 | `splits` | ours: ctrl/alt+hjkl through Neovim | herdr-splits |
 | `reviewer` | herdr-reviewer + reviewr's turns, read-only git; diff line comments pasted to an agent | reviewr |
 | settings | `theme = "omarchy"` (Omarchy keeps `themes/omarchy.json` current), sounds on | `[theme] name = "terminal"` |
 | hc config | `history_mb = 48`, `restore_screen = true`, per-shell systemd scope | scrollback, pane history, #2959 |
+
+When an agent waits for approval or asks something (`blocked`), `notify` also raises the Herdr window. A Hyprland
+rule for class `herdr-app` (`~/.config/hypr/herdr-app-rules.lua`, loaded from `bindings.lua`) sets
+`focus_on_activate = false` for that window only, so the raise marks it urgent instead of taking focus: the bar marks
+its workspace until you focus the window. The global `misc:focus_on_activate` stays on, so other apps (a link
+opening the browser) still take focus (#3562).
 
 The window title is `<machine or host>: <space>`, set by `freund-tabs`. For a remote space it shows the machine
 name, not the remote's hostname. In other layouts it stays "Herdr".
