@@ -162,6 +162,10 @@ take their mods, keys and layout edits out; the sync restores our `freund.json`.
 - 4: 80ca8a75e
 - 4: `herdr-app-addons` on the live p620 app home → herdr-nvim installed (was: check failed, Permission denied)
 
+- 5: 1be3a1e96
+- 5: `herdr-app-addons` run again on the live p620 app home → layouts/freund.json and keys.json sha256 identical
+- 5: `jq` on freund.json → herdr-nvim replaces files, gitview replaces changes, floating herdr-nvim-sync block
+
 ## Review triage
 
 - codex-plan r1: not obtained (agent-mcp codex runs fail before starting: bwrap cannot mount on the
