@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3601
 spec: spec/2026-12-10-3601-herdr-app-github-actions.md
 coders:
