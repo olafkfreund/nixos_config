@@ -64,12 +64,19 @@ case $verb in
   show)
     term=$1
     real_id "$term"
-    jq -e --arg t "$term" 'any(.spaces[].tabs[].terminals[] | ..; .terminal? == $t)' \
-      <<<"$layout" >/dev/null || die "no terminal $term"
+    # A hidden hc worker (no label, no parent) is live in the core but not in the window's layout.
+    if ! jq -e --arg t "$term" 'any(.spaces[].tabs[].terminals[] | ..; .terminal? == $t)' <<<"$layout" >/dev/null; then
+      hc ls 2>/dev/null | jq -e --arg t "$term" 'any(.terminals[]; .address == $t and .state == "live")' >/dev/null \
+        || die "no live terminal $term"
+    fi
     split=$(app_do pane.split --direction "${2:-right}" --pane "$me")
     new=$(jq -r '.pane // empty' <<<"$split" 2>/dev/null || true)
     [[ -n $new && $new != null ]] || die "pane.split returned no pane: $split"
-    app_do terminal.show --terminal "$term" --pane "$new" >/dev/null
+    if ! shown=$(app_do terminal.show --terminal "$term" --pane "$new" 2>&1); then
+      # The new pane holds only the shell the split just started: safe to close.
+      app_do pane.close --pane "$new" >/dev/null 2>&1 || die "terminal.show failed ($shown); new pane $new left open"
+      die "terminal.show failed: $shown"
+    fi
     printf '%s\n' "$split"
     ;;
   close)
@@ -79,8 +86,9 @@ case $verb in
     jq -e --arg me "$me" --arg p "$pane" \
       'any(.spaces[].tabs[] | select(any(.terminals[]; .pane == $me)) | .terminals[]; .pane == $p)' \
       <<<"$layout" >/dev/null || die "pane $pane is not in my tab"
-    # Put back its own terminal first, so closing never ends a terminal it was only showing.
-    app_do terminal.show --pane "$pane" >/dev/null 2>&1 || true
+    # Put back its own terminal first, so closing never ends a terminal it was only showing. On a plain split
+    # this is a no-op that succeeds, so a failure is real: leave the pane open.
+    restored=$(app_do terminal.show --pane "$pane" 2>&1) || die "could not restore pane $pane ($restored); left open"
     app_do pane.close --pane "$pane"
     ;;
 esac

@@ -29,12 +29,20 @@ case \$1 in
   ls) [[ -e "$tmp/ls-fails" ]] && { echo boom >&2; exit 1; }; cat "$tmp/ls.json" ;;
   do)
     printf '%s\n' "\$*" >>"$log"
+    if [[ \$2 == terminal.show && -e "$tmp/show-fails" ]]; then echo '{"error":"gone"}'; exit 1; fi
     if [[ \$2 == pane.split && ! -e "$tmp/split-empty" ]]; then echo '{"pane":"pNEW","terminal":"tNEW"}'
     else echo '{}'; fi ;;
   *) echo "fake herdr-app: \$1" >&2; exit 64 ;;
 esac
 EOF
 chmod +x "$tmp/bin/herdr-app"
+# The core knows a hidden worker tH (in no space) and a finished tD.
+cat >"$tmp/bin/hc" <<EOF
+#!$BASH
+[[ \$1 == ls ]] || exit 64
+echo '{"terminals":[{"address":"tH","state":"live"},{"address":"tD","state":"done"}]}'
+EOF
+chmod +x "$tmp/bin/hc"
 export PATH="$tmp/bin:$PATH"
 
 pass=0
@@ -117,6 +125,22 @@ refused close-null t9 close null
 refused close-empty t9 close ""
 refused show-null t9 show null
 refused show-unknown t9 show t99
+
+run show-hidden-worker 0 t9 show tH
+log_is $'do pane.split --direction right --pane pB\ndo terminal.show --terminal tH --pane pNEW'
+ok
+refused show-finished-worker t9 show tD
+
+touch "$tmp/show-fails"
+run show-fails 1 t9 show t8
+log_is $'do pane.split --direction right --pane pB\ndo terminal.show --terminal t8 --pane pNEW\ndo pane.close --pane pNEW'
+[[ $err == herdr-here:* ]] || fail "stderr: $err"
+ok
+run close-restore-fails 1 t9 close pC
+log_is "do terminal.show --pane pC"
+[[ $err == herdr-here:* ]] || fail "stderr: $err"
+ok
+rm "$tmp/show-fails"
 
 touch "$tmp/split-empty"
 run show-no-pane 1 t9 show t8
