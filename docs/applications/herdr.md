@@ -506,6 +506,8 @@ herdr-here zoom
 
 It fails closed: with no `HC_TERMINAL_ID`, no pane for it, a failing `herdr-app ls`, or a `null` or empty ID, it
 exits 1 and makes no `herdr-app do` call. `herdr-here.test.sh` runs in the build against a fake `herdr-app`.
+Tested live in 0.1.18: a `split` in a space the owner was not viewing left the view alone; `show` followed by
+`close` moved the view to that space.
 
 ### Upstream requests
 
@@ -514,8 +516,8 @@ to send with `herdr-app feedback`:
 
 1. A caller-relative default: when the command comes from a terminal (`HC_TERMINAL_ID` set), pane commands target
    that terminal's pane, or accept `--pane self`. TUI: `HERDR_PANE_ID` and `--current`.
-2. `focus: false` on `pane.split`, `terminal.open` and `terminal.keep`, so a background split does not move the
-   owner. TUI: `pane split --no-focus`.
+2. `focus: false` on `pane.split`, `terminal.show`, `terminal.open` and `terminal.keep`, so background work does
+   not move the owner. TUI: `pane split --no-focus`.
 3. A `pane` argument on `terminal.open` and `terminal.keep`; both only place beside the focused pane today.
 4. A current-pane lookup (`herdr-app current`), so an agent need not parse `herdr-app ls`. TUI: `pane.current`.
 5. Pane geometry and neighbours in the CLI, so an agent can choose right or down without making slivers.

@@ -44,5 +44,7 @@ Read the IDs from the command output or from `herdr-app ls`; do not guess them. 
 - No `$HC_TERMINAL_ID` (a plain shell, SSH, or an agent-mcp child run) means you are not in the app: do not drive the
   window; say so.
 - `pane.close` ends the pane's terminal. Close only panes you opened.
+- In herdr-app 0.1.18 a plain `split` left the owner's view alone, but `show` plus `close` moved it to your space.
+  Tell the owner when you use `show` from a space they are not looking at.
 
 The full command list is `herdr-app commands`; the app's own guide is the `herdr-app` skill.
