@@ -112,6 +112,8 @@ Revert the merge and deploy; the live `AGENTS.local.md` stays until removed by h
 - 2: c166fc35f
 - 2: `bash pkgs/herdr-app-sync/test.sh <built sync>` → passes, incl. a symlink to a directory left empty
 - 1: `sed -n "/### Settings/,/### Keys/p" AGENTS.local.md` → sounds.enabled and theme, equal to settings.json
+- 2: `AGENT_BUS_ANNOUNCED=1 just test-host p620` → builds
+- 2: `AGENT_BUS_ANNOUNCED=1 just test-host razer` → builds
 
 ## Review triage
 
