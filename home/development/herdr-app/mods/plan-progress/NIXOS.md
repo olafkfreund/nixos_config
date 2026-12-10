@@ -9,4 +9,5 @@ Our own mod (issue 3519), not a clone. It shows the focused pane's task plan in 
 - Runs `plan-status <plan>` (deployed by `home/development/herdr-app.nix`; a store copy of
   `scripts/check_plan_evidence.py --status-json` from main, so branch code never runs) and shows the JSON.
 - `rows.js` holds the pure functions (task pick, rows); `node test.mjs` checks them on fixtures.
-- `watchFolder("<checkout>/plan")` plus a 5 s timer refresh it.
+- `watchFolder("<checkout>/plan")`, a 1 s focus check (a change refreshes at once, showing that pane's last rows or
+  none) and a 5 s refresh keep it current (#3593).

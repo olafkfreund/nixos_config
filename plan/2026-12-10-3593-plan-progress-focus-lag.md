@@ -68,4 +68,8 @@ None yet.
 
 ## Evidence
 
+- 1: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
+- 1: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
+- O3: home/development/herdr-app/mods/plan-progress/main.js
+
 ## Review triage

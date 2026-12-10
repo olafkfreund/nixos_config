@@ -17,13 +17,22 @@ function location() {
 export default class PlanProgress extends View {
   init(_props, cx) {
     if (props()?.report) return;  // the report dialog: render() shows props().report
-    this.rows = panelRows(); this.key = null; this.watched = null; this.cache = new Map();
-    if (!checking()) { this.refresh(cx); cx.timer.every(5000, (cx) => this.refresh(cx)); }
+    this.rows = panelRows(); this.watched = null; this.cache = new Map(); this.byLoc = new Map(); this.tick = 0;
+    if (!checking()) { this.refresh(cx); cx.timer.every(1000, (cx) => this.onTick(cx)); }
+  }
+
+  // Each second: a focus change refreshes at once (showing that pane's last rows, or none); else every fifth tick.
+  onTick(cx) {
+    const { cwd, on } = location(), key = `${on}|${cwd}`;
+    if (key !== this.loc) {
+      this.loc = key; this.tick = 0; this.rows = this.byLoc.get(key) ?? []; cx.notify(); this.refresh(cx);
+    } else if (++this.tick % 5 === 0) this.refresh(cx);
   }
 
   refresh(cx) {
-    const { cwd, on } = location(), seq = (this.seq = (this.seq ?? 0) + 1);
-    const show = (rows) => { if (seq === this.seq) { this.rows = rows; cx.notify(); } };
+    const { cwd, on } = location(), seq = (this.seq = (this.seq ?? 0) + 1), key = `${on}|${cwd}`;
+    this.loc ??= key;
+    const show = (rows) => { if (seq === this.seq) { this.rows = rows; this.byLoc.set(key, rows); cx.notify(); } };
     if (on) return show(panelRows({ remote: true }));
     if (!cwd) return show(panelRows());
     cx.spawn(async (cx) => {
