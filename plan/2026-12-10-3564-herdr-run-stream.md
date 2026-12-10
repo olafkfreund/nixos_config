@@ -21,6 +21,7 @@ files:
   - docs/applications/herdr.md
   - docs/tooling/agent-mcp.md
   - flake.lock
+  - overlays/default.nix  # util-linux for agent-mcp#98's setsid probe tests in the package check
   - pkgs/agent-mcp/herdr-observation.patch  # only if git apply --check fails on the bump
   - plan/2026-12-10-3564-herdr-run-stream.md
 dependencies:
@@ -168,22 +169,42 @@ Repo facts for the steps:
 
 ## Evidence
 
-- 1 red: with the original helper, `pane-stream` times out (manager rerun; the suite stops there under `set -e`).
-  Codex ran each new case alone: `pane-stream`, `hc-stream` and `lost-drain` each failed.
-- 1 green: the assembled tool passes `herdr-run-test.sh`, all `ok` including `pane-stream`, `hc-stream`,
-  `lost-drain` and `labels`, and shellcheck (manager rerun). Implemented by Codex (`gpt-6.2-astra`, high, tier heavy),
-  run 77c5e3ec; the `claude` label by the manager (see Deviations).
-- 4: from app terminal `t34` (`HERDR_ENV` unset, listed by `herdr-app ls`), with the step 1 `herdr-run` first on
-  `PATH` and agent-mcp from the #98 branch with `herdr.enabled`:
-  - `doctor --probe`: `herdr passes stdio through` for codex, agy and claude; `probes.json` herdr labels all `true`;
-  - one ask each: `succeeded`;
-  - children of `t34` while running: `codex-nl3khq` (t43), `agy-oqczga` (t46), `claude-evxjgb` (t48); none after.
+- 1: 7ba24c1c6
+- 1 red: `bash home/development/herdr-run-test.sh <original herdr-run>` → pane-stream times out
+- 1 red: `herdr-run-test.sh <original herdr-run>, each new case alone` → hc-stream and lost-drain fail
+- 1: `bash home/development/herdr-run-test.sh <assembled herdr-run>` → all ok, incl. the new cases and labels
+- 1: `shellcheck home/development/herdr-run.sh` → clean
+- 2: 8272fddca
+- 2: `npx markdownlint-cli2 docs/applications/herdr.md docs/tooling/agent-mcp.md` → 0 issues
+- 3: 6e2f36171
+- 3: `jq -r '.nodes["agent-mcp"].locked.rev' flake.lock` → 6b622a30ed0b25348e57aa191d1dd23c3817a2f5, the agent-mcp#98 merge
+- 3: `git apply --check pkgs/agent-mcp/herdr-observation.patch` → applies at 6b622a3
+- 3: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → builds, agent-mcp check 452 pass
+- 3: `nix build .#nixosConfigurations.razer.config.system.build.toplevel` → builds
+- 4: `agent-mcp doctor --probe` → from app terminal t34: herdr passes stdio through for codex, agy and claude
+- 4: `agent-mcp run --kind ask` → codex, agy and claude succeeded
+- 4: `hc ls --json` → children of t34 while running: codex-nl3khq, agy-oqczga, claude-evxjgb; none after
+- O1: `bash home/development/herdr-run-test.sh <assembled herdr-run>` → stream cases and byte-exact cases ok
+- O2: `nix build --rebuild <herdr-team.drv>^out` → exit 0, herdr-team-test.sh passes
+- O2: `nix build --rebuild <herdr-run.drv>^out` → exit 0, herdr-run-test.sh passes
+- O3: `agent-mcp doctor --probe` → herdr ok for codex, agy and claude; herdr.enabled = true in p620 and razer builds
 
-- 2: markdownlint passes on both files (agy ran `markdownlint-cli2`; the pre-commit hook reruns it). Implemented by
-  agy (`gemini-4-hydrogen-low`, tier light), run 9319e182; the manager added `claude-<suffix>` to the terminal names.
+## Review triage
+
+- codex-plan r1: 1 findings
+- codex-plan r1 F1 [blocker] tail --pid relay can lose or repeat output => fixed (982a01436)
+- agy-diff r1: 0 findings
+- codex-diff r1: 4 findings
+- codex-diff r1 F1 [blocker] step 3 patch check and host builds not recorded => fixed (plan/2026-12-10-3564-herdr-run-stream.md)
+- codex-diff r1 F2 [blocker] herdr-team-test.sh result not recorded => fixed (plan/2026-12-10-3564-herdr-run-stream.md)
+- codex-diff r1 F3 [blocker] evidence not in the O1-O4 format => fixed (plan/2026-12-10-3564-herdr-run-stream.md)
+- codex-diff r1 F4 stderr destination ambiguous in the docs => fixed (d58590bf8)
 
 ## Deviations
 
 - Step 1: `herdr-run` accepted only the labels `codex` and `agy`, so agent-mcp's claude probe exited 2 (usage) and
   O3 failed for claude. `herdr-run.sh:2-7` now also accepts `claude`, with a `labels` test case. Found in step 4's
   live check; the manager made the change.
+- Step 3: the agent-mcp package check failed in the Nix sandbox: #98's probe test fixtures use `setsid`, which the
+  build environment lacked. `overlays/default.nix` adds `util-linux` to `nativeCheckInputs`; the file is added to
+  `files:`.
