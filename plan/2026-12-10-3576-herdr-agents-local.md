@@ -122,3 +122,6 @@ Revert the merge and deploy; the live `AGENTS.local.md` stays until removed by h
 - codex-plan r1 F4 O4 dropped "reads both guides" => fixed (d4af44b9b)
 - codex-plan r1 F5 rendering omits spec details (paths, backups, freund condition, top warning) => fixed (d4af44b9b)
 - codex-plan r1 F6 step 2 names no test insertion point => fixed (d4af44b9b)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 a symlink to a directory survives and fills the directory (mv without -T) => fixed (c166fc35f)
+- codex-diff r1 F2 the guide says other settings stay, but theme and sounds.enabled are ours => fixed (c166fc35f)
