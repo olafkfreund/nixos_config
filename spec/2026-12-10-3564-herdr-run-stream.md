@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3564
 intent: intent/2026-12-10-3564-herdr-run-stream.md
 ---
@@ -13,45 +13,56 @@ agent-mcp#98.
 
 ### 1. Live stdout relay in `home/development/herdr-run.sh`
 
-Today the helper waits for `$dir/status`, then prints `$dir/out` in one go (line 342). The runner writes the
-command's stdout to `out`, and creates the file (`: > out`, line 200) after it writes `runner.pid` (line 138).
+(Revised after the Codex plan review, 2026-12-10. The earlier design used a background `tail --pid`. It could skip
+the relay when `out` appeared late, drop the last bytes in `lost()`, and wait without a bound on a runner that kept
+running after publishing its status.)
 
-The helper changes as follows:
+Today the helper waits for `$dir/status` in 1 s steps, then prints `$dir/out` in one go (line 342). The runner writes
+the command's stdout to `out` and publishes `status` only after the command has exited (lines 200-223).
 
-- **Start the relay.** Once the pane or hc terminal has the runner (just before the wait loop at line 324, on both
-  the TUI and hc paths), wait for `$dir/runner.pid` and `$dir/out`. Use the same bounded `sleep_for` steps as the
-  claim wait. If they never appear, the existing lost-run handling applies. Then start
-  `tail -c +1 -s 0.2 -f --pid="$runner_pid" "$dir/out" &` as a background job and keep its pid.
-  - `-c +1` sends every byte from the start, unchanged.
-  - `--pid` makes tail exit by itself once the runner has exited, after a last read to the end of the file. So
-    nothing at the end is lost, and no relay outlives the run.
-- **Normal end.** After `$dir/status` appears, `wait` for the relay, then print `err` to stderr as today, report
-  idle, close the pane and exit with the command's code. The final `cat "$dir/out"` goes away.
-- **Lost run** (`lost()`, line 94). If the relay started, stop it and don't print `out` again, because it was already
-  streamed. Otherwise print `out` as today. `err` is printed as today.
-- **Cancel** (`interrupt()`, EXIT `cleanup()`). The relay is a background job, so the existing `stop_jobs` stops
-  it. The rest is unchanged.
+The helper copies new bytes itself, from a known offset, with no background process:
+
+- **The `relay` function.** If `$dir/out` exists and has grown past `sent` bytes, it copies exactly the new bytes
+  to stdout with `dd if="$dir/out" iflag=skip_bytes,count_bytes skip="$sent" count="$n" status=none`, then advances
+  `sent`. It is binary-safe and adds nothing.
+  - If `dd` fails (the caller's stdout is gone), relaying stops for the rest of the run, so no prefix is sent
+    twice. The wait continues, so cleanup runs as today.
+- **The wait loop** (lines 324-339) ticks every 0.2 s (`sleep_for 0.2`) and calls `relay` on each tick. The
+  pane-and-runner liveness check keeps its 5 s period (every 25 ticks) and its two-miss rule. A late `out` is
+  simply picked up on a later tick, so there is no startup deadline to miss.
+- **Normal end.** After `status` appears, one last `relay` drains the rest; the writer has finished, because
+  `status` is written after the command exits. Then `err` goes to stderr as today. The final `cat "$dir/out"` goes
+  away.
+- **Lost run** (`lost()`, line 94). After `stop_group` has stopped the writer, `relay` drains the unread rest
+  exactly once, in place of `cat "$dir/out"`. Then `err` goes to stderr as today.
+- **Cancel** (`interrupt()`) is unchanged: it never printed `out`, and the relay has no process to stop.
 
 Not changed: the headless `exec` path, the stdin FIFO feeder, the runner (it still tails `out` and `err` into the
 pane for the owner), the watchdog, exit codes, and stderr timing.
 
 ### 2. Tests in `home/development/herdr-run-test.sh`
 
-A streaming case runs on both the TUI path and the hc path, using the script's existing fakes. The command prints a
-line, then blocks reading a second line from stdin. The test:
+A `python3` driver (already in the test `PATH`) runs each new case with pipes, not FIFOs, under a hard deadline. On
+timeout it kills the helper's process group and fails. The cases:
 
-1. sends the first input;
-2. reads that output line back while the command is still running;
-3. only then sends the second line and checks the final output and exit code.
+- **`pane-stream` and `hc-stream`.** The command echoes each line it reads. The driver:
+  1. sends `one`;
+  2. must read `one` back within 10 s, while the command still runs;
+  3. sends `two` and closes stdin;
+  4. must read `two`, then EOF, then exit 0;
+  5. checks the stdout bytes exactly.
+- **`lost-drain`.** The command writes a final unterminated binary suffix, then its pane vanishes. The output must
+  equal the command's bytes exactly, with nothing repeated.
 
-Before the fix, step 2 times out.
-
-Existing cases must still pass: status, exit code, stderr, cancel, lost and headless.
+Each case is run separately before the fix (red), so one failure doesn't hide the others. Existing cases must still
+pass: byte-exact I/O, status, cancel, lost and headless.
 
 ### 3. Enable agent-mcp's Herdr mode
 
-- `flake.lock`: bump agent-mcp to the agent-mcp#98 merge. That merge carries the `HC_TERMINAL_ID` gate and the
-  cleanup probe. Check the herdr patch with `git apply --check`, as on every bump.
+- `flake.lock`: bump agent-mcp to the agent-mcp#98 merge, and check that the lock's `rev` equals the merge SHA.
+  That merge carries the `HC_TERMINAL_ID` gate and the cleanup probe.
+- Check the herdr patch with `git apply --check`, as on every bump. If it doesn't apply, rebase
+  `pkgs/agent-mcp/herdr-observation.patch`.
 - `home/development/agent-mcp.nix:55`: `herdr.enabled = true`.
 
 ### 4. Docs
@@ -62,26 +73,27 @@ Existing cases must still pass: status, exit code, stderr, cancel, lost and head
 
 ## Alternatives rejected
 
-- **Relay through a second FIFO, with the runner writing the command's stdout to it:** a FIFO blocks the command
-  when nobody reads it. That breaks the pane's own `tail` view, and it adds a second reader-ordering problem. A file
-  plus `tail --pid` keeps today's runner unchanged.
-- **Running the backend directly in the pane with its stdio attached to the caller (`hc run` attach):** hc terminals
-  give the command a pty. That would turn agent-mcp's byte protocols into terminal I/O (CRLF, echo).
-- **Streaming stderr too:** it interleaves stderr with stdout in the helper's output for no protocol gain (intent,
-  open question 1).
-- **A separate PR for `herdr.enabled`:** it would leave a window with the fix deployed but the mode off, or the
-  mode on before the bump (intent, open question 2).
+- **A background `tail -c +1 -f --pid=<runner>` relay** (the first draft): it could miss a late `out`, it can't say
+  how many bytes it has sent (so `lost()` could drop or repeat the end), and it waits without a bound on a runner
+  that is still alive after publishing `status`.
+- **Relaying through a second FIFO, with the runner writing the command's stdout to it:** a FIFO blocks the command
+  when nobody reads it. That breaks the pane's own `tail` view.
+- **Running the backend directly in the pane with its stdio attached to the caller:** hc terminals give the command
+  a pty. That would turn agent-mcp's byte protocols into terminal I/O (CRLF, echo).
+- **Streaming stderr too:** it interleaves stderr with stdout for no protocol gain (intent, open question 1).
+- **A separate PR for `herdr.enabled`:** it would leave a window with the fix deployed but the mode off, or the mode
+  on before the bump (intent, open question 2).
 
 ## Risks
 
-- **A relay that never ends.** If the runner pid is reused before tail checks it, tail could run on. `--pid`
-  checks every 0.2 s, and pid reuse within that window is negligible. The final `wait` is bounded, because the
-  helper's own traps still stop jobs on a signal.
+- **Latency.** Output reaches the caller within about 0.2 s, not instantly. agent-mcp's probe allows 20 s, and its
+  protocols don't depend on sub-second replies.
+- **Polling cost.** One `stat` every 0.2 s per running delegated run, and `dd` only when `out` has grown.
 - **Output order for existing callers** (second-opinion fallback reviews, `herdr-team`): stdout now arrives before
   stderr, not after it. None of them parses the interleaving.
-- **Hosts.** p620 and razer get the mode. p510 gets the same home configuration; no app runs there, and the TUI
-  path is the same code with the same tests.
-- **agent-mcp#98 not yet merged.** This PR waits for it, and the bump pins the merge commit.
+- **Hosts.** p620 and razer get the mode. p510 gets the same home configuration, but it is built and switched only
+  with the owner's explicit OK for this change.
+- **agent-mcp#98 not yet merged.** This PR waits for it, and the bump pins the merge SHA.
 
 ## Verification
 
