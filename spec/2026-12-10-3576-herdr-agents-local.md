@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3576
 intent: intent/2026-12-10-3576-herdr-agents-local.md
 ---
