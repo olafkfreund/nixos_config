@@ -24,7 +24,7 @@ cat >"$tmp/ls.json" <<'EOF'
 EOF
 
 cat >"$tmp/bin/herdr-app" <<EOF
-#!/usr/bin/env bash
+#!$BASH
 case \$1 in
   ls) [[ -e "$tmp/ls-fails" ]] && { echo boom >&2; exit 1; }; cat "$tmp/ls.json" ;;
   do)
