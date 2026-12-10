@@ -180,14 +180,28 @@
                       "id": "files",
                       "type": "block",
                       "content": {
-                        "mod": "files"
+                        "mod": "herdr-nvim",
+                        "props": {
+                          "replaces": {
+                            "mod": "files"
+                          },
+                          "panel_width_was": {
+                            "px": 368
+                          },
+                          "panel_width": 300
+                        }
                       }
                     },
                     {
                       "id": "changes",
                       "type": "block",
                       "content": {
-                        "mod": "changes"
+                        "mod": "gitview",
+                        "props": {
+                          "replaces": {
+                            "mod": "changes"
+                          }
+                        }
                       }
                     },
                     {
@@ -230,7 +244,7 @@
                 }
               ],
               "size": {
-                "px": 368
+                "px": 300
               },
               "min": 280,
               "max": 900,
@@ -302,5 +316,18 @@
     16
   ],
   "toast": "notify",
-  "terminal_menu": "on-screen"
+  "terminal_menu": "on-screen",
+  "floating": [
+    {
+      "id": "herdr-nvim-sync",
+      "content": {
+        "mod": "herdr-nvim",
+        "props": {
+          "role": "sync"
+        }
+      },
+      "edge": "bottom",
+      "align": "end"
+    }
+  ]
 }
