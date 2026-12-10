@@ -169,6 +169,11 @@ take their mods, keys and layout edits out; the sync restores our `freund.json`.
 - 5: `herdr-app-addons` run again on the live p620 app home → layouts/freund.json and keys.json sha256 identical
 - 5: `jq` on freund.json → herdr-nvim replaces files, gitview replaces changes, floating herdr-nvim-sync block
 
+- 4: 099425284
+- 4: `env -i PATH=/run/current-system/sw/bin herdr-app-addons` on p620 → both install; rerun leaves layouts and keys identical
+- 4: `AGENT_BUS_ANNOUNCED=1 just test-host p620` → builds
+- 4: `AGENT_BUS_ANNOUNCED=1 just test-host razer` → builds
+
 ## Review triage
 
 - codex-plan r1: not obtained (agent-mcp codex runs fail before starting: bwrap cannot mount on the
