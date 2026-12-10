@@ -98,3 +98,11 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 6 findings
+- codex-plan r1 F1 [blocker] O2's grep check passes with a missing or extra name => fixed (d4af44b9b)
+- codex-plan r1 F2 [blocker] O1 does not observe app startup or count only this file's backups => fixed (d4af44b9b)
+- codex-plan r1 F3 [blocker] the no-op keeps a store symlink or a 0600 file => fixed (d4af44b9b)
+- codex-plan r1 F4 O4 dropped "reads both guides" => fixed (d4af44b9b)
+- codex-plan r1 F5 rendering omits spec details (paths, backups, freund condition, top warning) => fixed (d4af44b9b)
+- codex-plan r1 F6 step 2 names no test insertion point => fixed (d4af44b9b)
