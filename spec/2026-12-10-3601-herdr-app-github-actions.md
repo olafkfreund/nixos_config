@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3601
 intent: intent/2026-12-10-3601-herdr-app-github-actions.md
 ---
@@ -68,9 +68,16 @@ commands and the timer), `rows.js` (pure functions from command output to rows, 
   - `gh is not logged in — run gh auth login` when `gh` exits with its auth message;
   - `no workflow runs` when both lists are empty;
   - otherwise `gh: <first line of stderr>`.
-- **Layout.** A block `{ "id": "actions", "type": "block", "content": { "mod": "actions" } }` goes in the side
-  panel of `home/development/herdr-app/layouts/freund.json`, after `gitlab`.
-- **Docs.** The mod's `NIXOS.md`, a row in the mod table and a paragraph in `docs/applications/herdr.md`.
+- **Layout and button.** A block `{ "id": "actions", "type": "block", "content": { "mod": "actions" } }` goes in
+  the side panel of `home/development/herdr-app/layouts/freund.json`, after `gitlab`. An `Actions` button goes in
+  `home/development/herdr-app/mods/freund-tabs/main.js` beside the GitLab one, and `actions` joins the panel ids a
+  space restores (`syncPanel`), so the panel can be opened and comes back after a space switch.
+- **Branch changes.** The focus key (machine and folder, app state only) is checked every 1 s. The branch is read
+  with `git branch --show-current` every 5 s: a checkout in the same folder refreshes at once. Results are cached
+  and shown, and notifications fire, only for the key (machine, folder, branch) they were read for. A detached
+  HEAD (empty branch) shows only Recent.
+- **Docs.** The mod's `NIXOS.md`, a row in the mod table and a paragraph in `docs/applications/herdr.md`, whose
+  "On p620 and razer the desktop app runs" line names p510 too.
 
 ### p510: `Users/olafkfreund/herdr.nix`
 
@@ -96,7 +103,9 @@ unit and the herdr-app mod sync.
   open, a refresh costs 2 lists plus up to 3 job reads every 10 s, about 1800 an hour. A hidden panel or idle
   runs cost far less.
 - **p510 deploy.** It builds herdr-app (Rust, gpui) for p510, which p620's cache serves. `hc-core-ensure` starts a
-  user unit on p510. p510 is built and deployed only with the owner's go at that time.
+  user unit on p510. The Justfile's p510 recipe first runs `p510-clear-sessions`, which ends the owner's leftover
+  desktop sessions there. p510 is test-built and deployed only with the owner's go at that time, after being told
+  that; its end state is checked with `readlink -f /run/current-system` and `systemctl --failed`.
 - **Moving the package lines.** If an import is missed, p620 or razer lose herdr-app. The test builds and a
   comparison of the package list catch it (Verification O5).
 
@@ -113,11 +122,12 @@ unit and the herdr-app mod sync.
   notification with the right title and level, a first sighting gives none, and another branch gives none. After
   the deploy, the owner sees the notification when a PR's CI on their branch ends.
 - O4: the run's `url` is opened by `cx.open_url`. `test.mjs` checks that the log overlay keeps the last 40 lines.
-  After the deploy, the `log` link on a failed run opens its failed-step log.
+  After the deploy, a click on a run opens that run's URL in the browser, and separately the `log` link on a
+  failed run opens its failed-step log.
 - O5:
   - `just test-host p620`, `just test-host razer` and `just test-host p510` succeed;
   - `nix eval` of `home.packages` names on p620 and razer gives the same list before and after the move;
-  - after the deploys (p510 with the owner's go), the mod's folder exists in `~/.config/herdr-app/mods/` on all
-    three hosts, and herdr-app starts on p510.
+  - after the deploys (p510 with the owner's go), the Actions panel on each host, opened on this repository,
+    shows a known run (that host's `gh` login reads it).
 - O6: `test.mjs` checks each message: remote pane, not a git repository, not GitHub, `gh` not logged in, no runs,
   and another `gh` error. None of them returns a raw error alone.
