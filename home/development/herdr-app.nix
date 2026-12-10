@@ -93,7 +93,7 @@ let
     ./herdr-app/patches/on-screen-reader-entry.patch
     "on-screen/mods/on-screen/editors.js";
 
-  ours = [ "inbox" "notify" "splits" "freund-tabs" "freund-agents" "reviewer" "plan-progress" ];
+  ours = [ "inbox" "notify" "splits" "freund-tabs" "freund-agents" "reviewer" "plan-progress" "actions" ];
   planCommands = import ./plan-commands.nix { inherit pkgs; };
 
   open = argv: place: { command = "terminal.open"; args = { inherit argv place; }; };

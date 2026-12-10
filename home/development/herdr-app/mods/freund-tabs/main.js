@@ -160,7 +160,7 @@ export default class Tabs extends View {
     // GitLab (mods/gitlab) and Markdown (mods/markdown-browser) sit in the same stack as Files and Changes; Issues has its own button block.
     const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), "gitlab", "markdown"];
     // Issues and Plans have their own buttons (not in `enabled`), but a space must still restore them.
-    this.syncPanel(space, panel, body, [...enabled, "issues", "plans", "review"]);
+    this.syncPanel(space, panel, body, [...enabled, "issues", "plans", "review", "actions"]);
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
       return h_flex().id(`panel-${id}`).h(26).px(8).gap(5).flex_none().items_center().rounded(6)
@@ -181,6 +181,7 @@ export default class Tabs extends View {
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
       .when(enabled.includes("gitlab"), el => el.child(panelButton("gitlab", "GitLab", "mods/gitlab/icons/gitlab.svg")))
+      .child(panelButton("actions", "Actions", "mods/gitlab/icons/pipeline.svg"))
       .when(enabled.includes("markdown"), el => el.child(panelButton("markdown", "Markdown", "mods/markdown-browser/markdown.svg")))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/freund-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/freund-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))

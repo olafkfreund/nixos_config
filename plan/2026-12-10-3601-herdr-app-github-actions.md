@@ -183,7 +183,8 @@ its seen-run map in memory only).
 
 ## Deviations
 
-None yet.
+- Step 3: the Actions button uses the icon the pinned gitlab mod already ships (`mods/gitlab/icons/pipeline.svg`)
+  instead of a new icon in `mods/actions/`, so no file outside `files:` is added.
 
 ## Evidence
 
@@ -191,6 +192,9 @@ None yet.
 - 1: `node home/development/herdr-app/mods/actions/test.mjs` → ok
 - 2: home/development/herdr-app/mods/actions/main.js
 - 2: `herdr-app check home/development/herdr-app/mods/actions` → check passed
+- 3: `jq -e '.. | objects | select(.id? == "actions") | .content.mod == "actions"' home/development/herdr-app/layouts/freund.json` → true
+- 3: `herdr-app check home/development/herdr-app/mods/freund-tabs` → check passed
+- 3: `npx -y markdownlint-cli2 docs/applications/herdr.md` → 0 issues
 
 ## Review triage
 
