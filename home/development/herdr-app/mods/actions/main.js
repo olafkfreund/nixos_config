@@ -59,9 +59,9 @@ export default class Actions extends View {
 
   refresh(cx) {
     const { cwd, on } = location(), loc = `${on}|${cwd}`, seq = (this.seq = (this.seq ?? 0) + 1);
-    this.loc = loc; this.at = Date.now(); this.tick = 0;
+    this.loc = loc; this.at = Date.now(); this.tick = 0; this.busy = false;
     const show = (key, view, notes = []) => {
-      if (seq !== this.seq) return;  // a newer refresh (another pane or branch) owns the panel
+      if (seq !== this.seq || locKey() !== loc) return;  // a newer refresh, or focus left this folder
       this.key = key; this.byKey.set(key, view);
       for (const n of notes) notify(n);
       cx.notify();
@@ -79,9 +79,12 @@ export default class Actions extends View {
         this.branches.set(loc, branch);
         const key = `${loc}|${branch}`;
         if (this.byKey.has(key)) show(key, this.byKey.get(key));  // the last rows while gh answers
+        else if (seq === this.seq && locKey() === loc) { this.key = key; cx.notify(); }  // no stale branch's rows
         const origin = await git(["remote", "get-url", "origin"]);
-        if (origin.code !== 0 || !ghTarget(origin.stdout)) return msg(key, messageOf({ notGitHub: true }));
-        const gh = (args) => exec("gh", args, { cwd: root }).catch((e) => ({ code: 1, stderr: String(e) }));
+        const target = origin.code === 0 ? ghTarget(origin.stdout) : null;
+        if (!target) return msg(key, messageOf({ notGitHub: true }));
+        const repo = `${target.owner}/${target.repo}`;
+        const gh = (args) => exec("gh", [...args, "--repo", repo], { cwd: root }).catch((e) => ({ code: 1, stderr: String(e) }));
         const list = ["run", "list", "--json", FIELDS];
         const [b, r] = await Promise.all([
           branch ? gh([...list, "--branch", branch, "--limit", "5"]) : Promise.resolve({ code: 0, stdout: "[]" }),
@@ -91,7 +94,8 @@ export default class Actions extends View {
         if (bad) return msg(key, messageOf({ ghStderr: bad.stderr || "failed" }));
         const branchRuns = json(b) ?? [], recentRuns = json(r) ?? [];
         const all = [...branchRuns, ...recentRuns.filter((x) => !branchRuns.some((y) => y.databaseId === x.databaseId))];
-        const going = active(all), jobs = new Map();
+        const shown = [...branchRuns, ...recentRuns.filter((x) => !(branch && x.headBranch === branch))];
+        const going = active(shown.filter((x, i) => shown.findIndex((y) => y.databaseId === x.databaseId) === i)), jobs = new Map();
         await Promise.all(going.map(async (run) => {
           const v = json(await gh(["run", "view", String(run.databaseId), "--json", "jobs"]));
           if (v) jobs.set(run.databaseId, v);
@@ -100,15 +104,15 @@ export default class Actions extends View {
           : [{ kind: "msg", text: messageOf({ empty: true }) }];
         const done = finished(this.seen, all, branch);
         if (seq === this.seq) this.seen = done.seen;
-        show(key, { rows, anyActive: going.length > 0, root }, done.notes);
+        show(key, { rows, anyActive: going.length > 0, root, repo }, done.notes);
       } catch (e) { msg(loc, `gh: ${String(e).slice(0, 60)}`); }
       finally { if (seq === this.seq) this.busy = false; }
     });
   }
 
-  openLog(row, root, cx) {
+  openLog(row, view, cx) {
     cx.spawn(async () => {
-      const r = await exec("gh", ["run", "view", String(row.id), "--log-failed"], { cwd: root }).catch((e) => ({ stderr: String(e) }));
+      const r = await exec("gh", ["run", "view", String(row.id), "--log-failed", "--repo", view.repo], { cwd: view.root }).catch((e) => ({ stderr: String(e) }));
       const log = r.code === 0 ? logTail(r.stdout ?? "") || "(the failed steps wrote no log)" : messageOf({ ghStderr: r.stderr || "failed" });
       openOverlay({ mod: "actions", kind: "dialog", width: 860, height: 560, props: { log } });
     });
@@ -133,7 +137,7 @@ export default class Actions extends View {
           .child(div().id(`${id}-open`).flex_1().min_w(0).truncate().cursor_pointer().text_color(r.failed ? t.ansi1 : t.foreground)
             .on_click((_e, cx) => cx.open_url(r.url)).child(r.text))
           .when(r.failed, (el) => el.child(div().id(`${id}-log`).flex_none().cursor_pointer().text_color(t.dim)
-            .on_click((_e, cx) => this.openLog(r, view.root, cx)).child("log")));
+            .on_click((_e, cx) => this.openLog(r, view, cx)).child("log")));
       }));
   }
 }

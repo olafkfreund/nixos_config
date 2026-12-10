@@ -83,13 +83,6 @@ zoetrope. When herdr is not running, the link step only warns and the next switc
 the deployed `plan-status` and `plan-report` (`home/development/plan-commands.nix`), so no task-branch code runs in
 the pane.
 
-## Actions (actions)
-
-The `actions` panel in `herdr-app` opens from the Actions button in the tab bar and shows this branch's and recent
-GitHub Actions runs for the focused repository, along with each running run's jobs. Clicking a run opens it in the
-browser, a `log` link on a failed run opens the failed-step log tail, and a run on your branch that finishes sends a
-notification. It is read-only and reads through `gh` only.
-
 ## Seeing what subagents are doing
 
 Native Claude Code and Codex subagents share their parent pane. The sidebar
@@ -416,6 +409,13 @@ so nothing there is a store symlink.
 | `actions` | ours: GitHub Actions runs for the focused repository, jobs while running, a notification when one on your branch ends | — |
 | settings | `theme = "omarchy"` (Omarchy keeps `themes/omarchy.json` current), sounds on | `[theme] name = "terminal"` |
 | hc config | `history_mb = 48`, `restore_screen = true`, per-shell systemd scope | scrollback, pane history, #2959 |
+
+#### Actions panel
+
+The `actions` panel in `herdr-app` opens from the Actions button in the tab bar and shows this branch's and recent
+GitHub Actions runs for the focused repository, along with each running run's jobs. Clicking a run opens it in the
+browser, a `log` link on a failed run opens the failed-step log tail, and a run on your branch that finishes sends a
+notification. It is read-only and reads through `gh` only.
 
 When an agent waits for approval or asks something (`blocked`), `notify` also raises the Herdr window. A Hyprland
 rule for class `herdr-app` (`~/.config/hypr/herdr-app-rules.lua`, loaded from `bindings.lua`) sets

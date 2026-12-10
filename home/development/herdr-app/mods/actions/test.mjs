@@ -15,6 +15,8 @@ const target = { owner: "owner", repo: "some.repo" };
 assert.deepEqual(ghTarget("https://github.com/owner/some.repo"), target);
 assert.deepEqual(ghTarget("https://github.com/owner/some.repo.git\n"), target);
 assert.deepEqual(ghTarget("git@github.com:owner/some.repo.git"), target);
+assert.deepEqual(ghTarget("ssh://git@github.com/owner/some.repo.git"), target);
+assert.deepEqual(ghTarget("https://user@github.com/owner/some.repo"), target);
 for (const origin of ["", "https://gitlab.com/owner/repo", "git@github.example:owner/repo",
   "https://github.com.evil.example/owner/repo", "https://github.com/owner/repo/issues"]) {
   assert.equal(ghTarget(origin), null, origin);

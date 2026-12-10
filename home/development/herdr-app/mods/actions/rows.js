@@ -4,7 +4,7 @@ const isActive = (status) => status === "in_progress" || QUEUED.has(status);
 const clip = (s, n = 60) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 export function ghTarget(originUrl) {
-  const match = originUrl?.trim().match(/^(?:https:\/\/github\.com\/|git@github\.com:)([\w-]+)\/([\w.-]+?)(?:\.git)?\/?$/i);
+  const match = originUrl?.trim().match(/^(?:https:\/\/(?:[^@\/\s]+@)?github\.com\/|(?:ssh:\/\/)?git@github\.com[:\/])([\w-]+)\/([\w.-]+?)(?:\.git)?\/?$/i);
   if (!match || match[2] === "." || match[2] === "..") return null;
   return { owner: match[1], repo: match[2] };
 }
