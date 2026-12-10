@@ -144,4 +144,4 @@ Revert the merge and deploy.
 - codex-diff r1: not obtained (agent-mcp review fails: bwrap cannot mount on the ~/.npmrc symlink, #3560 reopened)
 - agy-diff r1: 2 findings
 - agy-diff r1 F1 [blocker] step 2 and pre-merge O1/O2 have no evidence, blocked on agent-mcp#98 => fixed (b192d2f77)
-- agy-diff r1 F2 the O4 evidence line puts text between the command and the arrow => fixed (d6059eb05)
+- agy-diff r1 F2 the O4 evidence line puts text between the command and the arrow => fixed (f8ce67080)
