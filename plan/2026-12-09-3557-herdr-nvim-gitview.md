@@ -153,6 +153,9 @@ take their mods, keys and layout edits out; the sync restores our `freund.json`.
 - 3: `bash pkgs/herdr-app-sync/test.sh <built sync>` → passes, addons case runs when up and not when down
 - 3 red: `bash pkgs/herdr-app-sync/test.sh <sync before cc0f7eb10>` → fails, addons-ran missing
 
+- 4: 8bcf93d22
+- 4: `nix build <p620 home-manager home.path>` → builds, herdr-app-sync check passes
+
 ## Review triage
 
 - codex-plan r1: not obtained (agent-mcp codex runs fail before starting: bwrap cannot mount on the
