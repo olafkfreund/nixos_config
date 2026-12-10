@@ -480,7 +480,10 @@ in
       PATH="$HOME/.nix-profile/bin:/etc/profiles/per-user/$USER/bin:$PATH"
       if command -v herdr >/dev/null 2>&1; then
         status=$(herdr integration status 2>/dev/null || true)
-        for target in claude codex antigravity-cli; do
+        # Each integration only where its agent is installed: target:command.
+        for pair in claude:claude codex:codex copilot:copilot opencode:opencode antigravity-cli:agy; do
+          target=''${pair%%:*}
+          command -v "''${pair#*:}" >/dev/null 2>&1 || continue
           if printf '%s\n' "$status" | grep -E "^$target: (outdated|not installed)" >/dev/null; then
             run herdr integration install "$target" \
               || echo "herdr integration install $target failed; continuing" >&2

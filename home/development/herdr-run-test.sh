@@ -443,8 +443,12 @@ cat >"$tmp/hc" <<'HC'
 #!/usr/bin/env bash
 case $1 in
   run)
-    while [[ $1 != -- ]]; do shift; done
+    printf '%s\n' "$@" >"$TEST_STATE/hc-argv"
+    name=
+    while [[ $1 != -- ]]; do [[ $1 == --name ]] && name=$2; shift; done
     shift
+    # Real hc's rule: 1-32 of a-z 0-9 - _ . from a letter or digit, not shaped like an id.
+    [[ $name =~ ^[a-z0-9][a-z0-9_.-]{0,31}$ && ! $name =~ ^t[0-9a-z]+$ ]] || exit 1
     nohup "$@" >"$TEST_STATE/hc-tty" 2>&1 </dev/null &
     printf '%s\n' "$!" >"$TEST_STATE/hc-pid"
     printf '{"address":"a1","parent":"lead"}\n'
@@ -481,6 +485,8 @@ for expected in 0 3 124; do
 done
 grep -qF 'state=working:app=herdr-run' "$TEST_STATE/hc-tty"
 grep -qF 'state=error:app=herdr-run' "$TEST_STATE/hc-tty"
+grep -qx -- --no-notify "$TEST_STATE/hc-argv"
+grep -A1 -x -- --parent "$TEST_STATE/hc-argv" | grep -qx lead
 ok hc-io-status
 
 reset_state
