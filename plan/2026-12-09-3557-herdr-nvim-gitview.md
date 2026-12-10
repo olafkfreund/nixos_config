@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3557
 spec: spec/2026-12-09-3557-herdr-nvim-gitview.md
 tiers:
