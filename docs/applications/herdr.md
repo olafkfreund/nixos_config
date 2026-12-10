@@ -212,17 +212,19 @@ A headless Codex or agy run shows up as a `↳ codex` or `↳ agy` row under the
 Claude lead. The row is *working* while the run lasts, *done* for about 3 s,
 then its background tab closes. The tab streams the run's live progress.
 
-In the Herdr app, the run is an hc terminal named `codex-<suffix>` or `agy-<suffix>` whose parent is the calling
-agent's terminal, so the Agents panel nests it under that agent while it runs. It does not type an `<hc>` note into
-the caller when it ends (`--no-notify`).
+In the Herdr app, the run is an hc terminal named `codex-<suffix>`, `agy-<suffix>` or `claude-<suffix>` whose
+parent is the calling agent's terminal, so the Agents panel nests it under that agent while it runs. It does not
+type an `<hc>` note into the caller when it ends (`--no-notify`).
 
-The rows come from `herdr-run <codex|agy> <command…>`, which the
+The rows come from `herdr-run <codex|agy|claude> <command…>`, which the
 fallback commands of the `second-opinion` skill put in front of themselves.
 Outside Herdr it runs the command directly. Managed agent-mcp runs appear in
 the **prefix+alt+r** view. [agent-mcp](../tooling/agent-mcp.md)
 
 - Ctrl-C and a timeout stop the run and close the tab.
 - A run herdr loses exits 1 and is never re-run.
+- For a run in a herdr pane or Herdr app terminal, the caller gets stdout live (within about 0.2 s) and stderr at
+  the end; the pane shows both as they come.
 - `herdr-run` streams stdin to the command through a FIFO and never reads it
   up front, so a stdin that never closes (Claude Code's Bash tool gives a
   socket) only matters to a command that actually reads it (#2679).

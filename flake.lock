@@ -25,11 +25,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796888975,
-        "narHash": "sha256-N7rz2t34jFn7XUbvSf+xqs2BCWlzoIbVkrzynPt9jnE=",
+        "lastModified": 1796897023,
+        "narHash": "sha256-yQcfCncsoYfxXmJ0W+1BPPQwtSvZDfCMPPzZKalxeno=",
         "owner": "olafkfreund",
         "repo": "agent-mcp",
-        "rev": "1c4e12e2e9d7be9e12b6bb275b34478d74b28a99",
+        "rev": "6b622a30ed0b25348e57aa191d1dd23c3817a2f5",
         "type": "github"
       },
       "original": {
