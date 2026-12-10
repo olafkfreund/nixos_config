@@ -160,7 +160,6 @@ in
   };
 
   # Packages common to all interactive (non-headless) hosts
-  programs.herdrSkill.enable = true;
   home.packages = [
     # Antigravity IDE 2.0.1 — Google's rebranded Antigravity Desktop.
     # Local derivation in pkgs/antigravity-ide/. See pkgs/default.nix
@@ -205,20 +204,6 @@ in
     # each host is logged in separately. It expires every few weeks and has to
     # be re-extracted per host.
     pkgs.customPkgs.notebooklm-mcp-cli
-    # herdr — TUI "agent multiplexer": run multiple AI coding agents in one
-    # terminal workspace (tmux/zellij-style). From github:ogulcancelik/herdr.
-    pkgs.herdr
-    # Herdr desktop app (spaces, tabs, panes); drives herdr-core.
-    pkgs.customPkgs.herdr-app
-    # hc — headless herdr-core server and CLI for agents (#2861).
-    pkgs.customPkgs.herdr-core
-    # Bun is here for herdr's plugins, not for our own JS work: collie (the
-    # phone/PWA agent console) builds its binary with bun and refuses to install
-    # without it — "no collie binary at …/bin/collie, and bun is not installed
-    # to build one". Installed copies only kept working because the version
-    # already on disk still shipped a prebuilt binary, so without this the
-    # plugin is frozen at whatever commit that was.
-    pkgs.bun
     # seance — GTK/ghostty terminal multiplexer that tracks AI coding agents.
     # Upstream flake input (see flake.nix), exposed by overlays/default.nix.
     #
