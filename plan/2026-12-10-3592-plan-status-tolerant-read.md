@@ -159,9 +159,16 @@ Revert the merge commit and redeploy p620 and razer. No state is stored; the pan
 
 ## Deviations
 
-None yet.
+- Step 1 (manager, after the Codex run): a plan with no steps no longer also adds `steps` to `skipped` (the spec adds it
+  only on a restart), and the loose Evidence match reads only the parenthesis's opening word, because agent-mcp wraps
+  `- 3 (passed, …` onto the next line; a wrapped fixture was added.
 
 ## Evidence
+
+- 1: `python3 -I scripts/test_check_plan_evidence.py` → Ran 31 tests, OK (manager rerun; includes LooseStatus and the
+  main-parity test). Implemented by Codex (gpt-6.2-sol, medium, tier standard), run 8ff6bed9.
+- 1: `--pr-body` on this plan, new checker vs main's copy → cmp identical (manager rerun)
+- 1: `plan-status` on agent-mcp's 2026-12-10-98-herdr-app-mode.md → strict false, skipped tiers, steps 1-6 done
 
 ## Review triage
 
