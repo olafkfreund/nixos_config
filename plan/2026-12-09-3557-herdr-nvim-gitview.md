@@ -150,34 +150,27 @@ take their mods, keys and layout edits out; the sync restores our `freund.json`.
 - 1: f84c6748f
 - 1: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-gitview` → builds
 - 1: `herdr-gitview --help` → lists its modes, app-install among them
-
 - 2: eb2af7057
 - 2: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-nvim` → builds
 - 2: `ls share/herdr-nvim/herdr-app/mods` → herdr-nvim herdr-nvim-header; bin/ lua/ plugin/ present
-
 - 3: cc0f7eb10
 - 3: `bash pkgs/herdr-app-sync/test.sh <built sync>` → passes, addons case runs when up and not when down
 - 3 red: `bash pkgs/herdr-app-sync/test.sh <sync before cc0f7eb10>` → fails, addons-ran missing
-
 - 4: 8bcf93d22
-- 4: `nix build <p620 home-manager home.path>` → builds, herdr-app-sync check passes
-
 - 4: 80ca8a75e
-- 4: `herdr-app-addons` on the live p620 app home → herdr-nvim installed (was: check failed, Permission denied)
-
-- 5: 1be3a1e96
-- 5: `herdr-app-addons` run again on the live p620 app home → layouts/freund.json and keys.json sha256 identical
-- 5: `jq` on freund.json → herdr-nvim replaces files, gitview replaces changes, floating herdr-nvim-sync block
-
 - 4: 099425284
-- 4: `env -i PATH=/run/current-system/sw/bin herdr-app-addons` on p620 → both install; rerun leaves layouts and keys identical
+- 4: `nix build <p620 home-manager home.path>` → builds, herdr-app-sync check passes
+- 4: `herdr-app-addons` → on live p620: herdr-nvim installed (before 80ca8a75e: check failed, Permission denied)
+- 4: `env -i PATH=/run/current-system/sw/bin herdr-app-addons` → both install on p620
 - 4: `AGENT_BUS_ANNOUNCED=1 just test-host p620` → builds
 - 4: `AGENT_BUS_ANNOUNCED=1 just test-host razer` → builds
+- 5: 1be3a1e96
+- 5: `herdr-app-addons` → second run on live p620: freund.json and keys.json sha256 identical
+- 5: `jq . layouts/freund.json` → herdr-nvim replaces files, gitview replaces changes, herdr-nvim-sync float
 
 ## Review triage
 
-- codex-plan r1: not obtained (agent-mcp codex runs fail before starting: bwrap cannot mount on the
-  ~/.npmrc symlink after agent-mcp 5b7cceb, four attempts)
+- codex-plan r1: not obtained (agent-mcp codex runs failed: bwrap cannot mount on the ~/.npmrc symlink)
 - codex-diff r1: 3 findings
 - codex-diff r1 F1 [blocker] activation PATH lacks git and hc, so gitview's installer refuses => fixed (099425284)
 - codex-diff r1 F2 on the tui layout every sync restores it and herdr-nvim patches it again => fixed (099425284)
