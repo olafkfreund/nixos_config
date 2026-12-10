@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3592
 spec: spec/2026-12-10-3592-plan-status-tolerant-read.md
 coders:
