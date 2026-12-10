@@ -15,43 +15,54 @@ One parser stays, with a loose mode used only by `--status-json`. Everything str
 - `parse_plan(source, strict=True)`. With `strict=False` it never raises for a field the panel can do
   without; it appends a short name to a `skipped` list instead and carries on:
   - **tiers**: the first word is read after stripping a trailing `:`, `,` or `—` (`"standard: …"` →
-    `standard`). A word still outside light/standard/heavy, a bad entry or keys that do not match the
-    steps give that step `tier: null` and add `tiers` to `skipped`.
-  - **reviewers**: an entry that does not parse is ignored and adds `reviewers`.
+    `standard`). A word still outside light/standard/heavy, a bad entry, a malformed quoted value
+    (`scalar()` raising) or keys that do not match the steps give that step `tier: null` and add `tiers`
+    to `skipped`.
+  - **reviewers**: an entry that does not parse, or a malformed quoted value, is ignored and adds
+    `reviewers`.
   - **Done when**: a bad row makes `outcomes` null (unknown) and adds `done-when`.
-  - **steps**: read in the first layout found under `## Steps`, in this order: top-level `N.` lines,
-    `### N.`, `### Step N:` / `### Step N.`, `- **Step N`, `**Step N`. Each step is keyed by its own
-    number; gaps and restarts are allowed (the first occurrence of a number wins). The step text is the
-    rest of the marker line with `**`, `:` and leading punctuation trimmed. No step in any layout, or no
-    `## Steps` section, gives `steps: null`.
-- `plan_status(path, strict=True)` passes `strict` through. `--status-json` calls it with
-  `strict=False`; `report()` (behind `--report` and `plan-report`), `--pr-body` and the CI path
-  (`--event`) keep `strict=True` and do not change.
-- Loose Evidence reading (only when `strict=False`), per step `n`:
+  - **steps**: read in the first layout found under `## Steps`, explicit headings first so a numbered
+    list inside a step body is never taken for steps: `### Step N` (followed by `:`, `.` or a
+    parenthesis), `### N.`, `- **Step N`, `**Step N`, then top-level `N.` lines. A marker may carry a
+    label before its colon (`- **Step 3 (lead):**`). Each step is keyed by its own number, and gaps are
+    allowed. A number seen a second time (a restart) ends the list there and adds `steps` to `skipped`,
+    so the panel never counts a later phase as done. The step text is the rest of the marker line with
+    the marker, `**` and the label's colon removed. No step in any layout, or no `## Steps` section,
+    gives `steps: null`.
+- `plan_status(path, strict=True)` passes `strict` through. `--status-json` first parses strictly;
+  only on a `ValueError` does it parse again with `strict=False`. Its result carries `"strict": true`
+  or `false` saying which parse succeeded. `report()` (behind `--report` and `plan-report`),
+  `--pr-body` and the CI path (`--event`) keep `strict=True` and do not change.
+- Evidence as `--status-json` reads it (both parses), per step `n`:
   - `- n:` and `- n green:` count as done;
-  - `- n (…):` counts as done unless the parenthesis starts with `failed`; `- n (not needed)` and
-    `- n (passed …)` are done, `- n (failed, …)` is not;
+  - `- n (…):` counts as done only when the parenthesis starts with `not needed`, `passed` or `done`
+    (agent-mcp writes `- 4 (not needed): …` and `- 3 (passed, …): …`); any other parenthesis
+    (`failed, …`, `blocked`, `pending`) does not count;
   - `- n red:` stays the red list.
-- When the plan has no `## Evidence` section at all, every step's state is `unknown` instead of the
-  first one being `in-progress`: an older plan with no record says nothing about where it is.
-- The JSON gains two fields, both present in every loose result: `skipped` (a list, empty when nothing
-  was skipped) and `steps` / `outcomes` that may be `null`. A strict result is unchanged. `state` gains
-  the value `unknown`.
+
+  A strict plan written in this repository's form reads exactly as today: these forms only add to it.
+- When the plan has no `## Evidence` heading at all (tracked as a heading, not as an empty section),
+  every step's state is `unknown` instead of the first one being `in-progress`: an older plan with no
+  record says nothing about where it is.
+- The JSON gains `strict` (bool) and `skipped` (a list, empty when nothing was skipped) in every
+  result; in a loose result `steps` and `outcomes` may be `null`, and `state` gains the value
+  `unknown`.
 
 ### Panel: `home/development/herdr-app/mods/plan-progress/rows.js` and `main.js`
 
 - `rowsOf`: `steps: null` → one row `steps could not be read` (dim) instead of step rows; `skipped`
   non-empty → one dim row `skipped: tiers, reviewers` (the names joined); `MARK.unknown` is `?`.
-- `leftOf`: steps null or any `unknown` step → the step part reads `steps unknown`; outcomes null →
-  the outcome part reads `outcomes unknown`. `nothing before merge` is shown only when both counts are
-  known and zero.
-- `main.js`: `plan-report` runs only when every step is `done` and `skipped` is empty, so a loose plan
-  never gets the strict report's error as a second line.
+- `leftOf`: steps null, any `unknown` step or `steps` in `skipped` → the step part reads
+  `steps unknown`; outcomes null → the outcome part reads `outcomes unknown` and the `after merge`
+  count is left out. `nothing before merge` is shown only when both counts are known and zero.
+- `main.js`: `plan-report` runs only when every step is `done` and `strict` is true, so a plan read
+  loosely never gets the strict report's error as a second line.
 
 ### TUI plugin: `home/development/herdr-plugins/plan-progress/plan-pane.sh`
 
-Its `jq` filters read `.steps[]`; they become `(.steps // [])[]`, and the all-done test also requires a
-non-null array, so a null never breaks the pane.
+Its `jq` filters read `.steps[]` and `.outcomes[]`; they become `(.steps // [])[]` and
+`(.outcomes // [])[]`, with one `steps could not be read` line when steps is null. The all-done test
+that runs `plan-report` also requires `.strict == true`, the same rule as the app.
 
 ## Decisions
 
@@ -88,10 +99,12 @@ non-null array, so a null never breaks the pane.
   `2026-12-10-98-herdr-app-mode.md` shows its steps (post-merge).
 - O2: fixtures with a bad reviewer, a bad tier word and a bad Done when row return the steps,
   `skipped` names the field, and `node test.mjs` shows the `skipped:` row.
-- O3: fixtures for each older layout (`### N.`, `### Step N:`, `- **Step N:**`, `**Step N`) return
+- O3: fixtures for each older layout (`### N.`, `### Step N:`, `- **Step N:**`, `- **Step N (lead):**`,
+  `**Step N`, and a `### Step N:` plan whose step body holds a numbered list) return
   their steps with `unknown` state when there is no Evidence; a plan without `## Steps` returns
   `steps: null`; `node test.mjs` shows `steps unknown` / `steps could not be read`, never `nothing
-  before merge`. `home/development/herdr-plugins/plan-progress/test.sh` passes with a null-steps case.
+  before merge`. A restart fixture lists the steps before it and reports `steps unknown`.
+  `home/development/herdr-plugins/plan-progress/test.sh` passes with null-steps and null-outcomes cases.
   Rerunning the 40-checkout survey shows the `--status-json` error count fall to zero, or lists what
   remains.
 - O4: the existing `scripts/test_check_plan_evidence.py` cases pass unchanged, and a new case asserts
