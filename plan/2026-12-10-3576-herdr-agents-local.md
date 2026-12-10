@@ -103,6 +103,11 @@ None yet.
 - O2: `grep` of settings.json, keys.json, herdr-nvim, herdr-gitview, worktree, PR → all found; lists equal
 - O3: `sed -n "/Free to change here/,/Managed names/p" AGENTS.local.md` → new names, unset keys, herdr-app check
 
+- 2: 9282d956a
+- 2: `bash pkgs/herdr-app-sync/test.sh <built sync>` → passes: copy, edit, symlink and 0600 restored, backup holds the edit
+- 2 red: `bash pkgs/herdr-app-sync/test.sh <sync before 9282d956a>` → exit 1, no AGENTS.local.md copy
+- 2: `nix build <p620 home-manager home.path>` → builds, herdr-app-sync check passes
+
 ## Review triage
 
 - codex-plan r1: 6 findings
