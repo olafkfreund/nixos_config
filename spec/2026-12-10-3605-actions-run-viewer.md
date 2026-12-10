@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3605
 intent: intent/2026-12-10-3605-actions-run-viewer.md
 ---
