@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3564
 spec: spec/2026-12-10-3564-herdr-run-stream.md
 tiers:
