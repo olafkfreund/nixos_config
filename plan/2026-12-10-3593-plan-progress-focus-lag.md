@@ -36,9 +36,9 @@ Approved decisions, carried from the spec:
 1. `home/development/herdr-app/mods/plan-progress/main.js` `init` (line 21) and `refresh` (lines 24-26):
    - `init`: `this.byLoc = new Map(); this.tick = 0;` and, outside `checking()`, `this.refresh(cx)` then
      `cx.timer.every(1000, (cx) => this.onTick(cx))`;
-   - new `onTick(cx)`: `const { cwd, on } = location(), key = \`${on}|${cwd}\`;` when `key !== this.loc`: set
-     `this.loc = key`,`this.tick = 0`,`this.rows = this.byLoc.get(key) ?? []`,`cx.notify()`,`this.refresh(cx)`;
-     else when`++this.tick % 5 === 0`:`this.refresh(cx)`;
+   - new `onTick(cx)`: the key is the machine and cwd from `location()`, joined by `|`. When it differs from
+     `this.loc`: store it, reset `this.tick`, set `this.rows` to `this.byLoc.get(key)` or an empty list, `cx.notify()`
+     and `this.refresh(cx)`; otherwise refresh only when `++this.tick % 5 === 0`;
    - `refresh`: compute the same key and set `this.loc` to it on the first run; `show` also does
      `this.byLoc.set(key, rows)` (inside the `seq` check).
    - `NIXOS.md` line 12: "a 1 s focus check (refresh at once on a change) and a 5 s refresh".
