@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3593
 intent: intent/2026-12-10-3593-plan-progress-focus-lag.md
 ---
