@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Usage: herdr-run <codex|agy> <command> [args...]
+# Usage: herdr-run <codex|agy|claude> <command> [args...]
 # HERDR_RUN_TIME_SCALE scales waits for the isolated self-test (default: 1).
-label=${1:?usage: herdr-run <codex|agy> <command> [args...]}
+label=${1:?usage: herdr-run <codex|agy|claude> <command> [args...]}
 shift
-if [[ $label != codex && $label != agy || $# -eq 0 ]]; then
-  echo 'usage: herdr-run <codex|agy> <command> [args...]' >&2
+if [[ $label != codex && $label != agy && $label != claude || $# -eq 0 ]]; then
+  echo 'usage: herdr-run <codex|agy|claude> <command> [args...]' >&2
   exit 2
 fi
 if [[ ${HERDR_ENV:-} == 1 && -n ${HERDR_SOCKET_PATH:-} && -n ${HERDR_TAB_ID:-} && -n ${HERDR_WORKSPACE_ID:-} ]]; then
@@ -91,9 +91,21 @@ headless() {
   rm -rf -- "$dir"
   exec "$@"
 }
+relay() {
+  local size n
+  [[ $relay_off == 0 && -f $dir/out ]] || return 0
+  size=$(stat -c %s "$dir/out")
+  ((size > sent)) || return 0
+  n=$((size - sent))
+  if dd if="$dir/out" iflag=skip_bytes,count_bytes skip="$sent" count="$n" status=none; then
+    sent=$size
+  else
+    relay_off=1
+  fi
+}
 lost() {
   stop_group
-  [[ -f $dir/out ]] && cat "$dir/out"
+  relay
   [[ -f $dir/err ]] && cat "$dir/err" >&2
   echo "herdr-run: $label run lost (pane closed or runner died); not re-run" >&2
   close_pane
@@ -321,13 +333,14 @@ report working
   mark
 ) &
 
-# Wait in 1 s steps so a signal is handled promptly. Every 5 s check that the
+# Relay stdout every 0.2 s. Every 5 s check that the
 # pane and runner still exist; two misses in a row mean the run is lost.
-ticks=0 misses=0
+sent=0 relay_off=0 ticks=0 misses=0
 while [[ ! -f $dir/status ]]; do
-  sleep_for 1
+  sleep_for 0.2
+  relay
   ticks=$((ticks + 1))
-  ((ticks % 5 == 0)) || continue
+  ((ticks % 25 == 0)) || continue
   [[ ! -f $dir/status ]] || break
   if same_pane && [[ -f $dir/runner.pid ]] && kill -0 "$(cat "$dir/runner.pid")" 2>/dev/null; then
     misses=0
@@ -339,7 +352,7 @@ while [[ ! -f $dir/status ]]; do
 done
 read -r code <"$dir/status" || code=
 [[ $code =~ ^[0-9]+$ ]] || lost
-cat "$dir/out"
+relay
 cat "$dir/err" >&2
 report idle
 sleep_for 3

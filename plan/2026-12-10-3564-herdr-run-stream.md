@@ -169,8 +169,19 @@ Repo facts for the steps:
 
 ## Evidence
 
-None yet.
+- 1 red: with the original helper, `pane-stream` times out (manager rerun; the suite stops there under `set -e`).
+  Codex ran each new case alone: `pane-stream`, `hc-stream` and `lost-drain` each failed.
+- 1 green: the assembled tool passes `herdr-run-test.sh`, all `ok` including `pane-stream`, `hc-stream`,
+  `lost-drain` and `labels`, and shellcheck (manager rerun). Implemented by Codex (`gpt-6.2-astra`, high, tier heavy),
+  run 77c5e3ec; the `claude` label by the manager (see Deviations).
+- 4: from app terminal `t34` (`HERDR_ENV` unset, listed by `herdr-app ls`), with the step 1 `herdr-run` first on
+  `PATH` and agent-mcp from the #98 branch with `herdr.enabled`:
+  - `doctor --probe`: `herdr passes stdio through` for codex, agy and claude; `probes.json` herdr labels all `true`;
+  - one ask each: `succeeded`;
+  - children of `t34` while running: `codex-nl3khq` (t43), `agy-oqczga` (t46), `claude-evxjgb` (t48); none after.
 
 ## Deviations
 
-None yet.
+- Step 1: `herdr-run` accepted only the labels `codex` and `agy`, so agent-mcp's claude probe exited 2 (usage) and
+  O3 failed for claude. `herdr-run.sh:2-7` now also accepts `claude`, with a `labels` test case. Found in step 4's
+  live check; the manager made the change.
