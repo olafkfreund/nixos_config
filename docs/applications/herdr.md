@@ -489,6 +489,38 @@ New bar code loads after `omarchy-restart-shell` (a plugin reload keeps the old 
 | herdr-team's provider-error scan can match its own source on screen | #2988 |
 | an hc command before login can still start a core with a dirty environment (see below) | #2989 |
 
+### herdr-here: panes beside the calling agent
+
+`herdr-app do pane.split`, `pane.close`, `pane.zoom`, `pane.resize` and `terminal.open --place right|down` act on the
+focused pane when no pane is given, which is usually the owner's, often in another space (#3573). `herdr-here`
+(`home/development/herdr-here.sh`, installed on p620 and razer with the `herdr-here` skill for Claude, Codex and agy)
+finds the caller's own pane from `$HC_TERMINAL_ID` in `herdr-app ls` and names it in every call:
+
+```bash
+herdr-here pane                          # my pane ID
+herdr-here split right -- just test      # a terminal right of me running `just test`
+herdr-here show t8 down                  # a pane below me showing terminal t8; prints {"pane": ...}
+herdr-here close <pane>                  # a pane in my tab, not mine: puts back its terminal, then closes
+herdr-here zoom
+```
+
+It fails closed: with no `HC_TERMINAL_ID`, no pane for it, a failing `herdr-app ls`, or a `null` or empty ID, it
+exits 1 and makes no `herdr-app do` call. `herdr-here.test.sh` runs in the build against a fake `herdr-app`.
+
+### Upstream requests
+
+Gaps in herdr-app 0.1.18 that `herdr-here` works around, each with the herdr TUI feature it mirrors. For the owner
+to send with `herdr-app feedback`:
+
+1. A caller-relative default: when the command comes from a terminal (`HC_TERMINAL_ID` set), pane commands target
+   that terminal's pane, or accept `--pane self`. TUI: `HERDR_PANE_ID` and `--current`.
+2. `focus: false` on `pane.split`, `terminal.open` and `terminal.keep`, so a background split does not move the
+   owner. TUI: `pane split --no-focus`.
+3. A `pane` argument on `terminal.open` and `terminal.keep`; both only place beside the focused pane today.
+4. A current-pane lookup (`herdr-app current`), so an agent need not parse `herdr-app ls`. TUI: `pane.current`.
+5. Pane geometry and neighbours in the CLI, so an agent can choose right or down without making slivers.
+   TUI: `pane.layout`, `pane.neighbor`.
+
 ### hc keeps the environment of whoever started it first
 
 The core saves the environment of the process that first started it and reuses it across `hc server restart`
