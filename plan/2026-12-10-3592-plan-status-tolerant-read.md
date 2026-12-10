@@ -169,6 +169,8 @@ Revert the merge commit and redeploy p620 and razer. No state is stored; the pan
   main-parity test). Implemented by Codex (gpt-6.2-sol, medium, tier standard), run 8ff6bed9.
 - 1: `--pr-body` on this plan, new checker vs main's copy → cmp identical (manager rerun)
 - 1: `plan-status` on agent-mcp's 2026-12-10-98-herdr-app-mode.md → strict false, skipped tiers, steps 1-6 done
+- 2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok (manager)
+- 2: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
 
 ## Review triage
 

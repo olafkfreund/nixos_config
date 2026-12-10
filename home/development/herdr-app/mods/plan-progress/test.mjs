@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, utimesSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseWorktrees, pickTask, scanArgs, FRONT_STATUS, statusMap, stageOf, leftOf, panelRows, issueOf } from "./rows.js";
+import { parseWorktrees, pickTask, scanArgs, FRONT_STATUS, statusMap, stageOf, leftOf, panelRows, issueOf, rowsOf, wantsReport } from "./rows.js";
 
 const now = 1_800_000_000, day = 86400;
 const rec = (t, p) => `${t} ${p}\0`;
@@ -50,6 +50,26 @@ const status = { plan: "plan/2026-12-10-1-x.md", steps: [{ n: 1, text: "a", stat
 assert.equal(leftOf(status).text, "left: 2 of 3 steps · 1 outcome before merge · 2 after merge");
 const doneAll = { steps: [{ state: "done" }], outcomes: [{ when: "pre-merge", evidence: ["e"] }, { when: "post-merge", evidence: [] }] };
 assert.equal(leftOf(doneAll).text, "left: nothing before merge · 1 after merge");
+
+// Loose plan-status results (#3592): unknown counts never read as "nothing before merge".
+assert.equal(leftOf({ steps: null, outcomes: [] }).text, "left: steps unknown · 0 outcomes before merge · 0 after merge");
+assert.equal(leftOf({ steps: [{ state: "unknown" }], outcomes: [] }).text, "left: steps unknown · 0 outcomes before merge · 0 after merge");
+assert.equal(leftOf({ steps: [{ state: "done" }], outcomes: [], skipped: ["steps"] }).text,
+  "left: steps unknown · 0 outcomes before merge · 0 after merge");
+assert.equal(leftOf({ steps: [{ state: "done" }], outcomes: null }).text, "left: 0 of 1 steps · outcomes unknown");
+const loose = { plan: "plan/2026-12-10-9-x.md", strict: false, skipped: ["reviewers", "tiers"],
+  steps: [{ n: 1, text: "a", state: "unknown" }], outcomes: null };
+assert.deepEqual(rowsOf({ stdout: JSON.stringify(loose) }).map((r) => [r.kind, r.text]),
+  [["head", "2026-12-10-9-x"], ["msg", "skipped: reviewers, tiers"], ["step", "? 1 a"]]);
+assert.deepEqual(rowsOf({ stdout: JSON.stringify({ ...loose, skipped: [], steps: null }) }).map((r) => r.text),
+  ["2026-12-10-9-x", "steps could not be read"]);
+// plan-report only for a strict, all-done plan.
+const allDone = { steps: [{ state: "done" }], outcomes: [] };
+assert.equal(wantsReport({ ...allDone, strict: true }), true);
+assert.equal(wantsReport({ ...allDone, strict: false }), false);
+assert.equal(wantsReport({ steps: [{ state: "done" }, { state: "left" }], strict: true }), false);
+assert.equal(wantsReport({ steps: null, strict: true }), false);
+assert.equal(wantsReport(null), false);
 
 // panelRows: remote, none, intent only, followed with plan, plan-status error
 assert.deepEqual(panelRows({ remote: true }).map((r) => r.text), ["no plan (remote pane)"]);
