@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3606
 intent: intent/2026-12-10-3606-herdr-app-growth.md
 ---
@@ -50,25 +50,36 @@ running. So each switch adds another set of ticking timers to an open window.
 2. **Fewer ticks in our mods.** Behaviour stays the same; fewer callbacks a second.
    - `reviewer/main.js:181`: the agent turn tracker goes from 250 ms to 1000 ms. A turn's start and end are then seen
      up to 1 s later, which only delays the reviewer's turn snapshot.
-   - `plan-progress/main.js:24` and `actions/main.js:37`: one shared idea, ticking every 2 s instead of 1 s. A focus
-     change refreshes within 2 s instead of 1 s. Their refresh intervals (5 s, 10 s, 60 s, 300 s) are unchanged.
+   - `plan-progress/main.js:24` and `actions/main.js:37`: one shared idea, ticking every 2.5 s instead of 1 s. Two
+     ticks make the existing 5 s checks, so the refresh intervals (5 s, 10 s, 60 s, 300 s) are unchanged. A focus
+     change refreshes within 2.5 s instead of 1 s. (Amended after the plan review: a 2 s tick would have turned the
+     5 s checks into 6 s.)
    - The `actions` run viewer of #3605 keeps its 1 s tick only while its dialog is open.
 
-   This removes about 4.5 of the 6 callbacks a second that are ours. Upstream mods are not edited: `herdr-app-sync`
+   This removes about 4.6 of the 6 callbacks a second that are ours. Upstream mods are not edited: `herdr-app-sync`
    overwrites them, and they are the owner's features.
 3. **A guarded restart as the stopgap (the intent's open question, approved).**
    - A user systemd timer, `herdr-app-trim`, runs every 15 minutes. It restarts the window with
      `herdr-app do app.restart` only when all of these hold:
      - herdr-app's RSS is over 400 MB, the intent's O2 limit;
-     - the session has been idle for at least 10 minutes (no input, from Hypridle's idle state, the same check
-       Omarchy's lock uses);
-     - no herdr-app overlay or dialog is open, per `herdr-app status`.
+     - the session has been idle for at least 15 minutes. The source is the guarded upgrade's idle report
+       (`/run/guarded-upgrade-idle/<uid>`, `modules/nix/guarded-upgrade.nix`). It must exist, be at most 120 s old,
+       say `idle`, and name the owner's current graphical session, as `scripts/guarded_upgrade.py` requires. The
+       heartbeat removes the report whenever it cannot vouch for idleness (an inhibitor such as a video or a call,
+       or an unreadable hypridle log). So a missing, stale or foreign report means not idle;
+     - no herdr-app overlay or dialog is open: `herdr-app status` answered within 5 s and its `.overlays` is exactly
+       `[]`. An error, a timeout or any other shape means not safe.
    - The restart keeps every terminal running (hc core), as it did three times today. It logs one journal line with
      the RSS before.
    - It lives in `home/development/herdr-app.nix` behind an option, `programs.herdrApp.trim.enable`, default on
-     wherever herdr-app is installed. The threshold and idle time are options too.
+     wherever herdr-app is installed. The RSS threshold and the check interval are options too. The idle time is
+     not: it is the guarded upgrade heartbeat's fixed 15 minutes. (Amended after the plan review: that listener
+     cannot honour another value.)
+   - It acts only on the owner's window: the one process listening on `$HOME/.config/herdr-app/herdr-app.sock`, with
+     every `herdr-app` call pinned to that home (`HERDR_APP_HOME`). It skips if the listener changed between the
+     measurement and the restart.
    - It stays until upstream fixes the timer leak; the option's description says so and links this issue.
-   - Limit: during a long stretch of active use with no 10-minute idle gap, nothing restarts, and the window can
+   - Limit: during a long stretch of active use with no 15-minute idle gap, nothing restarts, and the window can
      pass 400 MB. Only the upstream fix removes that case. The fewer ticks from part 2 slow the growth meanwhile.
 4. **Stranded timers after a sync.** Same stopgap: the guarded restart clears them. The upstream report covers the
    bug itself.
@@ -88,8 +99,8 @@ running. So each switch adds another set of ticking timers to an open window.
   few restarts. Each one is invisible while idle.
 - **Restart at a bad time.** Restarting while the owner reads something would close any open dialog and redraw the
   window. The idle and no-overlay guards limit this. The restart never stops terminals or agents.
-- **Idle detection.** If the idle check cannot be read (no Hypridle), the trim does nothing and logs why. It never
-  restarts blind.
+- **Idle detection.** If the idle report is missing, stale or about another session, the trim does nothing and logs
+  why. It never restarts blind. Hosts without the guarded upgrade (p510) never restart.
 - **Slower reviewer turn detection.** It moves from 250 ms to 1 s. A turn shorter than 1 s could be missed. Agent
   turns last seconds to minutes.
 - **p510.** It runs herdr-app only after the first launch. The trim unit sees no process and exits. Deploying to
