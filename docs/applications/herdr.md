@@ -223,7 +223,8 @@ the **prefix+alt+r** view. [agent-mcp](../tooling/agent-mcp.md)
 
 - Ctrl-C and a timeout stop the run and close the tab.
 - A run herdr loses exits 1 and is never re-run.
-- `herdr-run` streams stdout live within about 0.2 s; stderr arrives at the end.
+- For a run in a herdr pane or Herdr app terminal, the caller gets stdout live (within about 0.2 s) and stderr at
+  the end; the pane shows both as they come.
 - `herdr-run` streams stdin to the command through a FIFO and never reads it
   up front, so a stdin that never closes (Claude Code's Bash tool gives a
   socket) only matters to a command that actually reads it (#2679).

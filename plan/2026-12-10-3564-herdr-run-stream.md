@@ -3,17 +3,17 @@ status: approved
 issue: 3564
 spec: spec/2026-12-10-3564-herdr-run-stream.md
 tiers:
-  1: "heavy: process I/O of every delegated run (no byte lost or repeated, no hang); regression check is herdr-run-test.sh"
-  2: "light: documentation in two files, under 40 lines; check is markdownlint through the pre-commit hook"
-  3: "light: a lock bump and one boolean; checks are the pinned rev, git apply --check and the p620 and razer builds"
-  4: "standard: the live check from a Herdr app terminal, run by the manager"
+  1: "heavy — process I/O of every delegated run (no byte lost or repeated, no hang); regression check is herdr-run-test.sh"
+  2: "light — documentation in two files, under 40 lines; check is markdownlint through the pre-commit hook"
+  3: "light — a lock bump and one boolean; checks are the pinned rev, git apply --check and the p620 and razer builds"
+  4: "standard — the live check from a Herdr app terminal, run by the manager"
 coders:
   1: "codex: small tricky logic (byte-exact relay in a shell helper); the owner asked for Codex as a coder; independent of step 2"
   2: "agy: documentation; the owner asked for agy as a coder; independent of step 1, run after it in the same worktree"
 reviewers:
-  - "codex (plan): the agent-team plan review"
-  - "agy (diff): reviews step 1, which Codex implemented"
-  - "codex (diff): reviews step 2 (agy's) and step 3 (manager's: lock rev, patch check, flag), with step 4's recorded evidence; the owner asked for both providers as reviewers"
+  - "codex (plan) — the agent-team plan review"
+  - "agy (diff) — reviews step 1, which Codex implemented"
+  - "codex (diff) — reviews step 2 (agy's) and step 3 (manager's: lock rev, patch check, flag), with step 4's recorded evidence; the owner asked for both providers as reviewers"
 files:
   - home/development/herdr-run.sh
   - home/development/herdr-run-test.sh
@@ -69,13 +69,12 @@ Repo facts for the steps:
 
 ## Done when
 
-| Outcome (intent) | Proven by | When |
+| Outcome | Proven by | When |
 |---|---|---|
 | O1 stdout reaches the caller live and unchanged, in full at the end | `pane-stream`, `hc-stream` and `lost-drain` pass; all existing byte-exact cases pass | pre-merge |
 | O2 exit code, stderr, cancel, watchdog and headless behave as today | the existing `herdr-run-test.sh` cases and `herdr-team-test.sh` pass | pre-merge |
 | O3 `doctor --probe` passes for codex, agy and claude from an app terminal, and `herdr.enabled = true` on p620 and razer | step 4's probe output; step 3's diff and builds | pre-merge |
-| O4 a delegated run shows as a subagent under the session while it works, and returns the same result | CLI: step 4's `hc ls --json` child with parent `HC_TERMINAL_ID` and `succeeded` asks | pre-merge |
-| O4, seen by the owner | the owner sees the subagent row in the app after the deploy | post-merge |
+| O4 a delegated run shows as a subagent under the session while it works, and returns the same result | step 4's `hc ls --json` child with parent `HC_TERMINAL_ID` and `succeeded` asks, then the owner sees the row in the app after the deploy | post-merge |
 
 ## Steps
 

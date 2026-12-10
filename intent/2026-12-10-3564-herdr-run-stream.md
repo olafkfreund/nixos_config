@@ -35,13 +35,14 @@ helper, so Herdr mode has never worked from the TUI either.
 
 ## Proposed outcome
 
-- **Live stdout.** A command run through `herdr-run` (TUI or hc path) has its stdout reach the caller while it runs,
-  line by line and unchanged, and in full when it ends.
-- **No other change.** Exit code, stderr, cancellation, the watchdog and the headless fallback behave as today.
-- **Herdr mode on.** agent-mcp's `doctor --probe` passes for codex, agy and claude from an app terminal, and
+- **O1.** **Live stdout.** A command run through `herdr-run` (TUI or hc path) has its stdout reach the caller while it
+  runs, line by line and unchanged, and in full when it ends.
+- **O2.** **No other change.** Exit code, stderr, cancellation, the watchdog and the headless fallback behave as today.
+- **O3.** **Herdr mode on.** agent-mcp's `doctor --probe` passes for codex, agy and claude from an app terminal, and
   `herdr.enabled = true` (`home/development/agent-mcp.nix:55`) on p620 and razer.
-- **Visible runs.** A delegated run from a Claude session in the Herdr app shows as a subagent under that session's
-  row while it works, and leaves when it ends. It returns the same result as a headless run (#3559's O1 and O2).
+- **O4.** **Visible runs.** A delegated run from a Claude session in the Herdr app shows as a subagent under that
+  session's row while it works, and leaves when it ends. It returns the same result as a headless run (#3559's O1 and
+  O2).
 
 ## Affected users and systems
 
