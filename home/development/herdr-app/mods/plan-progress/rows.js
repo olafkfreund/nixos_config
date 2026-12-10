@@ -1,5 +1,5 @@
 // Pure: what `plan-status` printed (or how it failed) → display rows { kind, text, tone }.
-const MARK = { done: "✓", "in-progress": "●" };
+const MARK = { done: "✓", "in-progress": "●", unknown: "?" };
 const clip = (s, n = 60) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const slugOf = (plan) => String(plan ?? "").split("/").pop().replace(/\.md$/, "");
 
@@ -10,6 +10,8 @@ export function rowsOf(r) {
   try { s = JSON.parse(r.stdout); } catch { return [{ kind: "msg", text: clip(r.stderr || "plan-status printed no JSON"), tone: "error" }]; }
   if (s.error) return [{ kind: "msg", text: clip(String(s.error)), tone: "error" }];
   const rows = [{ kind: "head", text: slugOf(s.plan), tone: "fg" }];
+  if (s.skipped?.length) rows.push({ kind: "msg", text: clip(`skipped: ${s.skipped.join(", ")}`), tone: "dim" });
+  if (s.steps === null) rows.push({ kind: "msg", text: "steps could not be read", tone: "dim" });
   for (const st of s.steps ?? []) rows.push({ kind: "step", text: `${MARK[st.state] ?? "○"} ${st.n} ${clip(st.text)}`, tone: st.state === "done" ? "dim" : "fg" });
   for (const o of s.outcomes ?? []) {
     // An early Evidence line never closes a post-merge outcome (check_plan_evidence.py does the same).
@@ -82,13 +84,22 @@ export function stageOf(st) {
 
 export function leftOf(s) {
   const steps = s.steps ?? [], outs = s.outcomes ?? [];
+  const stepsKnown = s.steps !== null && !steps.some((st) => st.state === "unknown") && !s.skipped?.includes("steps");
+  const outsKnown = s.outcomes !== null;
   const a = steps.filter((st) => st.state !== "done").length;
   const pre = outs.filter((o) => o.when !== "post-merge" && !o.evidence?.length).length;
   const post = outs.filter((o) => o.when === "post-merge").length;
-  const text = a === 0 && pre === 0
-    ? `left: nothing before merge · ${post} after merge`
-    : `left: ${a} of ${steps.length} steps · ${pre} outcome${pre === 1 ? "" : "s"} before merge · ${post} after merge`;
+  const after = outsKnown ? ` · ${post} after merge` : "";
+  const text = stepsKnown && outsKnown && a === 0 && pre === 0
+    ? `left: nothing before merge${after}`
+    : `left: ${stepsKnown ? `${a} of ${steps.length} steps` : "steps unknown"} · ${
+      outsKnown ? `${pre} outcome${pre === 1 ? "" : "s"} before merge` : "outcomes unknown"}${after}`;
   return { kind: "left", text, tone: "fg" };
+}
+
+// Run plan-report only for a plan the strict checker accepts and whose steps are all done.
+export function wantsReport(s) {
+  return s?.strict === true && Array.isArray(s.steps) && s.steps.length > 0 && s.steps.every((st) => st.state === "done");
 }
 
 // The whole panel. task: pickTask's result; stages: { intent, spec, plan } status values (null = missing);

@@ -65,8 +65,9 @@ installer — `ldd <binary> | grep "not found"` should be empty.
 
 ## Plan progress (nixos.plan-progress)
 
-A split pane that shows a task's plan: its steps, its Done-when outcomes, and, once every step is done, the gap count
-from `plan-report`. It refreshes every 5 seconds and never edits the plan. It is the TUI counterpart of the herdr-app
+A split pane that shows a task's plan: its steps, its Done-when outcomes, and, once every step is done in a plan that
+passes the strict check, the gap count from `plan-report`. A plan whose steps cannot be read shows `steps could not be
+read` (#3592). It refreshes every 5 seconds and never edits the plan. It is the TUI counterpart of the herdr-app
 Plan block (#3535).
 
 - **Open it** from the command palette (`prefix+shift+p`, "plan-progress: open pane"), beside the focused pane.
@@ -419,6 +420,11 @@ as a manager session on `main` that works in `../nixos-<issue>`, follows the num
 plan file changed last in the past 7 days, and says `following <branch>`. Below that: `intent ✓ · spec draft · plan
 —` from each file's `status:`, then, once the plan exists, `left: 2 of 5 steps · 1 outcome before merge · 3 after
 merge` and the steps (#3588). With two tasks moving at once it shows the one that changed last.
+
+It reads any repository's plan, not only one that passes this repository's CI check, which stays strict. Older step
+layouts are read too; in a plan with no `## Evidence` heading every step shows `?`, a part it could not read is named
+on a `skipped:` line, and a count it could not read shows as `steps unknown` or `outcomes unknown` (#3592). The gap
+count appears only for a plan that passes the strict check.
 
 The window title is `<machine or host>: <space>`, set by `freund-tabs`. For a remote space it shows the machine
 name, not the remote's hostname. In other layouts it stays "Herdr".

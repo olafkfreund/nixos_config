@@ -1,10 +1,10 @@
-import importlib.util
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import ModuleType
 import unittest
 
 
@@ -361,10 +361,9 @@ DONE = """| Outcome | Proven by | When |
 | O2 b | t | post-merge |"""
 
 
-def load_checker():
-    spec = importlib.util.spec_from_file_location("check_plan_evidence", CHECKER)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+def load_checker(path=CHECKER):
+    module = ModuleType("check_plan_evidence")
+    exec(compile(path.read_bytes(), path, "exec"), module.__dict__)
     return module
 
 
@@ -593,6 +592,8 @@ class StatusJson(GateCase):
                 ],
                 "deviations": [],
                 "triage": TRIAGE.splitlines(),
+                "strict": True,
+                "skipped": [],
             },
         )
 
@@ -630,6 +631,227 @@ class StatusJson(GateCase):
     def test_status_errors(self):
         result = self.status("no frontmatter\n", expected=2)
         self.assertEqual(result, {"plan": PLAN17, "error": "missing frontmatter"})
+
+
+class LooseStatus(GateCase):
+    layouts = {
+        "heading with period": "### Step 3. First",
+        "heading with label": "### Step 3 (lead): First",
+        "numbered heading": "### 3. First",
+        "bold bullet": "- **Step 3:** First",
+        "bold bullet with label": "- **Step 3 (lead):** First",
+        "bold line": "**Step 3:** First",
+        "numbered list with gap": "3. First",
+    }
+
+    def fixtures(self):
+        strict = plan17(self.plan)
+        minimal = f"---\nstatus: draft\n---\n## Done when\n{DONE}\n"
+        return {
+            "agent-mcp": """---
+status: approved
+tiers:
+  1: "standard: parsing"
+  2: standard, work # inline comment
+  3: standard— logic
+  4: light
+  5: light
+  6: light
+  7: light
+---
+## Steps
+1. First
+2. Second
+3. Third
+4. Fourth
+5. Fifth
+6. Sixth
+7. Seventh
+## Evidence
+- 1 green: check passed
+- 2: plain evidence
+- 3 (failed, retry later): failure
+- 3 red: expected failure
+- 4 (not needed): no change
+- 5 (passed, with notes (two checks)): both passed
+- 6 (blocked): waiting
+- 7 (done, wrapped
+  onto two lines): completed
+""",
+            "bad tier word": strict.replace(
+                "'standard — some logic'", '"fast — logic"'
+            ),
+            "bad tier quote": strict.replace("'standard — some logic'", '"standard'),
+            "bad tier entry": strict.replace("reviewers:", "  wrong\nreviewers:"),
+            "bad tier keys": strict.replace("  2: 'standard", "  8: 'standard"),
+            "bad reviewer": strict.replace("  - codex # second view", "  - @codex"),
+            "bad reviewer quote": strict.replace(
+                "  - codex # second view", '  - "codex'
+            ),
+            "bad Done when": strict.replace("| post-merge |", "| later |"),
+            **{
+                name: f"{minimal}## Steps\n{step}\n## Evidence\n- 3: code\n"
+                for name, step in self.layouts.items()
+            },
+            "heading with numbered body": (
+                f"{minimal}## Steps\n### Step 2: First\n1. In the body\n"
+                "2. Also in the body\n### Step 4: Second\n## Evidence\n- 4: code\n"
+            ),
+            "restart": f"{minimal}## Steps\n2. First\n4. Second\n2. Restart\n5. Ignored\n",
+            "no Evidence heading": strict.replace("## Evidence", "## Notes"),
+            "empty Evidence": f"{minimal}## Steps\n1. First\n2. Second\n## Evidence\n",
+            "no Steps heading": f"{minimal}## Work\n1. First\n",
+            "no readable steps": f"{minimal}## Steps\nFirst\n",
+            "all done loose": strict.replace("  - codex # second view", "  - @codex"),
+            "all done strict": strict,
+            "green with strict structure": strict.replace("- 1:", "- 1 green:"),
+        }
+
+    def statuses(self):
+        for name, source in self.fixtures().items():
+            self.write(PLAN17, source)
+            yield name, json.loads(self.cli(0, "--status-json", PLAN17))
+
+    def test_loose_status(self):
+        statuses = dict(self.statuses())
+        agent = statuses["agent-mcp"]
+        self.assertFalse(agent["strict"])
+        self.assertEqual(agent["skipped"], [])
+        self.assertEqual(
+            [step["tier"] for step in agent["steps"]], ["standard"] * 3 + ["light"] * 4
+        )
+        self.assertEqual(
+            [step["state"] for step in agent["steps"]],
+            ["done", "done", "in-progress", "done", "done", "left", "done"],
+        )
+        self.assertEqual(
+            [step["evidence"] for step in agent["steps"]],
+            [
+                ["check passed"],
+                ["plain evidence"],
+                [],
+                ["no change"],
+                ["both passed"],
+                [],
+                ["wrapped"],
+            ],
+        )
+        self.assertEqual(agent["steps"][2]["red"], ["expected failure"])
+        for names, skipped, tiers in [
+            (["bad tier word", "bad tier quote"], "tiers", ["light", None, "heavy"]),
+            (["bad tier entry", "bad tier keys"], "tiers", [None, None, None]),
+            (
+                ["bad reviewer", "bad reviewer quote"],
+                "reviewers",
+                ["light", "standard", "heavy"],
+            ),
+        ]:
+            for name in names:
+                with self.subTest(name=name):
+                    data = statuses[name]
+                    self.assertFalse(data["strict"])
+                    self.assertEqual(data["skipped"], [skipped])
+                    self.assertEqual([step["tier"] for step in data["steps"]], tiers)
+                    self.assertEqual(
+                        data["outcomes"], statuses["all done strict"]["outcomes"]
+                    )
+        data = statuses["bad Done when"]
+        self.assertFalse(data["strict"])
+        self.assertEqual(data["skipped"], ["done-when"])
+        self.assertIsNone(data["outcomes"])
+        self.assertEqual(data["steps"], statuses["all done strict"]["steps"])
+
+        for name in self.layouts:
+            with self.subTest(name=name):
+                data = statuses[name]
+                self.assertEqual(data["skipped"], [])
+                self.assertEqual(
+                    data["steps"],
+                    [
+                        {
+                            "n": 3,
+                            "text": "First",
+                            "tier": None,
+                            "state": "done",
+                            "evidence": ["code"],
+                            "red": [],
+                        },
+                    ],
+                )
+        headings = statuses["heading with numbered body"]
+        self.assertTrue(headings["strict"])
+        self.assertEqual(headings["skipped"], [])
+        self.assertEqual(
+            [(s["n"], s["text"], s["state"]) for s in headings["steps"]],
+            [(2, "First", "in-progress"), (4, "Second", "done")],
+        )
+        restart = statuses["restart"]
+        self.assertEqual(restart["skipped"], ["steps"])
+        self.assertEqual(
+            [(s["n"], s["text"]) for s in restart["steps"]],
+            [(2, "First"), (4, "Second")],
+        )
+        self.assertEqual(
+            [s["state"] for s in statuses["no Evidence heading"]["steps"]],
+            ["unknown"] * 3,
+        )
+        self.assertEqual(
+            [s["state"] for s in statuses["empty Evidence"]["steps"]],
+            ["in-progress", "left"],
+        )
+        for name in ("no Steps heading", "no readable steps"):
+            self.assertIsNone(statuses[name]["steps"])
+            self.assertEqual(statuses[name]["skipped"], [])
+        for name, strict in [("all done loose", False), ("all done strict", True)]:
+            self.assertEqual(statuses[name]["strict"], strict)
+            self.assertEqual(
+                [s["state"] for s in statuses[name]["steps"]], ["done"] * 3
+            )
+        green = statuses["green with strict structure"]
+        self.assertTrue(green["strict"])
+        self.assertEqual(green["steps"], statuses["all done strict"]["steps"])
+
+    def test_strict_main_parity(self):
+        repo = CHECKER.parent.parent
+        ref = subprocess.run(
+            ["git", "rev-parse", "--verify", "origin/main"],
+            cwd=repo,
+            env=self.env,
+            capture_output=True,
+        )
+        if ref.returncode:
+            self.skipTest("origin/main is missing")
+        original = subprocess.check_output(
+            ["git", "show", "origin/main:scripts/check_plan_evidence.py"],
+            cwd=repo,
+            env=self.env,
+        )
+        main_path = self.root / "main_checker.py"
+        main_path.write_bytes(original)
+        main = load_checker(main_path)
+        current = load_checker()
+
+        def parse(checker, source):
+            try:
+                plan = checker.parse_plan(source)
+                return plan, checker.done_when(plan[4])
+            except ValueError as error:
+                return str(error)
+
+        def report(path):
+            result = subprocess.run(
+                [sys.executable, "-I", path, "--report", PLAN17, "--base", self.base],
+                cwd=self.root,
+                env=self.env,
+                capture_output=True,
+            )
+            return result.returncode, result.stdout, result.stderr
+
+        for name, source in self.fixtures().items():
+            with self.subTest(name=name):
+                self.assertEqual(parse(current, source), parse(main, source))
+                self.write(PLAN17, source)
+                self.assertEqual(report(CHECKER), report(main_path))
 
 
 class Report(GateCase):
