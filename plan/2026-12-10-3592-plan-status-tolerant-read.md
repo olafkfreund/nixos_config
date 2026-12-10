@@ -165,23 +165,21 @@ Revert the merge commit and redeploy p620 and razer. No state is stored; the pan
 
 ## Evidence
 
-- 1: `python3 -I scripts/test_check_plan_evidence.py` → Ran 31 tests, OK (manager rerun; includes LooseStatus and the
-  main-parity test). Implemented by Codex (gpt-6.2-sol, medium, tier standard), run 8ff6bed9.
-- 1: `cmp <(python3 -I scripts/check_plan_evidence.py --pr-body P) <(python3 -I main.py --pr-body P)` → same (manager rerun)
-- 1: `plan-status` on agent-mcp's 2026-12-10-98-herdr-app-mode.md → strict false, skipped tiers, steps 1-6 done
-- 2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok (manager)
+- 1: d7ab5cfc4
+- 1: `python3 -I scripts/test_check_plan_evidence.py` → Ran 31 tests, OK (Codex run 8ff6bed9, manager rerun)
+- 1: `cmp <(python3 -I scripts/check_plan_evidence.py --pr-body P) <(python3 -I main.py --pr-body P)` → same
+- 1: `plan-status 2026-12-10-98-herdr-app-mode.md` → strict false, skipped tiers, steps 1-6 done (agent-mcp)
+- 2: 8c2b24ec8
+- 2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
 - 2: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
-- 3: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (manager rerun; no-steps, bad Done when and
-  loose all-done cases, strict all-done still shows Gaps). Implemented by agy (gemini-4-hydrogen-low, tier light),
-  run 59f4186a.
-- 4: `npx -y markdownlint-cli2 docs/applications/herdr.md` → 0 issues (manager)
-- 3: `bash home/development/herdr-plugins/plan-progress/test.sh` with `.outcomes[]` or `.steps[]` restored → FAIL
-  bad_dw / no_steps stderr "Cannot iterate over null"; with the guards → ok (manager, after claude-diff r1 F1)
-- O2: `python3 -I scripts/test_check_plan_evidence.py` → OK (LooseStatus bad reviewer, bad tier and bad Done when
-  cases keep their steps and name the part in skipped)
+- 3: 15e1e0087
+- 3: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (agy run 59f4186a, manager rerun)
+- 3: `bash test.sh` with `.steps[]` or `.outcomes[]` restored → FAIL no_steps / bad_dw stderr (after review)
+- 4: 687aa7b22
+- 4: `npx -y markdownlint-cli2 docs/applications/herdr.md` → 0 issues
+- O2: `python3 -I scripts/test_check_plan_evidence.py` → OK (bad reviewer, tier and Done when cases)
 - O2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok (skipped row)
-- O3: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok (steps unknown, outcomes unknown, steps
-  could not be read)
+- O3: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok (steps unknown, outcomes unknown)
 - O3: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (null steps and outcomes, no jq error)
 - O4: `python3 -I scripts/test_check_plan_evidence.py` → OK (test_strict_main_parity against origin/main)
 - O4: `cmp <(python3 -I scripts/check_plan_evidence.py --pr-body P) <(python3 -I main.py --pr-body P)` → same
