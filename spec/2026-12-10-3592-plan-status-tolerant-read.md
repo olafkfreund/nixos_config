@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3592
 intent: intent/2026-12-10-3592-plan-status-tolerant-read.md
 ---
@@ -12,7 +12,8 @@ One parser stays, with a loose mode used only by `--status-json`. Everything str
 
 ### `scripts/check_plan_evidence.py`
 
-- `parse_plan(source, strict=True)`. With `strict=False` it never raises for a field the panel can do
+- `parse_plan(source, strict=True, skipped=None)`; its return shape is unchanged, and the loose mode
+  appends to the `skipped` list it is given. With `strict=False` it never raises for a field the panel can do
   without; it appends a short name to a `skipped` list instead and carries on:
   - **tiers**: the first word is read after stripping a trailing `:`, `,` or `—` (`"standard: …"` →
     `standard`). A word still outside light/standard/heavy, a bad entry, a malformed quoted value
@@ -29,18 +30,21 @@ One parser stays, with a loose mode used only by `--status-json`. Everything str
     so the panel never counts a later phase as done. The step text is the rest of the marker line with
     the marker, `**` and the label's colon removed. No step in any layout, or no `## Steps` section,
     gives `steps: null`.
-- `plan_status(path, strict=True)` passes `strict` through. `--status-json` first parses strictly;
-  only on a `ValueError` does it parse again with `strict=False`. Its result carries `"strict": true`
-  or `false` saying which parse succeeded. `report()` (behind `--report` and `plan-report`),
-  `--pr-body` and the CI path (`--event`) keep `strict=True` and do not change.
-- Evidence as `--status-json` reads it (both parses), per step `n`:
+- `plan_status(path, loose=False)`: `report()` (behind `--report` and `plan-report`) keeps the
+  default and reads exactly as today, Evidence included. `--pr-body` and the CI path (`--event`) do
+  not call it and do not change.
+- `--status-json` calls `plan_status(path, loose=True)`, which always reads with `strict=False` (a
+  strict parse can succeed and still be wrong: a `### Step N:` plan with a numbered list in a step
+  body parses strictly as that list). Its result carries `"strict": true` when the strict parse and
+  `done_when` would also succeed on the same text, else `false`.
+- Evidence as `--status-json` reads it (`loose=True` only), per step `n`:
   - `- n:` and `- n green:` count as done;
   - `- n (…):` counts as done only when the parenthesis starts with `not needed`, `passed` or `done`
     (agent-mcp writes `- 4 (not needed): …` and `- 3 (passed, …): …`); any other parenthesis
     (`failed, …`, `blocked`, `pending`) does not count;
   - `- n red:` stays the red list.
 
-  A strict plan written in this repository's form reads exactly as today: these forms only add to it.
+  A plan written in this repository's form reads exactly as today: these forms only add to it.
 - When the plan has no `## Evidence` heading at all (tracked as a heading, not as an empty section),
   every step's state is `unknown` instead of the first one being `in-progress`: an older plan with no
   record says nothing about where it is.
@@ -107,6 +111,8 @@ that runs `plan-report` also requires `.strict == true`, the same rule as the ap
   `home/development/herdr-plugins/plan-progress/test.sh` passes with null-steps and null-outcomes cases.
   Rerunning the 40-checkout survey shows the `--status-json` error count fall to zero, or lists what
   remains.
-- O4: the existing `scripts/test_check_plan_evidence.py` cases pass unchanged, and a new case asserts
-  that `parse_plan(…, strict=True)` still raises the same error for every loose fixture; `--pr-body`
-  and `--report` on this task's own plan give the same output before and after the change.
+- O4: the existing `scripts/test_check_plan_evidence.py` cases pass (the `--status-json` expectation
+  gains only `strict` and `skipped`). For every loose fixture, the strict functions (`parse_plan`,
+  `done_when`) and `--report` give the same result or error as main's copy of the checker, including
+  a plan with `- 1 green:` Evidence and one with no Evidence heading. `--pr-body` on this task's plan is
+  byte-identical to main's.
