@@ -97,6 +97,12 @@ None yet.
 
 ## Evidence
 
+- 1: a9f546f0a
+- 1: `nix build <p620 herdr-app-sync source>` → builds; AGENTS.local.md passes markdownlint
+- 1: `awk` lists vs `jq` on managed.json and keys.json → mods, layouts, themes and every key section equal
+- O2: `grep` of settings.json, keys.json, herdr-nvim, herdr-gitview, worktree, PR → all found; lists equal
+- O3: `sed -n "/Free to change here/,/Managed names/p" AGENTS.local.md` → new names, unset keys, herdr-app check
+
 ## Review triage
 
 - codex-plan r1: 6 findings
