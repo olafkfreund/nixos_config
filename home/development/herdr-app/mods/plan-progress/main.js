@@ -2,7 +2,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex } from "gpui-base";
 import { focused, panes, spaces, exec, watchFolder, theme, checking, props, openOverlay, closeOverlay } from "herdr";
-import { panelRows, parseWorktrees, pickTask, scanArgs, FRONT_STATUS, statusMap, issueOf } from "./rows.js";
+import { panelRows, parseWorktrees, pickTask, scanArgs, FRONT_STATUS, statusMap, issueOf, wantsReport } from "./rows.js";
 
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
 
@@ -63,10 +63,10 @@ export default class PlanProgress extends View {
         const key = `${task.followed}\0${plan}`;  // the header differs between own and followed views
         if (this.cache.has(key)) show(this.cache.get(key));
         const status = await exec("plan-status", [plan]).catch((e) => ({ error: e }));
-        let steps = [];
-        try { steps = JSON.parse(status.stdout ?? "").steps ?? []; } catch { /* panelRows shows the error */ }
+        let parsed = null;
+        try { parsed = JSON.parse(status.stdout ?? ""); } catch { /* panelRows shows the error */ }
         let gaps = null;
-        if (steps.length && steps.every((s) => s.state === "done")) {
+        if (wantsReport(parsed)) {
           // Every step done: the report's gap count, opened on click (plan-report runs git, so cwd is the worktree).
           const r = await exec("plan-report", [plan], { cwd: root }).catch((e) => ({ error: e }));
           const g = r.stdout?.trimEnd().split("\n").pop().match(/^Gaps: (\d+)$/)?.[1];  // the report's last line

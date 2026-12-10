@@ -23,10 +23,11 @@ frame() {
   plan-status "$rel" | jq -r '
     if .error then "plan-status: \(.error)" else
       "\(.plan | sub("^plan/"; ""))  [\(.status)]", "",
-      (.steps[] | "\(if .state == "done" then "✓" else "·" end) \(.n). \(.text)"), "",
-      (.outcomes[] | "\(if .when == "post-merge" then "◷" elif (.evidence | length) > 0 then "✓" else "·" end) \(.id) \(.text)")
+      (if .steps == null then "steps could not be read" else empty end),
+      ((.steps // [])[] | "\(if .state == "done" then "✓" else "·" end) \(.n). \(.text)"), "",
+      ((.outcomes // [])[] | "\(if .when == "post-merge" then "◷" elif (.evidence | length) > 0 then "✓" else "·" end) \(.id) \(.text)")
     end'
-  if plan-status "$rel" | jq -e '(.steps | length) > 0 and all(.steps[]; .state == "done")' >/dev/null; then
+  if plan-status "$rel" | jq -e '.strict == true and (.steps | length) > 0 and all(.steps[]; .state == "done")' >/dev/null; then
     echo
     plan-report "$rel" 2>&1 | tail -n 1
   fi

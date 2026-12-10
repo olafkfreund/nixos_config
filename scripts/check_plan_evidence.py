@@ -127,13 +127,48 @@ def approval_commit(path, slug, head):
     return None
 
 
-def parse_plan(source):
+def skip_field(skipped, field):
+    if skipped is not None and field not in skipped:
+        skipped.append(field)
+
+
+def loose_steps(lines, skipped):
+    explicit = re.compile(
+        r"^(?:(?:###\s+Step\s+(?=\d+\s*[:.(])|(?:- )?\*\*Step\s+)"
+        r"(\d+)(?=[:.(]|\s|\*\*|$)\s*(?:\([^)]*\))?\.?|###\s+(\d+)\.)(.*)"
+    )
+    matches = [match for line in lines if (match := explicit.match(line))]
+    if matches:
+        entries = (
+            (
+                int(match[1] or match[2]),
+                match[3].replace("**", "").strip().removeprefix(":").strip(),
+            )
+            for match in matches
+        )
+    else:
+        entries = (
+            (int(match[1]), match[2].rstrip())
+            for line in lines
+            if (match := re.match(r"^(\d+)\.\s*(.*)", line))
+        )
+    steps = {}
+    for n, text in entries:
+        if n in steps:
+            skip_field(skipped, "steps")
+            break
+        steps[n] = f"{n}. {text}"
+    return steps
+
+
+def parse_plan(source, strict=True, skipped=None):
     lines = source.splitlines()
     if not lines or lines[0] != "---" or "---" not in lines[1:]:
         raise ValueError("missing frontmatter")
     end = lines.index("---", 1)
     fields, tiers, reviewers = {}, {}, Counter()
     key = None
+    unkeyed_tier = False
     for line in lines[1:end]:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
@@ -142,18 +177,36 @@ def parse_plan(source):
             fields[key] = match[2]
         elif key == "tiers":
             match = re.fullmatch(r"\s+(\d+):\s*(.*)", line)
-            if not match or int(match[1]) in tiers:
-                raise ValueError("invalid tier entry")
-            words = scalar(match[2]).split()
-            if not words or words[0] not in {"light", "standard", "heavy"}:
-                raise ValueError("invalid tier word")
-            tiers[int(match[1])] = words[0]
+            try:
+                if not match or int(match[1]) in tiers:
+                    raise ValueError("invalid tier entry")
+                words = scalar(match[2]).split()
+                word = words[0] if words else ""
+                if not strict:
+                    word = word.rstrip(":,—")
+                if word not in {"light", "standard", "heavy"}:
+                    raise ValueError("invalid tier word")
+                tiers[int(match[1])] = word
+            except ValueError:
+                if strict:
+                    raise
+                skip_field(skipped, "tiers")
+                if match:
+                    tiers[int(match[1])] = None
+                else:
+                    unkeyed_tier = True
         elif key == "reviewers":
             match = re.fullmatch(r"\s*-\s+(.+)", line)
-            entry = scalar(match[1]) if match else ""
-            review = re.match(r"([\w-]+)(?:\s+\(([\w-]+)\))?(?=\s|$)", entry)
-            if not review:
-                raise ValueError("invalid reviewer")
+            try:
+                entry = scalar(match[1]) if match else ""
+                review = re.match(r"([\w-]+)(?:\s+\(([\w-]+)\))?(?=\s|$)", entry)
+                if not review:
+                    raise ValueError("invalid reviewer")
+            except ValueError:
+                if strict:
+                    raise
+                skip_field(skipped, "reviewers")
+                continue
             reviewers["-".join(s for s in review.groups() if s)] += 1
 
     sections = defaultdict(list)
@@ -163,8 +216,16 @@ def parse_plan(source):
             continue
         if line.startswith("## "):
             section = line[3:].strip()
+            if not strict and section == "Evidence":
+                sections.setdefault(section, [])
         elif line.strip():
             sections[section].append(line)
+    if not strict:
+        numbered = loose_steps(sections["Steps"], skipped)
+        if "tiers" in fields and (unkeyed_tier or set(tiers) != set(numbered)):
+            skip_field(skipped, "tiers")
+            tiers.clear()
+        return fields, list(numbered.values()), tiers, reviewers, sections
     steps = []
     for line in sections["Steps"]:
         if match := re.match(r"^(\d+)\.\s*(.*)", line):
@@ -180,7 +241,7 @@ def parse_plan(source):
     return fields, steps, tiers, reviewers, sections
 
 
-def done_when(sections):
+def done_when(sections, strict=True, skipped=None):
     """The plan's Done when table as [(id, text, when)], in order."""
     rows = []
     for line in sections.get("Done when", []):
@@ -191,7 +252,10 @@ def done_when(sections):
             continue
         match = re.fullmatch(r"(O\d+)\s+(.*)", cells[0])
         if not match or len(cells) != 3 or cells[-1] not in {"pre-merge", "post-merge"}:
-            raise ValueError("invalid Done when row")
+            if strict:
+                raise ValueError("invalid Done when row")
+            skip_field(skipped, "done-when")
+            return []
         rows.append((match[1], match[2].strip(), cells[-1]))
     return rows
 
@@ -230,16 +294,32 @@ def intent_ids(fields, head):
     return ids
 
 
-def plan_status(path):
+def plan_status(path, loose=False):
     """The plan's state from the working tree, for --status-json; runs no git command."""
-    fields, steps, tiers, _, sections = parse_plan(Path(path).read_text())
+    source = Path(path).read_text()
+    skipped = []
+    fields, steps, tiers, _, sections = parse_plan(
+        source, strict=not loose, skipped=skipped
+    )
+    unknown = loose and "Evidence" not in sections
     items = defaultdict(list)
-    for line in sections["Evidence"]:
+    for line in sections.get("Evidence", []):
         if match := re.fullmatch(r"- (\d+|O\d+)( red)?:\s*(.*)", line.rstrip()):
             key = match[1] if match[1][0] == "O" else str(int(match[1]))
             items[key, bool(match[2])].append(match[3].strip())
+        elif loose and (
+            # Only the opening matters: agent-mcp wraps long parentheses onto the next line.
+            match := re.match(
+                r"- (\d+) (?:green:|\((?:not needed|passed|done)\b)\s*(.*)",
+                line.rstrip(),
+            )
+        ):
+            rest = match[2].partition("):")[2] if "):" in match[2] else match[2]
+            items[str(int(match[1])), False].append(rest.strip(" ,") or match[0])
     rows, seen = [], False
     for n, line in enumerate(steps, 1):
+        if loose:
+            n = int(line.partition(".")[0])
         done = bool(items[str(n), False])
         state = "done" if done else "left" if seen else "in-progress"
         seen = seen or not done
@@ -248,24 +328,37 @@ def plan_status(path):
                 "n": n,
                 "text": re.sub(r"^\d+\.\s*", "", line),
                 "tier": tiers.get(n),
-                "state": state,
+                "state": "unknown" if unknown else state,
                 "evidence": items[str(n), False],
                 "red": items[str(n), True],
             }
         )
     match = NAME.fullmatch("plan/" + Path(path).name)
-    return {
+    status = scalar(fields.get("status", ""))
+    outcomes = done_when(sections, strict=not loose, skipped=skipped)
+    data = {
         "plan": path,
         "issue": int(match[1]) if match else None,
-        "status": scalar(fields.get("status", "")),
-        "steps": rows,
-        "outcomes": [
+        "status": status,
+        "steps": rows or None,
+        "outcomes": None
+        if "done-when" in skipped
+        else [
             {"id": o, "text": text, "when": when, "evidence": items[o, False]}
-            for o, text, when in done_when(sections)
+            for o, text, when in outcomes
         ],
         "deviations": sections["Deviations"],
         "triage": sections["Review triage"],
     }
+    if loose:
+        try:
+            done_when(parse_plan(source)[4])
+        except ValueError:
+            data["strict"] = False
+        else:
+            data["strict"] = True
+        data["skipped"] = skipped
+    return data
 
 
 def declared_files(source):
@@ -515,7 +608,11 @@ def main():
         return 0
     if args.status_json:
         try:
-            print(json.dumps(plan_status(args.status_json), ensure_ascii=False))
+            print(
+                json.dumps(
+                    plan_status(args.status_json, loose=True), ensure_ascii=False
+                )
+            )
         except (OSError, ValueError) as error:
             print(json.dumps({"plan": args.status_json, "error": str(error)}))
             return 2
