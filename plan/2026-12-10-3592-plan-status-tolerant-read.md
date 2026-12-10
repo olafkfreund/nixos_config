@@ -171,6 +171,9 @@ Revert the merge commit and redeploy p620 and razer. No state is stored; the pan
 - 1: `plan-status` on agent-mcp's 2026-12-10-98-herdr-app-mode.md → strict false, skipped tiers, steps 1-6 done
 - 2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok (manager)
 - 2: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
+- 3: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (manager rerun; no-steps, bad Done when and
+  loose all-done cases, strict all-done still shows Gaps). Implemented by agy (gemini-4-hydrogen-low, tier light),
+  run 59f4186a.
 - 4: `npx -y markdownlint-cli2 docs/applications/herdr.md` → 0 issues (manager)
 
 ## Review triage

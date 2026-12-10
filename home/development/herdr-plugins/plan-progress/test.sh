@@ -13,7 +13,7 @@ unset HERDR_BIN_PATH HERDR_SOCKET_PATH HERDR_PLUGIN_ID # never reach a running h
 # The sources with @path@ set to fakes first, then this shell's PATH.
 mkdir -p "$work/bin" "$work/src"
 printf '#!/usr/bin/env bash\nexec python3 -I %q --status-json "$@"\n' "$checker" >"$work/bin/plan-status"
-printf '#!/usr/bin/env bash\nexec python3 -I %q --report "$@"\n' "$checker" >"$work/bin/plan-report"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >>"%s/plan-report.calls"\nexec python3 -I %q --report "$@"\n' "$work" "$checker" >"$work/bin/plan-report"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" >"%s/herdr.args"\n' "$work" >"$work/bin/herdr"
 chmod +x "$work/bin/"*
 for s in plan-pane.sh open.sh open-plan.sh; do
@@ -111,4 +111,84 @@ fi
 # The open action uses the folder in the invocation context.
 HERDR_PLUGIN_CONTEXT_JSON="{\"focused_pane_cwd\":\"$repo\"}" bash "$work/src/open.sh"
 grep -qx -- "$repo" "$work/herdr.args" || fail "open cwd: $(cat "$work/herdr.args")"
+
+# O3: a plan without ## Steps prints "steps could not be read" without a jq error.
+no_steps="$repo/plan/2026-12-10-43-no-steps.md"
+cat >"$no_steps" <<'PLAN'
+---
+status: approved
+issue: 43
+tiers: {}
+files: []
+dependencies: []
+---
+
+# Plan: no steps
+PLAN
+out=$(cd "$repo" && PLAN_FILE="$no_steps" pane) || fail "no_steps exited non-zero"
+grep -qx 'steps could not be read' <<<"$out" || fail "no_steps: $out"
+
+# O3: a plan with a bad Done when row prints without a jq error.
+bad_dw="$repo/plan/2026-12-10-44-bad-dw.md"
+cat >"$bad_dw" <<'PLAN'
+---
+status: approved
+issue: 44
+tiers:
+  1: "light — fixture"
+files: []
+dependencies: []
+---
+
+# Plan: bad done when
+
+## Done when
+
+| Outcome | Proven by | When |
+|---|---|---|
+| O1 bad when | test | later |
+
+## Steps
+
+1. code: first step → verify by test
+PLAN
+out=$(cd "$repo" && PLAN_FILE="$bad_dw" pane) || fail "bad_dw exited non-zero"
+grep -qx '· 1\. code: first step → verify by test' <<<"$out" || fail "bad_dw: $out"
+
+# Loose all-done plan: no report line and plan-report is never called.
+loose_done="$repo/plan/2026-12-10-45-loose-done.md"
+cat >"$loose_done" <<'PLAN'
+---
+status: approved
+issue: 45
+tiers:
+  1: "light — fixture"
+reviewers:
+  - @codex
+files: []
+dependencies: []
+---
+
+# Plan: loose done
+
+## Done when
+
+| Outcome | Proven by | When |
+|---|---|---|
+| O1 works | test | pre-merge |
+
+## Steps
+
+1. code: first step → verify by test
+
+## Evidence
+
+- 1: `true` → ok
+- O1: `true` → ok
+PLAN
+rm -f "$work/plan-report.calls"
+out=$(cd "$repo" && PLAN_FILE="$loose_done" pane) || fail "loose_done exited non-zero"
+! grep -q '^Gaps:' <<<"$out" || fail "loose_done showed report line: $out"
+[ ! -e "$work/plan-report.calls" ] || fail "plan-report was called on loose plan"
+
 echo ok
