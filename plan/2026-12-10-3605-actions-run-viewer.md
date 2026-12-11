@@ -209,6 +209,11 @@ panel goes back to opening runs in the browser and to its `log` link.
   viewer's `closed`, so Esc and a click beside the dialog stop polling as ✕ does (claude-diff r1 F1). Step 4
   checks both close paths in the gh trace.
 
+- Step 4 (live trial): main was merged in first. The branch predated #3606 and would have put the panel's timer back
+  from 2.5 s to 1 s; the merge keeps main's 2.5 s timer and NIXOS.md polling text. A run row is now an `h_flex` with
+  a `flex_1` clickable child and an `(_e, cx)` handler, the shape main's row had, after the plain-`div` row gave no
+  dialog in the first bench runs.
+
 ## Evidence
 
 - 1: `node home/development/herdr-app/mods/actions/test.mjs` → ok

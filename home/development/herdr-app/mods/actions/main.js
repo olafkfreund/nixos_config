@@ -1,6 +1,6 @@
 // Actions: GitHub Actions runs for the focused pane's repository, read through `gh` (read-only, #3601).
 import { View, div } from "gpui-kit";
-import { v_flex } from "gpui-base";
+import { h_flex, v_flex } from "gpui-base";
 import { focused, panes, spaces, exec, theme, checking, props, openOverlay, notify, layout } from "herdr";
 import { ghTarget, runRows, active, intervalOf, finished, messageOf, dialogOf } from "./rows.js";
 import { RunViewer } from "./viewer.js";
@@ -125,8 +125,9 @@ export default class Actions extends View {
         if (r.kind === "section") return div().id(id).mt(i ? 6 : 0).font_semibold().text_color(t.dim).child(r.text);
         if (r.kind === "job") return div().id(id).truncate().text_color(t.dim).child(r.text);
         if (r.kind !== "run") return div().id(id).truncate().text_color(t.dim).child(r.text);
-        return div().id(id).truncate().cursor_pointer().text_color(r.failed ? t.ansi1 : t.foreground)
-          .on_click(() => openOverlay(dialogOf(r, view))).child(r.text);
+        return h_flex().id(id).items_center()
+          .child(div().id(`${id}-open`).flex_1().min_w(0).truncate().cursor_pointer().text_color(r.failed ? t.ansi1 : t.foreground)
+            .on_click((_e, _cx) => openOverlay(dialogOf(r, view))).child(r.text));
       }));
   }
 }
