@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3616
 intent: intent/2026-12-11-3616-herdr-tui-parity.md
 ---
