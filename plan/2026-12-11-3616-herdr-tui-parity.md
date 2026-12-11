@@ -21,7 +21,7 @@ tiers:
   9: "light — docs only; markdownlint"
 reviewers:
   - "codex (plan) — agent-team plan review"
-  - "codex (diff) — agent-team diff review of the whole branch; steps 2, 3 and 6 are Codex's, so the review also gets"
+  - "codex (diff) — agent-team diff review of the steps Claude and agy implemented (1, 4, 5, 7, 8, 9)"
   - "claude (diff) — a fresh Claude review of steps 2, 3 and 6, which Codex implemented"
 files:
   - home/development/herdr-plugins/freund/herdr-plugin.toml
