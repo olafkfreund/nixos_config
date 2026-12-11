@@ -172,10 +172,10 @@ None yet.
 
 ## Review triage
 
-- codex r1: 6 findings
-- codex r1 F1 [blocker] O5 could close without proving the child call was fenced => fixed (Post-merge 3)
-- codex r1 F2 [blocker] image arms accept a missing args object; Args hides strings => fixed (D3, step 1)
-- codex r1 F3 ImagePaths cases too thin (multi, NUL, newline, false, dup keys) => fixed (D5, step 1)
-- codex r1 F4 step 2 moved write-only lines into the helper => fixed (D2, step 2)
-- codex r1 F5 send_message and ImageName lack discriminating cases => fixed (step 1)
-- codex r1 F6 p620 build pre-merge but scheduled post-merge => fixed (step 2, Tests)
+- codex-plan r1: 6 findings
+- codex-plan r1 F1 [blocker] O5 could close without proving the child call was fenced => fixed (170fade4e)
+- codex-plan r1 F2 [blocker] image arms accept a missing args object; Args hides strings => fixed (170fade4e)
+- codex-plan r1 F3 ImagePaths cases too thin (multi, NUL, newline, false, dup keys) => fixed (170fade4e)
+- codex-plan r1 F4 step 2 moved write-only lines into the helper => fixed (86405057c)
+- codex-plan r1 F5 send_message and ImageName lack discriminating cases => fixed (170fade4e)
+- codex-plan r1 F6 p620 build pre-merge but scheduled post-merge => fixed (170fade4e)
