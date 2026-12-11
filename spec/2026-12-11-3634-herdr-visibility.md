@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3634
 intent: intent/2026-12-11-3634-herdr-visibility.md
 ---
@@ -57,8 +57,12 @@ code never runs in the reporter.
    is set:
    - It reads the hook JSON (`cwd`, `tool_input.file_path`) and resolves the git root of the file's directory, or else
      of `cwd`.
-   - If that root's branch name has a number, it writes `<root>\t<n>` to
-     `$XDG_STATE_HOME/herdr-plan-task/<HERDR_PANE_ID>`.
+   - The map file is `$XDG_STATE_HOME/herdr-plan-task/<hash of HERDR_SOCKET_PATH>/<HERDR_PANE_ID>`. Pane IDs such as
+     `w1:p1` repeat across Herdr servers, so the server's socket is part of the key.
+   - If that root's branch name has a number, it writes `<root>\t<n>`.
+   - If the root is a git repository whose branch has no number (the main checkout, unrelated work), it deletes the
+     map. The agent has moved off the task.
+   - A path outside any git repository leaves the map as it is.
    - One `git` call, no network, always exits 0.
 2. **The pane's own directory.** Otherwise the pane's `foreground_cwd`: its git root and the first number in its
    branch name. This is plan-pane's rule, and it covers workers and herdr-team members started in a worktree.
@@ -79,8 +83,11 @@ Manager link step calls that action after each switch.
   - The text is rebuilt only when the task files' mtimes changed, using a cache keyed on root and `n`.
   - Herdr is told only about changed tokens: set, or cleared with an empty value.
   - With 10 s passes and the cache, O3's 30 s is met without running `plan-status` for idle tasks.
-- **Lifetime.** It exits when the socket is gone or `herdr` answers `server_not_running`. It is detached with `setsid`
-  so the startup hook returns at once.
+- **Lifetime.** It exits when the socket is gone or `herdr` answers `server_not_running`.
+- **Detach.** Herdr 0.9.5 pipes a plugin command's stdout and stderr, and waits for both readers to close before it
+  records the command as finished (`src/app/api/plugins/runtime.rs`). The launcher therefore starts the loop with
+  `setsid -f`, with stdin from `/dev/null`, and stdout and stderr redirected to `$HERDR_PLUGIN_STATE_DIR/sidebar.log`.
+  The startup hook and the `sidebar` action then finish at once.
 
 ### B. herdr-plus layouts (O4–O5)
 
@@ -125,12 +132,15 @@ command = "claude"
 [[tabs.panes]]
 split = "down"
 ratio = 0.3
-command = "<store>/nixos.freund/issues.sh"
+command = "<store bash> <store>/nixos.freund/issues.sh"
 
 [[tabs.panes]]
 split = "right"
-command = "<store>/nixos.freund/actions.sh"
+command = "<store bash> <store>/nixos.freund/actions.sh"
 ```
+
+The two freund scripts are installed mode `444`, and the plugin manifest runs them through bash. The template does
+the same, with the store bash path.
 
 **B3a. Per-repo override (D5).** A listed repo may commit `.herdr-plus/layout.toml` at its root, holding only
 `[[tabs]]` in the same format. When that file exists it replaces the default for that repo. Only repos in the list
@@ -142,10 +152,21 @@ effective files as plain files in the config dir:
 - **What it writes.** For each list entry, `projects/nix-<slug>.toml` (the tabs plus `name` and `working_dir`) and
   `worktrees/nix-<slug>.toml` (the tabs plus `repo = "<repo name>"`).
 - **Which tabs.** The override if the repo has one, else the default.
-- **What it changes.** Only files it writes, all named `nix-*.toml`. It deletes `nix-*.toml` whose project has left
-  the list, and never touches a file the owner made by hand.
-- **Validation.** An override that fails to parse (`tomllib`) or has no `[[tabs]]` is skipped with a warning, and the
-  default is used for that repo.
+- **What it changes.** Ownership is a marker, not the file name. Every file it writes starts with the line
+  `# managed-by: herdr-plus-sync`:
+  - It overwrites or deletes only files that carry the marker. A marked file whose project has left the list is
+    deleted.
+  - When the target name exists without the marker, it skips that project with a warning and leaves the file alone.
+  - A hand-made `nix-*.toml` is never touched.
+- **Validation.** An override replaces the default only when it passes the pinned herdr-plus layout rules:
+  - it parses with `tomllib`;
+  - its only top-level key is `tabs`, a non-empty list;
+  - each tab has only `name`, `command`, `working_dir` or `panes`, and has `command` or `panes`, not both;
+  - a tab has at most 4 panes, each with only `command`, `working_dir`, `split` and `ratio`;
+  - `split` is `down` or `right`, and `ratio` is above 0 and below 1.
+
+  Anything else is skipped with a warning, and the default is used for that repo. herdr-plus fails a whole layout
+  load on one bad file (`worktree.go`), so a bad override must never reach its directory.
 - **When it runs:**
   - at the Home Manager switch (activation step after the plugin link);
   - at Herdr server start (a `[[startup]]` hook in the freund plugin);
@@ -158,7 +179,13 @@ run in the project or worktree directory, so `gh` follows that repo (O5). `prefi
 `cloudmanic.herdr-plus.projects`. It is free in the 0.9.5 defaults and in the current custom keys.
 
 **B4. The freund panes outside the plugin.** `issues.sh` and `actions.sh` already fall back to their own directory when
-`HERDR_PLUGIN_ROOT` is unset. A template runs them by store path, the same files the freund plugin links.
+`HERDR_PLUGIN_ROOT` is unset. A template runs them with the store bash, by store path, the same files the freund plugin
+links.
+
+**B5. Hosts.** A new option, `programs.herdrSkill.visibility.enable` (default `false`), gates everything in A and B
+and the herdr-plus key. It is set in `Users/olafkfreund/p620_home.nix` and `razer_home.nix` only. p510 imports the same
+`Users/olafkfreund/herdr.nix` and keeps today's behaviour until the owner enables it there. The refresh change (C) is
+inside the freund plugin and reaches every host that has it, p510 included. It only lowers API use.
 
 ### C. Refresh (O6)
 
@@ -168,10 +195,15 @@ run in the project or worktree directory, so `gh` follows that repo (O5). `prefi
 - **Every 60 s, a change probe.** The probe is a conditional `gh api` request with the last `ETag` (`If-None-Match`):
   - issues: `repos/{owner}/{repo}/issues?state=all&sort=updated&direction=desc&per_page=20`
   - runs: `repos/{owner}/{repo}/actions/runs?per_page=20`
-  
+
   A `304` costs no quota and changes nothing. A new `ETag` triggers the existing `ctrl-r` reload through the pane's
-  fzf socket. An issue opening or closing, or a run starting or finishing, changes the first page, so the pane reloads
-  within about 60 s (O6 asks for 2 minutes).
+  fzf socket. An issue opening or closing changes the first page of issues sorted by update time. A run starting
+  changes the first page of runs.
+- **Active runs.** A run can finish after 20 newer ones have started, outside page one. Each reload therefore records
+  the IDs of runs not yet `completed`. Every probe also makes a conditional GET of `repos/{owner}/{repo}/actions/runs/<id>`
+  for each of them, with its own ETag. A finished run changes that answer and triggers the reload. The pane then
+  reloads within about 60 s of any start or finish (O6 asks for 2 minutes).
+- **Repo lookup.** The repository (`owner/repo`) is resolved once when the pane starts, not on every probe.
 - **Every 300 s, a full reload anyway.** This replaces today's 60 s, and the 10 s while a run is active. The
   active-run case is covered by the probe, because a running run's `updated_at` moves.
 - **Probe failure.** Network or auth errors fall back to the 300 s reload and never stop the pane.
@@ -215,28 +247,44 @@ Cost for 20 projects with two panes: about 2,400 probes an hour, nearly all `304
 - **`gh api` and `304`.** `gh api` may exit non-zero on a `304`. The probe reads the status line from
   `gh api -i` output rather than the exit code.
 - **Reporter load.** It costs one `herdr agent list` per 10 s per server, and `plan-status` only on file changes.
-- **Hosts.** p620 and razer only. p510 has herdr but is not deployed without the owner's OK.
+- **Hosts.** p620 and razer only, by the B5 option. p510 is not deployed without the owner's OK.
 
 ## Verification
 
+Pre-merge runtime checks run against the p620 branch build in the owner's Herdr session, as for #3630. The rest is
+post-merge.
+
 - **O1:** `test.sh` runs plan-progress with a fixture worktree for each row of the A2 table and asserts the token text.
-  Live: `herdr pane get <pane>` shows `tokens.plan` for this manager's pane while it works in the #3634 worktree, and
-  the sidebar shows the line.
-- **O2:** the fixture test for "no task" asserts no `--token plan=` call. Live: an agent in a repo with no numbered
-  branch has no `tokens.plan`.
-- **O3:** a test appends an Evidence line to a fixture plan, then asserts the next pass reports the new count. Live:
-  the next Evidence commit on this task shows in the sidebar within 30 s.
-- **O4:** `nix build .#…customPkgs.herdr-plus`. After the switch, `herdr plugin list` shows `cloudmanic.herdr-plus`
-  enabled from the store, and the picker lists the projects.
+  Live, on the branch build: `herdr pane get <pane>` shows `tokens.plan` for this manager's pane while it works in the
+  #3634 worktree, and a screenshot of the sidebar shows the line under its row.
+- **O2:** the no-task fixture asserts no `--token plan=` call. Two more fixtures:
+  - a pane whose map points at a task, then has its hook see main-branch work, is cleared;
+  - two sockets with the same pane ID keep separate maps.
+- **O3:** a test starts the reporter on a fixture, appends an Evidence line, and asserts the new count is reported
+  within 30 s of elapsed time.
+- **O4:** `nix build .#…customPkgs.herdr-plus`. After the deploy, on p620 and razer:
+  - `herdr plugin list` shows `cloudmanic.herdr-plus` enabled from the store;
+  - the project names the picker lists match `herdrPlusProjects`.
+
+  p510's built home configuration has no herdr-plus link and no `$plan` row (a read-only `nix eval`).
 - **O5:** a `herdr-plus-sync` test with fixture repos asserts each of these:
-  - without an override, the default's three panes (`down`, then `right`, with the freund scripts);
+  - without an override, the default's three panes (`down`, then `right`, each command the store bash plus a freund
+    script);
   - a valid override replaces the default;
-  - a broken override falls back to the default with a warning;
-  - a removed project's `nix-*.toml` is deleted;
-  - a hand-made file is left alone.
-  
-  Every written file must parse with `tomllib`. Live: opening `NixOS` from the picker gives the layout.
-- **O6:** `freund/test.sh` stubs `gh api -i` to return `304`, then `200` with a new ETag, and asserts one reload. Live:
-  opening and closing a test issue shows up in the issues pane within 2 minutes.
+  - an override that parses but breaks the layout rules, such as `command` with `panes`, falls back to the default
+    with a warning, and a healthy project beside it is still written;
+  - a removed project's marked file is deleted;
+  - an unmarked `nix-*.toml` and an unmarked file at a generated name are left alone.
+
+  Every written file must parse with `tomllib`. The two pane commands, run in a fixture repo with a stub `gh`, start
+  and print rows. Live, post-merge: open `NixOS` from the picker, and open a worktree of the repo with Herdr's
+  worktree UI. Both give the layout.
+- **O6:** `freund/test.sh` stubs `gh api -i`, and asserts each of these:
+  - `304`, then `200` with a new ETag, gives one reload;
+  - a recorded active run whose own GET changes gives one reload, while page one is `304`;
+  - the repo lookup runs once per pane.
+
+  Live, post-merge: the time from opening and from closing a test issue to the pane's reload, measured, is under
+  2 minutes.
 - **O7:** markdownlint passes on `docs/applications/herdr.md`. The doc names `$plan`, the hook, herdr-plus,
-  `prefix+alt+o` and how to add a project to `herdrPlusProjects`.
+  `prefix+alt+o`, the host option, and how to add a project to `herdrPlusProjects`.
