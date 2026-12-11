@@ -188,6 +188,9 @@ None yet.
 - 2: `herdr-app-sync <built source> # scratch HOME, stub status fails, check forwarded` → rc 0, 18/18 mods, layout
 - 2: `jq: keys.json after sync vs the current one` → 0 changed, 62 added, ctrl-shift-h mod.open:github
 - 2: `md5sum of ~/.config/herdr-app and sync state, before and after` → unchanged; first_layout freund
+- 3: `VmRSS each minute, herdr-powertools layout, focused window, 20 min` → 182 → 189 MB; min 5-20: 187 → 189 (+2)
+- 3: `hyprctl activewindow each minute` → bench window focused in all 21 samples
+- 3: `herdr-app shot at minutes 1 and 20` → machine stats changed (CPU 3 → 5%, p510 62 → 10 W): polls ran
 - 4: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors
 
 ## Review triage
