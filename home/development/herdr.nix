@@ -50,6 +50,43 @@ let
       exit 1
     fi
   '';
+  # nixos.freund (#3616): herdr-app's mods in the TUI, packaged like plan-progress.
+  freundPlugin = "herdr/plugins/nixos.freund";
+  freundPluginPath = lib.makeBinPath [
+    pkgs.coreutils
+    pkgs.gnugrep
+    pkgs.gnused
+    pkgs.gawk
+    pkgs.findutils
+    pkgs.jq
+    pkgs.fzf
+    pkgs.curl
+    pkgs.gh
+    pkgs.glab
+    pkgs.git
+    pkgs.delta
+    pkgs.glow
+    pkgs.lazygit
+    pkgs.wl-clipboard
+    pkgs.xdg-utils
+    pkgs.herdr
+    pkgs.customPkgs.herdr-core
+  ];
+  freundPluginPkg = pkgs.runCommand "herdr-freund" { } ''
+    plugin="$out/share/${freundPlugin}"
+    mkdir -p "$plugin"
+    cp ${./herdr-plugins/freund}/{herdr-plugin.toml,*.sh} "$plugin/"
+    rm "$plugin/test.sh"
+    chmod u+w "$plugin"/*
+    substituteInPlace "$plugin/herdr-plugin.toml" --replace-fail '@bash@' '${lib.getExe pkgs.bash}'
+    for script in "$plugin"/*.sh; do
+      [ "$(basename "$script")" = lib.sh ] || substituteInPlace "$script" --replace-fail '@path@' '${freundPluginPath}'
+    done
+    if grep -rqE '@[A-Za-z0-9_]+@' "$out"; then
+      echo "herdr-freund: a placeholder is left" >&2
+      exit 1
+    fi
+  '';
   managedRuns = config.features.development.enable && config.features.development.agentMcp;
   runViewer = pkgs.writeShellScriptBin "herdr-runs" ''
     export PATH="${lib.makeBinPath [ pkgs.agent-mcp pkgs.herdr ]}:$PATH"
@@ -482,6 +519,23 @@ in
             | "$jq" -e '.result.plugins | length > 0' >/dev/null; then
           run "''${herdr[@]}" plugin unlink local.plan-progress \
             || echo "plan-progress: could not unlink the local.plan-progress prototype" >&2
+        fi
+      )
+    '');
+
+    # nixos.freund (#3616): the same link-and-register step as plan-progress; a herdr failure only warns.
+    xdg.configFile.${freundPlugin} = lib.mkIf cfg.enable { source = "${freundPluginPkg}/share/${freundPlugin}"; };
+    home.activation.herdrFreund = lib.mkIf cfg.enable (lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      (
+        export XDG_CONFIG_HOME=${lib.escapeShellArg config.xdg.configHome}
+        herdr=(${pkgs.coreutils}/bin/env -u HERDR_SOCKET_PATH -u HERDR_SESSION ${pkgs.herdr}/bin/herdr)
+        jq=${lib.getExe pkgs.jq}
+        manifest="${freundPluginPkg}/share/${freundPlugin}/herdr-plugin.toml"
+        if ! "''${herdr[@]}" plugin list --plugin nixos.freund --json 2>/dev/null \
+            | "$jq" -e --arg manifest "$manifest" \
+                '.result.plugins[]? | select(.enabled and .source.kind == "local" and .manifest_path == $manifest)' >/dev/null; then
+          run "''${herdr[@]}" plugin link "$XDG_CONFIG_HOME/${freundPlugin}" \
+            || echo "freund: herdr plugin link failed; relinked on the next switch" >&2
         fi
       )
     '');
