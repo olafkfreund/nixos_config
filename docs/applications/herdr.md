@@ -455,9 +455,9 @@ so nothing there is a store symlink.
 #### Actions panel
 
 The `actions` panel in `herdr-app` opens from the Actions button in the tab bar and shows this branch's and recent
-GitHub Actions runs for the focused repository, along with each running run's jobs. Clicking a run opens it in the
-browser, a `log` link on a failed run opens the failed-step log tail, and a run on your branch that finishes sends a
-notification. It is read-only and reads through `gh` only.
+GitHub Actions runs for the focused repository, along with each running run's jobs. Clicking a run opens it in an in-app
+dialog with its jobs, their steps and each failed job's log tail, updated every 10 s while it runs, with Open on GitHub
+for the full page. A run on your branch that finishes sends a notification. It is read-only and reads through `gh` only.
 
 #### Memory growth and herdr-app-trim
 

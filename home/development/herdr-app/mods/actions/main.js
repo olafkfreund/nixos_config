@@ -1,8 +1,9 @@
 // Actions: GitHub Actions runs for the focused pane's repository, read through `gh` (read-only, #3601).
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { focused, panes, spaces, exec, theme, checking, props, openOverlay, closeOverlay, notify, layout } from "herdr";
-import { ghTarget, runRows, active, intervalOf, finished, logTail, messageOf } from "./rows.js";
+import { focused, panes, spaces, exec, theme, checking, props, openOverlay, notify, layout } from "herdr";
+import { ghTarget, runRows, active, intervalOf, finished, messageOf, dialogOf } from "./rows.js";
+import { RunViewer } from "./viewer.js";
 
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
 const FIELDS = "databaseId,workflowName,displayTitle,headBranch,status,conclusion,createdAt,startedAt,updatedAt,url,event";
@@ -32,7 +33,7 @@ const json = (r) => { try { return JSON.parse(r.stdout ?? ""); } catch { return 
 
 export default class Actions extends View {
   init(_props, cx) {
-    if (props()?.log != null) return;  // the log dialog: render() shows props().log
+    if (props()?.run) { this.viewer = new RunViewer(props().run, props().overlay, cx); return; }  // the run dialog
     this.byKey = new Map(); this.branches = new Map(); this.seen = new Map(); this.tick = 0; this.at = 0; this.busy = false;
     if (!checking()) { this.refresh(cx); cx.timer.every(2500, (cx) => this.onTick(cx)); }
   }
@@ -111,22 +112,12 @@ export default class Actions extends View {
     });
   }
 
-  openLog(row, view, cx) {
-    cx.spawn(async () => {
-      const r = await exec("gh", ["run", "view", String(row.id), "--log-failed", "--repo", view.repo], { cwd: view.root }).catch((e) => ({ stderr: String(e) }));
-      const log = r.code === 0 ? logTail(r.stdout ?? "") || "(the failed steps wrote no log)" : messageOf({ ghStderr: r.stderr || "failed" });
-      openOverlay({ mod: "actions", kind: "dialog", width: 860, height: 560, props: { log } });
-    });
-  }
+  // Esc and a click beside the dialog close it without its ✕: stop the viewer's polling there too.
+  close() { if (this.viewer) this.viewer.closed = true; }
 
-  render() {
+  render(cx) {
+    if (this.viewer) return this.viewer.render(cx);
     const t = theme();
-    if (props()?.log != null) {
-      return v_flex().id("actions-log").size_full().min_h(0).p(12).gap(2).text_size(12).bg(t.background).text_color(t.foreground)
-        .child(div().id("actions-log-close").cursor_pointer().text_color(t.dim).on_click(() => closeOverlay(props().overlay)).child("✕ close"))
-        .child(v_flex().id("actions-log-body").flex_1().min_h(0).overflow_y_scrollbar()
-          .children(props().log.split("\n").map((line, i) => div().id(`log-${i}`).child(line || " "))));
-    }
     const view = this.key?.startsWith(`${this.loc}|`) || this.key === this.loc ? this.byKey.get(this.key) : null;
     return v_flex().id("actions").size_full().min_h(0).overflow_y_scrollbar().p(8).gap(3).text_size(12)
       .children((view?.rows ?? []).map((r, i) => {
@@ -134,11 +125,9 @@ export default class Actions extends View {
         if (r.kind === "section") return div().id(id).mt(i ? 6 : 0).font_semibold().text_color(t.dim).child(r.text);
         if (r.kind === "job") return div().id(id).truncate().text_color(t.dim).child(r.text);
         if (r.kind !== "run") return div().id(id).truncate().text_color(t.dim).child(r.text);
-        return h_flex().id(id).gap(6).items_center()
+        return h_flex().id(id).items_center()
           .child(div().id(`${id}-open`).flex_1().min_w(0).truncate().cursor_pointer().text_color(r.failed ? t.ansi1 : t.foreground)
-            .on_click((_e, cx) => cx.open_url(r.url)).child(r.text))
-          .when(r.failed, (el) => el.child(div().id(`${id}-log`).flex_none().cursor_pointer().text_color(t.dim)
-            .on_click((_e, cx) => this.openLog(r, view, cx)).child("log")));
+            .on_click((_e, _cx) => openOverlay(dialogOf(r, view))).child(r.text));
       }));
   }
 }
