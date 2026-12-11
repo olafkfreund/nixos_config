@@ -1,7 +1,14 @@
 ---
-status: approved
+status: draft
 issue: 3616
 spec: spec/2026-12-11-3616-herdr-tui-parity.md
+coders:  # owner asked on 2026-12-11 to use Codex and agy; each step below is independent (Deps: 1, done)
+  2: codex   # independent; gh pane, same shape as 3 and 6
+  3: codex   # independent; gh pane
+  6: codex   # independent; glab pane, the issues pane's shape
+  4: claude  # independent; reviewer pane in a temp git repo
+  7: claude  # independent; agent-plans pane
+  8: agy     # independent, light; two popup actions
 tiers:
   1: "standard — the attach actions, the plugin skeleton and its Nix packaging; fixture test.sh plus a live probe"
   2: "standard — the issues pane script with fzf; fixture test against a stub gh"
@@ -14,7 +21,8 @@ tiers:
   9: "light — docs only; markdownlint"
 reviewers:
   - "codex (plan) — agent-team plan review"
-  - "codex (diff) — agent-team diff review; every step is the manager's, so a provider other than Claude"
+  - "codex (diff) — agent-team diff review of the whole branch; steps 2, 3 and 6 are Codex's, so the review also gets"
+  - "claude (diff) — a fresh Claude review of steps 2, 3 and 6, which Codex implemented"
 files:
   - home/development/herdr-plugins/freund/herdr-plugin.toml
   - home/development/herdr-plugins/freund/lib.sh
@@ -285,6 +293,9 @@ The approved spec's decisions, carried over:
 Revert the merge. The TUI loses `nixos.freund`; hc terminals are untouched, since the plugin only attaches to them.
 
 ## Deviations
+
+- Handed-off steps run each in its own agent-mcp worktree branch from `feat/3616-herdr-tui-parity`; the manager
+  merges them, resolving the shared `herdr-plugin.toml` and `test.sh`, and reruns every check.
 
 - Step 1, D1: `herdr pane run` runs its command outside the pane's terminal, so `hc attach` got no tty.
   `attach.sh` types the command into the new pane's shell with `herdr pane send-text` and `send-keys Enter`,
