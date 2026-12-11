@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3606
 spec: spec/2026-12-10-3606-herdr-app-growth.md
 tiers:
