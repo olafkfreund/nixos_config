@@ -8,8 +8,10 @@ const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.a
 
 // find argv for each worktree's own task files only ([path, issue] pairs): pickTask ignores the rest, and a scan of
 // every artifact in 42 worktrees returned 1.6 MB every 5 s, which herdr-app never frees (#3606, herdr-app#1953).
+const DATE = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]";
 const ownFiles = (args, pairs) => {
-  const pats = pairs.flatMap(([path, n], i) => [...(i ? ["-o"] : []), "-path", `${path}/*/????-??-??-${n}-*.md`]);
+  const lit = (path) => path.replace(/[[\]*?\\]/g, "\\$&");  // the root is a literal path, not a pattern
+  const pats = pairs.flatMap(([path, n], i) => [...(i ? ["-o"] : []), "-path", `${lit(path)}/*/${DATE}-${n}-*.md`]);
   args.splice(args.length - 2, 0, "(", ...pats, ")");  // before "-printf", fmt
   return args;
 };
