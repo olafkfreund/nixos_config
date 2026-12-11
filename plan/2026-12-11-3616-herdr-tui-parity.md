@@ -324,7 +324,7 @@ Revert the merge. The TUI loses `nixos.freund`; hc terminals are untouched, sinc
 - 6: `bash home/development/herdr-plugins/freund/test.sh` → ok
 - 7: `bash home/development/herdr-plugins/freund/test.sh` → ok
 - 8: `bash home/development/herdr-plugins/freund/test.sh` → ok
-- 2: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.activationPackage` → built, 13 plugin files, no placeholders left
+- 2: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.activationPackage` → built
 - 9: `npx -y markdownlint-cli2 docs/applications/herdr.md` → 0 issues
 - 9: `diff` of the D2 table and the docs table, first two columns → empty
 - O1: `diff` of the D2 table and the docs table, first two columns → empty, 16 mods
