@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3616
 spec: spec/2026-12-11-3616-herdr-tui-parity.md
 coders:  # owner asked on 2026-12-11 to use Codex and agy; each step below is independent (Deps: 1, done)
