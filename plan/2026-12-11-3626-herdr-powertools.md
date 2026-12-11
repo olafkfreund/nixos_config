@@ -188,6 +188,7 @@ None yet.
 - 2: `herdr-app-sync <built source> # scratch HOME, stub status fails, check forwarded` → rc 0, 18/18 mods, layout
 - 2: `jq: keys.json after sync vs the current one` → 0 changed, 62 added, ctrl-shift-h mod.open:github
 - 2: `md5sum of ~/.config/herdr-app and sync state, before and after` → unchanged; first_layout freund
+- 4: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors
 
 ## Review triage
 
