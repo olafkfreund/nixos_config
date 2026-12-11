@@ -340,3 +340,15 @@ Revert the merge. The TUI loses `nixos.freund`; hc terminals are untouched, sinc
 - codex-plan r1 F5 O2 checks miss previews, staging both ways and a GitLab fixture => fixed (5cafab4f2)
 - codex-plan r1 F6 O4 can pass with one terminal attached => fixed (5cafab4f2)
 - codex-plan r1 F7 the CLI rejects --placement popup => fixed (5cafab4f2)
+- codex-diff r1: 7 findings
+- codex-diff r1 F1 [blocker] local tabs open without the terminal's folder => fixed (71f06cef6)
+- codex-diff r1 F2 [blocker] reviewer ctrl-s on a partly staged file's staged row stages instead of unstaging => fixed (71f06cef6)
+- codex-diff r1 F3 reviewer passes Git-quoted names and pathspec characters back to Git => fixed (71f06cef6)
+- codex-diff r1 F4 another program's attach argv counts as an attached hc terminal => fixed (71f06cef6)
+- codex-diff r1 F5 the first tab of a new workspace has no place label => fixed (71f06cef6)
+- codex-diff r1 F6 a refused report-agent is cached and never retried => fixed (71f06cef6)
+- codex-diff r1 F7 markdown browse lists only the folder's subtree => fixed (71f06cef6)
+- claude-diff r1: 3 findings
+- claude-diff r1 F1 pane_timer stops for good after one slow fzf answer => fixed (71f06cef6)
+- claude-diff r1 F2 timed_out and startup_failure runs get no failed-log tail => fixed (71f06cef6)
+- claude-diff r1 F3 each actions preview calls gh run view twice => rejected: one extra call per Enter, harmless
