@@ -194,4 +194,16 @@ out=$(cd "$repo" && PLAN_FILE="$loose_done" pane 2>"$work/err") || fail "loose_d
 ! grep -q '^Gaps:' <<<"$out" || fail "loose_done showed report line: $out"
 [ ! -e "$work/plan-report.calls" ] || fail "plan-report was called on loose plan"
 
+# #3616: on main, the pane follows the numbered worktree with the newest task file; a stale one is not followed.
+git -C "$repo" checkout -q main
+git -C "$repo" -c user.name=t -c user.email=t@t worktree add -q -b feat/43-x "$work/wt43" origin/main
+mkdir -p "$work/wt43/plan"
+sed 's/^issue: 42$/issue: 43/' "$plan" >"$work/wt43/plan/2026-12-11-43-follow.md"
+out=$(cd "$repo" && pane)
+[ "$(head -n 1 <<<"$out")" = "following feat/43-x" ] || fail "follow header: $out"
+grep -qx '2026-12-11-43-follow.md  \[approved\]' <<<"$out" || fail "followed plan: $out"
+touch -d '8 days ago' "$work/wt43/plan/2026-12-11-43-follow.md"
+out=$(cd "$repo" && pane)
+[ "$out" = "no plan (main)" ] || fail "stale worktree followed: $out"
+
 echo ok

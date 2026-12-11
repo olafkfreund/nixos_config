@@ -310,6 +310,7 @@ Revert the merge. The TUI loses `nixos.freund`; hc terminals are untouched, sinc
 - 1: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.activationPackage` → built
 - 1: `herdr pane get w1:p7` in an isolated server, attached to a disposable `hc run` Claude given a prompt by `hc send`
   → working, then done, tracking `hc ls`; after detach → unknown, agent released
+- 5: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok
 
 ## Review triage
 
