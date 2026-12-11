@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # herdr-app-trim: restart the owner's herdr-app window when it has grown or broken (#3606).
 # Stopgap until upstream fixes the timer leak. Every check that fails logs one "skip:" line and exits 0.
 dry=0
