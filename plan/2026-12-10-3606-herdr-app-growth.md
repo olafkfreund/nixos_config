@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3606
 spec: spec/2026-12-10-3606-herdr-app-growth.md
 tiers:
@@ -55,7 +55,7 @@ Approved decisions, carried from the spec:
   - Options in `home/development/herdr-app.nix`, declared at module scope as `options.programs.herdrApp.trim`:
     - `enable`, default true; it applies only where `programs.herdrSkill.enable` is set;
     - `maxRssMB`, default 400;
-    - `interval`, default `"15min"`.
+    - `interval`, default `"5min"`.
 
     There is no idle-time option: the idle source is fixed at 15 minutes.
   - The script is `home/development/herdr-app/trim.sh`, packaged with `pkgs.writeShellApplication` (`text` from the
@@ -81,6 +81,10 @@ Approved decisions, carried from the spec:
          (`loginctl show-user <uid> -p Display --value`).
     4. **No overlay.** `herdr-app status` exits 0 within 5 s, and `jq -e '.overlays == []'` succeeds. Anything else:
        `skip: overlay open or status unknown`.
+    1b. **Broken window.** If `herdr-app status` exits 0 within 5 s and
+       `jq -e '[.errors[]? | strings | select(test("outstanding host task limit"))] | length > 0'` succeeds, skip
+       guards 2-4: the window is already failing (#3606, 2026-12-11). Guard 5 checks only the pid, and the log line
+       is `restart: host task limit pid <pid>`.
     5. **Same window, still idle.** The listener pid is unchanged, and guard 3 still holds, just before the restart.
        Otherwise: `skip: changed before restart`.
   - All clear: it logs `restart: rss <n> MB pid <pid>` and runs `herdr-app do app.restart` (same `HERDR_APP_HOME`),
@@ -146,7 +150,9 @@ Approved decisions, carried from the spec:
        `skip: overlay`, 0;
      - the listener pid changes between guard 1 and guard 5 → `skip: changed`, 0;
      - all clear with `--dry-run` → `would restart`, 0;
-     - all clear → `restart:`, exactly 1 call, made with `HERDR_APP_HOME` set to the fixture home.
+     - all clear → `restart:`, exactly 1 call, made with `HERDR_APP_HOME` set to the fixture home;
+     - a status listing the host-task-limit error, while not idle, with an open overlay and RSS under the
+       threshold → `restart: host task limit`, exactly 1 call; the same with `--dry-run` → 0 calls.
 
      It prints `ok`.
    - `home/development/herdr-app.nix`:
@@ -158,7 +164,7 @@ Approved decisions, carried from the spec:
      - `bash home/development/herdr-app/trim-test.sh` → ok;
      - `nix build .#nixosConfigurations.p620.config.system.build.toplevel --no-link` succeeds, and the same for razer;
      - `python3 -I scripts/nix-query.py value home-manager.users.olafkfreund.systemd.user.timers.herdr-app-trim --host p620`
-       shows `Timer.OnUnitActiveSec = "15min"` and `Install.WantedBy = [ "timers.target" ]`;
+       shows `Timer.OnUnitActiveSec = "5min"` and `Install.WantedBy = [ "timers.target" ]`;
      - with `programs.herdrApp.trim.enable = false`, `nix eval` of `systemd.user.timers` has no `herdr-app-trim`;
      - the built script with `--dry-run` against the live window prints one `skip:` or `would restart:` line and
        makes no restart.
@@ -217,9 +223,9 @@ None yet.
 
 ## Evidence
 
-- 1: https://github.com/olafkfreund/nixos_config/issues/3606#issuecomment-7602681364
+- 1: <https://github.com/olafkfreund/nixos_config/issues/3606#issuecomment-7602681364>
 - 1: `gh api repos/olafkfreund/nixos_config/issues/comments/7602681364 --jq .body | grep -c 'cx.timer.every(250'` → 2
-- O1: `gh api repos/olafkfreund/nixos_config/issues/comments/7602681364 --jq .body | grep -c '| Instance | RSS change | CPU |'` → 1
+- O1: `gh api repos/olafkfreund/nixos_config/issues/comments/7602681364 --jq .body | grep -c 'Instance | RSS change'` → 1
 - 2: `herdr-app check home/development/herdr-app/mods/reviewer` → check passed: reviewer
 - 3: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
 - 3: `node home/development/herdr-app/mods/actions/test.mjs` → ok

@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3606
 intent: intent/2026-12-10-3606-herdr-app-growth.md
 ---
@@ -59,8 +59,11 @@ running. So each switch adds another set of ticking timers to an open window.
    This removes about 4.6 of the 6 callbacks a second that are ours. Upstream mods are not edited: `herdr-app-sync`
    overwrites them, and they are the owner's features.
 3. **A guarded restart as the stopgap (the intent's open question, approved).**
-   - A user systemd timer, `herdr-app-trim`, runs every 15 minutes. It restarts the window with
-     `herdr-app do app.restart` only when all of these hold:
+   - A user systemd timer, `herdr-app-trim`, runs every 5 minutes. It restarts the window with
+     `herdr-app do app.restart` at once, idle or not, when `herdr-app status` lists the error
+     `outstanding host task limit` (every mod is failing by then: issues stuck on "Syncing", actions and
+     agent-plans showing a RangeError; seen after 13 hours, amended 2026-12-11). Otherwise it restarts only when
+     all of these hold:
      - herdr-app's RSS is over 400 MB, the intent's O2 limit;
      - the session has been idle for at least 15 minutes. The source is the guarded upgrade's idle report
        (`/run/guarded-upgrade-idle/<uid>`, `modules/nix/guarded-upgrade.nix`). It must exist, be at most 120 s old,
