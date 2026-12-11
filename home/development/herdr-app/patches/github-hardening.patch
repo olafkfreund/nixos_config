@@ -1,0 +1,51 @@
+diff --git a/mods/github/main.js b/mods/github/main.js
+index 32186f5..f5aaed3 100644
+--- a/mods/github/main.js
++++ b/mods/github/main.js
+@@ -21,6 +21,9 @@
+   return Promise.resolve(BINARY);
+ }
+ 
++// The requests that only read, and so may be retried on another machine.
++const READS = new Set(["list", "detail", "repos", "sessions", "status"]);
++
+ // What herdr-github answered with an error: why, and what it means.
+ class AppError extends Error {
+   constructor(res) {
+@@ -227,6 +230,8 @@
+       return await ask(req, this.on || null);
+     } catch (e) {
+       if (e instanceof AppError) throw e;
++      // nixos_config#3625 (F6): a write may have landed; never send it twice.
++      if (!READS.has(req.op)) throw e;
+       // The machine went away, or herdr-github couldn't be fetched there: look again.
+       await this.findGitHub();
+       return ask(req, this.on || null);
+@@ -478,6 +483,8 @@
+ 
+   open(url, cx) {
+     if (!url) return;
++    // nixos_config#3625 (F5): a PR body's link could name any scheme's handler.
++    if (!url.startsWith("https://")) return this.say("not an https link", cx, true);
+     if (this.demo) return this.say(`Demo: would open ${url}`, cx);
+     cx.open_url(url);
+   }
+@@ -547,7 +554,8 @@
+   cleanupMenu(cx) {
+     const d = this.detail;
+     const pr = this.cur;
+-    const tree = this.treeOf(pr);
++    // nixos_config#3625 (F4): only a worktree this mod created, never one it opened or guessed by branch name.
++    const tree = this.demo ? this.treeOf(pr) : (this.trees[pr.key]?.created ? this.trees[pr.key] : null);
+     const canDelete = d?.cleanup?.deleteBranch;
+     if (!d || (!canDelete && !tree)) return;
+     const clean = (branch, wt) => (cx) => {
+@@ -668,7 +676,7 @@
+           };
+           return cx.notify();
+         }
+-        this.trees[pr.key] = { path: res.path, machine: where.machine };
++        this.trees[pr.key] = { path: res.path, machine: where.machine, created: res.created === true };
+         localStorage.setItem("trees", JSON.stringify(this.trees));
+         const s = this.spaceAt(res.path, where.machine);
+         if (s) {

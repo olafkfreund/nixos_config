@@ -51,6 +51,7 @@ Fifteen on p620 (`herdr plugin list`), plus `nixos.freund` once it is deployed:
 | `sessionizer` | Project switcher |
 | `nixos.plan-progress` | The task plan beside the agent; Ctrl+click a plan link to open it. Installed by Home Manager |
 | `nixos.freund` | herdr-app's mods in the TUI; see [Use the TUI instead of herdr-app](#use-the-tui-instead-of-herdr-app). Installed by Home Manager |
+| `herdr-github` | Your pull requests: `prefix+alt+h` for the lists, `prefix+alt+p` for the focused agent's PR; see [GitHub pull requests](#github-pull-requests-herdr-github). Installed by Home Manager |
 
 Install a plugin on both hosts:
 
@@ -458,6 +459,28 @@ The `actions` panel in `herdr-app` opens from the Actions button in the tab bar 
 GitHub Actions runs for the focused repository, along with each running run's jobs. Clicking a run opens it in an in-app
 dialog with its jobs, their steps and each failed job's log tail, updated every 10 s while it runs, with Open on GitHub
 for the full page. A run on your branch that finishes sends a notification. It is read-only and reads through `gh` only.
+
+#### GitHub pull requests (herdr-github)
+
+[mrolafsson/herdr-github](https://github.com/mrolafsson/herdr-github) v0.11.0 (#3625), in both the TUI and the app:
+`prefix+alt+h` and `prefix+alt+p` in the TUI, `ctrl-shift-h` in herdr-app. It lists your PRs, the ones waiting on
+your review and the repository's, with merge readiness, checks and reviews.
+
+- **It can change PRs.** With your `gh` sign-in it can merge, enable auto-merge, queue, toggle draft and update a
+  branch, each on a key you press on a PR's screen. It reads `GH_TOKEN` or `GITHUB_TOKEN` when set, otherwise
+  `gh auth token`.
+- **From the Nix store.** `pkgs/herdr-github` builds it from source with its Go tests. The TUI manifest loses its
+  `[[build]]` step, which runs Go or downloads a release, and the app mod its curl download
+  (`home/development/herdr-app/patches/github-store-binary.patch`). The sidebar-label hooks (`[[startup]]`,
+  `[[events]]`) are off.
+- **Our patches**, from a review of the v0.11.0 source:
+  - worktree jobs pass only an allow-list of environment variables to `systemd-run`, so no token shows in `ps`
+    (`pkgs/herdr-github/jobcmd-env.patch`, with a Go test);
+  - cleanup after a merge removes only a worktree the mod made itself;
+  - only `https://` links open;
+  - only read requests are retried after an error (`github-hardening.patch`).
+
+  A bump re-reads the changed upstream code before porting a patch that no longer applies.
 
 #### Memory growth and herdr-app-trim
 

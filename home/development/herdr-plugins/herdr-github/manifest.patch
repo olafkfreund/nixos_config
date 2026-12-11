@@ -1,0 +1,65 @@
+diff --git a/herdr-plugin.toml b/herdr-plugin.toml
+index 7951dbe..b525ea6 100644
+--- a/herdr-plugin.toml
++++ b/herdr-plugin.toml
+@@ -5,10 +5,7 @@
+ description = "Your pull requests in a herdr popup: merge readiness, checks, reviews and the conversation; toggle draft, merge (or auto-merge), and one key to a worktree for any PR, forks included. Every space and agent gets its branch's PR as a sidebar label, and every PR lists its agents, a key away. Uses gh's sign-in."
+ platforms = ["macos", "linux"]
+ 
+-# Builds ./bin/herdr-github from source with Go, or downloads the release
+-# binary for this version when Go isn't installed.
+-[[build]]
+-command = ["sh", "scripts/build.sh"]
++# nixos_config#3625: bin/herdr-github comes from the Nix store; no [[build]].
+ 
+ # Bind it to a key in ~/.config/herdr/config.toml:
+ #   [[keys.command]]
+@@ -41,13 +38,6 @@
+ contexts = ["global"]
+ command = ["./bin/herdr-github", "action", "demo"]
+ 
+-[[actions]]
+-id = "labels"
+-title = "GitHub: refresh PR labels"
+-description = "Ask GitHub now for every space's PR status, instead of waiting for the next refresh."
+-contexts = ["global", "workspace"]
+-command = ["./bin/herdr-github", "action", "labels"]
+-
+ # The picker, opened by the actions above with the invoking space's directory
+ # (or the demo flag) in its env.
+ [[panes]]
+@@ -58,33 +48,4 @@
+ height = "80%"
+ command = ["./bin/herdr-github", "picker"]
+ 
+-# Sidebar labels. `tick` sets the $pr, $pr_badge, $pr_state, $pr_checks and
+-# $pr_review tokens on each space (and its agents) from its branch's PR, and
+-# $prs: that PR and the ones each agent opened, as one list. It
+-# returns at once when it ran moments ago, and only asks GitHub about a repo
+-# whose answer is older than label_refresh_seconds (60 by default).
+-[[startup]]
+-command = ["./bin/herdr-github", "tick", "--force"]
+-
+-# Switching space or pane: the cheapest moment to catch up.
+-[[events]]
+-on = "pane.focused"
+-command = ["./bin/herdr-github", "tick"]
+-
+-# An agent finishing is often a push, so the PR's checks are about to move.
+-[[events]]
+-on = "pane.agent_status_changed"
+-command = ["./bin/herdr-github", "tick"]
+-
+-# A new space, or a worktree opened into one: label it straight away.
+-[[events]]
+-on = "workspace.created"
+-command = ["./bin/herdr-github", "tick"]
+-
+-[[events]]
+-on = "worktree.created"
+-command = ["./bin/herdr-github", "tick"]
+-
+-[[events]]
+-on = "worktree.opened"
+-command = ["./bin/herdr-github", "tick"]
++# nixos_config#3625: no [[startup]] or [[events]]; sidebar labels are off.

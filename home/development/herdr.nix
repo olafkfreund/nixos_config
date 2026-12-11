@@ -87,6 +87,16 @@ let
       exit 1
     fi
   '';
+  # herdr-github (#3625): the store binary, and upstream's manifest without its build step or label events.
+  githubPlugin = "herdr/plugins/herdr-github";
+  githubPluginPkg = pkgs.runCommand "herdr-github-plugin" { } ''
+    plugin="$out/share/${githubPlugin}"
+    mkdir -p "$plugin/bin"
+    cp ${pkgs.customPkgs.herdr-github}/share/herdr-github/herdr-plugin.toml "$plugin/"
+    chmod u+w "$plugin/herdr-plugin.toml"
+    (cd "$plugin" && ${lib.getExe pkgs.patch} -p1 --no-backup-if-mismatch < ${./herdr-plugins/herdr-github/manifest.patch})
+    ln -s ${lib.getExe pkgs.customPkgs.herdr-github} "$plugin/bin/herdr-github"
+  '';
   managedRuns = config.features.development.enable && config.features.development.agentMcp;
   runViewer = pkgs.writeShellScriptBin "herdr-runs" ''
     export PATH="${lib.makeBinPath [ pkgs.agent-mcp pkgs.herdr ]}:$PATH"
@@ -400,6 +410,19 @@ in
       command = "jt.command-palette.open"
       description = "command palette"
 
+      # herdr-github (#3625): pull requests; prefix+alt+g stays lazygit.
+      [[keys.command]]
+      key = "prefix+alt+h"
+      type = "plugin_action"
+      command = "herdr-github.open"
+      description = "GitHub pull requests"
+
+      [[keys.command]]
+      key = "prefix+alt+p"
+      type = "plugin_action"
+      command = "herdr-github.pr"
+      description = "this agent's pull request"
+
       # Zoetrope reads Claude Code and Codex transcripts to show the live agent tree.
       [[keys.command]]
       key = "prefix+shift+z"
@@ -536,6 +559,23 @@ in
                 '.result.plugins[]? | select(.enabled and .source.kind == "local" and .manifest_path == $manifest)' >/dev/null; then
           run "''${herdr[@]}" plugin link "$XDG_CONFIG_HOME/${freundPlugin}" \
             || echo "freund: herdr plugin link failed; relinked on the next switch" >&2
+        fi
+      )
+    '');
+
+    # herdr-github (#3625): the same link step as freund; a herdr failure only warns.
+    xdg.configFile.${githubPlugin} = lib.mkIf cfg.enable { source = "${githubPluginPkg}/share/${githubPlugin}"; };
+    home.activation.herdrGithub = lib.mkIf cfg.enable (lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      (
+        export XDG_CONFIG_HOME=${lib.escapeShellArg config.xdg.configHome}
+        herdr=(${pkgs.coreutils}/bin/env -u HERDR_SOCKET_PATH -u HERDR_SESSION ${pkgs.herdr}/bin/herdr)
+        jq=${lib.getExe pkgs.jq}
+        manifest="${githubPluginPkg}/share/${githubPlugin}/herdr-plugin.toml"
+        if ! "''${herdr[@]}" plugin list --plugin herdr-github --json 2>/dev/null \
+            | "$jq" -e --arg manifest "$manifest" \
+                '.result.plugins[]? | select(.enabled and .source.kind == "local" and .manifest_path == $manifest)' >/dev/null; then
+          run "''${herdr[@]}" plugin link "$XDG_CONFIG_HOME/${githubPlugin}" \
+            || echo "herdr-github: herdr plugin link failed; relinked on the next switch" >&2
         fi
       )
     '');
