@@ -294,6 +294,13 @@ Revert the merge. The TUI loses `nixos.freund`; hc terminals are untouched, sinc
 
 ## Deviations
 
+- Step 6: Codex's light-tier `gitlab.sh` had no fzf mode or Alt-I/Alt-R switch, dropped `--output json` and passed a
+  folder to `glab --repo`; its test passed only because the stub ignored that. The manager rewrote it on `issues.sh`'s
+  pattern (`repo_host`, `pane_once`, `pane_fzf`) with a test that checks the rows, previews and both kinds.
+- Step 4: the reviewer pane keeps its own 10 s fzf reload instead of `lib.sh`'s `pane_timer` (written in parallel),
+  and has no `ctrl-o`/`ctrl-y`: a changed file has no web link.
+- Step 7: the hook's JSON shape was read from the pinned `pkgs/herdr-agent-plans` source; `agent-plans.sh` is a 5 s
+  redraw pane like `plan-pane.sh`, so it has `--once` but no `--rows` or `--preview`.
 - Handed-off steps run each in its own agent-mcp worktree branch from `feat/3616-herdr-tui-parity`; the manager
   merges them, resolving the shared `herdr-plugin.toml` and `test.sh`, and reruns every check.
 
@@ -311,6 +318,15 @@ Revert the merge. The TUI loses `nixos.freund`; hc terminals are untouched, sinc
 - 1: `herdr pane get w1:p7` in an isolated server, attached to a disposable `hc run` Claude given a prompt by `hc send`
   → working, then done, tracking `hc ls`; after detach → unknown, agent released
 - 5: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok
+- 2: `bash home/development/herdr-plugins/freund/test.sh` → ok
+- 3: `bash home/development/herdr-plugins/freund/test.sh` → ok
+- 4: `bash home/development/herdr-plugins/freund/test.sh` → ok
+- 6: `bash home/development/herdr-plugins/freund/test.sh` → ok
+- 7: `bash home/development/herdr-plugins/freund/test.sh` → ok
+- 8: `bash home/development/herdr-plugins/freund/test.sh` → ok
+- 2: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.activationPackage` → built, 13 plugin files, no placeholders left
+- 9: `npx -y markdownlint-cli2 docs/applications/herdr.md` → 0 issues
+- 9: `diff` of the D2 table and the docs table, first two columns → empty
 
 ## Review triage
 

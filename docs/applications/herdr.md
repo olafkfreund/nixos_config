@@ -31,21 +31,26 @@ so **the two hosts drift apart silently**. Nothing warns you. Compare them with
 
 ## Installed plugins
 
-Eleven, identical on both hosts:
+Fifteen on p620 (`herdr plugin list`), plus `nixos.freund` once it is deployed:
 
 | Plugin | What it is for |
 | --- | --- |
-| `furkankly.zoetrope` | Session flow graph — the only way to see subagents |
+| `furkankly.zoetrope` | Session flow graph, the only way to see subagents |
+| `nixarchy.zoetrope` | The same graph, installed locally by nixarchy |
 | `persiyanov.reviewr` | Diff review sidebar; comments go back to the agent |
-| `smarzban/herdr-file-viewer` | Git-aware read-only file viewer with diffs |
-| `lmilojevicc/herdr-splits.nvim` | Unified `ctrl+hjkl` across herdr panes and Neovim splits |
-| `kryptamine/herdr-auto-title` | Automatic pane titles |
-| `AltanS/collie` | PWA to watch agents from a phone over the tailnet |
-| `JanTvrdik/herdr-command-palette` | fzf command palette |
-| `nikok6/herdr-mirror` | Mirrors remote herdr servers into the local sidebar |
-| `ogulcancelik/herdr-plugin-github-start` | GitHub entry points |
-| `andrewchng/herdr-sessionizer` | Project switcher |
-| `nixos.plan-progress` | The task plan beside the agent; Ctrl+click a plan link to open it. In this repo, installed by Home Manager |
+| `herdr-file-viewer` | Git-aware read-only file viewer with diffs |
+| `herdr-splits` | Unified `ctrl+hjkl` across herdr panes and Neovim splits |
+| `herdr.auto-title` | Automatic tab titles |
+| `herdr.collie` | Web UI to watch agents from a phone over the tailnet |
+| `hhdebb.herdr-radar` | Who is working and who is waiting, grouped by project |
+| `hintr` | Overlay listing every prefix keybinding |
+| `jt.command-palette` | fzf command palette |
+| `ramarivera.pretty-which` | Keybindings, command launcher and shell |
+| `mirror` | Mirrors remote herdr servers into the local sidebar |
+| `ogulcancelik.github-start` | Find, resume or start a named Claude, Codex or Pi session |
+| `sessionizer` | Project switcher |
+| `nixos.plan-progress` | The task plan beside the agent; Ctrl+click a plan link to open it. Installed by Home Manager |
+| `nixos.freund` | herdr-app's mods in the TUI; see [Use the TUI instead of herdr-app](#use-the-tui-instead-of-herdr-app). Installed by Home Manager |
 
 Install a plugin on both hosts:
 
@@ -82,6 +87,43 @@ packages it with its own `PATH` (herdr runs plugin commands with a minimal one) 
 zoetrope. When herdr is not running, the link step only warns and the next switch links it. It reads plans through
 the deployed `plan-status` and `plan-report` (`home/development/plan-commands.nix`), so no task-branch code runs in
 the pane.
+
+## Use the TUI instead of herdr-app
+
+The TUI and herdr-app hold separate terminals: herdr-app's agents run in the hc core. `nixos.freund`
+(`home/development/herdr-plugins/freund/`, installed by Home Manager) brings them and the mods into the TUI.
+
+1. Start `herdr` in its own terminal window, never from inside a herdr-app pane.
+2. Run "hc: attach all" from the command palette. Every live hc terminal opens in a tab of a workspace named after
+   its hc space (`razer: <space>` for razer's). "hc: attach terminal" picks one with fzf.
+3. An attached tab runs `hc attach <address>` and reports the agent's state to the TUI every 5 s, so the sidebar
+   shows working, blocked and done. `ctrl+\` detaches and releases the state.
+
+Mod by mod:
+
+| herdr-app mod | Decision | TUI counterpart |
+| --- | --- | --- |
+| spaces | built in | TUI workspaces; "hc: attach all" groups by space |
+| freund-tabs | built in | TUI tabs |
+| splits | built in plus installed plugin | TUI splits; herdr-splits for Neovim |
+| workspace-chrome | dropped (owner approved the spec) | app-only window chrome |
+| terminal-ids | built in plus installed plugin | TUI pane titles; auto-title |
+| freund-agents | installed plugin | herdr-radar, plus the attached tabs' agent status |
+| workspace-status | built in | the tab-bar command `home/development/herdr.nix` sets |
+| herdr-nvim | built in plus installed plugin | Neovim in a pane; herdr-splits |
+| plan-progress | installed (ours) | `nixos.plan-progress`; on an unnumbered branch it follows the newest task |
+| gitview | installed plugin plus an action | herdr-file-viewer, plus the "git: lazygit" popup |
+| markdown-browser | rebuilt (small) | "markdown: browse" popup |
+| issues | rebuilt | `issues` pane |
+| actions | rebuilt | `actions` pane |
+| reviewer | rebuilt (owner decision) | `reviewer` pane |
+| gitlab | rebuilt | `gitlab` pane |
+| agent-plans | rebuilt | `agent-plans` pane |
+
+The panes open in a split to the right of the focused pane, from the command palette. `issues`, `actions` and
+`gitlab` are fzf lists: Enter previews, `ctrl-o` opens the item in the browser, `ctrl-y` copies its link. `reviewer`
+lists changed files; `ctrl-s` stages or unstages one. `agent-plans` shows the plan of the agent attached in the pane
+it opened beside; for an agent on razer it says the plan is not shown, because the hook wrote it on razer.
 
 ## Seeing what subagents are doing
 

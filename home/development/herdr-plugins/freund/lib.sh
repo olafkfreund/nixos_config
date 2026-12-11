@@ -22,3 +22,90 @@ attached() {
       | select(length >= 2) | select(.[-2] == "attach" or (.[-2] | endswith("attach-pane.sh"))) | .[-1]'
   done | sort -u
 }
+
+repo_host() {
+  local origin host
+  origin=$(git remote get-url origin 2>/dev/null) || return 1
+  case $origin in
+    *://*)
+      host=${origin#*://}
+      host=${host%%/*}
+      ;;
+    *:*) host=${origin%%:*} ;;
+    *) return 1 ;;
+  esac
+  host=${host##*@}
+  case ${host%%:*} in
+    github.com) echo github ;;
+    gitlab.com) echo gitlab ;;
+    *) return 1 ;;
+  esac
+}
+
+pane_once() {
+  local rows id
+  rows=$("$BASH" "$1" --rows "${@:2}") || return
+  rows=${rows#\#active$'\n'}
+  [ -n "$rows" ] || return 0
+  printf '%s\n' "$rows"
+  IFS=$'\t' read -r id _ <<<"$rows"
+  if [[ $id =~ ^[0-9]+$ ]]; then
+    "$BASH" "$1" --preview "$id"
+  fi
+}
+
+freund_item() { "$BASH" "$FREUND_PANE_SCRIPT" "$@"; }
+
+freund_rows() {
+  local rows updated=$EPOCHSECONDS delay=60 status=0
+  rows=$(freund_item --rows) || status=$?
+  if [[ $rows == '#active'$'\n'* ]]; then
+    delay=10
+    rows=${rows#*$'\n'}
+  fi
+  printf '%s %s\n' "$updated" "$delay" >"$FREUND_PANE_DIR/cadence"
+  [ -z "$rows" ] || printf '%s\n' "$rows"
+  return "$status"
+}
+
+freund_link() {
+  local url=$2
+  [[ $url == https://* || $url == http://* ]] || return 1
+  case $1 in
+    open) xdg-open "$url" </dev/null >/dev/null 2>&1 & ;;
+    copy) printf '%s' "$url" | wl-copy ;;
+  esac
+}
+
+pane_timer() {
+  local dir=$1 updated delay last_request=0
+  # The private socket triggers the existing key binding, including its current filter.
+  while sleep 5; do
+    [ -s "$dir/cadence" ] || continue
+    read -r updated delay <"$dir/cadence" || continue
+    ((updated > last_request && EPOCHSECONDS - updated >= delay)) || continue
+    curl --disable --fail --silent --max-time 2 --unix-socket "$dir/fzf.sock" \
+      --data 'trigger(ctrl-r)' http://localhost/ >/dev/null || break
+    last_request=$updated
+  done
+}
+
+pane_fzf() (
+  local timer=
+  FREUND_PANE_SCRIPT=$1
+  shift
+  FREUND_PANE_DIR=$(mktemp -d)
+  export FREUND_PANE_SCRIPT FREUND_PANE_DIR
+  export -f freund_item freund_rows freund_link
+  unset FZF_API_KEY
+  trap 'if [ -n "$timer" ]; then kill "$timer" 2>/dev/null || :; fi; rm -rf "$FREUND_PANE_DIR"' EXIT
+  trap 'exit 129' HUP
+  trap 'exit 143' TERM
+  pane_timer "$FREUND_PANE_DIR" &
+  timer=$!
+
+  fzf --with-shell "$BASH -c" --listen="$FREUND_PANE_DIR/fzf.sock" --no-sort --track \
+    --delimiter=$'\t' --preview 'freund_item --preview {1}' --preview-window 'right:60%:hidden' \
+    --bind 'start,ctrl-r:reload-sync(freund_rows)' --bind 'enter:show-preview' \
+    "$@" </dev/null >/dev/null
+)

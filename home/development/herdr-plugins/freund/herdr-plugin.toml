@@ -23,3 +23,87 @@ id = "attach-all"
 title = "hc: attach all"
 contexts = [ "pane", "workspace" ]
 command = [ "@bash@", "attach-all.sh" ]
+
+[[panes]]
+id = "issues"
+title = "issues"
+placement = "split"
+command = [ "@bash@", "-c", "exec @bash@ \"$HERDR_PLUGIN_ROOT/issues.sh\"" ]
+
+[[actions]]
+id = "issues"
+title = "GitHub: issues"
+contexts = [ "pane", "workspace" ]
+command = [ "@bash@", "open.sh", "issues" ]
+
+[[panes]]
+id = "actions"
+title = "actions"
+placement = "split"
+command = [ "@bash@", "-c", "exec @bash@ \"$HERDR_PLUGIN_ROOT/actions.sh\"" ]
+
+[[actions]]
+id = "actions"
+title = "GitHub: actions"
+contexts = [ "pane", "workspace" ]
+command = [ "@bash@", "open.sh", "actions" ]
+
+[[panes]]
+id = "gitlab"
+title = "gitlab"
+placement = "split"
+command = [ "@bash@", "-c", "exec @bash@ \"$HERDR_PLUGIN_ROOT/gitlab.sh\"" ]
+
+[[actions]]
+id = "gitlab"
+title = "GitLab: issues and merge requests"
+contexts = [ "pane", "workspace" ]
+command = [ "@bash@", "open.sh", "gitlab" ]
+
+[[panes]]
+id = "reviewer"
+title = "reviewer"
+placement = "split"
+command = [ "@bash@", "-c", "exec @bash@ \"$HERDR_PLUGIN_ROOT/reviewer.sh\"" ]
+
+[[actions]]
+id = "reviewer"
+title = "reviewer: changed files"
+contexts = [ "pane", "workspace" ]
+command = [ "@bash@", "open.sh", "reviewer" ]
+
+[[panes]]
+id = "agent-plans"
+title = "agent plan"
+placement = "split"
+command = [ "@bash@", "-c", "exec @bash@ \"$HERDR_PLUGIN_ROOT/agent-plans.sh\"" ]
+
+[[actions]]
+id = "agent-plans"
+title = "agent-plans: open pane"
+contexts = [ "pane" ]
+command = [ "@bash@", "open.sh", "agent-plans" ]
+
+[[panes]]
+id = "markdown"
+title = "markdown"
+placement = "popup"
+command = [ "@bash@", "-c", "exec @bash@ \"$HERDR_PLUGIN_ROOT/markdown.sh\"" ]
+
+[[actions]]
+id = "markdown"
+title = "markdown: browse"
+contexts = [ "pane", "workspace" ]
+command = [ "@bash@", "open.sh", "markdown" ]
+
+[[panes]]
+id = "lazygit"
+title = "lazygit"
+placement = "popup"
+command = [ "@bash@", "-c", "exec @bash@ \"$HERDR_PLUGIN_ROOT/lazygit.sh\"" ]
+
+[[actions]]
+id = "lazygit"
+title = "git: lazygit"
+contexts = [ "pane", "workspace" ]
+command = [ "@bash@", "open.sh", "lazygit" ]
