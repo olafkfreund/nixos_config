@@ -221,6 +221,14 @@ panel goes back to opening runs in the browser and to its `log` link.
 - 2: home/development/herdr-app/mods/actions/viewer.js
 - 3: `herdr-app check home/development/herdr-app/mods/actions` → check passed
 - 3: `npx -y markdownlint-cli2 docs/applications/herdr.md home/development/herdr-app/mods/actions/NIXOS.md` → 0 issues
+- 4: `grep -c 'run view 48773747281 --repo .*databaseId,number' gh-trace-3605.txt` → 2 (the click, then Refresh)
+- 4: `grep 'run view 48780004849 --repo .*databaseId,number' gh-trace-3605.txt` → 5 calls, 12.0 s apart, none after ✕
+- 4: `grep -c -- '--log-failed' gh-trace-3605.txt` → 1, for job 149965649836 of failed run 48780004816
+- O1: `journalctl --user | grep 'actions/runs/48773747281'` → no browser on the row click, Chrome only from Open on GitHub
+- O2: `ai-mirror screenshot` → run 48773747281 dialog: header, success pill, jobs with numbered steps and marks
+- O3: `grep 'run view 48780004849 --repo .*databaseId,number' gh-trace-3605.txt` → every 12.0 s while running
+- O4: `gh run view --job 149965649836 --log-failed | tail -40` → the same 12 lines the dialog shows under plan-evidence
+- O5: `wl-paste` → <https://github.com/olafkfreund/nixos_config/actions/runs/48773747281> after Copy; ✕ closed the dialog
 
 ## Review triage
 
