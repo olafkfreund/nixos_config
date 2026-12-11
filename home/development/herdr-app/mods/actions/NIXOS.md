@@ -16,9 +16,9 @@ sidebar.
   `gh run view --job <id> --log-failed` (fetched once per job). Refresh, Copy (the run URL), Open on GitHub and ✕.
   The dialog reads `gh run view <id> --json ...` every 10 s while the run is queued or running, and not at all once
   it has finished or the dialog is closed. The old `log` link is gone; the dialog shows the log tail.
-- Polling, while the panel shows: the focus is checked every 1 s and the branch every 5 s; either changing refreshes
-  at once. Otherwise every 10 s while a run is queued or running, 60 s when none is. Hidden (or not found), only a
-  300 s refresh runs, for notifications; opening the panel refreshes at once.
+- Polling, while the panel shows: the focus is checked every 2.5 s (#3606) and the branch every 5 s; either changing
+  refreshes at once. Otherwise every 10 s while a run is queued or running, 60 s when none is. Hidden (or not found),
+  only a 300 s refresh runs, for notifications; opening the panel refreshes at once.
 - A run on the focused branch that goes from queued or running to finished sends a notification: `✓ <workflow>
   passed` or `✗ <workflow> failed`. A run seen for the first time never notifies.
 - `rows.js` holds the pure functions; `node test.mjs` checks them on fixtures.

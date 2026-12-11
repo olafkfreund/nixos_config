@@ -41,6 +41,48 @@ allow() {
   exit 0
 }
 
+check_targets() {
+  local wt target resolved rel
+  [ -n "${AGY_WORKTREE:-}" ] || deny "AGY_WORKTREE is not set"
+  wt="$(@realpath@ -m -- "$AGY_WORKTREE")"
+  [ -n "$wt" ] || deny "cannot resolve AGY_WORKTREE"
+  while IFS= read -r target; do
+    # A relative or %-encoded path resolves differently for agy than for realpath.
+    case "$target" in
+      *%*) deny "Antigravity implementation needs an absolute, unencoded path" ;;
+      /*) ;;
+      *) deny "Antigravity implementation needs an absolute, unencoded path" ;;
+    esac
+    # shortcut: a parallel run_command can swap in a symlink after this check; only --sandbox closes that (#2453).
+    resolved="$(@realpath@ -m -- "$target")"
+    case "$resolved/" in
+      "$wt"/*) ;;
+      *) deny "Antigravity implementation may only write inside $AGY_WORKTREE (#2296)" ;;
+    esac
+    # These paths run code outside the sandbox (hooks, direnv, pre-commit, devenv).
+    rel="${resolved#"$wt"/}"
+    case "/$rel/" in
+      */.git/* | */.claude/* | */.envrc/* | */.direnv/* | */.githooks/*)
+        deny "Antigravity implementation may not write $rel: it runs code outside the sandbox (#2453)"
+        ;;
+    esac
+    case "${rel##*/}" in
+      .pre-commit-config.yaml | devenv.nix)
+        deny "Antigravity implementation may not write $rel: it runs code outside the sandbox (#2453)"
+        ;;
+    esac
+    # A hard link would write through to a file outside the worktree.
+    if [ -e "$resolved" ] && [ ! -d "$resolved" ] && [ "$(@stat@ -c %h -- "$resolved" 2>/dev/null)" != 1 ]; then
+      deny "Antigravity implementation refuses a hard-linked target (#2453)"
+    fi
+  done
+}
+
+require_args_object() {
+  @jq@ -e '.toolCall | has("args") and (.args | type) == "object"' <<<"$payload" >/dev/null 2>&1 \
+    || deny "$name needs an args object"
+}
+
 name="$(echo "$payload" | @jq@ -r '.toolCall.name // empty' 2>/dev/null)"
 
 if ! echo "$payload" | @jq@ -e .toolCall >/dev/null 2>&1; then
@@ -49,7 +91,7 @@ fi
 
 # agy's own config (settings.json allow rules, hooks.json) is out of bounds for
 # a coder session, by any tool, or plain agy could inherit its permissions (#2291).
-if echo "$payload" | @jq@ -e '[.toolCall.args | .. | strings] | any(test("\\.gemini"))' >/dev/null 2>&1; then
+if [ "$name" != send_message ] && echo "$payload" | @jq@ -e '[.toolCall.args | .. | strings] | any(test("\\.gemini"))' >/dev/null 2>&1; then
   deny "Antigravity implementation may not touch ~/.gemini (#2291)"
 fi
 
@@ -72,7 +114,6 @@ case "$name" in
   # Hooks run in ~/.gemini/config. The implementation launcher passes its
   # run directory as AGY_WORKTREE so the guard can scope file writes (#2296).
   write_to_file | replace_file_content | multi_replace_file_content | write_file | edit_file)
-    [ -n "${AGY_WORKTREE:-}" ] || deny "AGY_WORKTREE is not set"
     # Every Path/TargetFile arg must be inside: agy decodes keys case-insensitively
     # and may write either one, so checking only the first would be a bypass.
     # Any other string arg named like a path could be a second write target.
@@ -81,38 +122,7 @@ case "$name" in
     fi
     targets="$(echo "$payload" | @jq@ -r '[.toolCall.args | to_entries[] | select(.key | ascii_downcase | . == "path" or . == "targetfile") | .value] | if length == 0 or any(.[]; type != "string" or . == "" or test("\n")) then empty else .[] | sub("^file://"; "") end')"
     [ -n "$targets" ] || deny "$name without a path"
-    wt="$(@realpath@ -m -- "$AGY_WORKTREE")"
-    [ -n "$wt" ] || deny "cannot resolve AGY_WORKTREE"
-    while IFS= read -r target; do
-      # A relative or %-encoded path resolves differently for agy than for realpath.
-      case "$target" in
-        *%*) deny "Antigravity implementation needs an absolute, unencoded path" ;;
-        /*) ;;
-        *) deny "Antigravity implementation needs an absolute, unencoded path" ;;
-      esac
-      # shortcut: a parallel run_command can swap in a symlink after this check; only --sandbox closes that (#2453).
-      resolved="$(@realpath@ -m -- "$target")"
-      case "$resolved/" in
-        "$wt"/*) ;;
-        *) deny "Antigravity implementation may only write inside $AGY_WORKTREE (#2296)" ;;
-      esac
-      # These paths run code outside the sandbox (hooks, direnv, pre-commit, devenv).
-      rel="${resolved#"$wt"/}"
-      case "/$rel/" in
-        */.git/* | */.claude/* | */.envrc/* | */.direnv/* | */.githooks/*)
-          deny "Antigravity implementation may not write $rel: it runs code outside the sandbox (#2453)"
-          ;;
-      esac
-      case "${rel##*/}" in
-        .pre-commit-config.yaml | devenv.nix)
-          deny "Antigravity implementation may not write $rel: it runs code outside the sandbox (#2453)"
-          ;;
-      esac
-      # A hard link would write through to a file outside the worktree.
-      if [ -e "$resolved" ] && [ ! -d "$resolved" ] && [ "$(@stat@ -c %h -- "$resolved" 2>/dev/null)" != 1 ]; then
-        deny "Antigravity implementation refuses a hard-linked target (#2453)"
-      fi
-    done <<<"$targets"
+    check_targets <<<"$targets"
     allow
     ;;
   run_command)
@@ -136,6 +146,44 @@ case "$name" in
     else
       deny "coder guard failed (exit $code): $msg"
     fi
+    ;;
+  invoke_subagent)
+    require_args_object
+    @jq@ -e '
+      [.toolCall.args | to_entries[] | select(.key | ascii_downcase == "typename") | .value]
+      | length == 1 and (.[0] | strings | ascii_downcase == "image-generator")
+    ' <<<"$payload" >/dev/null 2>&1 || deny "invoke_subagent is allowed only for image-generator"
+    allow
+    ;;
+  generate_image)
+    require_args_object
+    targets="$(@jq@ -r '
+      def no_nul: explode | any(. == 0) | not;
+      .toolCall.args | with_entries(.key |= ascii_downcase)
+      | if (keys - ["prompt", "aspectratio", "imagepaths", "imagename"]) != [] then error("unknown key") end
+      | if has("imagename") then
+          if (.imagename | type == "string" and (contains("/") or contains("..") | not) and no_nul)
+          then . else error("invalid ImageName") end
+        end
+      | .imagepaths
+      | if type == "null" then []
+        elif type == "array" and all(.[]; type == "string" and no_nul and (contains("\n") | not))
+        then map(ltrimstr("file://"))
+        else error("invalid ImagePaths") end
+      | if any(.[]; . == "") then error("empty reference") else .[] end
+    ' <<<"$payload" 2>/dev/null)" || deny "generate_image has invalid arguments"
+    if [ -n "$targets" ]; then
+      check_targets <<<"$targets"
+    fi
+    allow
+    ;;
+  send_message)
+    require_args_object
+    @jq@ -e '
+      .toolCall.args | with_entries(.key |= ascii_downcase)
+      | keys == ["message", "recipient"] and all(.[]; type == "string")
+    ' <<<"$payload" >/dev/null 2>&1 || deny "send_message needs string Recipient and Message arguments"
+    allow
     ;;
   *)
     deny "tool ${name:-<missing>} is not allowed under Antigravity implementation"

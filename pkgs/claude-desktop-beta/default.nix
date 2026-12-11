@@ -65,7 +65,7 @@
 # then update `version` + `sha256` below (hex sha256 from the index is accepted
 # by fetchurl as-is).
 let
-  version = "18.57950.2";
+  version = "19.9903.1";
 
   # dlopen'd at runtime (not in DT_NEEDED) — appended to RUNPATH.
   runtimeLibs = [
@@ -82,7 +82,7 @@ stdenv.mkDerivation {
 
   src = fetchurl {
     url = "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_${version}_amd64.deb";
-    sha256 = "de426079f44620487d159b368d3129ebd6bd88d9756ef9dceb4104896dbbb8f4";
+    sha256 = "8b615bee7356063648abccaf8e8213bfd0bea095f57fb25415d0ab207a333ae3";
   };
 
   nativeBuildInputs = [

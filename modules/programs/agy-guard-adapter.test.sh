@@ -153,7 +153,61 @@ if [ "$got" != "deny" ]; then
   fail=1
 fi
 
+# Image work (#3602): image-generator subagent, generate_image, send_message.
+# Each new tool needs an exact args object: with Args, jq sees no strings for the shared checks.
+for n in invoke_subagent generate_image send_message; do
+  t 1 "$(jq -n --arg n "$n" '{toolCall:{name:$n}}')" deny                                   # no args
+  t 1 "$(jq -n --arg n "$n" '{toolCall:{name:$n,args:null}}')" deny                         # args null
+  t 1 "$(jq -n --arg n "$n" '{toolCall:{name:$n,args:[]}}')" deny                           # args an array
+  t 1 "$(jq -n --arg n "$n" '{toolCall:{name:$n,Args:{ImagePaths:["/etc/passwd"]}}}')" deny # Args, not args
+done
+t 1 "$(jq -n '{toolCall:{name:"invoke_subagent",args:{TypeName:"image-generator"}}}')" allow
+t 1 "$(jq -n '{toolCall:{name:"invoke_subagent",args:{typename:"Image-Generator",Prompt:"x"}}}')" allow
+t 1 "$(jq -n '{toolCall:{name:"invoke_subagent",args:{TypeName:"browser"}}}')" deny
+t 1 "$(jq -n '{toolCall:{name:"invoke_subagent",args:{}}}')" deny
+t 1 '{"toolCall":{"name":"invoke_subagent","args":{"TypeName":"image-generator","typeName":"image-generator"}}}' deny
+t 1 "$(jq -n '{toolCall:{name:"invoke_subagent",args:{TypeName:["image-generator"]}}}')" deny
+t 1 "$(jq -n '{toolCall:{name:"invoke_subagent",args:{TypeName:"image-generator",Prompt:"read ~/.gemini/x"}}}')" deny # #2291
+t 1 "$(jq -n '{toolCall:{name:"generate_image",args:{}}}')" allow
+t 1 "$(jq -n '{toolCall:{name:"generate_image",args:{Prompt:"x"}}}')" allow
+t 1 "$(jq -n '{toolCall:{name:"generate_image",args:{Prompt:"x",ImagePaths:null}}}')" allow
+t 1 "$(jq -n '{toolCall:{name:"generate_image",args:{Prompt:"x",ImagePaths:[]}}}')" allow
+t 1 "$(jq -n '{toolCall:{name:"generate_image",args:{Prompt:"x",AspectRatio:"1:1",ImageName:"icon",ImagePaths:["/tmp/wt/ref.png","file:///tmp/wt/b.png"]}}}')" allow
+t 1 "$(jq -n '{toolCall:{name:"generate_image",args:{prompt:"x",imagepaths:["/tmp/wt/ref.png"]}}}')" allow
+# A reference image is uploaded with the prompt, so each one passes the write-target checks.
+for p in '["/etc/passwd"]' '["/tmp/wt/ok.png","/etc/passwd"]' '["ref.png"]' '["/tmp/wt/a%2e.png"]' \
+  '["/tmp/wt/.git/x.png"]' '"/tmp/wt/ref.png"' false '{}' '[""]' '["file://"]' '[1]' \
+  '["/tmp/wt/a\n/etc/passwd"]' '["/tmp/wt/a\u0000b"]'; do
+  t 1 "{\"toolCall\":{\"name\":\"generate_image\",\"args\":{\"Prompt\":\"x\",\"ImagePaths\":$p}}}" deny
+done
+t 1 '{"toolCall":{"name":"generate_image","args":{"ImagePaths":["/tmp/wt/a.png"],"imagePaths":["/etc/passwd"]}}}' deny
+for n in '"a/b"' '"..x"' '"a\u0000b"' 7; do
+  t 1 "{\"toolCall\":{\"name\":\"generate_image\",\"args\":{\"Prompt\":\"x\",\"ImageName\":$n}}}" deny
+done
+t 1 "$(jq -n '{toolCall:{name:"generate_image",args:{Prompt:"x",OutputPath:"/tmp/wt/o.png"}}}')" deny
+# The subagent's reply names the image under ~/.gemini/antigravity-cli/brain; send_message writes no file.
+t 1 "$(jq -n '{toolCall:{name:"send_message",args:{Recipient:"r",Message:"saved /home/u/.gemini/antigravity-cli/brain/s/icon.png"}}}')" allow
+t 1 "$(jq -n '{toolCall:{name:"send_message",args:{recipient:"r",message:"m"}}}')" allow
+t 1 "$(jq -n '{toolCall:{name:"send_message",args:{Recipient:"r"}}}')" deny
+t 1 "$(jq -n '{toolCall:{name:"send_message",args:{Message:"m"}}}')" deny
+t 1 "$(jq -n '{toolCall:{name:"send_message",args:{Recipient:1,Message:"m"}}}')" deny
+t 1 "$(jq -n '{toolCall:{name:"send_message",args:{Recipient:"r",Message:["m"]}}}')" deny
+t 1 "$(jq -n '{toolCall:{name:"send_message",args:{Recipient:"r",Message:"m",Path:"/tmp/wt/x"}}}')" deny
+t 1 "$(jq -n '{toolCall:{name:"send_message",args:{Recipient:"r",Message:"~/.gemini/x",Path:"/home/u/.gemini/settings.json"}}}')" deny
+t 1 '{"toolCall":{"name":"send_message","args":{"Recipient":"r","Message":"m","message":"m"}}}' deny
+t 1 "$(jq -n '{toolCall:{name:"write_to_file",args:{TargetFile:"/tmp/wt/.gemini/settings.json",CodeContent:"x"}}}')" deny # #2291
+# A hard-linked or symlinked reference inside the worktree points outside it.
+for c in "h deny" "s deny" "plain allow"; do
+  set -- $c
+  got="$(jq -n --arg p "$hl/$1" '{toolCall:{name:"generate_image",args:{Prompt:"x",ImagePaths:[$p]}}}' | env AGY_CODER=1 AGY_WORKTREE="$hl" bash "$adapter" | jq -r .decision)"
+  if [ "$got" != "$2" ]; then
+    echo "FAIL got=$got want=$2: generate_image reference $1"
+    fail=1
+  fi
+done
+
 # Without AGY_CODER, the guard is bypassed regardless of tool or payload.
+t "" "$(jq -n '{toolCall:{name:"invoke_subagent",args:{TypeName:"browser"}}}')" allow
 t "" "$(payload "git commit -m x")" allow
 t "" "$(jq -n '{toolCall:{name:"totally_unknown_tool",args:{}}}')" allow
 t "" "$(payload "git add -- file")" allow

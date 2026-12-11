@@ -35,17 +35,17 @@ export default class Actions extends View {
   init(_props, cx) {
     if (props()?.run) { this.viewer = new RunViewer(props().run, props().overlay, cx); return; }  // the run dialog
     this.byKey = new Map(); this.branches = new Map(); this.seen = new Map(); this.tick = 0; this.at = 0; this.busy = false;
-    if (!checking()) { this.refresh(cx); cx.timer.every(1000, (cx) => this.onTick(cx)); }
+    if (!checking()) { this.refresh(cx); cx.timer.every(2500, (cx) => this.onTick(cx)); }
   }
 
-  // Each second, while the panel shows: a new focus refreshes at once; every fifth tick the branch is read and a
-  // change refreshes; otherwise the interval decides (10 s with a run going, 60 s idle). Hidden, only the 300 s
+  // Every 2.5 s (timer callbacks cost the app memory and CPU, #3606), while the panel shows: a new focus refreshes at
+  // once; every second tick (5 s) the branch is read and a change refreshes; otherwise the interval decides (10 s with a run going, 60 s idle). Hidden, only the 300 s
   // interval runs (for notifications), and opening the panel refreshes at once.
   onTick(cx) {
     const hidden = !visible(), opened = this.hidden && !hidden;
     this.hidden = hidden;
     if (!hidden && (opened || locKey() !== this.loc)) return this.refresh(cx);
-    if (!hidden && ++this.tick % 5 === 0) this.checkBranch(cx);
+    if (!hidden && ++this.tick % 2 === 0) this.checkBranch(cx);
     const shown = this.byKey.get(this.key);
     if (!this.busy && Date.now() - this.at >= intervalOf({ anyActive: !!shown?.anyActive, hidden })) this.refresh(cx);
   }

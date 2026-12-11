@@ -33,7 +33,9 @@ Per-host user files in `Users/<user>/` compose the Home Manager config. Home Man
    `NoNewPrivileges = true`, `ProtectHome = true` (exceptions: Sunshine, see `docs/applications/sunshine.md`;
    Flux's `fluxd` user unit and its `flux-guard` units, see `docs/applications/flux.md`;
    omaPOD's `omapod-refresh` and `omapod-settings` user units, see `docs/applications/omapod.md`; the
-   `hc-core-ensure` user unit, which must act on the user's own hc core, see `docs/applications/herdr.md`; the guarded upgrade's
+   `hc-core-ensure` user unit, which must act on the user's own hc core, see `docs/applications/herdr.md`; the
+   `herdr-app-trim` user unit, which restarts the user's own herdr-app window when it has grown or broken, see
+   `docs/applications/herdr.md`; the guarded upgrade's
    `guarded-idle-report` and `guarded-idle-beat` user units, the `guarded-upgrade-recover` unit and the `nixos-upgrade`
    unit it runs as, see `docs/applications/guarded-upgrade.md`; the `agent-usage` user unit, see
    `docs/tooling/token-budget.md#weekly-usage-review`; the four `obsidian-*` Nexus feed user units, which
