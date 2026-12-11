@@ -8,6 +8,7 @@ tiers:
   3: "standard — plan-progress and actions ticks to 2.5 s, checks every second tick; tests and herdr-app check"
   4: "heavy — a user timer that restarts the owner's app unattended; the guards are the critical invariant"
   5: "light — docs: herdr.md section and the AGENTS.md unit exception"
+  6: "standard — a cancelled watch in plan-progress; proven by the slot probe, node test and herdr-app check"
 reviewers:
   - "codex (plan) — agent-team plan review"
   - "codex (diff) — agent-team diff review, a provider other than Claude, which implements every step"
@@ -185,6 +186,19 @@ Approved decisions, carried from the spec:
    - Verify: `npx -y markdownlint-cli2 docs/applications/herdr.md AGENTS.md` → 0 issues.
    Deps: 4
    Traps: line-initial `#3606` turns into a heading in Markdown; keep issue numbers mid-line.
+
+6. `home/development/herdr-app/mods/plan-progress/main.js` `watch()` (about line 85): cancel the previous
+   `watchFolder` before starting the next (`this.pending?.cancel()`, as the upstream `files` mod does), and clear
+   `this.watched` in the catch only when it is still this root. Found 2026-12-11: every focus change to another task
+   left the old watch waiting forever, holding a host task slot; after about 13 hours the app hit its 1024 limit, and
+   every mod failed (issues stuck on "Syncing", RangeErrors in actions and agent-plans).
+   - Verify:
+     - `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok;
+     - `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed;
+     - the slot probe (a mod that counts free host task slots) in a separate window with the full layout, over 40
+       `agent.next` focus changes: 0 slots lost (44 before the fix; plan-progress alone 52 before, 4 after).
+   Deps: none
+   Traps: the plan-progress mod alone is changed; upstream mods are not edited.
 
 ## Post-merge
 
