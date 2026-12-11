@@ -250,6 +250,7 @@ None yet.
 - 4: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.activationPackage` → built
 - 4: `nix-query.py value home-manager.users.olafkfreund.systemd.user.timers.herdr-app-trim --host p620` → 5min, timers.target
 - 4: `herdr-app-trim --dry-run` → skip: not idle (no report)
+- 5: `npx -y markdownlint-cli2 docs/applications/herdr.md AGENTS.md` → 0 issues
 - 6: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
 - 6: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
 - 6: slot probe, full layout, 40 `agent.next` focus changes → 0 slots lost (44 before the fix)
