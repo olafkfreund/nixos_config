@@ -11,7 +11,8 @@ let
   trim = pkgs.writeShellApplication {
     name = "herdr-app-trim";
     runtimeInputs = [ pkgs.customPkgs.herdr-app pkgs.coreutils pkgs.gawk pkgs.gnugrep pkgs.iproute2 pkgs.jq pkgs.systemd ];
-    text = builtins.readFile ./herdr-app/trim.sh;
+    # The option's threshold is the default for manual runs too; TRIM_MAX_MB still overrides it.
+    text = ": \"\${TRIM_MAX_MB:=${toString trimCfg.maxRssMB}}\"\n" + builtins.readFile ./herdr-app/trim.sh;
   };
 
   issues = pkgs.fetchFromGitHub {
@@ -271,7 +272,6 @@ in
         Unit.Description = "Restart herdr-app when it has grown or broken (#3606)";
         Service = {
           Type = "oneshot";
-          Environment = [ "TRIM_MAX_MB=${toString trimCfg.maxRssMB}" ];
           ExecStart = lib.getExe trim;
         };
       };

@@ -233,7 +233,13 @@ the merge commit.
 
 ## Deviations
 
-None yet.
+- Post-merge 5 says p510 never restarts. It does at the host task limit, which needs no idle report (codex-diff r1
+  claim). Only the size path needs idleness there; the docs say so.
+- Step 4: the RSS threshold is baked into the package (`: "${TRIM_MAX_MB:=<maxRssMB>}"`) instead of the unit's
+  `Environment`, so a manual `--dry-run` uses the option too (codex-diff r1).
+- Step 4: the idle report must be owned by the session's user and not from the future, as `guarded_upgrade.py`
+  checks; `listener` fails on a failed `ss` (codex-diff r1 F1, F3).
+- Step 6: a watch carries its own token, and only the newest refresh (`seq`) replaces it (codex-diff r1 F2).
 
 ## Evidence
 
@@ -251,6 +257,8 @@ None yet.
 - 4: `nix-query.py value home-manager.users.olafkfreund.systemd.user.timers.herdr-app-trim --host p620` → 5min, timers.target
 - 4: `herdr-app-trim --dry-run` → skip: not idle (no report)
 - 5: `npx -y markdownlint-cli2 docs/applications/herdr.md AGENTS.md` → 0 issues
+- 4: trim-test.sh's new fixtures (future report, foreign owner, failing ss) against the pre-fix trim.sh → 3 FAIL
+- 4: `nix eval` with `programs.herdrApp.trim.enable = false` → { service = false; timer = false; }
 - 6: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
 - 6: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
 - 6: slot probe, full layout, 40 `agent.next` focus changes → 0 slots lost (44 before the fix)
@@ -267,3 +275,8 @@ None yet.
 - codex-plan r1 F6 wrong Home Manager unit shape and option scope => fixed (D4 sections, module-scope options)
 - codex-plan r1 F7 a 2 s tick turns 5 s checks into 6 s => fixed (spec amended: 2.5 s tick, every second tick)
 - codex-plan r1 F8 step 1 and O2 evidence too loose => fixed (step 1 body check, Post-merge 2 method)
+- codex-diff r1: 4 findings
+- codex-diff r1 F1 [blocker] the idle report is not checked for owner or a future time => fixed (trim.sh idle, 2 fixtures)
+- codex-diff r1 F2 an older refresh can cancel the newest plan-progress watch => fixed (watch token and seq check)
+- codex-diff r1 F3 a failed ss with partial output can pass as one window => fixed (listener returns 1, fixture)
+- codex-diff r1 F4 toplevel builds and the disabled-option eval were not recorded => fixed (Evidence step 4)

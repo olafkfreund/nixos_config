@@ -11,10 +11,13 @@ cat >"$t/bin/ss" <<'EOF'
 #!/usr/bin/env bash
 n=$(($(cat "$FIX/ss.n" 2>/dev/null || echo 0) + 1)); echo "$n" >"$FIX/ss.n"
 if [ "$n" -gt 1 ] && [ -f "$FIX/ss.later" ]; then cat "$FIX/ss.later"; else cat "$FIX/ss.out"; fi
+[ -f "$FIX/ss.fail" ] && exit 1
+exit 0
 EOF
 cat >"$t/bin/loginctl" <<'EOF'
 #!/usr/bin/env bash
-echo "${FIX_SID}"
+n=$(($(cat "$FIX/sid.n" 2>/dev/null || echo 0) + 1)); echo "$n" >"$FIX/sid.n"
+if [ "$n" -gt 1 ] && [ -f "$FIX/sid.later" ]; then cat "$FIX/sid.later"; else echo "${FIX_SID}"; fi
 EOF
 cat >"$t/bin/herdr-app" <<'EOF'
 #!/usr/bin/env bash
@@ -31,7 +34,7 @@ chmod +x "$t/bin/"*
 
 sock="u_str LISTEN 0 0 $t/home/herdr-app.sock 1 * 0 users:((\"herdr-app\",pid=42,fd=9))"
 reset() {
-  rm -f "$t/ss.n" "$t/ss.later" "$t/status.fail" "$t/calls"
+  rm -f "$t/ss.n" "$t/ss.later" "$t/ss.fail" "$t/sid.n" "$t/sid.later" "$t/status.fail" "$t/calls"
   echo "$sock" >"$t/ss.out"
   printf 'VmRSS:\t%s kB\n' $((500 * 1024)) >"$t/proc/42/status"
   printf '{"session": "s1", "reported_session": "s1", "status": "idle", "at": %s}\n' "$(date +%s)" >"$t/idle/$uid"
@@ -40,7 +43,7 @@ reset() {
 fails=0
 check() { # name, expected log prefix, expected restart calls, [args]
   local out calls
-  out=$(FIX=$t FIX_SID=s1 PATH="$t/bin:$PATH" TRIM_HOME="$t/home" TRIM_IDLE_DIR="$t/idle" TRIM_PROC="$t/proc" \
+  out=$(FIX=$t FIX_SID=s1 TRIM_UID=${TRIM_UID:-$uid} PATH="$t/bin:$PATH" TRIM_HOME="$t/home" TRIM_IDLE_DIR="$t/idle" TRIM_PROC="$t/proc" \
     TRIM_MAX_MB=400 bash -euo pipefail "$here/trim.sh" "${@:4}")
   calls=$(grep -c "do app.restart" "$t/calls" 2>/dev/null || true)
   if [[ "$out" != "$2"* ]] || [ "${calls:-0}" != "$3" ]; then
@@ -70,6 +73,18 @@ check "no idle report" "skip: not idle" 0
 reset
 printf '{"session": "s1", "reported_session": "s1", "status": "idle", "at": %s}\n' $(($(date +%s) - 121)) >"$t/idle/$uid"
 check "stale report" "skip: not idle" 0
+reset
+printf '{"session": "s1", "reported_session": "s1", "status": "idle", "at": %s}\n' $(($(date +%s) + 60)) >"$t/idle/$uid"
+check "report from the future" "skip: not idle" 0
+reset
+cp "$t/idle/$uid" "$t/idle/0"
+TRIM_UID=0 check "report owned by another user" "skip: not idle" 0
+reset
+touch "$t/ss.fail"
+check "ss fails after partial output" "skip: no single" 0
+reset
+echo s2 >"$t/sid.later"
+check "idle withdrawn before restart" "skip: changed" 0
 reset
 sed -i 's/"idle"/"busy"/' "$t/idle/$uid"
 check "not idle status" "skip: not idle" 0

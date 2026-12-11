@@ -59,7 +59,7 @@ export default class PlanProgress extends View {
         const st = await exec("awk", [FRONT_STATUS, ...found]).catch(() => ({}));
         const byFile = statusMap(st.stdout);
         const stages = Object.fromEntries(Object.entries(task.files).map(([k, f]) => [k, f ? byFile.get(f) ?? "" : null]));
-        if (this.watched !== root) { this.watched = root; this.watch(root, cx); }
+        if (this.watched !== root && seq === this.seq) { this.watched = root; this.watch(root, cx); }
         if (!plan) return show(panelRows({ task, stages }));
         const key = `${task.followed}\0${plan}`;  // the header differs between own and followed views
         if (this.cache.has(key)) show(this.cache.get(key));
@@ -85,10 +85,11 @@ export default class PlanProgress extends View {
   watch(root, cx) {
     // Cancel the old task's watch: left waiting, each focus change held a host task slot until the app ran out (#3606).
     this.pending?.cancel();
+    const me = (this.watchId = {});  // a late cancellation of an older watch must not touch this one
     cx.spawn(async (cx) => {
       try {
-        while (this.watched === root) { this.pending = watchFolder(`${root}/plan`); await this.pending; this.refresh(cx); }
-      } catch { if (this.watched === root) this.watched = null; }
+        while (this.watchId === me) { this.pending = watchFolder(`${root}/plan`); await this.pending; this.refresh(cx); }
+      } catch { if (this.watchId === me) this.watched = null; }
     });
   }
 

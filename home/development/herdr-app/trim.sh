@@ -7,25 +7,27 @@ home=${TRIM_HOME:-$HOME/.config/herdr-app}
 idle_dir=${TRIM_IDLE_DIR:-/run/guarded-upgrade-idle}
 proc=${TRIM_PROC:-/proc}
 max_mb=${TRIM_MAX_MB:-400}
-uid=$(id -u)
+uid=${TRIM_UID:-$(id -u)}
 
 app() { HERDR_APP_HOME="$home" timeout 5 herdr-app "$@"; }
 
 listener() {
   local pids
-  pids=$(ss -xlpH src "$home/herdr-app.sock" 2>/dev/null | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u)
+  # A failed query (or no match) is never "one window", even with partial output.
+  pids=$(ss -xlpH src "$home/herdr-app.sock" 2>/dev/null | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u) || return 1
   [ "$(printf '%s\n' "$pids" | grep -c .)" = 1 ] && printf '%s\n' "$pids"
 }
 
 idle() {
   local f=$idle_dir/$uid sid now
-  [ -f "$f" ] || {
+  # Trusted only when the session's own user wrote it: the folder is sticky and writable by all (as guarded_upgrade.py).
+  [ -f "$f" ] && [ "$(stat -c %u "$f" 2>/dev/null)" = "$uid" ] || {
     why="no report"; return 1
   }
   sid=$(loginctl show-user "$uid" -p Display --value 2>/dev/null)
   now=$(date +%s)
   jq -e --arg sid "$sid" --argjson now "$now" \
-    '.status == "idle" and ($now - .at) <= 120 and .session == .reported_session and .session == $sid and $sid != ""' \
+    '.status == "idle" and ($now - .at) >= 0 and ($now - .at) <= 120 and .session == .reported_session and .session == $sid and $sid != ""' \
     "$f" >/dev/null 2>&1 || {
       why="report stale, not idle or another session"; return 1
     }
