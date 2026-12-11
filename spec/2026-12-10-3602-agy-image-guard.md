@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3602
 intent: intent/2026-12-10-3602-agy-image-guard.md
 ---
