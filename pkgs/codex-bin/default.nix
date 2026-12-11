@@ -13,16 +13,16 @@
 }:
 
 let
-  version = "0.175.0";
+  version = "0.177.0";
 
   sources = {
     x86_64-linux = {
       target = "x86_64-unknown-linux-musl";
-      hash = "sha256-ue5Bt5wmyDFwAYKPxt1Oows4yLGR7FOujVa/MUhnIoE=";
+      hash = "sha256-e/jiT840rEYbS0/rmQMIMe0IPuOcOjJvqt9Xt17vrhQ=";
     };
     aarch64-linux = {
       target = "aarch64-unknown-linux-musl";
-      hash = "sha256-bq4QS/b+nbCrJUm9JBU0M+PNhQcqj5pgjeQHHUmZLJg=";
+      hash = "sha256-RwFXgABD1h7bf0EaAGFDrAlQyLw8riIE5yffjltl3u0=";
     };
   };
 
