@@ -240,6 +240,10 @@ the merge commit.
 - Step 4: the idle report must be owned by the session's user and not from the future, as `guarded_upgrade.py`
   checks; `listener` fails on a failed `ss` (codex-diff r1 F1, F3).
 - Step 6: a watch carries its own token, and only the newest refresh (`seq`) replaces it (codex-diff r1 F2).
+- Step 6, after O2 failed: plan-progress's `find` returns only each worktree's own task files
+  (`-path '<worktree>/*/????-??-??-<n>-*.md'`, the files `pickTask` reads). From `main` it scanned every artifact in
+  42 worktrees every 5 s, 1.6 MB a time, and herdr-app never frees `exec` output (herdrdev/herdr-app#1953). This was
+  the growth O2 measured; the timers alone are flat (bench in the issue, 2026-12-11).
 
 ## Evidence
 
@@ -265,6 +269,11 @@ the merge commit.
 - 6: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
 - 6: `bisect.sh <full layout>` → 0 slots lost over 40 agent.next focus changes (44 before the fix)
 - O1: `bisect.sh plan-progress,workspace-chrome` → 52 slots lost before the fix, 4 after; other mods 0
+- 6 red: `bench: plan-progress alone, origin/main main.js, 12 min` → RSS 181 → 541 MB; spaces, gitview, reviewer +3-4 MB
+- 6: `node eq3606.mjs # old vs new find on the 43 real worktrees` → 1676179 → 4919 bytes, same pickTask result in all
+- 6: `bench: plan-progress alone, fixed vs origin/main, 6 min` → fixed 166 → 169 MB, old 165 → 284 MB
+- 6: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
+- 6: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
 
 ## Review triage
 
