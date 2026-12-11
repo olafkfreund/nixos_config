@@ -19,3 +19,26 @@ diff --git a/packages/agent-usage/mods/agent-usage/main.js b/packages/agent-usag
        let script = null;
        const remote = others.map(async (m) => {
          if (m.layout !== "ready") return { machine: m.name, error: "unreachable" };
+diff --git a/packages/powertools-settings/mods/powertools-settings/main.js b/packages/powertools-settings/mods/powertools-settings/main.js
+--- a/packages/powertools-settings/mods/powertools-settings/main.js
++++ b/packages/powertools-settings/mods/powertools-settings/main.js
+@@ -302,7 +302,6 @@
+   }
+ 
+   usage(t) {
+-    const on = shared(COLLECT_DEVCONTAINERS) !== false;
+     const rules = cleanRules(shared(RULES));
+     const prices = cleanPrices(shared(PRICES));
+     const models = seenList(shared(SEEN));
+@@ -375,10 +374,7 @@
+       .child(v_flex().w_full().child(heading(t, "Agents"))
+         .child(card(t, agentRows))
+         .child(caption(t, "The widget and open Usage panel follow these switches immediately. Turning an agent off skips its files on every machine and keeps its history for when you turn it back on.")))
+-      .child(card(t, [row(t, "Collect devcontainer usage",
+-        "Use Docker to find Claude Code and Codex sessions on this computer and connected machines. Changes apply on the next Agent Usage refresh.",
+-        toggle(t, "collect-devcontainers", on ? "Turn off devcontainer usage collection" : "Turn on devcontainer usage collection", on,
+-          () => setShared(COLLECT_DEVCONTAINERS, shared(COLLECT_DEVCONTAINERS) === false)))]))
++      // NixOS: no devcontainer switch; agent-usage collects on this machine only (#3626).
+       .child(v_flex().w_full().child(heading(t, "Other models"))
+         .child(caption(t, "Models that aren't Anthropic's through Claude Code or OpenAI's through Codex: Ollama or LM Studio on your own machine, DeepSeek, GLM, a gateway's. Agent Usage counts their tokens in a group of their own, out of the Claude and Codex limits, with dollars only at a price you give. Auto finds the models an agent has no price for. Choose Other for one served under a Claude or OpenAI name, and Claude or Codex for one of theirs served under another name. Copilot's models always count as Copilot's; its calls on your own key (BYOK) count as other, with no price.").pt(0).pb(10))
+         .child(card(t, modelRows)))

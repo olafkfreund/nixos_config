@@ -168,7 +168,9 @@ Revert the merge commit and deploy. herdr-app-sync does not delete mods it no lo
 
 ## Deviations
 
-None yet.
+- P3 also removes the "Collect devcontainer usage" switch from `powertools-settings/main.js` (lines 305, 378-381),
+  in the same `usage-local.patch`: with collection forced off the switch showed on and did nothing (codex-diff r1
+  F2).
 
 ## Evidence
 
@@ -192,6 +194,12 @@ None yet.
 - 3: `hyprctl activewindow each minute` → bench window focused in all 21 samples
 - 3: `herdr-app shot at minutes 1 and 20` → machine stats changed (CPU 3 → 5%, p510 62 → 10 W): polls ran
 - 4: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors
+- 1: `herdr-app check mods/powertools-settings mods/agent-usage # rebuilt 3807yk9w…` → check passed, check passed
+- 1: `grep -c 'Collect devcontainer usage' mods/powertools-settings/main.js # rebuilt` → 0
+- O3: `grep -c forced_login_method mods/git-panel/write.js # built` → 1 (the codex call cannot use an API key)
+- O3: `command -v rg node gh git; codex login status; claude auth status # p620` → all ok; ChatGPT; claude.ai
+- O3: `command -v rg node gh git; codex login status; claude auth status # razer` → all ok; ChatGPT; claude.ai
+- O3: `command -v rg node gh git; codex login status; claude auth status # p510` → all ok; Not logged in; none
 
 ## Review triage
 
@@ -206,3 +214,6 @@ None yet.
 - codex-plan r1 F8 keys.windows.json not installed; untracked-files risk missing => fixed (plan/2026-12-11-3626-herdr-powertools.md)
 - codex-plan r1 F9 P2 red result wrong (line 135 already static=True) => fixed (plan/2026-12-11-3626-herdr-powertools.md)
 - codex-plan r1 F10 steps 2 and 4 lack line references => fixed (plan/2026-12-11-3626-herdr-powertools.md)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 O3 lacks per-host tool and login evidence => fixed (plan/2026-12-11-3626-herdr-powertools.md)
+- codex-diff r1 F2 the settings panel shows a devcontainer switch that P3 made dead => fixed (pkgs/herdr-powertools/usage-local.patch)
