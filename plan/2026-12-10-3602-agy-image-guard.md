@@ -158,6 +158,9 @@ None yet.
 
 ## Evidence
 
+- 1: modules/programs/agy-guard-adapter.test.sh
+- 2 red: `bash modules/programs/agy-guard-adapter.test.sh` → exit 1, 11 FAIL got=deny want=allow
+
 ## Review triage
 
 - codex r1: 6 findings
