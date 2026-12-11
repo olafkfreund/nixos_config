@@ -135,6 +135,7 @@
   herdr-app-sync = pkgs.callPackage ./herdr-app-sync { };
   hc-core-ensure = pkgs.callPackage ./hc-core-ensure { inherit (pkgs.customPkgs) herdr-core; };
   herdr-agent-plans = pkgs.callPackage ./herdr-agent-plans { };
+  herdr-github = pkgs.callPackage ./herdr-github { };
   herdr-gitview = pkgs.callPackage ./herdr-gitview { };
   herdr-nvim = pkgs.callPackage ./herdr-nvim { };
   markdown-reader = pkgs.callPackage ./markdown-reader { };
