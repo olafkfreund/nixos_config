@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared by the nixos.freund scripts (#3616). Sourced, never run.
 H() { "${HERDR_BIN_PATH:-herdr}" "$@"; }
 
