@@ -180,3 +180,6 @@ None yet.
 - codex-plan r1 F4 step 2 moved write-only lines into the helper => fixed (86405057c)
 - codex-plan r1 F5 send_message and ImageName lack discriminating cases => fixed (170fade4e)
 - codex-plan r1 F6 p620 build pre-merge but scheduled post-merge => fixed (170fade4e)
+- agy-diff r1: not obtained (denied_actions: run_command denied in the read-only review)
+- agy-diff r2: 1 finding
+- agy-diff r2 F1 shellcheck required by step 2 and O4 but missing from Evidence => fixed (e252c62c1)
