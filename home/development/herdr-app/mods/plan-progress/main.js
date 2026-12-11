@@ -6,6 +6,16 @@ import { panelRows, parseWorktrees, pickTask, scanArgs, FRONT_STATUS, statusMap,
 
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
 
+// find argv for each worktree's own task files only ([path, issue] pairs): pickTask ignores the rest, and a scan of
+// every artifact in 42 worktrees returned 1.6 MB every 5 s, which herdr-app never frees (#3606, herdr-app#1953).
+const DATE = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]";
+const ownFiles = (args, pairs) => {
+  const lit = (path) => path.replace(/[[\]*?\\]/g, "\\$&");  // the root is a literal path, not a pattern
+  const pats = pairs.flatMap(([path, n], i) => [...(i ? ["-o"] : []), "-path", `${lit(path)}/*/${DATE}-${n}-*.md`]);
+  args.splice(args.length - 2, 0, "(", ...pats, ")");  // before "-printf", fmt
+  return args;
+};
+
 // The focused pane's folder and machine (null when local), as the reviewer mod finds them.
 // The focus key: machine and folder of the focused pane, from app state only (no command).
 const locKey = () => { const { cwd, on } = location(); return `${on}|${cwd}`; };
@@ -43,17 +53,18 @@ export default class PlanProgress extends View {
         if (top.code !== 0) return show(panelRows());
         const br = (await git(["rev-parse", "--abbrev-ref", "HEAD"])).stdout.trim(), n = issueOf(br);
         // find exits 1 on a missing folder; its records still count.
-        const scan = async (roots, recent) => (await exec("find", scanArgs(roots, recent)).catch(() => ({}))).stdout ?? "";
+        const scan = async (pairs, recent) =>
+          (await exec("find", ownFiles(scanArgs(pairs.map(([path]) => path), recent), pairs)).catch(() => ({}))).stdout ?? "";
         const now = Date.now() / 1000;
         let own = n ? { path: top.stdout.trim(), branch: br, n } : null;
         if (!own) {
           // A pane on an unnumbered branch follows the newest task across the worktrees (last 7 days only).
           const wts = parseWorktrees((await git(["worktree", "list", "--porcelain", "-z"])).stdout).filter((w) => issueOf(w.branch));
-          const pick = wts.length ? pickTask(wts, await scan(wts.map((w) => w.path), true), now, null) : null;
+          const pick = wts.length ? pickTask(wts, await scan(wts.map((w) => [w.path, issueOf(w.branch)]), true), now, null) : null;
           if (!pick) return show(panelRows());
           own = { path: pick.path, branch: pick.branch, n: pick.n, followed: true };
         }
-        const task = pickTask([], await scan([own.path], false), now, own);
+        const task = pickTask([], await scan([[own.path, own.n]], false), now, own);
         if (!task) return show(panelRows());
         const root = task.path, plan = task.files.plan, found = Object.values(task.files).filter(Boolean);
         const st = await exec("awk", [FRONT_STATUS, ...found]).catch(() => ({}));
