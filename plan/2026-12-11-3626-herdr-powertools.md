@@ -172,6 +172,16 @@ None yet.
 
 ## Evidence
 
+- 1: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-powertools` → 7rxkkax8…-herdr-powertools, 18 mods
+- 1: `grep -c forced_login_method mods/git-panel/write.js # built output` → 1
+- 1: `sed -n 149p mods/file-editor/html-preview.py; grep -c static=False # built` → static=True, 0
+- 1: `grep -c 'collectDevcontainers = () => false'; grep -c 'const others = \[\];' # agent-usage/main.js` → 1, 1
+- 1: `jq '[..|objects|.mod?|strings]|unique' layouts/herdr-powertools.json # built` → 12 names, all installed
+- 1: `grep -cE 'spotify|quick-actions' layouts/herdr-powertools.json # built` → 0
+- 1: `grep -rlE 'herdr-pkg|npm (i|install)|curl ' mods # built output` → nothing
+- 1 red: `grep -c forced_login_method; sed -n 149p html-preview.py # unpatched source` → 0, static=False
+- 1 red: `grep -cE 'spotify|quick-actions' layouts/herdr-powertools.json # unpatched` → 7 (the plan said 5)
+
 ## Review triage
 
 - codex-plan r1: 10 findings

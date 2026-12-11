@@ -1,0 +1,21 @@
+diff --git a/packages/agent-usage/mods/agent-usage/main.js b/packages/agent-usage/mods/agent-usage/main.js
+--- a/packages/agent-usage/mods/agent-usage/main.js
++++ b/packages/agent-usage/mods/agent-usage/main.js
+@@ -51,7 +51,7 @@
+ const HERE = () => `${appHome()}/mods/agent-usage`;
+ const SNAPSHOT = () => `${home()}/.local/state/herdr-usage/view.json`;
+ const SNAPSHOT_V = 6;
+-const collectDevcontainers = () => shared("agent-usage.collectDevcontainers") !== false;
++const collectDevcontainers = () => false;  // NixOS: no devcontainer is inspected (#3626)
+ // Which models are other, and what they cost, by the person's say in Power Tools Settings
+ // (model-rules.js).
+ const modelRules = () => cleanRules(shared(RULES));
+@@ -384,7 +384,7 @@
+         .then((r) => ({ machine: null, r }), (e) => ({ machine: null, error: String(e?.message ?? e) }));
+       // The other machines' rows are given this Mac's time zone (TZ), so their days and hours
+       // line up with these. Their history is kept there, in their own state folder.
+-      const others = machines().filter((m) => m.name !== null);
++      const others = [];  // NixOS: this machine only (#3626)
+       let script = null;
+       const remote = others.map(async (m) => {
+         if (m.layout !== "ready") return { machine: m.name, error: "unreachable" };
