@@ -21,12 +21,18 @@ unaffected. It denies by default.
 | `view_file`, `read_file`, `grep_search`, `list_dir`, `find_by_name`, `ask_question`, `list_permissions` | Allowed.                                      |
 | `write_to_file`, `replace_file_content`, `multi_replace_file_content`, `write_file`, `edit_file` | Allowed only for absolute, unencoded paths inside `AGY_WORKTREE`. |
 | `run_command`                                                             | Passed to the shared coder guard; `BypassSandbox` is denied.                          |
+| `invoke_subagent`                                                         | Allowed only with one `TypeName`, `image-generator` (#3602).                          |
+| `generate_image`                                                          | Only `Prompt`, `AspectRatio`, `ImagePaths`, `ImageName`; each `ImagePaths` entry passes the file-write checks, because reference images are uploaded with the prompt. |
+| `send_message`                                                            | Only string `Recipient` and `Message`. It writes no file.                             |
 | Any other tool                                                            | Denied.                                                                               |
 
 Denied for every tool:
 
-- any argument that mentions `.gemini`, so a session cannot edit agy's own settings or hooks;
+- any argument that mentions `.gemini`, so a session cannot edit agy's own settings or hooks. `send_message` is
+  exempt: the image subagent's reply names the image under `~/.gemini/antigravity-cli/brain/`;
 - non-ASCII key names, and duplicate keys compared case-insensitively (agy's Go decoder folds case).
+- for `invoke_subagent`, `generate_image` and `send_message`, a missing or non-object `args` (an `Args` key would
+  hide its strings from the checks above).
 
 Denied for file writes:
 
@@ -110,3 +116,4 @@ bash modules/programs/agy-guard-adapter.test.sh
   `BypassSandbox`.
 - #2453: hardening, `agy-guard-probe`, and the refuse-until-probed gate.
 - #2463: the gate runs the probe by itself.
+- #3602: image work (the `image-generator` subagent).
