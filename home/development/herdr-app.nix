@@ -117,7 +117,13 @@ let
     (key: dir: lib.nameValuePair "${prefix}-${key}" "splits.${cmd}-${dir}") [ "h" "j" "k" "l" ]
     dirs);
 
-  keys = {
+  # Power Tools (#3626): the 18 mods from the pinned, patched package.
+  powertools = pkgs.customPkgs.herdr-powertools;
+  ptMods = powertools.mods;
+
+  # Power Tools keys first, ours second: on a clash ours win (#3626).
+  keys = lib.recursiveUpdate (import ./herdr-app/powertools-keys.nix) ourKeys;
+  ourKeys = {
     # ctrl+hjkl moves and alt+hjkl resizes, through Neovim splits too (alt-hjkl
     # replaces the app's pane.go on purpose: that is ctrl's job now).
     terminal = bind "ctrl" "go" // bind "alt" "resize";
@@ -142,8 +148,9 @@ let
     attrs);
 
   managed = {
-    mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" "github" ];
-    layouts = [ "freund" "tui" ];
+    mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" "github" ]
+      ++ ptMods;
+    layouts = [ "freund" "tui" "herdr-powertools" ];
     themes = [ "gruber-darker-renaissance" ];
     first_layout = "freund";
   };
@@ -203,6 +210,7 @@ let
 
   source = pkgs.linkFarm "herdr-app-sync-source" (
     map (name: { name = "mods/${name}"; path = ./herdr-app/mods + "/${name}"; }) ours
+    ++ map (name: { name = "mods/${name}"; path = "${powertools}/share/herdr-powertools/mods/${name}"; }) ptMods
     ++ [
       { name = "mods/issues"; path = "${issues}/mods/issues"; }
       { name = "mods/gitlab"; path = "${gitlab}/mods/gitlab"; }
@@ -214,6 +222,10 @@ let
       { name = "mods/on-screen"; path = "${onScreen}/on-screen/mods/on-screen"; }
       { name = "layouts/freund.json"; path = ./herdr-app/layouts/freund.json; }
       { name = "layouts/tui.json"; path = "${tuiMode}/layouts/tui.json"; }
+      {
+        name = "layouts/herdr-powertools.json";
+        path = "${powertools}/share/herdr-powertools/layouts/herdr-powertools.json";
+      }
       {
         name = "themes/gruber-darker-renaissance.json";
         path = "${tuiMode}/themes/gruber-darker-renaissance.json";

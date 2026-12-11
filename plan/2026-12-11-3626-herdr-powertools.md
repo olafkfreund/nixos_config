@@ -181,6 +181,13 @@ None yet.
 - 1: `grep -rlE 'herdr-pkg|npm (i|install)|curl ' mods # built output` → nothing
 - 1 red: `grep -c forced_login_method; sed -n 149p html-preview.py # unpatched source` → 0, static=False
 - 1 red: `grep -cE 'spotify|quick-actions' layouts/herdr-powertools.json # unpatched` → 7 (the plan said 5)
+- 2: `nix eval --json --file powertools-keys.nix` vs `jq 'del(.global["alt-q"],.global["ctrl-shift-h"])'` → equal, 19 global
+- 2: `nix eval: recursiveUpdate (pt // global.ctrl-shift-g = "x") ourKeys` → ours (terminal.open) wins
+- 2: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.activationPackage` → built
+- 2: `nix build .#nixosConfigurations.razer.config.home-manager.users.olafkfreund.home.activationPackage` → built
+- 2: `herdr-app-sync <built source> # scratch HOME, stub status fails, check forwarded` → rc 0, 18/18 mods, layout
+- 2: `jq: keys.json after sync vs the current one` → 0 changed, 62 added, ctrl-shift-h mod.open:github
+- 2: `md5sum of ~/.config/herdr-app and sync state, before and after` → unchanged; first_layout freund
 
 ## Review triage
 
