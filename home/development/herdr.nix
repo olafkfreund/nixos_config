@@ -434,6 +434,25 @@ in
       type = "plugin_action"
       command = "nixarchy.zoetrope.open-tab"
 
+      # Local panes (#3630): open issues, the task's intent/spec/plan progress, the hc agent's plan.
+      [[keys.command]]
+      key = "prefix+alt+i"
+      type = "plugin_action"
+      command = "nixos.freund.issues"
+      description = "GitHub issues"
+
+      [[keys.command]]
+      key = "prefix+alt+s"
+      type = "plugin_action"
+      command = "nixos.plan-progress.open"
+      description = "intent/spec/plan progress"
+
+      [[keys.command]]
+      key = "prefix+alt+a"
+      type = "plugin_action"
+      command = "nixos.freund.agent-plans"
+      description = "agent plan"
+
       # reviewr: diff sidebar whose point is the round trip — select lines with v,
       # comment with c, send with s, and the comments land in the agent's input
       # instead of being retyped into a prompt. Four scopes, including the last

@@ -76,7 +76,8 @@ passes the strict check, the gap count from `plan-report`. A plan whose steps ca
 read` (#3592). It refreshes every 5 seconds and never edits the plan. It is the TUI counterpart of the herdr-app
 Plan block (#3535).
 
-- **Open it** from the command palette (`prefix+shift+p`, "plan-progress: open pane"), beside the focused pane.
+- **Open it** with `prefix+alt+s`, or from the command palette (`prefix+shift+p`, "plan-progress: open pane"),
+  beside the focused pane.
 - **Ctrl+click** a `file://` link to `plan/<date>-<issue>-<slug>.md` to open that plan, on any branch. Plain-text paths
   are not links in herdr, only OSC 8 links and `http(s)` URLs.
 - **Which plan:** the newest `plan/*-<n>-*.md` by name for the first number in the branch name. The herdr-app mod
