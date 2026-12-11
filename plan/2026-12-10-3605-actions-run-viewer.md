@@ -225,17 +225,17 @@ panel goes back to opening runs in the browser and to its `log` link.
 ## Review triage
 
 - codex-plan r1: 8 findings
-- codex-plan r1 F1 the live trial restarts the owner's app against the managed guidance => fixed (step 4 isolated instance)
-- codex-plan r1 F2 run rows carry no raw title and O1 has no fixture => fixed (D1 dialogOf, row title, step 1 fixture)
-- codex-plan r1 F3 step 2's checks cannot catch a repeated log fetch => fixed (logsToFetch, shouldPoll tested in step 1)
-- codex-plan r1 F4 the pgrep check cannot tell dialog calls from panel calls => fixed (step 4 gh trace wrapper)
-- codex-plan r1 F5 active([this.run]) throws before the first load => fixed (D4 shouldPoll with a null run)
-- codex-plan r1 F6 render() has no cx for this.viewer.render(cx) => fixed (step 3 render(cx))
-- codex-plan r1 F7 O6 lacks a named check per host => fixed (Post-merge 1 and 2)
-- codex-plan r1 F8 no label for neutral or stale conclusions => fixed (D5 runHeader fallback and fixture)
+- codex-plan r1 F1 the live trial restarts the owner's app against the managed guidance => fixed (8327fcb20)
+- codex-plan r1 F2 run rows carry no raw title and O1 has no fixture => fixed (8327fcb20)
+- codex-plan r1 F3 step 2's checks cannot catch a repeated log fetch => fixed (8327fcb20)
+- codex-plan r1 F4 the pgrep check cannot tell dialog calls from panel calls => fixed (8327fcb20)
+- codex-plan r1 F5 active([this.run]) throws before the first load => fixed (8327fcb20)
+- codex-plan r1 F6 render() has no cx for this.viewer.render(cx) => fixed (8327fcb20)
+- codex-plan r1 F7 O6 lacks a named check per host => fixed (8327fcb20)
+- codex-plan r1 F8 no label for neutral or stale conclusions => fixed (8327fcb20)
 - agy-plan r1: not obtained (agent-mcp run failed: denied_actions)
 - claude-diff r1: 3 findings
-- claude-diff r1 F1 Esc or a click beside the dialog skips ✕, so polling may outlive it => fixed (main.js close hook)
+- claude-diff r1 F1 Esc or a click beside the dialog skips ✕, so polling may outlive it => fixed (448cb5921)
 - claude-diff r1 F2 the log tail block sets no monospace font => rejected: no font_family in use in these mods
 - claude-diff r1 F3 a failed log fetch is never retried on Refresh => rejected: D3 requests each job's log once, by design
 - codex-diff r1: 0 findings
