@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3602
 spec: spec/2026-12-10-3602-agy-image-guard.md
 coders:
