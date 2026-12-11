@@ -286,9 +286,19 @@ Revert the merge. The TUI loses `nixos.freund`; hc terminals are untouched, sinc
 
 ## Deviations
 
-None yet.
+- Step 1, D1: `herdr pane run` runs its command outside the pane's terminal, so `hc attach` got no tty.
+  `attach.sh` types the command into the new pane's shell with `herdr pane send-text` and `send-keys Enter`,
+  after waiting (up to 5 s) for the prompt; text sent earlier was lost. Found by the risk probe.
+- Step 1: a terminal started with `hc run` has no `where` field; its label falls back to its name, then its address.
+- Step 1: the registration check needs the generation's real activation, which is a deploy; the owner asked for no
+  deploy until the open issues are done, so it runs at the deploy, before the post-merge checks.
 
 ## Evidence
+
+- 1: `bash home/development/herdr-plugins/freund/test.sh` → ok
+- 1: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.activationPackage` → built
+- 1: `herdr pane get w1:p7` in an isolated server, attached to a disposable `hc run` Claude given a prompt by `hc send`
+  → working, then done, tracking `hc ls`; after detach → unknown, agent released
 
 ## Review triage
 
