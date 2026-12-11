@@ -21,12 +21,13 @@ export default class PlanProgress extends View {
   init(_props, cx) {
     if (props()?.report) return;  // the report dialog: render() shows props().report
     this.watched = null; this.cache = new Map(); this.byLoc = new Map(); this.tick = 0;
-    if (!checking()) { this.refresh(cx); cx.timer.every(1000, (cx) => this.onTick(cx)); }
+    if (!checking()) { this.refresh(cx); cx.timer.every(2500, (cx) => this.onTick(cx)); }
   }
 
-  // Each second: a focus change refreshes at once, else every fifth tick. render() shows only the focused key's rows.
+  // Every 2.5 s (timer callbacks cost the app memory and CPU, #3606): a focus change refreshes at once, else every
+  // second tick (5 s). render() shows only the focused key's rows.
   onTick(cx) {
-    if (locKey() !== this.loc || ++this.tick % 5 === 0) this.refresh(cx);
+    if (locKey() !== this.loc || ++this.tick % 2 === 0) this.refresh(cx);
   }
 
   refresh(cx) {
@@ -58,7 +59,7 @@ export default class PlanProgress extends View {
         const st = await exec("awk", [FRONT_STATUS, ...found]).catch(() => ({}));
         const byFile = statusMap(st.stdout);
         const stages = Object.fromEntries(Object.entries(task.files).map(([k, f]) => [k, f ? byFile.get(f) ?? "" : null]));
-        if (this.watched !== root) { this.watched = root; this.watch(root, cx); }
+        if (this.watched !== root && seq === this.seq) { this.watched = root; this.watch(root, cx); }
         if (!plan) return show(panelRows({ task, stages }));
         const key = `${task.followed}\0${plan}`;  // the header differs between own and followed views
         if (this.cache.has(key)) show(this.cache.get(key));
@@ -82,8 +83,13 @@ export default class PlanProgress extends View {
   }
 
   watch(root, cx) {
+    // Cancel the old task's watch: left waiting, each focus change held a host task slot until the app ran out (#3606).
+    this.pending?.cancel();
+    const me = (this.watchId = {});  // a late cancellation of an older watch must not touch this one
     cx.spawn(async (cx) => {
-      try { while (this.watched === root) { await watchFolder(`${root}/plan`); this.refresh(cx); } } catch { this.watched = null; }
+      try {
+        while (this.watchId === me) { this.pending = watchFolder(`${root}/plan`); await this.pending; this.refresh(cx); }
+      } catch { if (this.watchId === me) this.watched = null; }
     });
   }
 

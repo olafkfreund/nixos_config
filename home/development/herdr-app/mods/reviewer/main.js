@@ -178,7 +178,8 @@ export default class Changes extends View {
   initTracker(cx) {
     this.trackers = new Map();
     setShared(TURNS, {});
-    cx.timer.every(250, (cx) => {
+    // 1 s, not 250 ms: each herdr-app timer callback costs memory and CPU in the app runtime (#3606).
+    cx.timer.every(1000, (cx) => {
       const byTab = new Map();
       for (const agent of agents()) byTab.set(agent.tab, [...(byTab.get(agent.tab) ?? []), agent]);
       for (const [tab, group] of byTab) {
