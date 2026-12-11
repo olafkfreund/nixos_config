@@ -243,7 +243,7 @@ the merge commit.
 
 ## Evidence
 
-- 1: <https://github.com/olafkfreund/nixos_config/issues/3606#issuecomment-7602681364>
+- 1: `gh issue view 3606 --json comments --jq '.comments[].url' | grep -c issuecomment-7602681364` → 1
 - 1: `gh api repos/olafkfreund/nixos_config/issues/comments/7602681364 --jq .body | grep -c 'cx.timer.every(250'` → 2
 - O1: `gh api repos/olafkfreund/nixos_config/issues/comments/7602681364 --jq .body | grep -c 'Instance | RSS'` → 1
 - 2: `herdr-app check home/development/herdr-app/mods/reviewer` → check passed: reviewer
@@ -252,33 +252,33 @@ the merge commit.
 - 3: `herdr-app check home/development/herdr-app/mods/actions` → check passed
 - 4: home/development/herdr-app/trim.sh
 - 4: `bash home/development/herdr-app/trim-test.sh` → ok
-- 4 red: `bash trim-test.sh` (a copy without trim.sh beside it) → No such file or directory, exit 127
+- 4 red: `bash scratch/red/trim-test.sh` → trim.sh: No such file or directory, exit 127
 - 4: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.activationPackage` → built
 - 4: `nix-query.py value home-manager.users.olafkfreund.systemd.user.timers.herdr-app-trim --host p620` → 5min, timers.target
 - 4: `herdr-app-trim --dry-run` → skip: not idle (no report)
 - 5: `npx -y markdownlint-cli2 docs/applications/herdr.md AGENTS.md` → 0 issues
-- 4: trim-test.sh's new fixtures (future report, foreign owner, failing ss) against the pre-fix trim.sh → 3 FAIL
-- 4: `nix eval` with `programs.herdrApp.trim.enable = false` → { service = false; timer = false; }
+- 4: `bash scratch/mut/trim-test.sh` → 3 FAIL (future report, foreign owner, failing ss) against the pre-fix trim.sh
+- 4: `nix eval --impure --expr <p620 extendModules, trim.enable = false>` → { service = false; timer = false; }
 - 4: `nix build .#nixosConfigurations.p620.config.system.build.toplevel --no-link` → nixos-system-p620 built
 - 4: `nix build .#nixosConfigurations.razer.config.system.build.toplevel --no-link` → nixos-system-razer built
 - 6: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
 - 6: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
-- 6: slot probe, full layout, 40 `agent.next` focus changes → 0 slots lost (44 before the fix)
-- O1: slot probe, plan-progress alone, 40 focus changes → 52 slots lost before the fix, 4 after; other mods 0
+- 6: `bisect.sh <full layout>` → 0 slots lost over 40 agent.next focus changes (44 before the fix)
+- O1: `bisect.sh plan-progress,workspace-chrome` → 52 slots lost before the fix, 4 after; other mods 0
 
 ## Review triage
 
 - codex-plan r1: 8 findings
-- codex-plan r1 F1 [blocker] an active beat is not proof of idle; the report must be fresh => fixed (D4 guard 3)
-- codex-plan r1 F2 [blocker] the overlay check accepts {} and null => fixed (D4 guard 4, exact [] and status exit)
-- codex-plan r1 F3 [blocker] RSS and restart can hit different windows => fixed (D4 guards 1 and 5, pinned home)
-- codex-plan r1 F4 [blocker] the dry run need not reach the safety guards => fixed (step 4 trim-test.sh fixtures)
-- codex-plan r1 F5 the approved idle-time option cannot be honoured => fixed (spec amended: fixed 15 min, re-approval)
-- codex-plan r1 F6 wrong Home Manager unit shape and option scope => fixed (D4 sections, module-scope options)
-- codex-plan r1 F7 a 2 s tick turns 5 s checks into 6 s => fixed (spec amended: 2.5 s tick, every second tick)
-- codex-plan r1 F8 step 1 and O2 evidence too loose => fixed (step 1 body check, Post-merge 2 method)
+- codex-plan r1 F1 [blocker] an active beat is not proof of idle; the report must be fresh => fixed (99b8a7b65)
+- codex-plan r1 F2 [blocker] the overlay check accepts {} and null => fixed (99b8a7b65)
+- codex-plan r1 F3 [blocker] RSS and restart can hit different windows => fixed (99b8a7b65)
+- codex-plan r1 F4 [blocker] the dry run need not reach the safety guards => fixed (99b8a7b65)
+- codex-plan r1 F5 the approved idle-time option cannot be honoured => fixed (99b8a7b65)
+- codex-plan r1 F6 wrong Home Manager unit shape and option scope => fixed (99b8a7b65)
+- codex-plan r1 F7 a 2 s tick turns 5 s checks into 6 s => fixed (99b8a7b65)
+- codex-plan r1 F8 step 1 and O2 evidence too loose => fixed (99b8a7b65)
 - codex-diff r1: 4 findings
-- codex-diff r1 F1 [blocker] the idle report is not checked for owner or a future time => fixed (trim.sh idle, 2 fixtures)
-- codex-diff r1 F2 an older refresh can cancel the newest plan-progress watch => fixed (watch token and seq check)
-- codex-diff r1 F3 a failed ss with partial output can pass as one window => fixed (listener returns 1, fixture)
-- codex-diff r1 F4 toplevel builds and the disabled-option eval were not recorded => fixed (Evidence step 4)
+- codex-diff r1 F1 [blocker] the idle report is not checked for owner or a future time => fixed (5261b36dd)
+- codex-diff r1 F2 an older refresh can cancel the newest plan-progress watch => fixed (5261b36dd)
+- codex-diff r1 F3 a failed ss with partial output can pass as one window => fixed (5261b36dd)
+- codex-diff r1 F4 toplevel builds and the disabled-option eval were not recorded => fixed (48f402b63)
