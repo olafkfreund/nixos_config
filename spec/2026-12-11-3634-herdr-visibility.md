@@ -1,0 +1,198 @@
+---
+status: draft
+issue: 3634
+intent: intent/2026-12-11-3634-herdr-visibility.md
+---
+
+# Spec: plan progress in the Agents sidebar, project layouts with issues and runs panes
+
+## Approved intent decisions
+
+The intent was approved with every open-question default:
+
+- **D1.** No subagent or worker line in this task.
+- **D2.** Projects are a list in `herdr.nix`, generated into one herdr-plus template each.
+- **D3.** The layout reuses the freund plugin's issues and actions panes, with their refresh changed to the O6 rule.
+- **D4.** No fourth sidebar row.
+
+## Design
+
+### A. The sidebar line (O1–O3)
+
+**A1. Token and rows.** The `nixos.plan-progress` plugin reports one pane token, `plan`, with
+`herdr pane report-metadata --source plugin:nixos.plan-progress --token plan=<text> <pane>` (Herdr 0.9.5,
+`pane.report_metadata`; display only, so agent state, waits and notifications do not change). An empty value clears it.
+`home/development/herdr.nix` keeps radar's frozen sidebar block (`[ui.sidebar.agents]` `rows`, and the ten
+`rows_by_agent` entries). A Nix `lib.replaceStrings` inserts one row before each trailing `["$gap"]`:
+
+```toml
+[{ token = "$plan", fg = "#95bba2", bold = false, dim = false }]
+```
+
+Herdr shows no line when the token is absent, which satisfies O2.
+
+**A2. The text.** The task is an issue number plus a git worktree root. The text comes from the newest
+`plan/`, `spec/` or `intent/` file for `*-<n>-*.md` in that root:
+
+| Files present | Text |
+| --- | --- |
+| Plan approved | `#<n> plan <done>/<total> · next: <k> <first words of step k>` (`plan-status` JSON, steps with `state == "done"`) |
+| Plan approved, all steps done | `#<n> plan <t>/<t> ✓` |
+| Plan draft | `#<n> plan draft` |
+| Spec only | `#<n> spec draft` or `#<n> spec approved` |
+| Intent only | `#<n> intent draft` or `#<n> intent approved` |
+| Nothing | no token |
+
+Herdr caps a token at 80 characters, so the step's words are cut at 80 characters total. `plan-status`
+(`home/development/plan-commands.nix`) runs the store copy of `scripts/check_plan_evidence.py`, so a task branch's own
+code never runs in the reporter.
+
+**A3. Which task an agent works on.** Two sources, in this order:
+
+1. **A hook map.** A manager Claude session keeps its process working directory (the main checkout) while it works in
+   a task worktree. `herdr agent list` gives `foreground_cwd = ~/.config/nixos` for this very session. A new Claude
+   Code `PostToolUse` hook, `herdr-plan-task` (matcher `Edit|Write|MultiEdit|Bash`), runs only when `HERDR_PANE_ID`
+   is set:
+   - It reads the hook JSON (`cwd`, `tool_input.file_path`) and resolves the git root of the file's directory, or else
+     of `cwd`.
+   - If that root's branch name has a number, it writes `<root>\t<n>` to
+     `$XDG_STATE_HOME/herdr-plan-task/<HERDR_PANE_ID>`.
+   - One `git` call, no network, always exits 0.
+2. **The pane's own directory.** Otherwise the pane's `foreground_cwd`: its git root and the first number in its
+   branch name. This is plan-pane's rule, and it covers workers and herdr-team members started in a worktree.
+
+A map entry older than 12 hours is ignored. Without either source, the pane gets no token (O2). The plan pane's "follow
+the newest task" fallback is not used, because it would label every unrelated agent with someone else's task.
+
+**A4. The reporter process.** `plan-sidebar.sh` is a new plugin script. A new `[[startup]]` hook starts it when the
+Herdr server starts, the way herdr-radar runs its daemon. A new action, `sidebar`, starts it on demand, and the Home
+Manager link step calls that action after each switch.
+
+- **One per server.** It takes `flock` on `$HERDR_PLUGIN_STATE_DIR/sidebar-<hash of HERDR_SOCKET_PATH>.lock`. A second
+  copy exits. A newer copy (different `HERDR_PLUGIN_ROOT`) sends `TERM` to the older one before taking the lock, so a
+  deploy replaces the code.
+- **Loop every 10 s.** Each pass:
+  - `herdr agent list` gives the agent panes.
+  - Each pane's task is resolved by A3.
+  - The text is rebuilt only when the task files' mtimes changed, using a cache keyed on root and `n`.
+  - Herdr is told only about changed tokens: set, or cleared with an empty value.
+  - With 10 s passes and the cache, O3's 30 s is met without running `plan-status` for idle tasks.
+- **Lifetime.** It exits when the socket is gone or `herdr` answers `server_not_running`. It is detached with `setsid`
+  so the startup hook returns at once.
+
+### B. herdr-plus layouts (O4–O5)
+
+**B1. Package.** `pkgs/herdr-plus/default.nix` uses `buildGoModule`:
+
+- **Source:** `cloudmanic/herdr-plus`, pinned to `f38df3570bea8f7ca71dc1ba11bce3b123d14402` (main, 2026-09-04,
+  MIT). `go.mod` needs Go 1.26.2.
+- **Plugin tree:** installs the binary and a plugin directory, `share/herdr/plugins/cloudmanic.herdr-plus`, holding
+  the upstream `herdr-plugin.toml`.
+- **Manifest patch:** drops the `[[build]]` steps, which call `scripts/build.sh` (it downloads a release binary when Go
+  is missing) and the Windows entries. It points `./bin/herdr-plus` at the store binary.
+
+`pkgs/default.nix` exposes `customPkgs.herdr-plus`.
+
+**B2. Install.** `home/development/herdr.nix` links the plugin like zoetrope and plan-progress do:
+
+- `xdg.configFile` puts the plugin tree in place.
+- A `home.activation` step runs `herdr plugin link` when the registered manifest path differs.
+- When herdr is not running it only warns, as plan-progress's step does.
+
+**B3. Templates.** The plugin config dir is `~/.config/herdr/plugins/config/cloudmanic.herdr-plus`. Home Manager
+writes `projects/<slug>.toml` and `worktrees/<slug>.toml` there, from one list, `herdrPlusProjects`, in `herdr.nix`
+(D2). Each entry is `{ name; dir; repo; agent ? "claude"; }`. The first list is the 20 current workspace directories
+that are GitHub repositories. Each template has one tab with three panes:
+
+```toml
+name = "NixOS"
+working_dir = "~/.config/nixos"
+
+[[tabs]]
+name = "work"
+
+[[tabs.panes]]
+command = "claude"
+
+[[tabs.panes]]
+split = "down"
+ratio = 0.3
+command = "<store>/nixos.freund/issues.sh"
+
+[[tabs.panes]]
+split = "right"
+command = "<store>/nixos.freund/actions.sh"
+```
+
+The worktree file is the same tab with `repo = "<repo name>"` in place of `name` and `working_dir`. herdr-plus fills a
+herdr-created worktree from it on `worktree.created` and `worktree.opened`. The panes run in the project or worktree
+directory, so `gh` follows that repo (O5). `prefix+alt+o` is bound to `cloudmanic.herdr-plus.projects`. It is free in
+the 0.9.5 defaults and in the current custom keys.
+
+**B4. The freund panes outside the plugin.** `issues.sh` and `actions.sh` already fall back to their own directory when
+`HERDR_PLUGIN_ROOT` is unset. A template runs them by store path, the same files the freund plugin links.
+
+### C. Refresh (O6)
+
+`home/development/herdr-plugins/freund/lib.sh` changes `pane_timer` and `freund_rows`. Both panes and the existing
+`prefix+alt+i` panes follow the same rule:
+
+- **Every 60 s, a change probe.** The probe is a conditional `gh api` request with the last `ETag` (`If-None-Match`):
+  - issues: `repos/{owner}/{repo}/issues?state=all&sort=updated&direction=desc&per_page=20`
+  - runs: `repos/{owner}/{repo}/actions/runs?per_page=20`
+  
+  A `304` costs no quota and changes nothing. A new `ETag` triggers the existing `ctrl-r` reload through the pane's
+  fzf socket. An issue opening or closing, or a run starting or finishing, changes the first page, so the pane reloads
+  within about 60 s (O6 asks for 2 minutes).
+- **Every 300 s, a full reload anyway.** This replaces today's 60 s, and the 10 s while a run is active. The
+  active-run case is covered by the probe, because a running run's `updated_at` moves.
+- **Probe failure.** Network or auth errors fall back to the 300 s reload and never stop the pane.
+
+Cost for 20 projects with two panes: about 2,400 probes an hour, nearly all `304`, plus 480 full reloads an hour.
+
+## Alternatives rejected
+
+- **Plain `gh issue list` / `gh run list` panes run under `watch`, as in the screenshot.** The owner chose the freund
+  panes (D3). `watch` would also lose their filter, preview and open-in-browser.
+- **`herdr plugin install cloudmanic/herdr-plus` on each host.** Unpinned, its build step downloads a binary, and it
+  differs per host. It breaks the flake-install constraint.
+- **A systemd user unit for the reporter.** It would need a new exception to the service hardening rule (AGENTS.md
+  rule 2) and does not know which Herdr servers exist. The startup hook ties one reporter to each server.
+- **The plan pane's "follow the newest task" rule for the sidebar.** It would put one task on every agent.
+- **`pane.report_agent` with a state message.** That takes over lifecycle authority from Herdr's own Claude and
+  Codex integration. Metadata tokens are the documented display-only path.
+- **Webhooks for O6.** There is no public endpoint on the hosts. Conditional polling is free when nothing changed.
+
+## Risks
+
+- **Radar regeneration.** A radar bump that regenerates the frozen sidebar block drops the `$plan` row unless the
+  `replaceStrings` still matches. The build check in the plan asserts that the row is present in every rows list.
+- **Worktree layouts fire for every herdr-created worktree** of a listed repo, which starts a `claude` there. Our own
+  tools create worktrees with `git worktree add`, which emits no Herdr event, so only Herdr's worktree UI and
+  sessionizer trigger it. That is the intended use.
+- **herdr-plus's path assumptions.** The README names `~/.config/herdr-plus/worktrees/` for layouts and the plugin
+  config dir for projects. The plan checks the real path the binary reads (`HERDR_PLUGIN_CONFIG_DIR` first) before
+  writing files there.
+- **ETag stability.** GitHub may return a new ETag without a visible change, which only costs an extra reload.
+- **`gh api` and `304`.** `gh api` may exit non-zero on a `304`. The probe reads the status line from
+  `gh api -i` output rather than the exit code.
+- **Reporter load.** It costs one `herdr agent list` per 10 s per server, and `plan-status` only on file changes.
+- **Hosts.** p620 and razer only. p510 has herdr but is not deployed without the owner's OK.
+
+## Verification
+
+- **O1:** `test.sh` runs plan-progress with a fixture worktree for each row of the A2 table and asserts the token text.
+  Live: `herdr pane get <pane>` shows `tokens.plan` for this manager's pane while it works in the #3634 worktree, and
+  the sidebar shows the line.
+- **O2:** the fixture test for "no task" asserts no `--token plan=` call. Live: an agent in a repo with no numbered
+  branch has no `tokens.plan`.
+- **O3:** a test appends an Evidence line to a fixture plan, then asserts the next pass reports the new count. Live:
+  the next Evidence commit on this task shows in the sidebar within 30 s.
+- **O4:** `nix build .#…customPkgs.herdr-plus`. After the switch, `herdr plugin list` shows `cloudmanic.herdr-plus`
+  enabled from the store, and the picker lists the projects.
+- **O5:** a build check parses each generated template with `tomllib` and asserts three panes (`down`, then `right`)
+  with the freund scripts. Live: opening `NixOS` from the picker gives the layout.
+- **O6:** `freund/test.sh` stubs `gh api -i` to return `304`, then `200` with a new ETag, and asserts one reload. Live:
+  opening and closing a test issue shows up in the issues pane within 2 minutes.
+- **O7:** markdownlint passes on `docs/applications/herdr.md`. The doc names `$plan`, the hook, herdr-plus,
+  `prefix+alt+o` and how to add a project to `herdrPlusProjects`.
