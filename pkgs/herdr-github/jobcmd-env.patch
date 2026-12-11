@@ -2,7 +2,7 @@ diff --git a/platform_linux.go b/platform_linux.go
 index 99e633c..42e610e 100644
 --- a/platform_linux.go
 +++ b/platform_linux.go
-@@ -85,7 +85,7 @@ func jobCmd(self string, args []string, logPath string) *exec.Cmd {
+@@ -85,7 +85,7 @@
  	}
  	argv := []string{"--user", "--collect", "--quiet"}
  	for _, kv := range os.Environ() {
@@ -11,7 +11,7 @@ index 99e633c..42e610e 100644
  			argv = append(argv, "--setenv="+kv)
  		}
  	}
-@@ -95,3 +95,20 @@ func jobCmd(self string, args []string, logPath string) *exec.Cmd {
+@@ -95,3 +95,20 @@
  	argv = append(argv, "--setenv=APP_JOB_LOG="+logPath, "/bin/sh", "-c", `exec "$0" "$@" >>"$APP_JOB_LOG" 2>&1`, self)
  	return exec.Command(run, append(argv, args...)...)
  }

@@ -2,7 +2,7 @@ diff --git a/mods/github/main.js b/mods/github/main.js
 index 32186f5..dfc295b 100644
 --- a/mods/github/main.js
 +++ b/mods/github/main.js
-@@ -21,6 +21,9 @@ function binary(_machine) {
+@@ -21,6 +21,9 @@
    return Promise.resolve(BINARY);
  }
  
@@ -12,7 +12,7 @@ index 32186f5..dfc295b 100644
  // What herdr-github answered with an error: why, and what it means.
  class AppError extends Error {
    constructor(res) {
-@@ -227,6 +230,8 @@ export default class GitHub extends View {
+@@ -227,6 +230,8 @@
        return await ask(req, this.on || null);
      } catch (e) {
        if (e instanceof AppError) throw e;
@@ -21,7 +21,7 @@ index 32186f5..dfc295b 100644
        // The machine went away, or herdr-github couldn't be fetched there: look again.
        await this.findGitHub();
        return ask(req, this.on || null);
-@@ -478,6 +483,8 @@ export default class GitHub extends View {
+@@ -478,6 +483,8 @@
  
    open(url, cx) {
      if (!url) return;
@@ -30,7 +30,7 @@ index 32186f5..dfc295b 100644
      if (this.demo) return this.say(`Demo: would open ${url}`, cx);
      cx.open_url(url);
    }
-@@ -547,7 +554,8 @@ export default class GitHub extends View {
+@@ -547,7 +554,8 @@
    cleanupMenu(cx) {
      const d = this.detail;
      const pr = this.cur;

@@ -2,7 +2,7 @@ diff --git a/mods/github/main.js b/mods/github/main.js
 index 6ea557f..32186f5 100644
 --- a/mods/github/main.js
 +++ b/mods/github/main.js
-@@ -15,46 +15,10 @@ import { agents, panes, machines, spaces, run, exec, theme, appHome, props, clos
+@@ -15,46 +15,10 @@
  import { demoAgents, DEMO_REPO } from "./demo.js";
  import { tones, tint, countPill, groupOf, toneColor, prLook, checkLook, ago, icon, chip, words, key, MONO } from "./look.js";
  

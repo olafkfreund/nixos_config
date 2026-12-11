@@ -2,7 +2,7 @@ diff --git a/herdr-plugin.toml b/herdr-plugin.toml
 index 7951dbe..b525ea6 100644
 --- a/herdr-plugin.toml
 +++ b/herdr-plugin.toml
-@@ -5,10 +5,7 @@ min_herdr_version = "0.9.0"
+@@ -5,10 +5,7 @@
  description = "Your pull requests in a herdr popup: merge readiness, checks, reviews and the conversation; toggle draft, merge (or auto-merge), and one key to a worktree for any PR, forks included. Every space and agent gets its branch's PR as a sidebar label, and every PR lists its agents, a key away. Uses gh's sign-in."
  platforms = ["macos", "linux"]
  
@@ -14,7 +14,7 @@ index 7951dbe..b525ea6 100644
  
  # Bind it to a key in ~/.config/herdr/config.toml:
  #   [[keys.command]]
-@@ -41,13 +38,6 @@ description = "The picker on made-up data: try it without an account, or take sc
+@@ -41,13 +38,6 @@
  contexts = ["global"]
  command = ["./bin/herdr-github", "action", "demo"]
  
@@ -28,7 +28,7 @@ index 7951dbe..b525ea6 100644
  # The picker, opened by the actions above with the invoking space's directory
  # (or the demo flag) in its env.
  [[panes]]
-@@ -58,33 +48,4 @@ width = "85%"
+@@ -58,33 +48,4 @@
  height = "80%"
  command = ["./bin/herdr-github", "picker"]
  
