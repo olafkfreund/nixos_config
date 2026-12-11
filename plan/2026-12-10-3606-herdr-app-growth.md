@@ -259,6 +259,8 @@ the merge commit.
 - 5: `npx -y markdownlint-cli2 docs/applications/herdr.md AGENTS.md` → 0 issues
 - 4: trim-test.sh's new fixtures (future report, foreign owner, failing ss) against the pre-fix trim.sh → 3 FAIL
 - 4: `nix eval` with `programs.herdrApp.trim.enable = false` → { service = false; timer = false; }
+- 4: `nix build .#nixosConfigurations.p620.config.system.build.toplevel --no-link` → nixos-system-p620 built
+- 4: `nix build .#nixosConfigurations.razer.config.system.build.toplevel --no-link` → nixos-system-razer built
 - 6: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
 - 6: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
 - 6: slot probe, full layout, 40 `agent.next` focus changes → 0 slots lost (44 before the fix)
