@@ -1,0 +1,80 @@
+diff --git a/platform_linux.go b/platform_linux.go
+index 99e633c..42e610e 100644
+--- a/platform_linux.go
++++ b/platform_linux.go
+@@ -85,7 +85,7 @@ func jobCmd(self string, args []string, logPath string) *exec.Cmd {
+ 	}
+ 	argv := []string{"--user", "--collect", "--quiet"}
+ 	for _, kv := range os.Environ() {
+-		if !strings.ContainsAny(kv, "\n") {
++		if !strings.ContainsAny(kv, "\n") && jobEnvAllowed(kv) {
+ 			argv = append(argv, "--setenv="+kv)
+ 		}
+ 	}
+@@ -95,3 +95,20 @@ func jobCmd(self string, args []string, logPath string) *exec.Cmd {
+ 	argv = append(argv, "--setenv=APP_JOB_LOG="+logPath, "/bin/sh", "-c", `exec "$0" "$@" >>"$APP_JOB_LOG" 2>&1`, self)
+ 	return exec.Command(run, append(argv, args...)...)
+ }
++
++// jobEnvAllowed keeps secrets out of systemd-run's arguments, where ps and the
++// transient unit show them: only these names reach a job (nixos_config#3625).
++func jobEnvAllowed(kv string) bool {
++	name, _, _ := strings.Cut(kv, "=")
++	switch name {
++	case "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "TZ", "TERM",
++		"SSH_AUTH_SOCK", "DBUS_SESSION_BUS_ADDRESS", "GH_CONFIG_DIR":
++		return true
++	}
++	for _, p := range []string{"LC_", "XDG_", "HERDR_", "HC_"} {
++		if strings.HasPrefix(name, p) {
++			return true
++		}
++	}
++	return false
++}
+diff --git a/platform_linux_env_test.go b/platform_linux_env_test.go
+new file mode 100644
+index 0000000..1e0f6f5
+--- /dev/null
++++ b/platform_linux_env_test.go
+@@ -0,0 +1,40 @@
++//go:build linux
++
++package main
++
++import (
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++)
++
++// TestJobCmdEnv: a job's systemd-run command carries no token from the
++// environment, only the allow-listed names (nixos_config#3625, F2).
++func TestJobCmdEnv(t *testing.T) {
++	dir := t.TempDir()
++	stub := filepath.Join(dir, "systemd-run")
++	if err := os.WriteFile(stub, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
++		t.Fatal(err)
++	}
++	t.Setenv("PATH", dir)
++	t.Setenv("HERDR_GITHUB_NO_SYSTEMD", "")
++	os.Unsetenv("HERDR_GITHUB_NO_SYSTEMD")
++	t.Setenv("GH_TOKEN", "fake-gh-token-3625")
++	t.Setenv("GITHUB_API_TOKEN", "fake-api-token-3625")
++	t.Setenv("HERDR_JOBCMD_TEST", "kept-3625")
++
++	cmd := jobCmd("/bin/true", []string{"x"}, filepath.Join(dir, "log"))
++	if cmd == nil {
++		t.Fatal("jobCmd returned nil with systemd-run on PATH")
++	}
++	args := strings.Join(cmd.Args, "\x00")
++	for _, secret := range []string{"fake-gh-token-3625", "fake-api-token-3625"} {
++		if strings.Contains(args, secret) {
++			t.Errorf("token value %q is in systemd-run's arguments", secret)
++		}
++	}
++	if !strings.Contains(args, "--setenv=HERDR_JOBCMD_TEST=kept-3625") {
++		t.Error("allow-listed HERDR_ variable is missing")
++	}
++}

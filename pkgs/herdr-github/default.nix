@@ -24,6 +24,9 @@ buildGoModule rec {
     hash = "sha256-CHG3dGpEuDWlpT77n/7M7GJQ8pVNRPp3E3mmlhwbkaM=";
   };
 
+  # F2 (upstream review): jobs get an env allow-list, not every variable in systemd-run argv.
+  patches = [ ./jobcmd-env.patch ];
+
   vendorHash = "sha256-g5JZ0ZU3/JgXt/nWtGnTJwShNBae4Vck/B6qll1dY+E=";
 
   ldflags = [ "-s" "-w" ];
