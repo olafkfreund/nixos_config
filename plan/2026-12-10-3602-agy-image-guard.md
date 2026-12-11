@@ -161,7 +161,7 @@ None yet.
 - 1: modules/programs/agy-guard-adapter.test.sh
 - 2: `bash modules/programs/agy-guard-adapter.test.sh` → agy guard adapter: all cases pass
 - 2: `just test-guards` → exit 0
-- 2: `sed -e s#@jq@#jq#g -e s#@realpath@#realpath#g -e s#@stat@#stat#g -e s#@guard@#true# modules/programs/agy-guard-adapter.sh > a.sh && shellcheck -s bash a.sh` → exit 0, no findings
+- 2: `shellcheck -s bash a.sh` → exit 0 (a.sh: the adapter with its @placeholders@ substituted)
 - 2: `just check-syntax` → All Nix files have valid syntax
 - 2: `nix build .#nixosConfigurations.p620.config.system.build.toplevel --no-link` → exit 0
 - 2 red: `bash modules/programs/agy-guard-adapter.test.sh` → exit 1, 11 FAIL got=deny want=allow
