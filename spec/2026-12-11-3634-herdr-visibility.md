@@ -14,6 +14,8 @@ The intent was approved with every open-question default:
 - **D2.** Projects are a list in `herdr.nix`, generated into one herdr-plus template each.
 - **D3.** The layout reuses the freund plugin's issues and actions panes, with their refresh changed to the O6 rule.
 - **D4.** No fourth sidebar row.
+- **D5.** Owner, at spec review: the layout comes from the central default for every listed repo. A repo that ships
+  `.herdr-plus/layout.toml` overrides it.
 
 ## Design
 
@@ -99,10 +101,16 @@ Manager link step calls that action after each switch.
 - A `home.activation` step runs `herdr plugin link` when the registered manifest path differs.
 - When herdr is not running it only warns, as plan-progress's step does.
 
-**B3. Templates.** The plugin config dir is `~/.config/herdr/plugins/config/cloudmanic.herdr-plus`. Home Manager
-writes `projects/<slug>.toml` and `worktrees/<slug>.toml` there, from one list, `herdrPlusProjects`, in `herdr.nix`
-(D2). Each entry is `{ name; dir; repo; agent ? "claude"; }`. The first list is the 20 current workspace directories
-that are GitHub repositories. Each template has one tab with three panes:
+**B3. Templates.** herdr-plus reads project and worktree layouts only from its config dir,
+`~/.config/herdr/plugins/config/cloudmanic.herdr-plus` (`config.go`, `configBaseDir`). A repo can ship only quick
+actions there (`<repo>/.herdr-plus/quick-actions/`). The layouts therefore take effect only inside the herdr TUI, when
+the herdr-plus picker or a Herdr worktree event uses them. A plain terminal and herdr-app never see them.
+
+`herdr.nix` holds one list, `herdrPlusProjects` (D2). Each entry is `{ name; dir; repo; agent ? "claude"; }`. The first
+list is the 20 current workspace directories that are GitHub repositories. Home Manager writes two read-only store
+files: the list as JSON, and the shared default tab below.
+
+The default is one tab with three panes:
 
 ```toml
 name = "NixOS"
@@ -124,10 +132,30 @@ split = "right"
 command = "<store>/nixos.freund/actions.sh"
 ```
 
-The worktree file is the same tab with `repo = "<repo name>"` in place of `name` and `working_dir`. herdr-plus fills a
-herdr-created worktree from it on `worktree.created` and `worktree.opened`. The panes run in the project or worktree
-directory, so `gh` follows that repo (O5). `prefix+alt+o` is bound to `cloudmanic.herdr-plus.projects`. It is free in
-the 0.9.5 defaults and in the current custom keys.
+**B3a. Per-repo override (D5).** A listed repo may commit `.herdr-plus/layout.toml` at its root, holding only
+`[[tabs]]` in the same format. When that file exists it replaces the default for that repo. Only repos in the list
+are read: a layout runs commands when opened, so an unlisted clone's file is never used.
+
+**B3b. Sync.** A new script, `herdr-plus-sync` (`home/development/herdr-plus-sync.sh`, on `PATH`), writes the
+effective files as plain files in the config dir:
+
+- **What it writes.** For each list entry, `projects/nix-<slug>.toml` (the tabs plus `name` and `working_dir`) and
+  `worktrees/nix-<slug>.toml` (the tabs plus `repo = "<repo name>"`).
+- **Which tabs.** The override if the repo has one, else the default.
+- **What it changes.** Only files it writes, all named `nix-*.toml`. It deletes `nix-*.toml` whose project has left
+  the list, and never touches a file the owner made by hand.
+- **Validation.** An override that fails to parse (`tomllib`) or has no `[[tabs]]` is skipped with a warning, and the
+  default is used for that repo.
+- **When it runs:**
+  - at the Home Manager switch (activation step after the plugin link);
+  - at Herdr server start (a `[[startup]]` hook in the freund plugin);
+  - on demand, through the action `nixos.freund.layouts-sync`.
+
+  A changed override therefore takes effect after a switch, a Herdr restart or that action.
+
+Herdr-plus fills a herdr-created worktree from the worktree file on `worktree.created` and `worktree.opened`. The panes
+run in the project or worktree directory, so `gh` follows that repo (O5). `prefix+alt+o` is bound to
+`cloudmanic.herdr-plus.projects`. It is free in the 0.9.5 defaults and in the current custom keys.
 
 **B4. The freund panes outside the plugin.** `issues.sh` and `actions.sh` already fall back to their own directory when
 `HERDR_PLUGIN_ROOT` is unset. A template runs them by store path, the same files the freund plugin links.
@@ -156,6 +184,11 @@ Cost for 20 projects with two panes: about 2,400 probes an hour, nearly all `304
   panes (D3). `watch` would also lose their filter, preview and open-in-browser.
 - **`herdr plugin install cloudmanic/herdr-plus` on each host.** Unpinned, its build step downloads a binary, and it
   differs per host. It breaks the flake-install constraint.
+- **Home Manager writing the layout files directly as store symlinks.** It cannot read a repo's override at build time,
+  because that would be an impure read of the working tree. herdr-plus also needs the files in a writable directory it
+  shares with hand-made ones. The sync script handles both.
+- **Templates only in each repo (no central default).** It needs a commit in all 20 repos and gives nothing to repos
+  the owner does not control. The owner chose the central default plus override (D5).
 - **A systemd user unit for the reporter.** It would need a new exception to the service hardening rule (AGENTS.md
   rule 2) and does not know which Herdr servers exist. The startup hook ties one reporter to each server.
 - **The plan pane's "follow the newest task" rule for the sidebar.** It would put one task on every agent.
@@ -167,6 +200,11 @@ Cost for 20 projects with two panes: about 2,400 probes an hour, nearly all `304
 
 - **Radar regeneration.** A radar bump that regenerates the frozen sidebar block drops the `$plan` row unless the
   `replaceStrings` still matches. The build check in the plan asserts that the row is present in every rows list.
+- **A repo override runs commands when its project opens.** Only repos in `herdrPlusProjects` are read, and a change
+  takes effect only at the next sync, so a pulled override is live after the owner's next switch, Herdr restart or
+  `layouts-sync`. That is the same trust herdr-plus already gives a repo's own quick actions.
+- **The sync and hand-made files.** The sync owns only `nix-*.toml`. A hand-made project with the same `name` shows
+  twice in the picker.
 - **Worktree layouts fire for every herdr-created worktree** of a listed repo, which starts a `claude` there. Our own
   tools create worktrees with `git worktree add`, which emits no Herdr event, so only Herdr's worktree UI and
   sessionizer trigger it. That is the intended use.
@@ -190,8 +228,14 @@ Cost for 20 projects with two panes: about 2,400 probes an hour, nearly all `304
   the next Evidence commit on this task shows in the sidebar within 30 s.
 - **O4:** `nix build .#…customPkgs.herdr-plus`. After the switch, `herdr plugin list` shows `cloudmanic.herdr-plus`
   enabled from the store, and the picker lists the projects.
-- **O5:** a build check parses each generated template with `tomllib` and asserts three panes (`down`, then `right`)
-  with the freund scripts. Live: opening `NixOS` from the picker gives the layout.
+- **O5:** a `herdr-plus-sync` test with fixture repos asserts each of these:
+  - without an override, the default's three panes (`down`, then `right`, with the freund scripts);
+  - a valid override replaces the default;
+  - a broken override falls back to the default with a warning;
+  - a removed project's `nix-*.toml` is deleted;
+  - a hand-made file is left alone.
+  
+  Every written file must parse with `tomllib`. Live: opening `NixOS` from the picker gives the layout.
 - **O6:** `freund/test.sh` stubs `gh api -i` to return `304`, then `200` with a new ETag, and asserts one reload. Live:
   opening and closing a test issue shows up in the issues pane within 2 minutes.
 - **O7:** markdownlint passes on `docs/applications/herdr.md`. The doc names `$plan`, the hook, herdr-plus,
