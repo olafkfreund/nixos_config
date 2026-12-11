@@ -161,9 +161,9 @@ None yet.
 ## Review triage
 
 - codex r1: 6 findings
-- codex r1 F1 [blocker] O5 could close without proving the child's generate_image was fenced; no per-run log; no disposable outside fixture => fixed (Post-merge 3: AGY_GUARD_LOG, both allow and deny lines required, mktemp fixture, open or revert rules)
-- codex r1 F2 [blocker] image arms accept an empty or missing args envelope; Args instead of args hides every string from the shared checks => fixed (D3 and envelope test cases; confirmed: jq reads .toolCall.args as null for an Args key)
-- codex r1 F3 ImagePaths tests use single entries; NUL, newline, false, file:// and duplicate keys not covered; jq // erases false => fixed (D5 and step 1 ImagePaths cases)
-- codex r1 F4 step 2 moved write-specific lines 78-113 into the helper => fixed (D2 and step 2 name the exact lines kept and moved)
-- codex r1 F5 send_message and ImageName lack discriminating tests => fixed (step 1 send_message and ImageName cases)
-- codex r1 F6 p620 build labelled pre-merge but scheduled post-merge; check-syntax missing => fixed (step 2 verify, Tests)
+- codex r1 F1 [blocker] O5 could close without proving the child call was fenced => fixed (Post-merge 3)
+- codex r1 F2 [blocker] image arms accept a missing args object; Args hides strings => fixed (D3, step 1)
+- codex r1 F3 ImagePaths cases too thin (multi, NUL, newline, false, dup keys) => fixed (D5, step 1)
+- codex r1 F4 step 2 moved write-only lines into the helper => fixed (D2, step 2)
+- codex r1 F5 send_message and ImageName lack discriminating cases => fixed (step 1)
+- codex r1 F6 p620 build pre-merge but scheduled post-merge => fixed (step 2, Tests)
