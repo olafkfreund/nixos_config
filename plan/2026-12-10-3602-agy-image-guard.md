@@ -104,7 +104,7 @@ Approved decisions, carried from the spec:
    Traps: work only in `~/.config/nixos-3602` (the shared checkout stays on `main`); keep each payload on one `t`
    line with a short comment, as the file does.
 
-2. `modules/programs/agy-guard-adapter.sh`: D2 (lines 75 and 84-112 into `check_targets`, defined after `allow()`;
+2. `modules/programs/agy-guard-adapter.sh`: D2 (lines 75 and 84-115 into `check_targets`, defined after `allow()`;
    the write arm keeps lines 76-83), D6's `.gemini` line (line 51), and D3-D6 as three new arms before `*)`. jq
    stays the only parser; keys are compared with `ascii_downcase`, as the write arm does.
    → verify by `bash modules/programs/agy-guard-adapter.test.sh` (all pass), `shellcheck` on the adapter with the
