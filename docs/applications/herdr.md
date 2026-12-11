@@ -417,6 +417,34 @@ GitHub Actions runs for the focused repository, along with each running run's jo
 browser, a `log` link on a failed run opens the failed-step log tail, and a run on your branch that finishes sends a
 notification. It is read-only and reads through `gh` only.
 
+#### Memory growth and herdr-app-trim
+
+herdr-app 0.1.21 grows with uptime (issue #3606). Every `cx.timer.every` callback costs the window memory and CPU,
+until input lags. Separately, a mod that leaves async work waiting forever fills the app's 1024 host task slots, and
+then every mod fails: Issues stays on "Syncing", and Actions and agent-plans show a `RangeError`. Our plan-progress
+mod did that once per focus change, until it learnt to cancel its old `plan/` watch. A mod reload also strands a
+task or two.
+
+The `herdr-app-trim` user timer (every 5 minutes) restarts the window with `herdr-app do app.restart`. Terminals keep
+running in the hc core. It restarts:
+
+- at once, when `herdr-app status` lists the host task limit error: the window is already broken;
+- otherwise only when all of these hold: the RSS is over 400 MB; the guarded upgrade's idle report
+  (`/run/guarded-upgrade-idle/<uid>`) is fresh, says idle, and names your session, so 15 minutes without input and
+  no video or call inhibitor; and no overlay or dialog is open.
+
+Every call is pinned to `~/.config/herdr-app`, and it skips if the window changed in between. Each run logs one
+line: `journalctl --user -u herdr-app-trim`. Try it without restarting:
+
+```bash
+herdr-app-trim --dry-run
+```
+
+Options: `programs.herdrApp.trim.enable` (default on with herdr-app), `maxRssMB` (400) and `interval` (`"5min"`).
+Hosts without the guarded upgrade's idle report (p510) restart only at the task limit. Limit: during long active use
+with no 15-minute idle gap, the window can pass 400 MB; only an upstream fix removes that. Remove the trim once it
+does.
+
 When an agent waits for approval or asks something (`blocked`), `notify` also raises the Herdr window. A Hyprland
 rule for class `herdr-app` (`~/.config/hypr/herdr-app-rules.lua`, loaded from `bindings.lua`) sets
 `focus_on_activate = false` for that window only, so the raise marks it urgent instead of taking focus: the bar marks
