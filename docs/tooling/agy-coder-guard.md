@@ -30,7 +30,7 @@ Denied for every tool:
 
 - any argument that mentions `.gemini`, so a session cannot edit agy's own settings or hooks. `send_message` is
   exempt: the image subagent's reply names the image under `~/.gemini/antigravity-cli/brain/`;
-- non-ASCII key names, and duplicate keys compared case-insensitively (agy's Go decoder folds case).
+- non-ASCII key names, and duplicate keys compared case-insensitively (agy's Go decoder folds case);
 - for `invoke_subagent`, `generate_image` and `send_message`, a missing or non-object `args` (an `Args` key would
   hide its strings from the checks above).
 

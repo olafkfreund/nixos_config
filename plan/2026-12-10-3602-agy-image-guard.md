@@ -164,6 +164,7 @@ None yet.
 - 2: `just check-syntax` → All Nix files have valid syntax
 - 2: `nix build .#nixosConfigurations.p620.config.system.build.toplevel --no-link` → exit 0
 - 2 red: `bash modules/programs/agy-guard-adapter.test.sh` → exit 1, 11 FAIL got=deny want=allow
+- 3: docs/tooling/agy-coder-guard.md
 - O1: `bash modules/programs/agy-guard-adapter.test.sh` → all cases pass (invoke_subagent cases)
 - O2: `bash modules/programs/agy-guard-adapter.test.sh` → all cases pass (generate_image cases)
 - O3: `bash modules/programs/agy-guard-adapter.test.sh` → all cases pass (send_message cases)
