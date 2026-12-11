@@ -25,10 +25,12 @@ preview() {
   local conclusion
   gh run view "$1"
   conclusion=$(gh run view "$1" --json conclusion --jq .conclusion)
-  if [ "$conclusion" = failure ]; then
-    printf '\n'
-    gh run view "$1" --log-failed | tail -n 40
-  fi
+  case $conclusion in
+    failure | timed_out | startup_failure)
+      printf '\n'
+      gh run view "$1" --log-failed | tail -n 40
+      ;;
+  esac
 }
 
 case ${1:-} in

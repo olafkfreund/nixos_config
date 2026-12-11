@@ -5,8 +5,10 @@
 export PATH=@path@:$PATH
 set -uo pipefail
 
-addr=$(jq -r 'map(select(length >= 2 and (.[-2] == "attach" or (.[-2] | endswith("attach-pane.sh")))) | .[-1])
-  | first // empty' <<<"${FREUND_PANE_ARGV:-[]}" 2>/dev/null)
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=/dev/null
+. "$here/lib.sh"
+addr=$(jq -r "first(.[] | $ATTACH_ADDR) // empty" <<<"${FREUND_PANE_ARGV:-[]}" 2>/dev/null)
 
 frame() {
   [ -n "$addr" ] || {

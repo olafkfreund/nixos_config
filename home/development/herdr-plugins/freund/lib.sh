@@ -14,12 +14,16 @@ space_label() {
   esac
 }
 
-# Addresses some TUI pane already shows: a foreground process whose argv ends in "attach <address>" (hc) or
-# "attach-pane.sh <address>". Matched exactly, so t3 and razer/t3 stay apart.
+# jq: the hc address an argv shows, or nothing. Only "hc attach <address>" and "attach-pane.sh <address>" count, so
+# another program's "attach" (docker attach t3) does not. Matched exactly, so t3 and razer/t3 stay apart.
+# shellcheck disable=SC2034 # used by the scripts that source this file
+ATTACH_ADDR='select(length >= 2) | select((length >= 3 and .[-2] == "attach" and (.[-3] | test("(^|/)hc$")))
+  or (.[-2] | endswith("/attach-pane.sh"))) | .[-1]'
+
+# Addresses some TUI pane already shows.
 attached() {
   H pane list | jq -r '.result.panes[].pane_id' | while read -r p; do
-    H pane process-info --pane "$p" | jq -r '.result.process_info.foreground_processes[]?.argv
-      | select(length >= 2) | select(.[-2] == "attach" or (.[-2] | endswith("attach-pane.sh"))) | .[-1]'
+    H pane process-info --pane "$p" | jq -r ".result.process_info.foreground_processes[]?.argv | $ATTACH_ADDR"
   done | sort -u
 }
 
@@ -85,7 +89,7 @@ pane_timer() {
     read -r updated delay <"$dir/cadence" || continue
     ((updated > last_request && EPOCHSECONDS - updated >= delay)) || continue
     curl --disable --fail --silent --max-time 2 --unix-socket "$dir/fzf.sock" \
-      --data 'trigger(ctrl-r)' http://localhost/ >/dev/null || break
+      --data 'trigger(ctrl-r)' http://localhost/ >/dev/null || continue
     last_request=$updated
   done
 }

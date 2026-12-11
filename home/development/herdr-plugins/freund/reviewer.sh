@@ -3,7 +3,7 @@
 # marked committed, staged or unstaged. Enter previews the diff, ctrl-s toggles staging, ctrl-r reloads.
 #   --rows                 the list fzf shows: "<mark>\t<file>"
 #   --preview <mark> <file> that row's diff
-#   --toggle <file>        git add, or git restore --staged when nothing is left to add
+#   --toggle <mark> <file> the row's mark picks: a staged row unstages, any other stages
 #   --once                 the rows and the first row's preview
 export PATH=@path@:$PATH
 set -euo pipefail
@@ -18,11 +18,11 @@ rows() {
     return
   }
   cd "$(git rev-parse --show-toplevel)"
-  git diff --name-only "$(base)" HEAD | sed 's/^/committed\t/'
+  git -c core.quotePath=false diff --name-only "$(base)" HEAD | sed 's/^/committed\t/'
   git diff --cached --name-only | sed 's/^/staged\t/'
   {
-    git diff --name-only
-    git ls-files --others --exclude-standard
+    git -c core.quotePath=false diff --name-only
+    git -c core.quotePath=false ls-files --others --exclude-standard
   } | sed 's/^/unstaged\t/'
 }
 
@@ -32,11 +32,11 @@ preview() {
   local mark=${1%%[[:space:]]*} f=$2
   cd "$(git rev-parse --show-toplevel)"
   case $mark in
-    committed) git diff --color=always "$(base)" HEAD -- "$f" ;;
-    staged) git diff --color=always --cached -- "$f" ;;
+    committed) git diff --color=always "$(base)" HEAD -- ":(literal)$f" ;;
+    staged) git diff --color=always --cached -- ":(literal)$f" ;;
     unstaged)
-      if git ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then
-        git diff --color=always -- "$f"
+      if git ls-files --error-unmatch -- ":(literal)$f" >/dev/null 2>&1; then
+        git diff --color=always -- ":(literal)$f"
       else
         git diff --color=always --no-index -- /dev/null "$f" || true
       fi
@@ -46,12 +46,14 @@ preview() {
 }
 
 # Staging happens only here, on ctrl-s; a reload never stages.
+# A staged row unstages; any other row stages, so a partly staged file toggles the row selected.
 toggle() {
+  local mark=${1%%[[:space:]]*} f=":(literal)$2"
   cd "$(git rev-parse --show-toplevel)"
-  if git status --porcelain -- "$1" | grep -q '^.[^ ]'; then
-    git add -- "$1"
-  elif ! git diff --cached --quiet -- "$1"; then
-    git restore --staged -- "$1"
+  if [ "$mark" = staged ]; then
+    git restore --staged -- "$f"
+  else
+    git add -- "$f"
   fi
 }
 
@@ -63,7 +65,7 @@ case ${1:-} in
     preview "${2:?mark}" "${3:?file}"; exit
     ;;
   --toggle)
-    toggle "${2:?file}"; exit
+    toggle "${2:?mark}" "${3:?file}"; exit
     ;;
   --once)
     out=$(rows)
@@ -89,4 +91,4 @@ rows | fzf --listen="$sock" --delimiter '\t' --tabstop 11 --no-sort --reverse \
   --preview "bash $me --preview {1} {2}" --preview-window 'right,60%' \
   --bind "enter:refresh-preview" \
   --bind "ctrl-r:reload(bash $me --rows)" \
-  --bind "ctrl-s:execute-silent(bash $me --toggle {2})+reload(bash $me --rows)" || true
+  --bind "ctrl-s:execute-silent(bash $me --toggle {1} {2})+reload(bash $me --rows)" || true

@@ -29,9 +29,10 @@ report() {
     if [ -n "$pane" ] && [ -n "$status" ] && [ -n "$agent" ]; then
       s=$(state "$status")
       if [ "$s" != "$last" ]; then
-        H pane report-agent "$pane" --source nixos.freund --agent "$agent" --state "$s" >/dev/null 2>&1 || true
-        printf '%s\n' "$agent" >"$agent_file"
-        last=$s
+        if H pane report-agent "$pane" --source nixos.freund --agent "$agent" --state "$s" >/dev/null 2>&1; then
+          printf '%s\n' "$agent" >"$agent_file"
+          last=$s
+        fi
       fi
     fi
     sleep "${FREUND_POLL:-5}"

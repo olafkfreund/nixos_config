@@ -25,7 +25,8 @@ cat >"$W/bin/herdr" <<'EOF'
 echo "$*" >>"$W/herdr.calls"
 case "$1 $2" in
   "workspace list") cat "$W/ws.json" ;;
-  "workspace create") echo '{"result":{"workspace":{"workspace_id":"w9","label":"x"},"pane":{"pane_id":"w9:p1"}}}' ;;
+  "workspace create") echo '{"result":{"workspace":{"workspace_id":"w9"},"tab":{"tab_id":"w9:t1"},"root_pane":{"pane_id":"w9:p1"}}}' ;;
+  "pane report-agent") if [ -e "$W/report.fail" ]; then rm "$W/report.fail"; exit 1; fi ;;
   "tab create")
     n=$(($(cat "$W/tab.n" 2>/dev/null || echo 0) + 1)); echo "$n" >"$W/tab.n"
     echo "{\"result\":{\"tab\":{\"tab_id\":\"w1:t$n\",\"root_pane\":{\"pane_id\":\"w1:p$n\"}}}}" ;;
@@ -70,7 +71,7 @@ cat >"$W/hc.json" <<'EOF'
 {"terminals":[
  {"address":"t3","agent":"claude-code","status":"idle","state":"live","where":"nixos / 1"},
  {"address":"razer/t3","agent":"x-hc-shell","state":"live","where":"~ / 1"},
- {"address":"t5","agent":"codex","status":"working","state":"live","where":"nixos / 2"},
+ {"address":"t5","agent":"codex","status":"working","state":"live","where":"nixos / 2","cwd":"/tmp"},
  {"address":"t9","agent":"codex","status":"done","state":"finished","where":"nixos / 3"},
  {"address":"t8f","agent":"claude-code","status":"idle","state":"live","name":"probe"}]}
 EOF
@@ -82,7 +83,7 @@ proc() { # pane id, argv as JSON
 # One pick: a tab in the existing "nixos" workspace, then the attach pane with the exact address.
 reset
 FIX_PICK="· t5" bash "$W/src/attach.sh" --pick
-grep -qx 'tab create --workspace w1 --label nixos / 2 --no-focus' "$W/herdr.calls" || fail "pick: tab create"
+grep -qx 'tab create --workspace w1 --label nixos / 2 --cwd /tmp --no-focus' "$W/herdr.calls" || fail "pick: tab create"
 grep -q "^pane send-text w1:p1 .*attach-pane.sh t5 $" "$W/herdr.calls" || fail "pick: send-text t5"
 grep -qx "pane send-keys w1:p1 Enter" "$W/herdr.calls" || fail "pick: Enter"
 
@@ -93,7 +94,8 @@ proc w1:p1 '["bash","/x/attach-pane.sh","t3"]'
 bash "$W/src/attach-all.sh"
 [ "$(runs)" = "razer/t3 t5 t8f " ] || fail "attach-all: got $(runs)"
 grep -qx 'workspace create --label probe --no-focus' "$W/herdr.calls" || fail "attach-all: no-where terminal labelled by name"
-grep -qx 'workspace create --label razer: ~ --no-focus' "$W/herdr.calls" || fail "attach-all: razer workspace"
+grep -qx 'workspace create --label razer: ~ --no-focus' "$W/herdr.calls" || fail "attach-all: razer workspace (no local cwd)"
+grep -qx 'tab rename w9:t1 ~ / 1' "$W/herdr.calls" || fail "attach-all: first tab of a new workspace not labelled"
 grep -q '^pane send-text w9:p1 .*attach-pane.sh razer/t3 $' "$W/herdr.calls" || fail "attach-all: razer in its workspace"
 
 # A second attach-all, with all three shown (one through hc's own argv), attaches nothing.
@@ -101,8 +103,15 @@ reset
 echo '{"result":{"panes":[{"pane_id":"w1:p1"},{"pane_id":"w9:p1"},{"pane_id":"w1:p2"}]}}' >"$W/panes.json"
 proc w1:p1 '["bash","/x/attach-pane.sh","t3"]'
 proc w9:p1 '["hc","attach","razer/t3"]'
-proc w1:p2 '["bash","/x/attach-pane.sh","t5"]'
+proc w1:p2 '["docker","attach","t5"]'
 echo '{"result":{"panes":[{"pane_id":"w1:p1"},{"pane_id":"w9:p1"},{"pane_id":"w1:p2"},{"pane_id":"w1:p3"}]}}' >"$W/panes.json"
+proc w1:p3 '["bash","/x/attach-pane.sh","t8f"]'
+bash "$W/src/attach-all.sh"
+[ "$(runs)" = "t5 " ] || fail "docker attach t5 counted as attached: $(runs)"
+reset
+proc w1:p1 '["bash","/x/attach-pane.sh","t3"]'
+proc w9:p1 '["hc","attach","razer/t3"]'
+proc w1:p2 '["/nix/store/x-herdr-core/bin/hc","attach","t5"]'
 proc w1:p3 '["bash","/x/attach-pane.sh","t8f"]'
 bash "$W/src/attach-all.sh"
 [ -z "$(runs)" ] || fail "second attach-all attached $(runs)"
@@ -120,7 +129,8 @@ pane_case() { # address, status in hc ls, expected report state or "none"
   if [ "$3" = none ]; then
     ! grep -q 'report-agent\|release-agent' "$W/herdr.calls" 2>/dev/null || fail "attach-pane $1: reported a shell"
   else
-    [ "$(grep -c report-agent "$W/herdr.calls")" = 1 ] || fail "attach-pane $1 $2: one report expected"
+    [ "$(grep -c report-agent "$W/herdr.calls")" = "${pane_case_n:-1}" ] \
+      || fail "attach-pane $1 $2: ${pane_case_n:-1} report(s) expected"
     grep -q "^pane report-agent w1:p7 --source nixos.freund --agent .* --state $3$" "$W/herdr.calls" \
       || fail "attach-pane $1 $2: state $3"
     grep -q '^pane release-agent w1:p7 --source nixos.freund --agent ' "$W/herdr.calls" || fail "attach-pane $1: no release"
@@ -129,6 +139,9 @@ pane_case() { # address, status in hc ls, expected report state or "none"
 pane_case t3 "done" idle
 pane_case t3 error unknown
 pane_case t5 working working
+# A report the TUI refused is sent again on the next poll.
+touch "$W/report.fail"
+pane_case_n=2 pane_case t5 working working
 pane_case t3 blocked blocked
 pane_case razer/t3 "" none
 
@@ -232,11 +245,22 @@ out=$(cd "$gh_repo" && bash "$W/src/gitlab.sh" --once)
     [ "$(grep -c -- '-line' <<<"$out")" = 1 ] || fail "reviewer preview ${m%:*}: shows another change"
   done
   rv --once | grep -q committed-line || fail "reviewer --once: no first preview"
-  rv --toggle u.txt
+  rv --toggle unstaged u.txt
   [ "$(git diff --cached --name-only | tr '\n' ' ')" = "s.txt u.txt " ] || fail "reviewer toggle: not staged"
-  rv --toggle u.txt
+  rv --toggle staged u.txt
   [ "$(git diff --cached --name-only)" = s.txt ] || fail "reviewer toggle again: not unstaged"
   ! git diff --quiet -- u.txt || fail "reviewer toggle: lost the unstaged change"
+  # A partly staged file has two rows; ctrl-s on its staged row unstages, it does not stage the rest.
+  echo more >>s.txt
+  rv --toggle staged s.txt
+  git diff --cached --quiet -- s.txt || fail "reviewer toggle: staged row of a partly staged file did not unstage"
+  # A file name Git would quote, with a pathspec character, previews and stages as itself.
+  echo odd-line >'café[1].md'
+  rv --rows | grep -qxF $'unstaged\tcafé[1].md' || fail "reviewer: quoted file name row: $(rv --rows)"
+  rv --preview unstaged 'café[1].md' | grep -q odd-line || fail "reviewer: odd file name preview"
+  rv --toggle unstaged 'café[1].md'
+  [ "$(git -c core.quotePath=false diff --cached --name-only -- ':(literal)café[1].md')" = 'café[1].md' ] \
+    || fail "reviewer: odd file name not staged"
 )
 
 # agent-plans, end to end from the focused pane's argv: open.sh passes it, the pane renders the hook's file.

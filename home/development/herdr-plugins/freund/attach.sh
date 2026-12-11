@@ -8,7 +8,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$here/lib.sh"
 
 attach() {
-  local a=$1 t where label ws out pane
+  local a=$1 t where label ws out pane dir tab cwd
   t=$(live | jq -c --arg a "$a" 'select(.address == $a)' | head -n 1)
   [ -n "$t" ] || {
     echo "no live hc terminal $a" >&2; return 1
@@ -16,10 +16,19 @@ attach() {
   where=$(jq -r '.where // .name // .address' <<<"$t")
   label=$(space_label "$a" "$where")
   ws=$(H workspace list | jq -r --arg l "$label" 'first(.result.workspaces[] | select(.label == $l) | .workspace_id) // empty')
+  # A local terminal's folder, so panes opened beside it (reviewer, issues) read its repository; a remote one has
+  # no local folder.
+  cwd=()
+  case $a in
+    */*) ;;
+    *) dir=$(jq -r '.cwd // empty' <<<"$t") && [ -d "$dir" ] && cwd=(--cwd "$dir") ;;
+  esac
   if [ -n "$ws" ]; then
-    out=$(H tab create --workspace "$ws" --label "$where" --no-focus)
+    out=$(H tab create --workspace "$ws" --label "$where" "${cwd[@]}" --no-focus)
   else
-    out=$(H workspace create --label "$label" --no-focus) # its first tab's pane takes this terminal
+    out=$(H workspace create --label "$label" "${cwd[@]}" --no-focus) # its first tab's pane takes this terminal
+    tab=$(jq -r '.result.tab.tab_id // empty' <<<"$out")
+    if [ -n "$tab" ]; then H tab rename "$tab" "$where" >/dev/null; fi
   fi
   pane=$(jq -r 'first(.. | objects | .pane_id? // empty)' <<<"$out")
   [ -n "$pane" ] || {
