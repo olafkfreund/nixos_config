@@ -244,6 +244,16 @@ None yet.
 - 3: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
 - 3: `node home/development/herdr-app/mods/actions/test.mjs` → ok
 - 3: `herdr-app check home/development/herdr-app/mods/actions` → check passed
+- 4: home/development/herdr-app/trim.sh
+- 4: `bash home/development/herdr-app/trim-test.sh` → ok
+- 4 red: `bash trim-test.sh` (a copy without trim.sh beside it) → No such file or directory, exit 127
+- 4: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.activationPackage` → built
+- 4: `nix-query.py value home-manager.users.olafkfreund.systemd.user.timers.herdr-app-trim --host p620` → 5min, timers.target
+- 4: `herdr-app-trim --dry-run` → skip: not idle (no report)
+- 6: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
+- 6: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
+- 6: slot probe, full layout, 40 `agent.next` focus changes → 0 slots lost (44 before the fix)
+- O1: slot probe, plan-progress alone, 40 focus changes → 52 slots lost before the fix, 4 after; other mods 0
 
 ## Review triage
 

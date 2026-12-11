@@ -83,8 +83,12 @@ export default class PlanProgress extends View {
   }
 
   watch(root, cx) {
+    // Cancel the old task's watch: left waiting, each focus change held a host task slot until the app ran out (#3606).
+    this.pending?.cancel();
     cx.spawn(async (cx) => {
-      try { while (this.watched === root) { await watchFolder(`${root}/plan`); this.refresh(cx); } } catch { this.watched = null; }
+      try {
+        while (this.watched === root) { this.pending = watchFolder(`${root}/plan`); await this.pending; this.refresh(cx); }
+      } catch { if (this.watched === root) this.watched = null; }
     });
   }
 

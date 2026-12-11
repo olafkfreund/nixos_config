@@ -7,6 +7,12 @@
 { config, lib, pkgs, ... }:
 let
   cfg = config.programs.herdrSkill;
+  trimCfg = config.programs.herdrApp.trim;
+  trim = pkgs.writeShellApplication {
+    name = "herdr-app-trim";
+    runtimeInputs = [ pkgs.customPkgs.herdr-app pkgs.coreutils pkgs.gawk pkgs.gnugrep pkgs.iproute2 pkgs.jq pkgs.systemd ];
+    text = builtins.readFile ./herdr-app/trim.sh;
+  };
 
   issues = pkgs.fetchFromGitHub {
     owner = "jankeesvw";
@@ -215,27 +221,68 @@ let
   );
 in
 {
-  config = lib.mkIf cfg.enable {
-    xdg.configFile."herdr-app-sync/source".source = source;
-    # The notify mod raises the window for a blocked agent; for Herdr only, an activation marks it urgent instead of
-    # taking focus (the global focus_on_activate stays on for other apps, #3562).
-    home.file.".config/hypr/herdr-app-rules.lua".text = ''
-      hl.window_rule({ name = "herdr-attention", match = { class = "^(herdr-app)$" }, focus_on_activate = false })
-    '';
-    # Append-only, so the owner's edits to bindings.lua stay theirs (as agent-voice and gog do).
-    home.activation.herdrAppRulesRequire = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      f="$HOME/.config/hypr/bindings.lua"
-      if [ -f "$f" ] && ! grep -qF '"hypr.herdr-app-rules"' "$f"; then
-        # The redirect lives inside run, so a dry run cannot append to the file.
-        run ${pkgs.bash}/bin/bash -c 'printf "\n%s\n" "$2" >> "$1"' _ "$f" \
-          'pcall(require, "hypr.herdr-app-rules") -- managed by NixOS (#3562)'
-      fi
-    '';
-    home.packages = [ pkgs.customPkgs.markdown-reader planCommands.status planCommands.report ];
-
-    home.activation.herdrAppSync = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      # The sync runs `herdr-app check`, which is not on PATH during activation.
-      PATH="${pkgs.customPkgs.herdr-app}/bin:$PATH" ${pkgs.customPkgs.herdr-app-sync}/bin/herdr-app-sync || true
-    '';
+  # Stopgap until herdr-app fixes its timer leak and host task limit (#3606): restart the window when it is large
+  # and the owner is idle, or at once when it hits the task limit. Terminals keep running in the hc core.
+  options.programs.herdrApp.trim = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Restart herdr-app when it has grown or broken (stopgap for #3606). Needs programs.herdrSkill.";
+    };
+    maxRssMB = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 400;
+      description = "Restart above this RSS, only while idle 15 minutes and with no dialog open.";
+    };
+    interval = lib.mkOption {
+      type = lib.types.str;
+      default = "5min";
+      description = "How often the trim checks.";
+    };
   };
+
+  config = lib.mkMerge [
+    (lib.mkIf cfg.enable {
+      xdg.configFile."herdr-app-sync/source".source = source;
+      # The notify mod raises the window for a blocked agent; for Herdr only, an activation marks it urgent instead of
+      # taking focus (the global focus_on_activate stays on for other apps, #3562).
+      home.file.".config/hypr/herdr-app-rules.lua".text = ''
+        hl.window_rule({ name = "herdr-attention", match = { class = "^(herdr-app)$" }, focus_on_activate = false })
+      '';
+      # Append-only, so the owner's edits to bindings.lua stay theirs (as agent-voice and gog do).
+      home.activation.herdrAppRulesRequire = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        f="$HOME/.config/hypr/bindings.lua"
+        if [ -f "$f" ] && ! grep -qF '"hypr.herdr-app-rules"' "$f"; then
+          # The redirect lives inside run, so a dry run cannot append to the file.
+          run ${pkgs.bash}/bin/bash -c 'printf "\n%s\n" "$2" >> "$1"' _ "$f" \
+            'pcall(require, "hypr.herdr-app-rules") -- managed by NixOS (#3562)'
+        fi
+      '';
+      home.packages = [ pkgs.customPkgs.markdown-reader planCommands.status planCommands.report ];
+
+      home.activation.herdrAppSync = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        # The sync runs `herdr-app check`, which is not on PATH during activation.
+        PATH="${pkgs.customPkgs.herdr-app}/bin:$PATH" ${pkgs.customPkgs.herdr-app-sync}/bin/herdr-app-sync || true
+      '';
+    })
+    (lib.mkIf (cfg.enable && trimCfg.enable) {
+      home.packages = [ trim ];
+      systemd.user.services.herdr-app-trim = {
+        Unit.Description = "Restart herdr-app when it has grown or broken (#3606)";
+        Service = {
+          Type = "oneshot";
+          Environment = [ "TRIM_MAX_MB=${toString trimCfg.maxRssMB}" ];
+          ExecStart = lib.getExe trim;
+        };
+      };
+      systemd.user.timers.herdr-app-trim = {
+        Unit.Description = "Check herdr-app's size and health (#3606)";
+        Timer = {
+          OnBootSec = trimCfg.interval;
+          OnUnitActiveSec = trimCfg.interval;
+        };
+        Install.WantedBy = [ "timers.target" ];
+      };
+    })
+  ];
 }
