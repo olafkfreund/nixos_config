@@ -1,0 +1,12 @@
+diff --git a/packages/file-editor/mods/file-editor/html-preview.py b/packages/file-editor/mods/file-editor/html-preview.py
+--- a/packages/file-editor/mods/file-editor/html-preview.py
++++ b/packages/file-editor/mods/file-editor/html-preview.py
+@@ -146,7 +146,7 @@
+ 
+ 
+ def serve(path, machine):
+-    with Server(Project(path, machine), static=False) as server:
++    with Server(Project(path, machine), static=True) as server:
+         print(server.url, flush=True)
+         sys.stdout.close()
+         server.timeout = 15

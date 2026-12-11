@@ -482,6 +482,35 @@ your review and the repository's, with merge readiness, checks and reviews.
 
   A bump re-reads the changed upstream code before porting a patch that no longer applies.
 
+#### Power Tools (herdr-powertools)
+
+[stefanoginella/herdr-powertools](https://github.com/stefanoginella/herdr-powertools) at `5053881` (#3626), in
+herdr-app only. 18 mods: `file-editor`, `editor-links`, `go-to-file`, `project-search`, `git-panel`, `git-diff`,
+`file-explorer`, `agent-usage`, `machine-stats`, `spaces-sidebar`, `mark-agents-unread`, `back-and-forward`,
+`powertools-settings`, and `side-names`, `tabs-names`, `pane-names`, `toast-names`, `hide-names`, which build its
+layout. `spotify-mini` (macOS only) and `quick-actions` (it writes branch names into script source) are left out.
+
+- **Its own layout.** `freund` stays the default. Switch with
+  `herdr-app do layout.switch --name herdr-powertools`, and back with `--name freund`.
+- **Keys** from upstream `keys.windows.json`: `alt-o` go to file, `alt-shift-f` search the project, `f4` and
+  `shift-f4` next and previous match, `alt-e` and `alt-g` the editor and git tabs, `alt-shift-u` agent usage,
+  `alt-shift-left` and `alt-shift-right` back and forward, `alt-shift-z` undo in the explorer, `alt-shift-1` to `9`
+  pick an agent, plus the editor's own keys. `alt-q` (quick-actions) and `ctrl-shift-h` (hide-names; ours opens
+  GitHub) are not bound. Ours win any clash (`home/development/herdr-app/powertools-keys.nix`).
+- **From the Nix store.** `pkgs/herdr-powertools` installs the chosen folders; nothing is built or downloaded.
+- **Our patches** (`pkgs/herdr-powertools/`):
+  - the commit writer's Codex call forces ChatGPT login, so it cannot bill an API key (`codex-login.patch`);
+  - the editor's HTML preview serves pages static, without the project's scripts (`preview-csp.patch`);
+  - agent usage is read on this machine only, with no devcontainer inspected (`usage-local.patch`);
+  - the layout names no left-out mod (`layout-excluded.patch`).
+- **Accepted risks.**
+  - The git panel's commit writer sends the diff to the agent you choose when you press its button. With nothing
+    staged it also sends untracked files: stage first.
+  - Remote saves in the editor and project search are not atomic; local saves are.
+  - Usage history files use default permissions (home folders are 0700).
+  - `spaces-sidebar` can start a project's DDEV or Docker Compose stack, only on your click.
+  - Delete in the explorer is permanent after a confirmation (no Trash on Linux).
+
 #### Memory growth and herdr-app-trim
 
 herdr-app 0.1.21 grows with uptime (issue #3606). Every `cx.timer.every` callback costs the window memory and CPU,
