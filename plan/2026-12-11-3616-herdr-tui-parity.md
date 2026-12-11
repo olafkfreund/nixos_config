@@ -291,3 +291,12 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 7 findings
+- codex-plan r1 F1 [blocker] tab create has no command flag, and the snapshot has no argv => fixed (5cafab4f2)
+- codex-plan r1 F2 [blocker] one idle report cannot prove live agent state => fixed (5cafab4f2)
+- codex-plan r1 F3 [blocker] O3 misses the activation that registers the plugin => fixed (5cafab4f2)
+- codex-plan r1 F4 agent-plans file name and host for a remote address => fixed (5cafab4f2)
+- codex-plan r1 F5 O2 checks miss previews, staging both ways and a GitLab fixture => fixed (5cafab4f2)
+- codex-plan r1 F6 O4 can pass with one terminal attached => fixed (5cafab4f2)
+- codex-plan r1 F7 the CLI rejects --placement popup => fixed (5cafab4f2)
