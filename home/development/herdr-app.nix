@@ -123,6 +123,9 @@ let
 
   # Power Tools keys first, ours second: on a clash ours win (#3626).
   keys = lib.recursiveUpdate (import ./herdr-app/powertools-keys.nix) ourKeys;
+  # Power Tools keys whose mods load only in the herdr-powertools layout. A bound key never reaches the program, so
+  # elsewhere they go back to it; the layout section, more specific than global, keeps them there (#3626).
+  ptLayoutKeys = [ "alt-e" "alt-g" "alt-shift-f" "alt-shift-left" "alt-shift-right" "alt-shift-z" "f4" "shift-f4" ];
   ourKeys = {
     # ctrl+hjkl moves and alt+hjkl resizes, through Neovim splits too (alt-hjkl
     # replaces the app's pane.go on purpose: that is ctrl's job now).
@@ -135,7 +138,8 @@ let
       "ctrl-shift-d" = "splits.review-toggle";
       "ctrl-shift-m" = "mod.open:on-screen";
       "ctrl-shift-h" = "mod.open:github";
-    };
+    } // lib.genAttrs ptLayoutKeys (_: "terminal");
+    "layout:herdr-powertools" = lib.getAttrs ptLayoutKeys (import ./herdr-app/powertools-keys.nix).global;
     "mod:github".escape = "github.escape";
   };
 
