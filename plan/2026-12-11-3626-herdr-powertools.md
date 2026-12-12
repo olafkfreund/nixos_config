@@ -179,6 +179,8 @@ Revert the merge commit and deploy. herdr-app-sync does not delete mods it no lo
 - P3 also removes the "Collect devcontainer usage" switch from `powertools-settings/main.js` (lines 305, 378-381),
   in the same `usage-local.patch`: with collection forced off the switch showed on and did nothing (codex-diff r1
   F2).
+- Follow-up after merge (O4 key check): the eight Power Tools-only keys are scoped to `layout:herdr-powertools` and go
+  back to the program elsewhere; D5 and step 2 were amended and re-approved first (662dc314a).
 
 ## Evidence
 
@@ -208,6 +210,9 @@ Revert the merge commit and deploy. herdr-app-sync does not delete mods it no lo
 - O3: `command -v rg node gh git; codex login status; claude auth status # p620` → all ok; ChatGPT; claude.ai
 - O3: `command -v rg node gh git; codex login status; claude auth status # razer` → all ok; ChatGPT; claude.ai
 - O3: `command -v rg node gh git; codex login status; claude auth status # p510` → all ok; Not logged in; none
+- 2: `jq built keys.json` → the 8 D5 keys "terminal" in global, their commands in layout:herdr-powertools
+- 2: `jq -s '.[0] * .[1]' live keys.json + built keys.json` → 16 changed: those 8 in global, 8 added in the layout
+- 2: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → y50rb1cm…-nixos-system-p620
 
 ## Review triage
 
