@@ -335,6 +335,8 @@ with the reporter.
   plugin root (F4); the worktree selector is the checkout's directory name, as herdr names it (F2).
 - O1's live check (`herdr pane get` shows `tokens.plan`, sidebar screenshot) runs on p620 after the merge and switch;
   the pre-merge evidence is the fixture suite plus the built script run with an empty inherited `PATH`.
+- Codex PR review (P2): only an edited `file_path` on an unnumbered branch deletes the pane's map; a Bash call whose
+  cwd is the main checkout keeps it, so a manager in `~/.config/nixos` driving a worktree keeps its task line.
 
 ## Evidence
 
@@ -370,6 +372,7 @@ with the reporter.
 - 3: `bash home/development/herdr-plus-sync.test.sh # after codex-diff r1` → ok (checkout name, collision, non-UTF-8)
 - 4: `bash home/development/herdr-plugins/freund/test.sh # after codex-diff r1` → ok
 - 5: `bash home/development/herdr-plugins/plan-progress/test.sh # after codex-diff r1` → ok (#12 vs December, handover)
+- 6: `bash home/development/herdr-plan-task.test.sh # after the codex PR review` → ok (main-checkout Bash keeps the map)
 
 ## Review triage
 

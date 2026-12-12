@@ -106,7 +106,7 @@ Each agent row in the Agents sidebar gets a line with its task, the `$plan` toke
 | None | no line |
 
 - **The task.** A Claude Code `PostToolUse` hook, `herdr-plan-task`, records which worktree an agent edits: a numbered
-  branch writes `$XDG_STATE_HOME/herdr-plan-task/<socket hash>/<pane id>`, main-branch work deletes it, and a path
+  branch writes `$XDG_STATE_HOME/herdr-plan-task/<socket hash>/<pane id>`, an edited file on main deletes it, and a path
   outside git leaves it. A record under 12 hours old wins; otherwise the pane's cwd and the first number in its
   branch decide.
 - **The reporter.** `plan-sidebar.sh` in `nixos.plan-progress` runs once per herdr server. A `[[startup]]` hook and

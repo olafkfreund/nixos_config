@@ -33,6 +33,9 @@ hook "{\"cwd\":\"$W/repo\",\"tool_input\":{\"file_path\":\"$W/repo/README\"}}"
 # A Bash payload has no file_path: cwd decides.
 hook "{\"cwd\":\"$W/wt/home\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls\"}}"
 [ "$(cat "$map")" = "$W/wt"$'\t'3634 ] || fail "Bash payload"
+# A Bash call from the main checkout keeps the map the last edit wrote.
+hook "{\"cwd\":\"$W/repo\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git -C $W/wt diff\"}}"
+[ "$(cat "$map")" = "$W/wt"$'\t'3634 ] || fail "a main-checkout Bash call deleted the map"
 
 # The same pane ID under another socket gets its own file.
 HERDR_SOCKET_PATH=$W/sock-b hook "{\"cwd\":\"$W/wt\",\"tool_input\":{}}"
