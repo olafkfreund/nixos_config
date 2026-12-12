@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3658
 spec: spec/2026-12-12-3658-agent-mcp-skills.md
 tiers:
@@ -93,3 +93,7 @@ None yet.
 ## Evidence
 
 ## Review triage
+- codex-plan r1: 3 findings
+- codex-plan r1 F1 [blocker] O1 check tested one role and lost the remote quoting => fixed (549d1c502)
+- codex-plan r1 F2 step 1 did not pin the locked rev or name the red run => fixed (549d1c502)
+- codex-plan r1 F3 tick cannot close the manual O2 and O3 rows => fixed (549d1c502)
