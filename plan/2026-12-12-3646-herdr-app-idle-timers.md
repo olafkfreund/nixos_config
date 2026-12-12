@@ -19,6 +19,7 @@ reviewers:
 files:
   - pkgs/herdr-gitview/default.nix
   - home/development/herdr-app/mods/plan-progress/main.js
+  - home/development/herdr-app/mods/plan-progress/rows.js
   - home/development/herdr-app/mods/plan-progress/test.mjs
   - home/development/herdr-app/mods/freund-agents/main.js
   - home/development/herdr-app/mods/reviewer/main.js
@@ -41,7 +42,7 @@ plan-progress falls back to 30 s with unchanged focus and notifies only on chang
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 the UI thread does less idle work than 171 wakeups/s and 13% CPU | the same 10 s main-thread measurement on p620 after the switch | post-merge |
-| O2 nothing the owner sees stops updating | test.mjs, herdr-app check on each changed mod, the built gitview grep; the owner's look | pre-merge |
+| O2 nothing the owner sees stops updating | after the switch: switch gitview tabs, change an agent's state, edit a watched plan, reopen Review after a hidden tick | post-merge |
 | O3 the owner no longer notices typing lag | the owner's report | post-merge |
 
 ## Steps
@@ -49,15 +50,19 @@ plan-progress falls back to 30 s with unchanged focus and notifies only on chang
 1. `pkgs/herdr-gitview/default.nix` postInstall: after the `cp`, `substituteInPlace
    $out/share/herdr-gitview/herdr-app/mods/gitview/main.js --replace-fail` the block that starts
    `if (this.follow) cx.timer.every(100, (cx) => {` and its four following lines (through `});`) with nothing.
-   → verify: build `.#nixosConfigurations.p620.pkgs.customPkgs.herdr-gitview`; `grep -c 'every(100'` on the built
-   `main.js` → 0, and `every(300` still present.
+   → verify: build `.#nixosConfigurations.p620.pkgs.customPkgs.herdr-gitview`; on the built `main.js`,
+   `grep -c 'every(100,'` → 0 and `grep -c 'every(300,'` → 1 (`every(100` alone also matches `every(10000`).
    Deps: none
    Traps: `--replace-fail` must match the text exactly, so a package bump that changes it fails the build loudly.
-2. `home/development/herdr-app/mods/plan-progress/main.js:37-46`: `onTick` refreshes on a focus change or every 12th
-   tick (30 s) instead of every 2nd; update its comment. `show()` stores and notifies only when the new rows differ
-   from `this.byLoc.get(key)` (compare `JSON.stringify`), and always for the first rows of a key.
-   → verify: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok (update any fixture that expects
-   the 5 s cadence); `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed.
+2. `home/development/herdr-app/mods/plan-progress/rows.js`: export two pure helpers, `tickDue(tick, focusChanged)`
+   (true on a focus change or when `tick % 12 === 0`, i.e. 30 s at 2.5 s ticks) and `sameRows(a, b)` (`a !==
+   undefined` and equal `JSON.stringify`). `main.js:37-46`: `onTick` uses `tickDue(++this.tick, …)` instead of every
+   2nd tick (update its comment); `show()` stores and notifies only when `!sameRows(this.byLoc.get(key), rows)`, so
+   the first rows of a key always render and a watch-triggered refresh (which calls `refresh` directly) still shows
+   changes. `test.mjs`: cases for first rows (undefined → render), identical rows (no render), changed rows, the
+   12th tick and a focus change.
+   → verify: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok;
+   `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed.
    Deps: none
    Traps: render() shows only the focused key's rows; a first visit must still render.
 3. `home/development/herdr-app/mods/freund-agents/main.js:105`: `cx.timer.every(5000, …)` → `30000`, with a one-line
@@ -67,13 +72,15 @@ plan-progress falls back to 30 s with unchanged focus and notifies only on chang
    Traps: none
 4. `home/development/herdr-app/mods/reviewer/main.js:164`: the 10 s timer calls `this.refresh(cx)` only when the
    panel is visible: add a `visible()` like the gitlab mod's (layout `panel`/`panel-body`, `!panel.hidden &&
-   body.active === "review"`, true when the reviewer is not in a panel). When it skips, set `this.behind = true`;
-   in `render`, when visible and `this.behind`, clear it and start one refresh. The turn tracker (`initTracker`), the
-   dialog copy and explicit commands are unchanged.
+   body.active === "review"`, true when the reviewer is not in a panel). When it skips, set `this.behind = true`.
+   `refresh(cx)` clears `this.behind` only after its `loading`/`busy` guard, when a load really starts. In `render`,
+   when visible and `this.behind`, call `this.refresh(cx)`: during an in-flight load it returns at once and `behind`
+   stays set; the load's completion notifies, so the next render starts exactly one catch-up. The turn tracker
+   (`initTracker`), the dialog copy and explicit commands are unchanged.
    → verify: `herdr-app check home/development/herdr-app/mods/reviewer` → check passed; `grep -n 'behind'` shows the
    gate and the catch-up.
    Deps: none
-   Traps: render must not refresh on every frame: only when `behind` is set.
+   Traps: render must not start a load on every frame: only while `behind` is set, and the guard keeps it to one.
 5. `home/development/herdr-app/layouts/freund.json`: delete the `{ "id": "gitlab", "type": "block", "content": {
    "mod": "gitlab" } }` element from the panel body list.
    → verify: `jq empty` on the file passes and `jq '[..|objects|select(.mod?=="gitlab")]|length'` → 0.
@@ -88,13 +95,14 @@ plan-progress falls back to 30 s with unchanged focus and notifies only on chang
 
 1. Announce on the bus, then `just p620` and `just deploy-via-p620 razer`. p510 only with the owner's OK.
 2. herdr-app reloads mods on sync; reopen the window if a mod shows the old code (owner's choice).
+   O2: switch gitview tabs, change an agent's state, edit a watched plan, hide Review past a 10 s tick and reopen it.
 3. O1: measure the UI thread for 10 s (`voluntary_ctxt_switches`, main-thread `utime+stime`), compare with 171/s, 13%.
 4. Draft the spaces report with `herdr-app feedback "spaces mod: checkNew runs every 250 ms …"` for the owner.
 5. O3: ask the owner.
 
 ## Tests
 
-- `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
+- `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok (tickDue and sameRows cases)
 - `herdr-app check` on plan-progress, freund-agents and reviewer → check passed
 - p620 toplevel build succeeds
 
@@ -109,3 +117,8 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 3 findings
+- codex-plan r1 F1 [blocker] step 1 grep matches every(10000 => fixed (plan/2026-12-12-3646-herdr-app-idle-timers.md)
+- codex-plan r1 F2 [blocker] O2 had no pre-merge proof => fixed (plan/2026-12-12-3646-herdr-app-idle-timers.md)
+- codex-plan r1 F3 [blocker] reviewer catch-up lost during a load => fixed (plan/2026-12-12-3646-herdr-app-idle-timers.md)
