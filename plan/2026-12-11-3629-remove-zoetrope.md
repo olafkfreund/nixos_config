@@ -85,19 +85,21 @@ Revert the merge commit and switch again; the activation step relinks the plugin
 
 ## Evidence
 
-- 1: `nix eval .#nixosConfigurations.p620.pkgs.customPkgs.zoetrope.name` → does not provide attribute (control: herdr-github.name → herdr-github-0.11.0)
-- 2: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → nixos-system-p620 built; its hm_herdrconfig.toml parses with tomllib, 16 key commands, 0 zoe matches
-- 3: `herdr-app check home/development/herdr-app/mods/freund-agents` → check passed (run as `herdr-app check .` in that dir); built keys.json has 0 "zoe" entries
+- 1: `nix eval .#nixosConfigurations.p620.pkgs.customPkgs.zoetrope.name` → missing attribute
+- 1: `nix eval --raw .#nixosConfigurations.p620.pkgs.customPkgs.herdr-github.name # control` → herdr-github-0.11.0
+- 2: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → built; herdr config has 16 keys, 0 zoe
+- 2: `nix build .#nixosConfigurations.razer.config.system.build.toplevel` → nixos-system-razer built
+- 3: `herdr-app check home/development/herdr-app/mods/freund-agents` → check passed
+- 3: `grep -c '"zoe"' keys.json # built p620 herdr-app keys` → 0
 - 4: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors
-- O2: `grep -rniI 'zoetrope\|\bzoe\b' --exclude-dir={.git,intent,spec,plan,graphify-out} .` → no output (rc 1)
-- O3: `nix-store -qR <p620 toplevel> | grep -ci zoetrope` → 0; keys.json and hm_herdrconfig.toml have no zoe
-- O4: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors; no other page or mkdocs nav links the removed section
-- O4: `nix build .#docs` → /nix/store/10jhqlky7qr4cd9kzy4prvwq68iaiq4k-nixos-config-docs-1.0.0
-- 2: `nix build .#nixosConfigurations.razer.config.system.build.toplevel` → nixos-system-razer-27.05.20261206.f13cc22 built
+- O2: `grep -rniI 'zoetrope\|\bzoe\b' --exclude-dir={.git,intent,spec,plan,graphify-out} .` → no output
+- O3: `nix-store -qR <p620 toplevel> | grep -ci zoetrope` → 0
+- O4: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors
+- O4: `nix build .#docs` → nixos-config-docs-1.0.0 built
 
 ## Review triage
 
 - codex-diff r1: 3 findings
-- codex-diff r1 F1 [blocker] herdr-app-sync merges keys, so the live keys.json keeps both zoe bindings => fixed (plan/2026-12-11-3629-remove-zoetrope.md)
-- codex-diff r1 F2 razer build and docs build results missing from Evidence => fixed (plan/2026-12-11-3629-remove-zoetrope.md)
-- codex-diff r1 F3 freund-agents NIXOS.md still names the Graph button => fixed (home/development/herdr-app/mods/freund-agents/NIXOS.md)
+- codex-diff r1 F1 [blocker] the sync merges keys, so live keys.json keeps both zoe keys => fixed (plan/2026-12-11-3629-remove-zoetrope.md)
+- codex-diff r1 F2 razer and docs build results missing => fixed (plan/2026-12-11-3629-remove-zoetrope.md)
+- codex-diff r1 F3 NIXOS.md still names the Graph button => fixed (home/development/herdr-app/mods/freund-agents/NIXOS.md)
