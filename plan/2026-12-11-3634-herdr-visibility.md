@@ -349,6 +349,9 @@ with the reporter.
 - 5: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (table rows, no task, map, stale, 30 s, start, lock)
 - 5 red: `bash test.sh # plan-sidebar.sh with flock -n replaced by false` → FAIL: sidebar: two reporters on one socket
 - 5: `nix build …p620…home-manager.users.olafkfreund.home.activationPackage` → plan-sidebar.sh, [[startup]], sidebar action
+- 6: `bash home/development/herdr-plan-task.test.sh` → ok (write, outside git, main clears, Bash cwd, 2 sockets, bad JSON)
+- 6: `herdr-plan-task.test.sh # against the built writeShellApplication` → ok
+- 6: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → gra8hm03…-nixos-system-p620, hook in managed settings
 
 ## Review triage
 

@@ -83,6 +83,13 @@ let
       })
       herdrPlusProjects;
   });
+  # #3634: the Claude Code hook that maps an agent's pane to its task; it must never fail, so no errexit.
+  herdrPlanTask = pkgs.writeShellApplication {
+    name = "herdr-plan-task";
+    runtimeInputs = [ pkgs.jq pkgs.git pkgs.coreutils pkgs.gnugrep ];
+    bashOptions = [ ];
+    text = lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ./herdr-plan-task.sh);
+  };
   herdrPlusSync = pkgs.writeShellApplication {
     name = "herdr-plus-sync";
     runtimeInputs = [ pkgs.python3 pkgs.git pkgs.coreutils pkgs.herdr ];
@@ -234,7 +241,7 @@ in
     home.packages = [ pkgs.customPkgs.herdr-claude-teams ]
       ++ lib.optionals cfg.enable [ pkgs.customPkgs.hc-core-ensure herdrHere ]
       ++ lib.optional managedRuns runViewer
-      ++ lib.optional vis herdrPlusSync;
+      ++ lib.optionals vis [ herdrPlusSync herdrPlanTask ];
 
     # A user oneshot that must act on the user's own hc state, so no system-service hardening applies.
     systemd.user.services.hc-core-ensure = lib.mkIf cfg.enable {
