@@ -3,7 +3,7 @@ status: draft
 issue: 3650
 spec: spec/2026-12-12-3650-lean-team-members.md
 tiers:
-  1: "standard — launch flags plus a read-only-by-construction tool list; the existing team test is the check"
+  1: "standard — launch flags plus a tool list without Edit and Write for reviewers; the package's team test is the check"
   2: "light — documentation; check is markdownlint"
 reviewers:
   - "codex (plan) — agent-team plan review"
@@ -59,8 +59,10 @@ Approved decisions:
      (lines 1627, 1834) keep their substrings.
 
    → verify by:
-   - `bash home/development/herdr-team-test.sh` → all ok;
-   - `shellcheck home/development/herdr-team.sh` → clean;
+   - building the `herdr-team` package, whose `checkPhase` (`home/development/agent-run.nix:36`) runs
+     shellcheck and `herdr-team-test.sh` against the built script:
+     `nix build -L <drv>`, with `<drv>` from `nix eval --raw` of the p620 Home Manager `home.packages`, filtered to
+     `pname == "herdr-team"` and its `drvPath` → builds, the test prints its `ok` lines;
    - live, from a scratch folder:
      `ENABLE_CLAUDEAI_MCP_SERVERS=false SLASH_COMMAND_TOOL_CHAR_BUDGET=2000 claude -p "Reply ok." --model haiku
      --output-format json` with the review flags, then the implement flags: input + cache tokens under 30k each,
@@ -82,7 +84,9 @@ Approved decisions:
 
 ## Tests
 
-`bash home/development/herdr-team-test.sh`, `shellcheck`, `markdownlint-cli2`, and the live token check in step 1.
+The `herdr-team` package build (its `checkPhase` runs shellcheck and `herdr-team-test.sh`), `markdownlint-cli2`,
+and the live token check in step 1. A reviewer keeps `Bash`, so only the absence of `Edit` and `Write` is by
+construction; shell writes still rest on permission mode `plan`.
 
 ## Rollback
 
@@ -95,3 +99,7 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 2 findings
+- codex-plan r1 F1 [blocker] the test script needs the built herdr-team as its argument => fixed (plan/2026-12-12-3650-lean-team-members.md)
+- codex-plan r1 F2 "read-only by construction" overstates it; reviewers keep Bash => fixed (plan/2026-12-12-3650-lean-team-members.md)
