@@ -323,18 +323,26 @@ with the reporter.
 
 ## Deviations
 
-None yet.
+- Step 1 skips two upstream tests by name that need neither network nor a TTY: `TestManifestWindowsCoverage`
+  asserts the Windows entries `manifest.patch` removes, and `TestIsInsideGitWorkTree` fails in the sandbox build
+  dir. The package sits after `herdr-github` in `pkgs/default.nix`, because #3629 removes `zoetrope`.
 
 ## Evidence
+
+- 1: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-plus` → jmcp2955…-herdr-plus-0.1.24
+- 1: `result/bin/herdr-plus version` → herdr-plus 0.1.24
+- 1: `python3 -I -c 'tomllib …' herdr-plugin.toml # installed` → no build key, no powershell, store binary only
+- 1: `sed -n 96,99p config.go # at the pin` → configBaseDir returns HERDR_PLUGIN_CONFIG_DIR first
+- 1: `sed -n 28,35p,86,91p worktree.go # at the pin` → `<config>/worktrees`, matched on `repo` (basename)
 
 ## Review triage
 
 - codex r1: 8 findings
-- codex r1 F1 [blocker] layout runs the 444 freund scripts directly => fixed (store bash runs them)
-- codex r1 F2 [blocker] runs page-one ETag misses old runs finishing => fixed (per-run probes, repo once)
-- codex r1 F3 [blocker] hook map keyed by pane ID only, never cleared => fixed (socket-keyed, cleared)
-- codex r1 F4 setsid keeps Herdr's output pipes open => fixed (launcher redirects all three)
-- codex r1 F5 tomllib parse does not prove herdr-plus loads it => fixed (pinned layout rules checked)
-- codex r1 F6 Done-when checks can pass unobserved => fixed (timed O3; O4-O6 post-merge, observed)
-- codex r1 F7 sync ownership inferred from the nix- prefix => fixed (marker line on each file)
-- codex r1 F8 p510 imports the same herdr config => fixed (visibility option on p620 and razer only)
+- codex r1 F1 [blocker] layout runs the 444 freund scripts directly => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex r1 F2 [blocker] runs page-one ETag misses old runs finishing => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex r1 F3 [blocker] hook map keyed by pane ID only, never cleared => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex r1 F4 setsid keeps Herdr's output pipes open => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex r1 F5 tomllib parse does not prove herdr-plus loads it => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex r1 F6 Done-when checks can pass unobserved => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex r1 F7 sync ownership inferred from the nix- prefix => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex r1 F8 p510 imports the same herdr config => fixed (spec/2026-12-11-3634-herdr-visibility.md)
