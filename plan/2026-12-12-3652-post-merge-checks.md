@@ -40,17 +40,18 @@ Approved decisions, from craicoverflow/herdr-spec-kit's `verify cmd:` gates (MIT
 ## Steps
 
 1. `scripts/check_plan_evidence.py` and `scripts/test_check_plan_evidence.py`:
-   - a module constant `CHECK = re.compile(r"`cmd(?:@([A-Za-z0-9._-]+))?: ([^`]+)`")` and `POST_MERGE_TIMEOUT = 300`;
+   - a module constant `CHECK`, matching a backticked `cmd: <command>` or `cmd@<host>: <command>` (host
+     `[A-Za-z0-9._-]+`), and `POST_MERGE_TIMEOUT = 300`;
    - `post_merge(path, timeout=POST_MERGE_TIMEOUT)` reads the plan with `parse_plan(source, strict=False)`, then
      walks `sections["Done when"]` with the same cell split as `done_when()` (line 244). For each `post-merge` row
      it finds `CHECK` in the "Proven by" cell. It runs `["bash", "-c", cmd]`, or
      `["ssh", "-o", "BatchMode=yes", host, "--", cmd]` for a host, with `subprocess.run(..., stdin=DEVNULL,
      capture_output=True, text=True, timeout=timeout)`. It returns `(lines, all_passed)`:
-     - pass: `- [x] O<n> <text> — `<cmd>` → exit 0: <last non-empty output line, cut to 120 chars>`;
-     - fail: `- [ ] O<n> <text> — `<cmd>` → exit <code>: <last line>`;
-     - unknown: `- [ ] O<n> <text> — `<cmd>` → unknown (timeout|exit 75)`;
-     - manual: `- [ ] O<n> <text> — manual: <cell>`;
-     - with a host, `` `<cmd>` `` reads `` `<cmd>` on <host> ``.
+     - pass: ``- [x] O<n> <text> — `<cmd>` → exit 0: <last output line>``, the line cut to 120 chars;
+     - fail: ``- [ ] O<n> <text> — `<cmd>` → exit <code>: <last line>``;
+     - unknown: ``- [ ] O<n> <text> — `<cmd>` → unknown (timeout)`` or ``(exit 75)``;
+     - manual: ``- [ ] O<n> <text> — manual: <cell>``;
+     - with a host, the command is followed by ``on <host>``.
    - `main()`: add `post-merge` and `tick` to the option loop (line 588). With `--post-merge` print the lines;
      with `--tick N` also run `gh issue comment N --body-file -` with the lines as input, and fail if gh fails.
      Return 0 when all passed, else 1. This branch comes before the existing `--report` branch.
