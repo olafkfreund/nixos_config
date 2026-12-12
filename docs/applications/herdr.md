@@ -342,6 +342,15 @@ herdr-team down <task> [member] [--force]
   - They are launched through `agent-env`, so `NIX_CONFIG` and other tokens never reach them.
   - Claude implementation requires a linked worktree and an executable coder guard.
   - "Do not stage, commit, push, deploy or type into other panes" is an instruction to them, not a barrier.
+- **Claude members start lean** (#3650). They start with:
+  - no claude.ai connectors and no MCP servers;
+  - `--exclude-dynamic-system-prompt-sections` and a capped skills list;
+  - a role tool list: `claude-review` gets `Bash,Read,Glob,Grep,ToolSearch` with slash commands off, and
+    `claude-implement` adds `Edit` and `Write`.
+
+  A first request costs about 15k tokens instead of 66k (p620, 2026-12-12). A reviewer still has `Bash`, so its
+  shell writes rest on permission mode `plan`. The herdr-plus project pane is the owner's own session and starts
+  in full.
 - **Requests and answers.** `ask` copies the prompt to `<work>/req/<n>.md`, then types only a fixed pointer
   (`Request <gen>-<n>: read <work>/req/<n>.md and answer it in your reply.`). The Codex and Claude hooks
   write the answer to `<work>/turns/<turn-id>.json`. A turn counts only when its
