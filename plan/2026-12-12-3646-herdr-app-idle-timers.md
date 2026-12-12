@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3646
 spec: spec/2026-12-12-3646-herdr-app-idle-timers.md
 coders:
@@ -13,6 +13,8 @@ tiers:
   4: "standard — a visibility gate with a catch-up refresh; check is herdr-app check plus a grep"
   5: "light — delete one JSON block; check is jq"
   6: "light — documentation; check is markdownlint"
+  7: "light — two one-line element swaps; check is herdr-app check plus a grep"
+  8: "light — one visibility gate on the folder watch; check is herdr-app check plus a grep"
 reviewers:
   - "codex (plan) — agent-team plan review"
   - "codex (diff) — agent-team diff review; Codex implements steps 2-4, so its review is of the whole diff by a fresh run"
@@ -37,6 +39,10 @@ Approved decisions (spec): gitview drops its 100 ms follow timer (the 300 ms `st
 plan-progress falls back to 30 s with unchanged focus and notifies only on changed rows; freund-agents redraws every
 30 s; the reviewer panel skips timer refreshes while hidden and catches up when shown; the `gitlab` block leaves the
 `freund` layout; the 250 ms spaces scan (inside the herdr-app binary) goes upstream as a drafted report.
+Follow-up after merge (frame timing on p620): with the sidebar hidden, frames over 16 ms fell from 32 to 5 per 15 s
+and p90 from 16.8 to 5.7 ms; hiding the right panel changed nothing. The sidebar draws one native 30 fps spinner per
+working agent and tab, so the working mark becomes a static dot in the two sidebar mods we own (step 7), and the
+reviewer's folder watch gets the same hidden-panel gate as its timer (step 8).
 
 ## Done when
 
@@ -94,6 +100,17 @@ plan-progress falls back to 30 s with unchanged focus and notifies only on chang
    spaces' 250 ms scan is upstream.
    → verify: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors.
    Deps: 1-5
+7. `home/development/herdr-app/mods/freund-agents/main.js:280` and `mods/freund-tabs/main.js:150`: replace the
+   `svg("mods/workspace-chrome/spinner.svg")…spin(900)` working mark with a static 6 px dot in `t.working`, the same
+   shape the blocked and done marks use (`div().size(6).rounded(3).bg(...)`), keeping the existing margins.
+   → verify: `herdr-app check` on both mods → check passed; `grep -c 'spin(' <file>` on both → 0.
+   Deps: none
+   Traps: `actions/viewer.js` keeps its spinner (shown only while a run view refreshes).
+8. `home/development/herdr-app/mods/reviewer/main.js`, the `watchFolder` callback that calls `this.refresh(cx)`:
+   `if (this.visible()) this.refresh(cx); else this.behind = true;`, as the 10 s timer does.
+   → verify: `herdr-app check home/development/herdr-app/mods/reviewer` → check passed; `grep -n behind` shows the
+   watch gate.
+   Deps: none
 
 ## Post-merge
 
