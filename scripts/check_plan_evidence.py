@@ -269,6 +269,10 @@ def post_merge(source, timeout=POST_MERGE_TIMEOUT):
     done_when(sections)  # a malformed table raises before any command runs
     lines, passed = [], True
     for line in sections.get("Done when", []):
+        if not line.lstrip().startswith(
+            "|"
+        ):  # done_when() skips these too; never run a row it did not check
+            continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         match = re.fullmatch(r"(O\d+)\s+(.*)", cells[0])
         if not match or len(cells) != 3 or cells[-1] != "post-merge":
@@ -310,7 +314,12 @@ def post_merge(source, timeout=POST_MERGE_TIMEOUT):
             passed = False
             continue
         last = next(
-            (x.strip() for x in reversed(run.stdout.splitlines()) if x.strip()), ""
+            (
+                x.strip()
+                for x in reversed((run.stdout or run.stderr).splitlines())
+                if x.strip()
+            ),
+            "",
         )[:120]
         if run.returncode == 0:
             head = head.replace("[ ]", "[x]", 1)

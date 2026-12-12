@@ -1002,6 +1002,19 @@ class PostMerge(GateCase):
         self.fake("gh", "exit 1")
         self.cli(2, "--post-merge", PLAN17, "--tick", "9")
 
+    def test_unchecked_and_stderr(self):
+        marker = self.root / "marker"
+        rows = (
+            f"| Outcome | Proven by | When |\n|---|---|---|\nO1 stray | `cmd: touch {marker}` | post-merge |\n"
+            "| O2 err | `cmd: echo diagnostic >&2; exit 3` | post-merge |"
+        )
+        lines, ok = load_checker().post_merge(self.source(rows))
+        self.assertFalse(marker.exists(), "a row the validator skipped ran")
+        self.assertEqual(
+            lines, ["- [ ] O2 err — `echo diagnostic >&2; exit 3` → exit 3: diagnostic"]
+        )
+        self.assertFalse(ok)
+
     def test_malformed_runs_nothing(self):
         marker = self.root / "marker"
         rows = (
