@@ -98,8 +98,15 @@ None yet.
 
 ## Evidence
 
+- 1: `nix build -L --rebuild <herdr-team drv>^out` → checkPhase shellcheck + herdr-team-test.sh pass, exit 0
+- 1: `claude -p` with the member flags (haiku) → review 14,961 tokens, implement 15,545 (plain start 66,171)
+- 2: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors
+- O1: `claude -p` with the member flags → about 15k tokens per first request, against 66k
+- O2: stream-json init → review tools Bash,Glob,Grep,Read,ToolSearch; implement adds Edit,Write
+- O3: `nix build -L --rebuild <herdr-team drv>^out` → existing hook, mode and override assertions pass
+
 ## Review triage
 
 - codex-plan r1: 2 findings
-- codex-plan r1 F1 [blocker] the test script needs the built herdr-team as its argument => fixed (plan/2026-12-12-3650-lean-team-members.md)
-- codex-plan r1 F2 "read-only by construction" overstates it; reviewers keep Bash => fixed (plan/2026-12-12-3650-lean-team-members.md)
+- codex-plan r1 F1 [blocker] the test needs the built herdr-team => fixed (plan/2026-12-12-3650-lean-team-members.md)
+- codex-plan r1 F2 reviewers keep Bash: not fully read-only => fixed (plan/2026-12-12-3650-lean-team-members.md)

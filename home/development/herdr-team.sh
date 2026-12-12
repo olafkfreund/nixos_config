@@ -80,18 +80,25 @@ claude_screen() { # visible screen
 }
 claude_argv() { # role work model effort: writes the member's hook settings and sets argv
   local m=$claude_review_model e=$claude_review_effort mode=plan guard='' prompt stop
+  local tools=Bash,Read,Glob,Grep,ToolSearch extra=(--disable-slash-commands)
   if [[ $1 == claude-implement ]]; then
     m=$claude_worker_model e=$claude_worker_effort mode=bypassPermissions
     guard=$(printf '%q' "$claude_guard")
+    tools=Bash,Read,Edit,Write,Glob,Grep,ToolSearch extra=()
   fi
   prompt=$(printf '%q ' "$claude_sink" prompt "$2/turns")
   stop=$(printf '%q ' "$claude_sink" stop "$2/turns")
   jq -n --arg p "$prompt" --arg s "$stop" --arg g "$guard" '
     def hook($c): [{hooks: [{type: "command", command: $c}]}];
-    {hooks: ({UserPromptSubmit: hook($p), Stop: hook($s)}
+    {disableClaudeAiConnectors: true, hooks: ({UserPromptSubmit: hook($p), Stop: hook($s)}
       + (if $g == "" then {} else {PreToolUse: [{matcher: "Bash", hooks: [{type: "command", command: $g, timeout: 5, onFailure: "block"}]}]} end))}' >"$2/claude-settings.json"
-  argv=(agent-env env -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE claude
-    --model "${3:-$m}" --effort "${4:-$e}" --permission-mode "$mode" --settings "$2/claude-settings.json")
+  printf '{"mcpServers":{}}\n' >"$2/claude-mcp.json"
+  # Lean start (#3650): no connectors or MCP servers, fewer prompt sections, a role tool list.
+  argv=(agent-env env -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE ENABLE_CLAUDEAI_MCP_SERVERS=false
+    SLASH_COMMAND_TOOL_CHAR_BUDGET=2000 claude
+    --model "${3:-$m}" --effort "${4:-$e}" --permission-mode "$mode" --settings "$2/claude-settings.json"
+    --exclude-dynamic-system-prompt-sections --strict-mcp-config --mcp-config "$2/claude-mcp.json"
+    --tools "$tools" "${extra[@]}")
 }
 # Field n of /proc/<pid>/stat after the command name: 2 ppid, 4 session, 20 start time.
 stat_field() {
