@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3652
 author: olafkfreund
 ---
@@ -9,8 +9,8 @@ author: olafkfreund
 ## Problem
 
 Post-merge outcomes (`post-merge` rows in a plan's `## Done when`) are checked by hand. After a merge and deploy,
-the manager runs each check, then ticks the issue's checklist line with the command and its result. On 2026-12-12
-# 3606, #3634, #3625, #3535 and #3646 all waited on manual re-checks, some on reminders.
+the manager runs each check, then ticks the issue's checklist line with the command and its result. On
+2026-12-12 issues #3606, #3634, #3625, #3535 and #3646 all waited on manual re-checks, some on reminders.
 
 ## Proposed outcome
 
