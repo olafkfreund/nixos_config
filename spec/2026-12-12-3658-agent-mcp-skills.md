@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3658
 intent: intent/2026-12-12-3658-agent-mcp-skills.md
 ---
