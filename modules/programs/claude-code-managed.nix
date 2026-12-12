@@ -807,6 +807,15 @@ let
       TaskCompleted = [{ hooks = h; }];
     };
 
+  # herdr sidebar (#3634): maps an agent's herdr pane to the task it edits. A no-op where the
+  # visibility option did not install herdr-plan-task.
+  planTaskHooks = {
+    PostToolUse = [{
+      matcher = "Edit|Write|MultiEdit|Bash";
+      hooks = [{ type = "command"; command = "command -v herdr-plan-task >/dev/null && herdr-plan-task || true"; timeout = 5; }];
+    }];
+  };
+
   formatHooks = lib.optionalAttrs cfg.formatOnEdit.enable {
     PostToolUse = [{
       matcher = "Write|Edit|MultiEdit";
@@ -881,6 +890,7 @@ let
         busPeekHooks
         subagentHooks
         agentPlansHooks
+        planTaskHooks
         tmuxCcmHooks
       ];
     })
