@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3652
 intent: intent/2026-12-12-3652-post-merge-checks.md
 ---
@@ -15,7 +15,8 @@ From craicoverflow/herdr-spec-kit's `verify cmd:` gates (MIT), in our plan forma
 - `scripts/check_plan_evidence.py --post-merge <plan>` reads the plan's `Done when` with the existing parser and
   runs each command with `bash -c`, a 300 s timeout and no stdin. Exit 0 is a pass, a timeout or exit 75 is
   unknown, any other exit a fail. It prints one line per post-merge row:
-  `- [x] O2 <text> — `<command>` → exit 0: <last output line>`, with `[ ]` for fail, unknown and manual rows.
+  `- [x] O2 <text>`, then the command in backticks, `→ exit 0:` and the last output line; fail, unknown
+  and manual rows get `[ ]`.
   It exits 0 only when every post-merge row passed.
 - `--tick <issue>` with `--post-merge` posts those lines as one comment with `gh issue comment <issue>
   --body-file -`.
