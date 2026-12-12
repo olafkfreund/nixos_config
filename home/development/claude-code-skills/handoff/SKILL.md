@@ -58,6 +58,9 @@ in Codex or agy, an agent-mcp `claude` ask).
      `branch`. Review and merge that branch into the task branch yourself,
      then run `agent-mcp worktree clean`;
    - `prompt`: the step number and text and the plan path (template below);
+   - `skills`: the step's `Skills:` names (at most 8, names only) when the
+     run's tier is standard or heavy. Leave them out on a light run: light
+     models ignored them in testing;
    - optionally `review_by`: a backend other than the implementer's, for a
      quick diff review chained to the run. The run stays `reviewing` until it
      ends, and the result's `review` holds the findings. It is advice and does

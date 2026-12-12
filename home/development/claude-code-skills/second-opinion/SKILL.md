@@ -86,6 +86,8 @@ tokens, passwords or private keys. Encrypted `*.age` files are fine.
      under Failures applies to reviews only;
    - **quick look outside the contract only:** `kind: review` with
      `review_target` (`uncommitted`, `base:<ref>` or `commit:<sha>`).
+   - optionally `skills`: names from the plan's `Skills:` lines that the
+     review needs (at most 8), never on a light model.
 2. `run_status` with `until: "terminal"` and `wait_s: 50`, passing
    `after_event` back, until the state is final.
 3. The terminal status carries `result` (call `run_result` only when it is
