@@ -167,4 +167,4 @@ Revert the merge commit and switch; herdr-app-sync restores the previous mods an
 - codex-diff r1 F2 doc measurement reads counters once => fixed (docs/applications/herdr.md)
 - codex-diff r1 F3 spaces "reported upstream" unverified => fixed (docs/applications/herdr.md)
 - codex-diff r2: 1 finding
-- codex-diff r2 F1 freund-agents dot is 7 px with mx(3), not the planned 6 px => fixed (plan/2026-12-12-3646-herdr-app-idle-timers.md)
+- codex-diff r2 F1 agents dot is 7 px, not the planned 6 px => fixed (plan/2026-12-12-3646-herdr-app-idle-timers.md)
