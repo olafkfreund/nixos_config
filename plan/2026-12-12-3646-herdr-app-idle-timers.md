@@ -135,6 +135,8 @@ Revert the merge commit and switch; herdr-app-sync restores the previous mods an
 
 - Step 4: `this.behind` is cleared after the loading/busy guard but before the `!cwd` return, not only when a load
   starts: with no folder there is nothing to catch up on, and render would otherwise re-enter refresh each time.
+- Step 7: in freund-agents the working dot is `size(7).mx(3)`, the idle ring's and done dot's geometry there, not 6 px
+  with the spinner's margins; freund-tabs uses the 6 px dot of its blocked and done marks.
 
 ## Evidence
 
@@ -164,3 +166,5 @@ Revert the merge commit and switch; herdr-app-sync restores the previous mods an
 - codex-diff r1 F1 [blocker] freund-tabs keeps a GitLab button => fixed (home/development/herdr-app/mods/freund-tabs/main.js)
 - codex-diff r1 F2 doc measurement reads counters once => fixed (docs/applications/herdr.md)
 - codex-diff r1 F3 spaces "reported upstream" unverified => fixed (docs/applications/herdr.md)
+- codex-diff r2: 1 finding
+- codex-diff r2 F1 freund-agents dot is 7 px with mx(3), not the planned 6 px => fixed (plan/2026-12-12-3646-herdr-app-idle-timers.md)
