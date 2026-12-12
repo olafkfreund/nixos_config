@@ -352,6 +352,10 @@ with the reporter.
 - 6: `bash home/development/herdr-plan-task.test.sh` → ok (write, outside git, main clears, Bash cwd, 2 sockets, bad JSON)
 - 6: `herdr-plan-task.test.sh # against the built writeShellApplication` → ok
 - 6: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → gra8hm03…-nixos-system-p620, hook in managed settings
+- 7: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → jcgfi5c2…-nixos-system-p620 built
+- 7: `tomllib on the built hm_herdrconfig.toml # rows + rows_by_agent` → 10 of 10 lists carry `$plan`
+- 7: `diff of the p510 [ui.sidebar.agents] block, this branch vs main` → byte-identical
+- 2: `tomllib on the built p620 hm_herdrconfig.toml` → prefix+alt+o bound
 
 ## Review triage
 
