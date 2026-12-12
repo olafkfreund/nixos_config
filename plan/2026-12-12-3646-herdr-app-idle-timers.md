@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3646
 spec: spec/2026-12-12-3646-herdr-app-idle-timers.md
 coders:
@@ -24,6 +24,7 @@ files:
   - home/development/herdr-app/mods/freund-agents/main.js
   - home/development/herdr-app/mods/reviewer/main.js
   - home/development/herdr-app/layouts/freund.json
+  - home/development/herdr-app/mods/freund-tabs/main.js  # step 5: its GitLab button must follow the layout
   - docs/applications/herdr.md
   - plan/2026-12-12-3646-herdr-app-idle-timers.md
 dependencies: []
@@ -85,6 +86,9 @@ plan-progress falls back to 30 s with unchanged focus and notifies only on chang
    "mod": "gitlab" } }` element from the panel body list.
    → verify: `jq empty` on the file passes and `jq '[..|objects|select(.mod?=="gitlab")]|length'` → 0.
    Deps: none
+   Also `home/development/herdr-app/mods/freund-tabs/main.js:161`: list `gitlab` in `enabled` only when
+   `find(body, "gitlab")` finds the block, so the GitLab button and the space restore follow the layout.
+   → verify also: `herdr-app check home/development/herdr-app/mods/freund-tabs` → check passed.
    Traps: keep `gitlab` in herdr-app.nix's `mods` list; other layouts may use it.
 6. `docs/applications/herdr.md`, herdr-app section: a short "Idle cost" note listing the cadences above and that
    spaces' 250 ms scan is upstream.
