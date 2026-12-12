@@ -9,7 +9,7 @@ issue 2978) are listed below; on an app bump, re-clone `agents` and re-apply the
 - Adds `send`, `controlMenu` and `subagentCount`: the popup uses app commands for focus, peek, stop and
   pane/hide, `hc` for send and interrupt, and reads live Claude counts from the runtime directory.
 - `subRow` adds a controls button for nested agents.
-- `render` switches to the control popup when requested; `withKids` adds the Task subagents line and Graph button.
+- `render` switches to the control popup when requested; `withKids` adds the Task subagents line.
 - Agent rows add right-click (including the narrow rail) and a controls button to open that popup.
 - The controls popup has a Copy ID item (`cx.write_to_clipboard`, as herdr-terminal-ids does); its item
   helper passes `cx` to the action.
