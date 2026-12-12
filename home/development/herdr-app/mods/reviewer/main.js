@@ -276,7 +276,8 @@ export default class Changes extends View {
       try {
         while (this.watched === root) {
           await watchFolder(root);
-          if (this.watched === root) this.refresh(cx);
+          if (this.watched !== root) break;
+          if (this.visible()) this.refresh(cx); else this.behind = true;
         }
       } catch { this.watched = null; }
     });

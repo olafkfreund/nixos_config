@@ -13,6 +13,8 @@ tiers:
   4: "standard — a visibility gate with a catch-up refresh; check is herdr-app check plus a grep"
   5: "light — delete one JSON block; check is jq"
   6: "light — documentation; check is markdownlint"
+  7: "light — two one-line element swaps; check is herdr-app check plus a grep"
+  8: "light — one visibility gate on the folder watch; check is herdr-app check plus a grep"
 reviewers:
   - "codex (plan) — agent-team plan review"
   - "codex (diff) — agent-team diff review; Codex implements steps 2-4, so its review is of the whole diff by a fresh run"
@@ -37,6 +39,10 @@ Approved decisions (spec): gitview drops its 100 ms follow timer (the 300 ms `st
 plan-progress falls back to 30 s with unchanged focus and notifies only on changed rows; freund-agents redraws every
 30 s; the reviewer panel skips timer refreshes while hidden and catches up when shown; the `gitlab` block leaves the
 `freund` layout; the 250 ms spaces scan (inside the herdr-app binary) goes upstream as a drafted report.
+Follow-up after merge (frame timing on p620): with the sidebar hidden, frames over 16 ms fell from 32 to 5 per 15 s
+and p90 from 16.8 to 5.7 ms; hiding the right panel changed nothing. The sidebar draws one native 30 fps spinner per
+working agent and tab, so the working mark becomes a static dot in the two sidebar mods we own (step 7), and the
+reviewer's folder watch gets the same hidden-panel gate as its timer (step 8).
 
 ## Done when
 
@@ -94,6 +100,17 @@ plan-progress falls back to 30 s with unchanged focus and notifies only on chang
    spaces' 250 ms scan is upstream.
    → verify: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors.
    Deps: 1-5
+7. `home/development/herdr-app/mods/freund-agents/main.js:280` and `mods/freund-tabs/main.js:150`: replace the
+   `svg("mods/workspace-chrome/spinner.svg")…spin(900)` working mark with a static 6 px dot in `t.working`, the same
+   shape the blocked and done marks use (`div().size(6).rounded(3).bg(...)`), keeping the existing margins.
+   → verify: `herdr-app check` on both mods → check passed; `grep -c 'spin(' <file>` on both → 0.
+   Deps: none
+   Traps: `actions/viewer.js` keeps its spinner (shown only while a run view refreshes).
+8. `home/development/herdr-app/mods/reviewer/main.js`, the `watchFolder` callback that calls `this.refresh(cx)`:
+   `if (this.visible()) this.refresh(cx); else this.behind = true;`, as the 10 s timer does.
+   → verify: `herdr-app check home/development/herdr-app/mods/reviewer` → check passed; `grep -n behind` shows the
+   watch gate.
+   Deps: none
 
 ## Post-merge
 
@@ -118,6 +135,8 @@ Revert the merge commit and switch; herdr-app-sync restores the previous mods an
 
 - Step 4: `this.behind` is cleared after the loading/busy guard but before the `!cwd` return, not only when a load
   starts: with no folder there is nothing to catch up on, and render would otherwise re-enter refresh each time.
+- Step 7: in freund-agents the working dot is `size(7).mx(3)`, the idle ring's and done dot's geometry there, not 6 px
+  with the spinner's margins; freund-tabs uses the 6 px dot of its blocked and done marks.
 
 ## Evidence
 
@@ -133,6 +152,9 @@ Revert the merge commit and switch; herdr-app-sync restores the previous mods an
 - 5: `herdr-app check home/development/herdr-app/mods/freund-tabs` → check passed (GitLab button follows the layout)
 - 6: `the doc's two-sample command on p620 before the switch` → wakeups/s 69, cpu 5%
 - O2: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → zffbll1k…-nixos-system-p620
+- 7: `herdr-app check` on freund-agents and freund-tabs → check passed; `grep -c 'spin('` → 0 in both
+- 8: `herdr-app check …/mods/reviewer` → check passed; `grep -n behind` → watch gate at line 280
+- O3: `perf uprobe on gpui Window::draw, 15 s, p620` → sidebar shown: p90 16.8 ms, 32 frames over 16 ms; hidden: 5.7, 5
 
 ## Review triage
 
@@ -144,3 +166,5 @@ Revert the merge commit and switch; herdr-app-sync restores the previous mods an
 - codex-diff r1 F1 [blocker] freund-tabs keeps a GitLab button => fixed (home/development/herdr-app/mods/freund-tabs/main.js)
 - codex-diff r1 F2 doc measurement reads counters once => fixed (docs/applications/herdr.md)
 - codex-diff r1 F3 spaces "reported upstream" unverified => fixed (docs/applications/herdr.md)
+- codex-diff r2: 1 finding
+- codex-diff r2 F1 agents dot is 7 px, not the planned 6 px => fixed (plan/2026-12-12-3646-herdr-app-idle-timers.md)
