@@ -153,7 +153,7 @@ Revert the merge commit and switch; herdr-app-sync restores the previous mods an
 - 6: `the doc's two-sample command on p620 before the switch` → wakeups/s 69, cpu 5%
 - O2: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → zffbll1k…-nixos-system-p620
 - 7: `herdr-app check` on freund-agents and freund-tabs → check passed; `grep -c 'spin('` → 0 in both
-- 8: `herdr-app check home/development/herdr-app/mods/reviewer` → check passed; `grep -n behind` → the watch gate, line 280
+- 8: `herdr-app check …/mods/reviewer` → check passed; `grep -n behind` → watch gate at line 280
 - O3: `perf uprobe on gpui Window::draw, 15 s, p620` → sidebar shown: p90 16.8 ms, 32 frames over 16 ms; hidden: 5.7, 5
 
 ## Review triage
