@@ -136,11 +136,11 @@
   hc-core-ensure = pkgs.callPackage ./hc-core-ensure { inherit (pkgs.customPkgs) herdr-core; };
   herdr-agent-plans = pkgs.callPackage ./herdr-agent-plans { };
   herdr-github = pkgs.callPackage ./herdr-github { };
+  herdr-plus = pkgs.callPackage ./herdr-plus { };
   herdr-powertools = pkgs.callPackage ./herdr-powertools { };
   herdr-gitview = pkgs.callPackage ./herdr-gitview { };
   herdr-nvim = pkgs.callPackage ./herdr-nvim { };
   markdown-reader = pkgs.callPackage ./markdown-reader { };
-  zoetrope = pkgs.callPackage ./zoetrope { };
 
   # FlyCrys — GTK4-native GUI for Claude Code (Rust). Not in nixpkgs yet;
   # custom buildRustPackage derivation. Wraps the local `claude` binary.

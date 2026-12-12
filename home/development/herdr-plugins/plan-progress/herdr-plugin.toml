@@ -30,3 +30,13 @@ id = "plan-link"
 title = "Open plan progress"
 pattern = '^file://[^?#]*/plan/\d{4}-\d{2}-\d{2}-\d+-[^/?#]+\.md$'
 action = "open-plan"
+
+# The sidebar line (#3634): one detached reporter per herdr server, started with the server and on demand.
+[[startup]]
+command = [ "@bash@", "plan-sidebar.sh", "--start" ]
+
+[[actions]]
+id = "sidebar"
+title = "plan-progress: start the sidebar reporter"
+contexts = [ "pane", "workspace" ]
+command = [ "@bash@", "plan-sidebar.sh", "--start" ]
