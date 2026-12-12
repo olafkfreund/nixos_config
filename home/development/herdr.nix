@@ -20,7 +20,6 @@
 { config, lib, pkgs, ... }:
 let
   cfg = config.programs.herdrSkill;
-  zoetropePlugin = "herdr/plugins/nixarchy.zoetrope";
   planPlugin = "herdr/plugins/nixos.plan-progress";
   planCommands = import ./plan-commands.nix { inherit pkgs; };
   # herdr runs plugin commands with a minimal PATH, so the scripts carry their own.
@@ -423,17 +422,6 @@ in
       command = "herdr-github.pr"
       description = "this agent's pull request"
 
-      # Zoetrope reads Claude Code and Codex transcripts to show the live agent tree.
-      [[keys.command]]
-      key = "prefix+shift+z"
-      type = "plugin_action"
-      command = "nixarchy.zoetrope.open"
-
-      [[keys.command]]
-      key = "prefix+alt+z"
-      type = "plugin_action"
-      command = "nixarchy.zoetrope.open-tab"
-
       # Local panes (#3630): open issues, the task's intent/spec/plan progress, the hc agent's plan.
       [[keys.command]]
       key = "prefix+alt+i"
@@ -523,23 +511,7 @@ in
       pane_history = true
     '';
 
-    xdg.configFile.${zoetropePlugin}.source = "${pkgs.customPkgs.zoetrope}/share/${zoetropePlugin}";
-
-    home.activation.herdrZoetrope = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-      (
-        export XDG_CONFIG_HOME=${lib.escapeShellArg config.xdg.configHome}
-        plugin="$XDG_CONFIG_HOME/${zoetropePlugin}"
-        herdr=(${pkgs.coreutils}/bin/env -u HERDR_SOCKET_PATH -u HERDR_SESSION ${pkgs.herdr}/bin/herdr)
-        # Herdr stores the canonical manifest path, so relink when the package changes.
-        if ! "''${herdr[@]}" plugin list --plugin nixarchy.zoetrope --json \
-            | ${lib.getExe pkgs.jq} -e --arg manifest "${pkgs.customPkgs.zoetrope}/share/${zoetropePlugin}/herdr-plugin.toml" \
-                '.result.plugins[]? | select(.enabled and .source.kind == "local" and .manifest_path == $manifest)' >/dev/null; then
-          run "''${herdr[@]}" plugin link "$plugin"
-        fi
-      )
-    '';
-
-    # nixos.plan-progress (#3535): unlike zoetrope's step, a herdr failure only warns, so the switch never fails here.
+    # nixos.plan-progress (#3535): a herdr failure only warns, so the switch never fails here.
     xdg.configFile.${planPlugin} = lib.mkIf cfg.enable { source = "${planProgressPlugin}/share/${planPlugin}"; };
     home.activation.herdrPlanProgress = lib.mkIf cfg.enable (lib.hm.dag.entryAfter [ "linkGeneration" ] ''
       (

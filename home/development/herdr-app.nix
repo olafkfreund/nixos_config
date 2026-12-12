@@ -130,8 +130,6 @@ let
     "layout:tui"."ctrl-b" = "mod.open:tui";
     global = {
       "ctrl-shift-g" = open [ "lazygit" ] "tab";
-      "ctrl-shift-y" = open [ "zoe" ] "right";
-      "ctrl-alt-shift-y" = open [ "zoe" ] "tab";
       "ctrl-shift-u" = "splits.worktree-open";
       "ctrl-shift-i" = "mod.open:inbox";
       "ctrl-shift-d" = "splits.review-toggle";
