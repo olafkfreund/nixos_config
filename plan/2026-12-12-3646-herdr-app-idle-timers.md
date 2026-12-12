@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3646
 spec: spec/2026-12-12-3646-herdr-app-idle-timers.md
 coders:
