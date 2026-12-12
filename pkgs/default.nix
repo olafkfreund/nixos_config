@@ -140,7 +140,6 @@
   herdr-gitview = pkgs.callPackage ./herdr-gitview { };
   herdr-nvim = pkgs.callPackage ./herdr-nvim { };
   markdown-reader = pkgs.callPackage ./markdown-reader { };
-  zoetrope = pkgs.callPackage ./zoetrope { };
 
   # FlyCrys — GTK4-native GUI for Claude Code (Rust). Not in nixpkgs yet;
   # custom buildRustPackage derivation. Wraps the local `claude` binary.

@@ -19,7 +19,7 @@ This split is the thing to understand before changing anything:
 | --- | --- | --- |
 | `~/.config/herdr/config.toml` | `home/development/herdr.nix` | A Nix-store symlink. **Cannot be edited in place** — edit the repo and deploy. |
 | Everything else in `~/.config/herdr/` | herdr itself | Sessions, logs, pane history, plugin registry. |
-| Plugins | installed imperatively, per host | `herdr plugin install …` on *each* machine. Nothing in the flake pins them, except zoetrope and plan-progress (below). |
+| Plugins | installed imperatively, per host | `herdr plugin install …` on *each* machine. Nothing in the flake pins them, except plan-progress (below). |
 
 The Nix module deliberately carries no host conditionals, so p620 and razer get
 a byte-identical `config.toml` — verify with `readlink -f
@@ -31,12 +31,10 @@ so **the two hosts drift apart silently**. Nothing warns you. Compare them with
 
 ## Installed plugins
 
-Fifteen on p620 (`herdr plugin list`), plus `nixos.freund` once it is deployed:
+Thirteen on p620 (`herdr plugin list`), plus `nixos.freund` once it is deployed:
 
 | Plugin | What it is for |
 | --- | --- |
-| `furkankly.zoetrope` | Session flow graph, the only way to see subagents |
-| `nixarchy.zoetrope` | The same graph, installed locally by nixarchy |
 | `persiyanov.reviewr` | Diff review sidebar; comments go back to the agent |
 | `herdr-file-viewer` | Git-aware read-only file viewer with diffs |
 | `herdr-splits` | Unified `ctrl+hjkl` across herdr panes and Neovim splits |
@@ -60,14 +58,13 @@ herdr plugin install <owner>/<repo> --yes
 ssh razer 'herdr plugin install <owner>/<repo> --yes'
 ```
 
-Note that a plugin whose manifest sits in a subdirectory needs the full path —
-zoetrope is `furkankly/zoetrope/herdr-plugin`, and the bare repo name fails.
+Note that a plugin whose manifest sits in a subdirectory needs the full path
+(`<owner>/<repo>/<dir>`), and the bare repo name fails.
 
-Both zoetrope and reviewr are Rust and compile from source at install time,
-which is the good case on NixOS: a plugin that shipped a prebuilt dynamically
-linked ELF would need `nix-ld` to run at all. zoetrope's build installs `zoe`
-into `~/.cargo/bin`. Verify a plugin actually works rather than trusting the
-installer — `ldd <binary> | grep "not found"` should be empty.
+reviewr is Rust and compiles from source at install time, which is the good
+case on NixOS: a plugin that shipped a prebuilt dynamically linked ELF would
+need `nix-ld` to run at all. Verify a plugin actually works rather than
+trusting the installer — `ldd <binary> | grep "not found"` should be empty.
 
 ## Plan progress (nixos.plan-progress)
 
@@ -85,10 +82,9 @@ Plan block (#3535).
   Otherwise it says `no plan (<branch>)` or `no plan (not a git repo)`.
 
 The source is `home/development/herdr-plugins/plan-progress/`; `test.sh` there checks it. `home/development/herdr.nix`
-packages it with its own `PATH` (herdr runs plugin commands with a minimal one) and links it on every switch, like
-zoetrope. When herdr is not running, the link step only warns and the next switch links it. It reads plans through
-the deployed `plan-status` and `plan-report` (`home/development/plan-commands.nix`), so no task-branch code runs in
-the pane.
+packages it with its own `PATH` (herdr runs plugin commands with a minimal one) and links it on every switch. When herdr
+is not running, the link step only warns and the next switch links it. It reads plans through the deployed `plan-status`
+and `plan-report` (`home/development/plan-commands.nix`), so no task-branch code runs in the pane.
 
 ## Use the TUI instead of herdr-app
 
@@ -131,25 +127,7 @@ it opened beside; for an agent on razer it says the plan is not shown, because t
 
 Native Claude Code and Codex subagents share their parent pane. The sidebar
 shows how many are active. In Codex, `/subagents` opens the native thread
-switcher. Open the graph to see individual workers and their activity.
-
-### Read the session graph (zoetrope)
-
-zoetrope parses the session transcript JSONL directly — `~/.claude/projects/`
-for Claude Code, `~/.codex/sessions/` for Codex — and tells the formats apart by
-content. Because it reads the transcript rather than the terminal, in-process
-subagents appear as real nested nodes: the main session, its subagents, and
-workflow groups, with each agent's tool calls as chips beneath it. It follows
-live, and scrubs back through a finished session.
-
-```bash
-# inside herdr: open the graph over the current pane, following live
-prefix+shift+z
-# or open it in its own tab
-prefix+alt+z
-```
-
-The Nix-managed graph bindings use the packaged Zoetrope binary.
+switcher.
 
 ### Inspect managed workers
 
@@ -575,7 +553,6 @@ yourself to show the topic. [Upstream title format](https://github.com/kryptamin
 | ctrl+h/j/k/l | move between panes and Neovim splits |
 | alt+h/j/k/l | resize (Neovim splits inside Neovim); replaces the app's alt = focus |
 | ctrl+shift+g | lazygit in a new tab (closes when lazygit exits) |
-| ctrl+shift+y / ctrl+alt+shift+y | zoetrope (`zoe`) right / in a tab |
 | ctrl+shift+u | open a worktree |
 | ctrl+shift+i | issues inbox |
 | ctrl+shift+d | diff review: comment on lines, paste them to an agent in the tab |
@@ -636,7 +613,7 @@ New bar code loads after `omarchy-restart-shell` (a plugin reload keeps the old 
 
 | Gap | Issue |
 | --- | --- |
-| hintr's run-a-listed-key: use the palette (`ctrl-shift-p`), which lists and runs commands with their keys; mod commands (lazygit, zoetrope) are not in it | #2982 (won't fix) |
+| hintr's run-a-listed-key: use the palette (`ctrl-shift-p`), which lists and runs commands with their keys; mod commands (lazygit) are not in it | #2982 (won't fix) |
 | Collie is not wired to hc | #2985 |
 | lazygit opens as a tab, not a float | #2986 |
 | herdr-team's provider-error scan can match its own source on screen | #2988 |

@@ -79,4 +79,12 @@ None yet.
 
 ## Evidence
 
+- 1: `nix eval .#nixosConfigurations.p620.pkgs.customPkgs.zoetrope.name` → does not provide attribute (control: herdr-github.name → herdr-github-0.11.0)
+- 2: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → nixos-system-p620 built; its hm_herdrconfig.toml parses with tomllib, 16 key commands, 0 zoe matches
+- 3: `herdr-app check .` (freund-agents) → check passed; built keys.json has 0 "zoe" entries
+- 4: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors
+- O2: `grep -rniI 'zoetrope\|\bzoe\b' --exclude-dir={.git,intent,spec,plan,graphify-out} .` → no output (rc 1)
+- O3: `nix-store -qR <p620 toplevel> | grep -ci zoetrope` → 0; keys.json and hm_herdrconfig.toml have no zoe
+- O4: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors; no other page or mkdocs nav links the removed section
+
 ## Review triage
