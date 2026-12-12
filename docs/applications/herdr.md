@@ -671,6 +671,26 @@ classic Herdr sessions:
 
 New bar code loads after `omarchy-restart-shell` (a plugin reload keeps the old QML types) or a logout and login.
 
+### Idle cost of mod timers
+
+Mod JS runs on herdr-app's UI thread, so a timer that fires while nothing changes still competes with typing. In the
+`freund` layout, the idle cadences are (#3646):
+
+| Mod | Idle work |
+| --- | --- |
+| plan-progress | checks focus every 2.5 s; refreshes at once on a focus change or a plan edit, otherwise every 30 s, and redraws only when its rows change |
+| freund-agents | redraws the sidebar every 30 s; agent state changes redraw it at once |
+| reviewer | the 10 s refresh skips while the Review panel is hidden and catches up when it is shown |
+| gitview | one 300 ms check; the separate 100 ms follow timer is patched out in `pkgs/herdr-gitview` |
+| gitlab | not in the `freund` layout (the mod stays installed) |
+| spaces | a 250 ms scan inside the herdr-app binary, reported upstream |
+
+To measure the UI thread, sample the main thread for 10 s:
+
+```bash
+P=$(pgrep -x .herdr-app-wrap); grep voluntary_ctxt /proc/$P/task/$P/status; cat /proc/$P/task/$P/stat
+```
+
 ### Known gaps
 
 | Gap | Issue |

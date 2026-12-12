@@ -125,6 +125,7 @@ Revert the merge commit and switch; herdr-app-sync restores the previous mods an
 - 3: `herdr-app check home/development/herdr-app/mods/freund-agents` → check passed
 - 4: `herdr-app check home/development/herdr-app/mods/reviewer` → check passed
 - 4: `grep -n behind home/development/herdr-app/mods/reviewer/main.js` → set on skip, cleared in refresh, render
+- 6: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors; section "Idle cost of mod timers"
 
 ## Review triage
 
