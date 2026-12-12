@@ -1,0 +1,97 @@
+---
+status: draft
+issue: 3650
+spec: spec/2026-12-12-3650-lean-team-members.md
+tiers:
+  1: "standard — launch flags plus a read-only-by-construction tool list; the existing team test is the check"
+  2: "light — documentation; check is markdownlint"
+reviewers:
+  - "codex (plan) — agent-team plan review"
+  - "codex (diff) — agent-team diff review, a provider other than Claude, which implements every step"
+files:
+  - home/development/herdr-team.sh
+  - home/development/herdr-team-test.sh
+  - docs/applications/herdr.md
+  - plan/2026-12-12-3650-lean-team-members.md
+dependencies: []
+---
+
+# Plan: lean herdr team Claude members
+
+herdr team Claude members start lean, following craicoverflow/herdr-spec-kit (MIT) `adapters.py` `lean_args`:
+
+- connectors off (`ENABLE_CLAUDEAI_MCP_SERVERS=false` in the env, `"disableClaudeAiConnectors": true` in the
+  settings file);
+- `--exclude-dynamic-system-prompt-sections`;
+- `SLASH_COMMAND_TOOL_CHAR_BUDGET=2000`;
+- `--strict-mcp-config` with an empty `--mcp-config`;
+- a role `--tools` list, and `--disable-slash-commands` for `claude-review` only.
+
+Approved decisions:
+
+- The herdr-plus project pane is not changed: it is the owner's interactive session.
+- The values are constants in `claude_argv`: two fixed roles need no config options.
+- MCP servers are dropped: members report through files.
+
+## Done when
+
+| Outcome | Proven by | When |
+|---|---|---|
+| O1 a member's launch is lean and its prompt well under half of today's | team test asserts argv and env; a live `claude -p` with the member's flags shows tokens | pre-merge |
+| O2 claude-review has no Edit or Write and no slash commands; claude-implement keeps Edit and Write | team test asserts both tool lists and the review-only flag; the live init event lists the tools | pre-merge |
+| O3 hooks, permission modes and model or effort overrides unchanged | the existing team test assertions keep passing | pre-merge |
+
+## Steps
+
+1. `home/development/herdr-team.sh` `claude_argv` (lines 81-95) and `home/development/herdr-team-test.sh`:
+   - the settings `jq` adds `disableClaudeAiConnectors: true` beside `hooks`;
+   - write `"$2/claude-mcp.json"` as `{"mcpServers":{}}`;
+   - local `tools=Bash,Read,Glob,Grep,ToolSearch`, and `extra=(--disable-slash-commands)`; for `claude-implement`
+     `tools=Bash,Read,Edit,Write,Glob,Grep,ToolSearch` and `extra=()`;
+   - `argv=(agent-env env -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE ENABLE_CLAUDEAI_MCP_SERVERS=false
+     SLASH_COMMAND_TOOL_CHAR_BUDGET=2000 claude --model … --effort … --permission-mode "$mode"
+     --settings "$2/claude-settings.json" --exclude-dynamic-system-prompt-sections --strict-mcp-config
+     --mcp-config "$2/claude-mcp.json" --tools "$tools" "${extra[@]}")`;
+   - test: the fake `claude` (line 173) also appends `ENABLE_CLAUDEAI_MCP_SERVERS` and
+     `SLASH_COMMAND_TOOL_CHAR_BUDGET` from its env to `$TEST_STATE/lean-env`. The exact-launch assertions at lines
+     1577 and 1603 gain the new flags. New assertions: `lean-env` holds both values, both settings files have
+     `.disableClaudeAiConnectors == true`, and `claude-mcp.json` is `{"mcpServers":{}}`. The override checks
+     (lines 1627, 1834) keep their substrings.
+
+   → verify by:
+   - `bash home/development/herdr-team-test.sh` → all ok;
+   - `shellcheck home/development/herdr-team.sh` → clean;
+   - live, from a scratch folder:
+     `ENABLE_CLAUDEAI_MCP_SERVERS=false SLASH_COMMAND_TOOL_CHAR_BUDGET=2000 claude -p "Reply ok." --model haiku
+     --output-format json` with the review flags, then the implement flags: input + cache tokens under 30k each,
+     against 66k for a plain start. A `stream-json` init event for review lists no `Edit` or `Write`.
+
+   Deps: none.
+   Traps:
+   - never run herdr-team against the owner's tabs;
+   - the hook settings file must keep its hooks exactly as before (O3).
+2. `docs/applications/herdr.md`, the herdr-team section (line 324): one short paragraph on what a Claude member
+   starts with, and why the herdr-plus pane is left full.
+   → verify: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors.
+   Deps: 1.
+
+## Post-merge
+
+1. Announce on the bus; deploy p620 (`just p620`) and razer (`just deploy-via-p620 razer`).
+2. Nothing else: the next `herdr-team up` starts lean.
+
+## Tests
+
+`bash home/development/herdr-team-test.sh`, `shellcheck`, `markdownlint-cli2`, and the live token check in step 1.
+
+## Rollback
+
+Revert the commit; members start full again at their next `up`.
+
+## Deviations
+
+None yet.
+
+## Evidence
+
+## Review triage
