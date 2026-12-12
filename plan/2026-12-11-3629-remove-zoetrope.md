@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3629
 spec: spec/2026-12-11-3629-remove-zoetrope.md
 tiers:
