@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3646
 intent: intent/2026-12-12-3646-herdr-app-idle-timers.md
 ---
