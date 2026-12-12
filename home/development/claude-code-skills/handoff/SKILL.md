@@ -114,14 +114,15 @@ three worker attempts per step in all:
    reproduce the failure, name its cause, make the smallest fix, rerun the
    step's check. Skip this rung when the effort is already `high` or the
    run has no `session_id`.
-2. **Triage.** If that fails too, start one read-only `kind: ask`,
-   `role: explorer` on Codex with the light tier's model and effort. Give
-   it the plan step, `git diff`, the check output and both runs' final
-   text. Ask for one class and one line of reason: `capability`,
+2. **Triage.** If the resume fails too, or rung 1 was skipped, start one
+   read-only `kind: ask`, `role: explorer` on Codex with the light tier's
+   model and effort. Give it the plan step, `git diff`, the check output
+   and the final text of each run so far (and the skip reason, if any). Ask for one class and one line of reason: `capability`,
    `plan-gap`, `environment` or `flaky`. Its answer is advice: check it.
 3. **Act on the class.** `capability`: one fresh run on the same backend
    on the next tier (light to standard, standard to heavy), with the
-   failure evidence, `escalated_from` and that tier's model and effort.
+   failure evidence, `escalated_from` set to the first run's ID and that
+   tier's model and effort.
    `plan-gap`: return to the manager, who fixes the plan (a deviation or
    a re-approval) or asks the owner. `environment` or `flaky`: report it
    to the manager.
