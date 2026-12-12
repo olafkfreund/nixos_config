@@ -40,7 +40,7 @@ HERDR_SOCKET_PATH=$W/sock-b hook "{\"cwd\":\"$W/wt\",\"tool_input\":{}}"
 
 # No pane ID writes nothing; bad JSON exits 0 silently.
 rm -rf "$W/state"
-HERDR_PANE_ID= hook "{\"cwd\":\"$W/wt\",\"tool_input\":{}}"
+HERDR_PANE_ID='' hook "{\"cwd\":\"$W/wt\",\"tool_input\":{}}"
 [ ! -e "$W/state" ] || fail "wrote without HERDR_PANE_ID"
 out=$(hook 'not json' 2>&1) || fail "bad JSON exit"
 [ -z "$out" ] || fail "bad JSON printed: $out"

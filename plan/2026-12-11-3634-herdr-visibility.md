@@ -356,7 +356,7 @@ with the reporter.
 - 5: `nix build …p620…home-manager.users.olafkfreund.home.activationPackage` → plan-sidebar.sh, [[startup]], sidebar action
 - 6: `bash home/development/herdr-plan-task.test.sh` → ok (write, outside git, main clears, Bash cwd, 2 sockets, bad JSON)
 - 6: `herdr-plan-task.test.sh # against the built writeShellApplication` → ok
-- 6: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → gra8hm03…-nixos-system-p620, hook in managed settings
+- 6: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → p620 built, hook in managed settings
 - 7: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → jcgfi5c2…-nixos-system-p620 built
 - 7: `tomllib on the built hm_herdrconfig.toml # rows + rows_by_agent` → 10 of 10 lists carry `$plan`
 - 7: `diff of the p510 [ui.sidebar.agents] block, this branch vs main` → byte-identical
@@ -366,7 +366,7 @@ with the reporter.
 - O1: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (one fixture per table row)
 - O2: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (no task, cleared map, two sockets in plan-task test)
 - O3: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (Evidence append reported within 30 s)
-- 5: `env -i PATH=/var/empty bash -c 'source <built plan-sidebar.sh>; task_text <this worktree> 3634'` → #3634 plan 8/8 ✓
+- 5: `env -i PATH=/var/empty bash -c "source <built script>; task_text . 3634"` → #3634 plan 8/8 ✓
 - 3: `bash home/development/herdr-plus-sync.test.sh # after codex-diff r1` → ok (checkout name, collision, non-UTF-8)
 - 4: `bash home/development/herdr-plugins/freund/test.sh # after codex-diff r1` → ok
 - 5: `bash home/development/herdr-plugins/plan-progress/test.sh # after codex-diff r1` → ok (#12 vs December, handover)

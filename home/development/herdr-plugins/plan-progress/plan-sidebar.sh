@@ -17,7 +17,7 @@ mkdir -p "$state"
 date="[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]"
 
 task_text() {
-  local root=$1 n=$2 plan spec intent st json done total next k words
+  local root=$1 n=$2 plan spec intent st json n_done total k words
   plan=$(find "$root/plan" -maxdepth 1 -name "$date-$n-*.md" 2>/dev/null | sort | tail -n 1)
   spec=$(find "$root/spec" -maxdepth 1 -name "$date-$n-*.md" 2>/dev/null | sort | tail -n 1)
   intent=$(find "$root/intent" -maxdepth 1 -name "$date-$n-*.md" 2>/dev/null | sort | tail -n 1)
@@ -29,14 +29,14 @@ task_text() {
       return
     fi
     json=$(cd "$root" && plan-status "$plan" 2>/dev/null) || return
-    read -r done total k words < <(jq -r '
+    read -r n_done total k words < <(jq -r '
       [.steps[] | select(.state == "done")] as $d | (.steps | length) as $t |
       ([.steps[] | select(.state != "done")][0]) as $nx |
       "\($d | length) \($t) \($nx.n // "") \($nx.text // "" | gsub("[`*]"; "") | split(" ")[0:4] | join(" "))"' <<<"$json")
-    if [ "$total" -gt 0 ] && [ "$done" = "$total" ]; then
-      echo "#$n plan $done/$total ✓"
+    if [ "$total" -gt 0 ] && [ "$n_done" = "$total" ]; then
+      echo "#$n plan $n_done/$total ✓"
     else
-      echo "#$n plan $done/$total · next: $k $words"
+      echo "#$n plan $n_done/$total · next: $k $words"
     fi
   elif [ -n "$spec" ]; then
     echo "#$n spec $(status_of "$spec")"
