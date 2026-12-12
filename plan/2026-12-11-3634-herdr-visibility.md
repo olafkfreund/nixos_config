@@ -346,6 +346,9 @@ with the reporter.
 - 3: `bash home/development/herdr-plugins/freund/test.sh` → ok
 - 3: `HERDR_PLUS_CONFIG_DIR=<tmp> <p620 home-path>/bin/herdr-plus-sync` → 7 projects and 7 worktree files, marked
 - 4: `bash home/development/herdr-plugins/freund/test.sh` → ok (304 then new ETag, active run, error, repo once, 300 s)
+- 5: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (table rows, no task, map, stale, 30 s, start, lock)
+- 5 red: `bash test.sh # plan-sidebar.sh with flock -n replaced by false` → FAIL: sidebar: two reporters on one socket
+- 5: `nix build …p620…home-manager.users.olafkfreund.home.activationPackage` → plan-sidebar.sh, [[startup]], sidebar action
 
 ## Review triage
 

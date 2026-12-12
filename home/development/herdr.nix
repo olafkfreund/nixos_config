@@ -32,16 +32,17 @@ let
     pkgs.ncurses
     pkgs.python3
     pkgs.herdr
+    pkgs.util-linux
     planCommands.status
     planCommands.report
   ];
   planProgressPlugin = pkgs.runCommand "herdr-plan-progress" { } ''
     plugin="$out/share/${planPlugin}"
     mkdir -p "$plugin"
-    cp ${./herdr-plugins/plan-progress}/{herdr-plugin.toml,plan-pane.sh,open.sh,open-plan.sh} "$plugin/"
+    cp ${./herdr-plugins/plan-progress}/{herdr-plugin.toml,plan-pane.sh,open.sh,open-plan.sh,plan-sidebar.sh} "$plugin/"
     chmod u+w "$plugin"/*
     substituteInPlace "$plugin/herdr-plugin.toml" --replace-fail '@bash@' '${lib.getExe pkgs.bash}'
-    for script in plan-pane open open-plan; do
+    for script in plan-pane open open-plan plan-sidebar; do
       substituteInPlace "$plugin/$script.sh" --replace-fail '@path@' '${planPluginPath}'
     done
     if grep -rqE '@[A-Za-z0-9_]+@' "$out"; then
@@ -582,6 +583,13 @@ in
           run "''${herdr[@]}" plugin unlink local.plan-progress \
             || echo "plan-progress: could not unlink the local.plan-progress prototype" >&2
         fi
+        ${lib.optionalString vis ''
+          # #3634: (re)start the sidebar reporter; a newer plugin root takes over from the old one.
+          if [ "$linked" = 1 ]; then
+            run "''${herdr[@]}" plugin action invoke --plugin nixos.plan-progress sidebar >/dev/null 2>&1 \
+              || echo "plan-progress: sidebar reporter not started; it starts with the next herdr server" >&2
+          fi
+        ''}
       )
     '');
 
