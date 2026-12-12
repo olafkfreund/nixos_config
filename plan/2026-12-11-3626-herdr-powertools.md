@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3626
 spec: spec/2026-12-11-3626-herdr-powertools.md
 tiers:
@@ -47,7 +47,11 @@ Self-contained summary of the approved spec. Upstream paths are relative to the 
   `mod:file-editor` 26, `mod:file-editor > Input` 6, `mod:file-explorer` 3, `mod:project-search` 2,
   `mod:project-search > Input` 4, `mod:go-to-file > Input` 2 sections), not read from the store at evaluation time
   (that would be import-from-derivation). Ours win any collision. No clash with our keys.json, the app's built-ins or
-  Hyprland's global map today.
+  Hyprland's global map today. A bound key never reaches the terminal program, even when no mod handles it, so the
+  eight global keys whose mods load only in the Power Tools layout (`alt-e`, `alt-g`, `alt-shift-f`,
+  `alt-shift-left`, `alt-shift-right`, `alt-shift-z`, `f4`, `shift-f4`) are `"terminal"` in our `global` and keep
+  their commands in a `layout:herdr-powertools` section, which wins over `global` in that layout. `keys.json` is
+  deep-merged, so overriding them, not deleting them, is what reaches the live file.
 - **D6 Patches.**
   - P1 `git-panel/git-panel/write.js:128`: the codex argv gains `"-c", 'forced_login_method="chatgpt"'`.
   - P2 `file-editor/file-editor/html-preview.py:149`: `serve()` uses `static=True` (the snapshot path at line 135
@@ -104,6 +108,8 @@ Self-contained summary of the approved spec. Upstream paths are relative to the 
    - line 120: rename the current attrset to `ourKeys` and define
      `keys = lib.recursiveUpdate (import ./herdr-app/powertools-keys.nix) ourKeys;` (the right side wins, so ours
      do); `keys` already feeds both `AGENTS.local.md` (line 201) and `keys.json` (line 225);
+   - `ourKeys`: `ptLayoutKeys` (the eight keys in D5) set to `"terminal"` in `global`, and
+     `"layout:herdr-powertools" = lib.getAttrs ptLayoutKeys (import ./herdr-app/powertools-keys.nix).global`;
    - line 144: `managed.mods ++ ptMods` (the 18 names), `managed.layouts ++ [ "herdr-powertools" ]`;
    - line 204: source entries `mods/<name>` → `${powertools}/share/herdr-powertools/mods/<name>` and
      `layouts/herdr-powertools.json`.
@@ -113,6 +119,8 @@ Self-contained summary of the approved spec. Upstream paths are relative to the 
      package's `keys.windows.json`;
    - `nix eval` of the merge with a test entry `global."ctrl-shift-g" = "x"` on the Power Tools side → ours
      (`terminal.open` for lazygit) wins;
+   - in the built `keys.json`, the eight D5 keys are `"terminal"` in `global` and carry their Power Tools commands
+     in `layout:herdr-powertools`;
    - the p620 and razer HM builds;
    - the isolated sync of #3625 (scratch `HOME` and `HERDR_APP_HOME`, `HERDR_APP_SYNC_RUNNING` unset, a stub
      `herdr-app` first on PATH whose `status` fails and whose `check` runs the real binary's `check`): 18 new mods
