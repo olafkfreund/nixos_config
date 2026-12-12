@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3629
 spec: spec/2026-12-11-3629-remove-zoetrope.md
 tiers:
@@ -18,6 +18,7 @@ files:
   - home/development/herdr-app.nix
   - home/development/herdr-app/mods/freund-agents/main.js
   - docs/applications/herdr.md
+  - home/development/herdr-app/mods/freund-agents/NIXOS.md
   - plan/2026-12-11-3629-remove-zoetrope.md
 dependencies: []
 ---
@@ -63,6 +64,10 @@ switch (no activation step); keep the "Task subagents: N" count in freund-agents
 1. Announce on the bus, then switch p620 (`just p620`) and razer (`just deploy-via-p620 razer`).
 2. On p620 and razer: `herdr plugin unlink nixarchy.zoetrope`; then `herdr plugin list` shows no zoetrope (O1).
 3. On p620: `rm ~/.cargo/bin/zoe`; `test ! -e ~/.cargo/bin/zoe` (O5).
+4. On p620 and razer: herdr-app-sync merges keys and never deletes one, so drop the stale bindings from the live
+   `~/.config/herdr-app/keys.json` (temp file and `mv`) with
+   `jq '.global |= with_entries(select(.value | type != "object" or .args.argv != ["zoe"]))'`; then `grep -c zoe` on
+   it gives 0 (O3).
 
 ## Tests
 
@@ -75,16 +80,24 @@ Revert the merge commit and switch again; the activation step relinks the plugin
 
 ## Deviations
 
-None yet.
+- Step 3 also edits `home/development/herdr-app/mods/freund-agents/NIXOS.md`, whose notes named the removed Graph
+  button (codex-diff r1 F3).
 
 ## Evidence
 
 - 1: `nix eval .#nixosConfigurations.p620.pkgs.customPkgs.zoetrope.name` → does not provide attribute (control: herdr-github.name → herdr-github-0.11.0)
 - 2: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → nixos-system-p620 built; its hm_herdrconfig.toml parses with tomllib, 16 key commands, 0 zoe matches
-- 3: `herdr-app check .` (freund-agents) → check passed; built keys.json has 0 "zoe" entries
+- 3: `herdr-app check home/development/herdr-app/mods/freund-agents` → check passed (run as `herdr-app check .` in that dir); built keys.json has 0 "zoe" entries
 - 4: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors
 - O2: `grep -rniI 'zoetrope\|\bzoe\b' --exclude-dir={.git,intent,spec,plan,graphify-out} .` → no output (rc 1)
 - O3: `nix-store -qR <p620 toplevel> | grep -ci zoetrope` → 0; keys.json and hm_herdrconfig.toml have no zoe
 - O4: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors; no other page or mkdocs nav links the removed section
+- O4: `nix build .#docs` → /nix/store/10jhqlky7qr4cd9kzy4prvwq68iaiq4k-nixos-config-docs-1.0.0
+- 2: `nix build .#nixosConfigurations.razer.config.system.build.toplevel` → nixos-system-razer-27.05.20261206.f13cc22 built
 
 ## Review triage
+
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 [blocker] herdr-app-sync merges keys, so the live keys.json keeps both zoe bindings => fixed (plan Post-merge 4 drops them on each host)
+- codex-diff r1 F2 razer build and docs build results missing from Evidence => fixed (plan/2026-12-11-3629-remove-zoetrope.md)
+- codex-diff r1 F3 freund-agents NIXOS.md still names the Graph button => fixed (home/development/herdr-app/mods/freund-agents/NIXOS.md)
