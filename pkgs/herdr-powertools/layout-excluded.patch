@@ -1,0 +1,63 @@
+diff --git a/layouts/herdr-powertools.json b/layouts/herdr-powertools.json
+--- a/layouts/herdr-powertools.json
++++ b/layouts/herdr-powertools.json
+@@ -208,19 +208,6 @@
+         }
+       ]
+     },
+-    "spotify_mini": {
+-      "kind": "switch",
+-      "label": "Spotify Mini",
+-      "description": "The player's controls in the status row. Works on macOS only.",
+-      "default": true,
+-      "set": {
+-        "off": {
+-          "spotify-status": {
+-            "hidden": true
+-          }
+-        }
+-      }
+-    },
+     "machine_stats": {
+       "kind": "switch",
+       "label": "Machine stats",
+@@ -526,19 +513,6 @@
+                 "weight": 1
+               }
+             },
+-            {
+-              "id": "spotify-status",
+-              "type": "block",
+-              "content": {
+-                "mod": "spotify-mini",
+-                "props": {
+-                  "statusBlock": "spotify-status"
+-                }
+-              },
+-              "size": {
+-                "px": 32
+-              }
+-            },
+             {
+               "id": "back-forward",
+               "type": "block",
+@@ -548,19 +522,6 @@
+               "size": {
+                 "px": 76
+               }
+-            },
+-            {
+-              "id": "quick-actions-status",
+-              "type": "block",
+-              "content": {
+-                "mod": "quick-actions",
+-                "props": {
+-                  "part": "status"
+-                }
+-              },
+-              "size": {
+-                "px": 34
+-              }
+             }
+           ]
+         },
