@@ -7,6 +7,8 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import shlex
+import signal
 import subprocess
 import sys
 
@@ -17,6 +19,8 @@ COMMAND = re.compile(r"`([^\n]+)` → (.+)")
 MARKER = re.compile(r"<!-- plan-gate:(start|end) (\S+) -->")
 DONE_WHEN_FROM = 3517  # plans from this issue on carry a checked Done when table
 LOCKED_FROM = 3522
+CHECK = re.compile(r"`cmd(?:@([A-Za-z0-9][A-Za-z0-9._-]*))?: ([^`]+)`")
+POST_MERGE_TIMEOUT = 300  # seconds per row
 
 
 def git(*args, check=True):
@@ -258,6 +262,78 @@ def done_when(sections, strict=True, skipped=None):
             return []
         rows.append((match[1], match[2].strip(), cells[-1]))
     return rows
+
+
+def post_merge(source, timeout=POST_MERGE_TIMEOUT):
+    """Run the plan's post-merge checks: (checklist lines, whether every post-merge row passed)."""
+    sections = parse_plan(source, strict=False)[4]
+    done_when(sections)  # a malformed table raises before any command runs
+    lines, passed = [], True
+    for line in sections.get("Done when", []):
+        if not line.lstrip().startswith(
+            "|"
+        ):  # done_when() skips these too; never run a row it did not check
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        match = re.fullmatch(r"(O\d+)\s+(.*)", cells[0])
+        if not match or len(cells) != 3 or cells[-1] != "post-merge":
+            continue
+        head = f"- [ ] {match[1]} {match[2].strip()} — "
+        check = CHECK.search(cells[1])
+        if not check:
+            lines.append(head + "manual: " + cells[1])
+            passed = False
+            continue
+        host, cmd = check[1], check[2].strip()
+        argv = ["bash", "-c", cmd]
+        if host:
+            argv = [
+                "ssh",
+                "-o",
+                "BatchMode=yes",
+                "--",
+                host,
+                "bash",
+                "-c",
+                shlex.quote(cmd),
+            ]
+        shown = f"`{cmd}`" + (f" on {host}" if host else "")
+        # Its own process group, so a timeout stops the check's children too.
+        child = subprocess.Popen(
+            argv,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+        try:
+            out, err = child.communicate(timeout=timeout)
+            run = subprocess.CompletedProcess(argv, child.returncode, out, err)
+        except subprocess.TimeoutExpired:
+            os.killpg(child.pid, signal.SIGKILL)
+            child.communicate()
+            lines.append(f"{head}{shown} → unknown (timeout)")
+            passed = False
+            continue
+        if run.returncode == 75:
+            lines.append(f"{head}{shown} → unknown (exit 75)")
+            passed = False
+            continue
+        last = next(
+            (
+                x.strip()
+                for x in reversed((run.stdout or run.stderr).splitlines())
+                if x.strip()
+            ),
+            "",
+        )[:120]
+        if run.returncode == 0:
+            head = head.replace("[ ]", "[x]", 1)
+        else:
+            passed = False
+        lines.append(f"{head}{shown} → exit {run.returncode}: {last}")
+    return lines, passed
 
 
 def frontmatter_field(source, name):
@@ -595,10 +671,33 @@ def main():
         "repo",
         "status-json",
         "report",
+        "post-merge",
+        "tick",
     ):
         parser.add_argument("--" + option)
     parser.add_argument("plans", nargs="*")
     args = parser.parse_args()
+    if args.post_merge:
+        # The plan as merged, never the working tree: only reviewed commands run.
+        try:
+            source = git(
+                "show", f"{args.base or 'origin/main'}:{args.post_merge}"
+            ).stdout.decode()
+            lines, passed = post_merge(source)
+        except (ValueError, subprocess.CalledProcessError) as error:
+            print(f"post-merge: {error}", file=sys.stderr)
+            return 2
+        text = "".join(line + "\n" for line in lines)
+        print(text, end="")
+        if args.tick:
+            if subprocess.run(
+                ["gh", "issue", "comment", args.tick, "--body-file", "-"],
+                input=text,
+                text=True,
+            ).returncode:
+                print("post-merge: gh issue comment failed", file=sys.stderr)
+                return 2
+        return 0 if passed else 1
     if args.report:
         try:
             print(report(args.report, args.base or "origin/main"))
