@@ -82,8 +82,8 @@ freund_link() {
   esac
 }
 
-# One conditional GET (#3634). Succeeds only on a 200 whose ETag differs from the stored one; a first ETag is stored
-# without a reload, because the pane has just loaded. gh may exit non-zero on a 304, so the status line decides.
+# One conditional GET (#3634). Succeeds on a 200 whose ETag differs from the stored one, the first included, so a
+# change between the pane's load and its first probe still reloads. gh may exit non-zero on a 304: the status line decides.
 probe_one() {
   local dir=$1 key=$2 endpoint=$3 old="" head status etag
   [ -s "$dir/etag-$key" ] && old=$(<"$dir/etag-$key")
@@ -93,7 +93,6 @@ probe_one() {
   etag=$(awk 'tolower($1) == "etag:" { sub(/\r$/, ""); $1 = ""; sub(/^ /, ""); print; exit }' <<<"$head")
   [ -n "$etag" ] && [ "$etag" != "$old" ] || return 1
   printf '%s\n' "$etag" >"$dir/etag-$key"
-  [ -n "$old" ]
 }
 
 # Probes the pane's endpoint, and on the runs pane each run that was active at the last reload. Succeeds on a change.
@@ -128,7 +127,7 @@ pane_reload() {
 }
 
 pane_timer() {
-  local dir=$1 updated delay last_request=0 last_probe=$EPOCHSECONDS
+  local dir=$1 updated delay last_request=0 last_probe=0
   # The private socket triggers the existing key binding, including its current filter.
   while sleep 5; do
     [ -s "$dir/cadence" ] || continue

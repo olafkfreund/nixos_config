@@ -21,7 +21,7 @@ tabs = [{"name": "agent", "panes": [
     {"command": "claude"},
     {"split": "down", "ratio": 0.3, "command": f"{bash} {freund}/issues.sh"},
     {"split": "right", "command": f"{bash} {freund}/actions.sh"}]}]
-json.dump({"projects": [{"name": n.upper(), "slug": n, "dir": f"{w}/{n}", "repo": f"me/{n}", "tabs": tabs}
+json.dump({"projects": [{"name": n.upper(), "slug": n, "dir": f"{w}/{n}", "repo": f"me/remote-{n}", "tabs": tabs}
                         for n in names]}, open(f"{w}/projects.json", "w"))
 PY
 }
@@ -37,7 +37,7 @@ p=$W/cfg/projects/nix-a.toml
 [ "$(field "$p" 'len(d["tabs"][0]["panes"])')" = 3 ] || fail "three panes"
 [ "$(field "$p" '[x.get("split") for x in d["tabs"][0]["panes"]]')" = "[None, 'down', 'right']" ] || fail "splits"
 [ "$(field "$p" 'd["tabs"][0]["panes"][1]["command"]')" = "$bash $freund/issues.sh" ] || fail "issues command"
-[ "$(field "$W/cfg/worktrees/nix-a.toml" 'd["repo"]')" = a ] || fail "worktree repo"
+[ "$(field "$W/cfg/worktrees/nix-a.toml" 'd["repo"]')" = a ] || fail "worktree repo is not the checkout name"
 [ "$(field "$p" 'd["working_dir"]')" = "$W/a" ] || fail "working_dir"
 
 # A valid override is used.
@@ -60,6 +60,13 @@ for bad in \
   [ "$(field "$W/cfg/projects/nix-b.toml" 'd["tabs"][0]["name"]')" = solo ] || fail "healthy neighbour"
 done
 
+# An override that is not UTF-8 falls back with a warning, and the next project is still written.
+printf '\xff\xfe' >"$W/a/.herdr-plus/layout.toml"
+rm -f "$W/cfg/projects/nix-b.toml"
+sync
+grep -q 'using the default layout' "$W/err" || fail "no warning for a non-UTF-8 override"
+[ -e "$W/cfg/projects/nix-b.toml" ] || fail "a bad override stopped the sync"
+
 # Unmarked files are never touched; a removed project's marked files are deleted.
 echo 'name = "mine"' >"$W/cfg/projects/nix-mine.toml"
 echo 'name = "hand"' >"$W/cfg/projects/nix-c.toml"
@@ -69,7 +76,7 @@ sync
 [ "$(cat "$W/cfg/projects/nix-mine.toml")" = 'name = "mine"' ] || fail "nix-mine touched"
 [ "$(cat "$W/cfg/projects/nix-c.toml")" = 'name = "hand"' ] || fail "unmarked target touched"
 grep -q 'not managed' "$W/err" || fail "skip warning"
-[ -e "$W/cfg/worktrees/nix-c.toml" ] || fail "c worktree file"
+[ ! -e "$W/cfg/worktrees/nix-c.toml" ] || fail "half of a colliding project written"
 
 parse "$W"/cfg/projects/*.toml "$W"/cfg/worktrees/*.toml || fail "outputs parse"
 

@@ -33,6 +33,7 @@ let
     pkgs.python3
     pkgs.herdr
     pkgs.util-linux
+    pkgs.gnused
     planCommands.status
     planCommands.report
   ];

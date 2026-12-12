@@ -330,6 +330,11 @@ with the reporter.
   agent-mcp, AIFactory, CFactory, nixarchy, ai-mirror), because `herdr workspace list` held only `~`. The freund
   startup hook and action run a new `layouts-sync.sh`, which looks for `herdr-plus-sync` on the profile paths,
   because herdr gives plugin commands a minimal `PATH`.
+- codex-diff r1: the task-file glob is `YYYY-MM-DD-<n>-*.md`, not `*-<n>-*.md`, which matched December dates (F8); the
+  first probe reloads too, so a change before it is not lost (F3); a reporter hands over only to the currently linked
+  plugin root (F4); the worktree selector is the checkout's directory name, as herdr names it (F2).
+- O1's live check (`herdr pane get` shows `tokens.plan`, sidebar screenshot) runs on p620 after the merge and switch;
+  the pre-merge evidence is the fixture suite plus the built script run with an empty inherited `PATH`.
 
 ## Evidence
 
@@ -361,6 +366,10 @@ with the reporter.
 - O1: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (one fixture per table row)
 - O2: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (no task, cleared map, two sockets in plan-task test)
 - O3: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (Evidence append reported within 30 s)
+- 5: `env -i PATH=/var/empty bash -c 'source <built plan-sidebar.sh>; task_text <this worktree> 3634'` → #3634 plan 8/8 ✓
+- 3: `bash home/development/herdr-plus-sync.test.sh # after codex-diff r1` → ok (checkout name, collision, non-UTF-8)
+- 4: `bash home/development/herdr-plugins/freund/test.sh # after codex-diff r1` → ok
+- 5: `bash home/development/herdr-plugins/plan-progress/test.sh # after codex-diff r1` → ok (#12 vs December, handover)
 
 ## Review triage
 
@@ -373,3 +382,13 @@ with the reporter.
 - codex r1 F6 Done-when checks can pass unobserved => fixed (spec/2026-12-11-3634-herdr-visibility.md)
 - codex r1 F7 sync ownership inferred from the nix- prefix => fixed (spec/2026-12-11-3634-herdr-visibility.md)
 - codex r1 F8 p510 imports the same herdr config => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex-diff r1: 9 findings
+- codex-diff r1 F1 [blocker] packaged reporter lacks sed => fixed (home/development/herdr.nix)
+- codex-diff r1 F2 [blocker] worktree selector uses the remote name => fixed (home/development/herdr-plus-sync.sh)
+- codex-diff r1 F3 [blocker] first probe hides early changes => fixed (home/development/herdr-plugins/freund/lib.sh)
+- codex-diff r1 F4 [blocker] handover can signal a stale PID => fixed (home/development/herdr-plugins/plan-progress/plan-sidebar.sh)
+- codex-diff r1 F5 non-UTF-8 override stops the sync => fixed (home/development/herdr-plus-sync.sh)
+- codex-diff r1 F6 collision skips only half a project => fixed (home/development/herdr-plus-sync.test.sh)
+- codex-diff r1 F7 whole-second cache key => fixed (home/development/herdr-plugins/plan-progress/plan-sidebar.sh)
+- codex-diff r1 F8 task glob matches dates => fixed (home/development/herdr-plugins/plan-progress/test.sh)
+- codex-diff r1 F9 [blocker] O1 live evidence missing => fixed (plan/2026-12-11-3634-herdr-visibility.md)

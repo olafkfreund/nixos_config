@@ -336,7 +336,7 @@ probe_in() (
 issues_ep='repos/owner/repo/issues?state=all&sort=updated&direction=desc&per_page=20'
 rm -f "$W/gh.calls"
 api "$issues_ep" 200 '"e0"'
-[ "$(probe_in "$W/src/issues.sh")" = same ] || fail "probe: first ETag reloaded"
+[ "$(probe_in "$W/src/issues.sh")" = changed ] || fail "probe: first ETag did not reload"
 api "$issues_ep" 304
 [ "$(probe_in "$W/src/issues.sh")" = same ] || fail "probe: 304 reloaded"
 api "$issues_ep" 200 '"e1"'
@@ -352,7 +352,7 @@ rm -f "$P"/etag-* && echo 55 >"$P/active"
 runs_ep='repos/owner/repo/actions/runs?per_page=20'
 api "$runs_ep" 200 '"r0"'
 api 'repos/owner/repo/actions/runs/55' 200 '"a0"'
-[ "$(probe_in "$W/src/actions.sh")" = same ] || fail "probe: runs first pass"
+[ "$(probe_in "$W/src/actions.sh")" = changed ] || fail "probe: runs first pass did not reload"
 api "$runs_ep" 304
 api 'repos/owner/repo/actions/runs/55' 200 '"a1"'
 [ "$(probe_in "$W/src/actions.sh")" = changed ] || fail "probe: active run change missed"

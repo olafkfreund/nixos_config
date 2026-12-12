@@ -95,23 +95,26 @@ for p in projects:
             with open(override, "rb") as f:
                 doc = tomllib.load(f)
             why = check_tabs(doc)
-        except (OSError, tomllib.TOMLDecodeError) as e:
+        except (OSError, ValueError) as e:  # TOMLDecodeError and UnicodeDecodeError are ValueErrors
             why = str(e)
         if why:
             warn(f"{override}: {why}; using the default layout")
         else:
             tabs = doc["tabs"]
+    # herdr names a worktree's repo after the local checkout directory, so the selector is the dir's basename.
+    checkout = os.path.basename(os.path.normpath(os.path.expanduser(p["dir"])))
     files = {
         os.path.join(target, "projects", f"nix-{slug}.toml"):
             render([("name", p["name"]), ("working_dir", p["dir"])], tabs),
         os.path.join(target, "worktrees", f"nix-{slug}.toml"):
-            render([("repo", p["repo"].split("/")[-1])], tabs),
+            render([("repo", checkout)], tabs),
     }
+    wanted.update(files)
+    foreign = [path for path in files if owned(path) is False]
+    if foreign:
+        warn(f"{', '.join(foreign)} not managed (no marker line); {p['name']} skipped")
+        continue
     for path, text in files.items():
-        wanted.add(path)
-        if owned(path) is False:
-            warn(f"{path} is not managed (no marker line); {p['name']} skipped there")
-            continue
         write(path, text)
 
 for sub in ("projects", "worktrees"):

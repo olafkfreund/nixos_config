@@ -14,11 +14,13 @@ map_dir=${XDG_STATE_HOME:-$HOME/.local/state}/herdr-plan-task/$sock_hash
 mkdir -p "$state"
 
 # Prints the token text for task <n> in worktree <root>, or nothing.
+date="[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]"
+
 task_text() {
   local root=$1 n=$2 plan spec intent st json done total next k words
-  plan=$(find "$root/plan" -maxdepth 1 -name "*-$n-*.md" 2>/dev/null | sort | tail -n 1)
-  spec=$(find "$root/spec" -maxdepth 1 -name "*-$n-*.md" 2>/dev/null | sort | tail -n 1)
-  intent=$(find "$root/intent" -maxdepth 1 -name "*-$n-*.md" 2>/dev/null | sort | tail -n 1)
+  plan=$(find "$root/plan" -maxdepth 1 -name "$date-$n-*.md" 2>/dev/null | sort | tail -n 1)
+  spec=$(find "$root/spec" -maxdepth 1 -name "$date-$n-*.md" 2>/dev/null | sort | tail -n 1)
+  intent=$(find "$root/intent" -maxdepth 1 -name "$date-$n-*.md" 2>/dev/null | sort | tail -n 1)
   status_of() { sed -n '2,10{s/^status: *//p}' "$1" | head -n 1; }
   if [ -n "$plan" ]; then
     st=$(status_of "$plan")
@@ -72,7 +74,7 @@ pass() {
     resolve "$pane" "$cwd"
     text=""
     if [ -n "$t_root" ]; then
-      key="$t_root $t_n $(stat -c %Y "$t_root"/{intent,spec,plan}/*-"$t_n"-*.md 2>/dev/null | tr '\n' ' ')"
+      key="$t_root $t_n $(find "$t_root"/intent "$t_root"/spec "$t_root"/plan -maxdepth 1 -name "$date-$t_n-*.md" -printf '%i:%T@ ' 2>/dev/null)"
       if [ "${cache_key[$pane]:-}" != "$key" ]; then
         cache_key[$pane]=$key
         cache_text[$pane]=$(task_text "$t_root" "$t_n" | tr -d '[:cntrl:]' | cut -c1-80)
@@ -101,9 +103,10 @@ case ${1:-} in
     exec 9>"$lock"
     if ! flock -n 9; then
       read -r holder holder_root <"$pidf" 2>/dev/null || holder=""
-      # A reporter from an older plugin root (before a switch) hands over; one from this root keeps running.
-      [ -n "$holder" ] && [ "${holder_root:-}" != "$root" ] || exit 0
-      kill -TERM "$holder" 2>/dev/null
+      # Only the currently linked plugin root (the newest switch) takes over, and only from a live reporter.
+      current=$(readlink -f "${XDG_CONFIG_HOME:-$HOME/.config}/herdr/plugins/nixos.plan-progress" 2>/dev/null)
+      [ -n "$holder" ] && [ -n "$current" ] && [ "$root" = "$current" ] && [ "${holder_root:-}" != "$current" ] || exit 0
+      grep -qa plan-sidebar.sh "/proc/$holder/cmdline" 2>/dev/null && kill -TERM "$holder" 2>/dev/null
       flock -w 10 9 || exit 0
     fi
     printf '%s %s\n' "$$" "$root" >"$pidf"

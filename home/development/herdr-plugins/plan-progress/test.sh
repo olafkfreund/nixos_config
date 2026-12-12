@@ -219,7 +219,7 @@ EOF
 printf '#!/usr/bin/env bash\nexit 0\n' >"$sb/bin/herdr-plan-task"
 chmod +x "$sb/bin/"*
 sed "s|@path@|$sb/bin:$work/bin:$PATH|" "$here/plan-sidebar.sh" >"$work/src/plan-sidebar.sh"
-export HERDR_PLUGIN_STATE_DIR="$sb/state" XDG_STATE_HOME="$sb/xdg" HERDR_SOCKET_PATH="$sb/sock-a"
+export HERDR_PLUGIN_STATE_DIR="$sb/state" XDG_STATE_HOME="$sb/xdg" HERDR_SOCKET_PATH="$sb/sock-a" XDG_CONFIG_HOME="$sb/cfg"
 sidebar() { bash "$work/src/plan-sidebar.sh" "$@"; }
 panes() { # pane_id=cwd ...
   local args=() p
@@ -246,8 +246,10 @@ task "$work/s3" 51 plan draft
 task "$work/s4" 52 spec approved
 task "$work/s5" 53 intent draft
 git init -q -b feat/54-x "$work/s6"
+task "$work/s8" 3312 intent draft
+git -C "$work/s8" checkout -q -b feat/12-x
 mkdir -p "$work/nogit"
-panes p1="$s1" p2="$s2" p3="$work/s3" p4="$work/s4" p5="$work/s5" p6="$work/s6" p7="$work/nogit"
+panes p1="$s1" p2="$s2" p3="$work/s3" p4="$work/s4" p5="$work/s5" p6="$work/s6" p7="$work/nogit" p8="$work/s8"
 sidebar --once
 [ "$(last p1)" = "#42 plan 1/2 · next: 2 code: second step →" ] || fail "sidebar: approved plan: $(last p1)"
 [ "$(last p2)" = "#42 plan 2/2 ✓" ] || fail "sidebar: plan done: $(last p2)"
@@ -256,6 +258,7 @@ sidebar --once
 [ "$(last p5)" = "#53 intent draft" ] || fail "sidebar: intent: $(last p5)"
 grep -qx 'plan= p6' "$sb/reports" || fail "sidebar: no-task-file pane not cleared"
 grep -qx 'plan= p7' "$sb/reports" || fail "sidebar: non-git pane not cleared"
+grep -qx 'plan= p8' "$sb/reports" || fail "sidebar: issue 12 matched a December file of #3312"
 
 # The hook map wins for 12 h; a stale map falls back to the pane's cwd. Same pane ID, other socket: its own map.
 mkdir -p "$sb/xdg/herdr-plan-task/$(printf %s "$sb/sock-a" | sha256sum | cut -c1-12)"
@@ -297,6 +300,8 @@ second=$!
 sleep 1
 ! kill -0 "$second" 2>/dev/null || fail "sidebar: two reporters on one socket"
 kill -0 "$loop_pid" || fail "sidebar: the first reporter died"
+mkdir -p "$work/new-root" "$sb/cfg/herdr/plugins"
+ln -s "$work/new-root" "$sb/cfg/herdr/plugins/nixos.plan-progress"
 HERDR_PLUGIN_ROOT="$work/new-root" bash "$work/src/plan-sidebar.sh" --loop &
 third=$!
 for _ in $(seq 24); do
@@ -307,6 +312,12 @@ done
 sleep 1
 kill -0 "$third" || fail "sidebar: the new root did not take over"
 grep -q " $work/new-root\$" "$pidf" || fail "sidebar: pid file not handed over"
+# A late launcher from the old root does not displace the linked one.
+bash "$work/src/plan-sidebar.sh" --loop &
+late=$!
+sleep 1
+! kill -0 "$late" 2>/dev/null || fail "sidebar: an old-root launcher stayed"
+kill -0 "$third" || fail "sidebar: an old-root launcher displaced the linked reporter"
 touch "$sb/gone"
 for _ in $(seq 30); do
   kill -0 "$third" 2>/dev/null || break
