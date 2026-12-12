@@ -337,6 +337,8 @@ with the reporter.
   the pre-merge evidence is the fixture suite plus the built script run with an empty inherited `PATH`.
 - Codex PR review (P2): only an edited `file_path` on an unnumbered branch deletes the pane's map; a Bash call whose
   cwd is the main checkout keeps it, so a manager in `~/.config/nixos` driving a worktree keeps its task line.
+- Post-merge (p620): named herdr sessions (`herdr --session`) are servers of their own, and the switch reached only the
+  default one. The activation now reloads each `sessions/*/herdr.sock` server's config and starts its reporter too.
 
 ## Evidence
 
@@ -373,6 +375,8 @@ with the reporter.
 - 4: `bash home/development/herdr-plugins/freund/test.sh # after codex-diff r1` → ok
 - 5: `bash home/development/herdr-plugins/plan-progress/test.sh # after codex-diff r1` → ok (#12 vs December, handover)
 - 6: `bash home/development/herdr-plan-task.test.sh # after the codex PR review` → ok (main-checkout Bash keeps the map)
+- O1: `HERDR_SOCKET_PATH=<session sock> herdr pane get w1K:pE5 # after a worktree edit` → tokens.plan set
+- 5: `grep -n herdr/sessions <built p620 activate>; bash -n` → session loop present, syntax ok
 
 ## Review triage
 
@@ -395,3 +399,5 @@ with the reporter.
 - codex-diff r1 F7 whole-second cache key => fixed (home/development/herdr-plugins/plan-progress/plan-sidebar.sh)
 - codex-diff r1 F8 task glob matches dates => fixed (home/development/herdr-plugins/plan-progress/test.sh)
 - codex-diff r1 F9 [blocker] O1 live evidence missing => fixed (plan/2026-12-11-3634-herdr-visibility.md)
+- codex-diff r2: 1 finding
+- codex-diff r2 F1 session reload-config failure passed silently => fixed (home/development/herdr.nix)

@@ -597,10 +597,18 @@ in
             || echo "plan-progress: could not unlink the local.plan-progress prototype" >&2
         fi
         ${lib.optionalString vis ''
-          # #3634: (re)start the sidebar reporter; a newer plugin root takes over from the old one.
+          # #3634: (re)start the sidebar reporter; a newer plugin root takes over from the old one. Named sessions
+          # (herdr --session) are servers of their own: reload their config for the $plan row and start theirs too.
           if [ "$linked" = 1 ]; then
             run "''${herdr[@]}" plugin action invoke --plugin nixos.plan-progress sidebar >/dev/null 2>&1 \
               || echo "plan-progress: sidebar reporter not started; it starts with the next herdr server" >&2
+            for sock in "$XDG_CONFIG_HOME"/herdr/sessions/*/herdr.sock; do
+              [ -S "$sock" ] || continue
+              HERDR_SOCKET_PATH=$sock run ${pkgs.herdr}/bin/herdr server reload-config >/dev/null 2>&1 \
+                || echo "plan-progress: $sock did not reload its config; the \$plan row shows after it restarts" >&2
+              HERDR_SOCKET_PATH=$sock run ${pkgs.herdr}/bin/herdr plugin action invoke --plugin nixos.plan-progress sidebar \
+                >/dev/null 2>&1 || echo "plan-progress: no sidebar reporter for $sock until it restarts" >&2
+            done
           fi
         ''}
       )
