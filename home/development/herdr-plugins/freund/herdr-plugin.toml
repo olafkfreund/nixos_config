@@ -107,3 +107,13 @@ id = "lazygit"
 title = "git: lazygit"
 contexts = [ "pane", "workspace" ]
 command = [ "@bash@", "open.sh", "lazygit" ]
+
+# herdr-plus layouts (#3634): rewrite the managed project files when herdr starts, and on demand.
+[[startup]]
+command = [ "@bash@", "layouts-sync.sh" ]
+
+[[actions]]
+id = "layouts-sync"
+title = "herdr-plus: sync project layouts"
+contexts = [ "pane", "workspace" ]
+command = [ "@bash@", "layouts-sync.sh" ]

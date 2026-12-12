@@ -53,6 +53,41 @@ let
   freundPlugin = "herdr/plugins/nixos.freund";
   vis = cfg.enable && cfg.visibility.enable;
   herdrPlusPlugin = "herdr/plugins/cloudmanic.herdr-plus";
+  # herdr-plus projects (#3634). Add one: name, dir and GitHub repo; agent defaults to claude.
+  # A repo can commit .herdr-plus/layout.toml (only [[tabs]]) to replace the default layout.
+  herdrPlusProjects = [
+    { name = "nixos_config"; dir = "~/.config/nixos"; repo = "olafkfreund/nixos_config"; }
+    { name = "Factory"; dir = "/mnt/code/Source-home/GitHub/Factory"; repo = "olafkfreund/Factory"; }
+    { name = "agent-mcp"; dir = "/mnt/code/Source-home/GitHub/agent-mcp"; repo = "olafkfreund/agent-mcp"; }
+    { name = "AIFactory"; dir = "/mnt/code/Source-home/GitHub/AIFactory"; repo = "olafkfreund/AIFactory"; }
+    { name = "CFactory"; dir = "/mnt/code/Source-home/GitHub/CFactory"; repo = "olafkfreund/CFactory"; }
+    { name = "nixarchy"; dir = "/mnt/code/Source-home/GitHub/nixarchy"; repo = "olafkfreund/nixarchy"; }
+    { name = "ai-mirror"; dir = "/mnt/code/Source-home/GitHub/ai-mirror"; repo = "olafkfreund/ai-mirror"; }
+  ];
+  # The agent on top, issues and Actions runs side by side below. The freund scripts are mode 444, so bash runs them.
+  herdrPlusTabs = agent: [{
+    name = "agent";
+    panes = [
+      { command = agent; }
+      { split = "down"; ratio = 0.3; command = "${lib.getExe pkgs.bash} ${freundPluginPkg}/share/${freundPlugin}/issues.sh"; }
+      { split = "right"; command = "${lib.getExe pkgs.bash} ${freundPluginPkg}/share/${freundPlugin}/actions.sh"; }
+    ];
+  }];
+  herdrPlusJson = pkgs.writeText "herdr-plus-projects.json" (builtins.toJSON {
+    projects = map
+      (p: {
+        inherit (p) name dir repo;
+        slug = lib.toLower (lib.replaceStrings [ "_" "." " " ] [ "-" "-" "-" ] p.name);
+        tabs = herdrPlusTabs (p.agent or "claude");
+      })
+      herdrPlusProjects;
+  });
+  herdrPlusSync = pkgs.writeShellApplication {
+    name = "herdr-plus-sync";
+    runtimeInputs = [ pkgs.python3 pkgs.git pkgs.coreutils pkgs.herdr ];
+    text = lib.replaceStrings [ "@projects@" ] [ "${herdrPlusJson}" ]
+      (lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ./herdr-plus-sync.sh));
+  };
   freundPluginPath = lib.makeBinPath [
     pkgs.coreutils
     pkgs.gnugrep
@@ -197,7 +232,8 @@ in
 
     home.packages = [ pkgs.customPkgs.herdr-claude-teams ]
       ++ lib.optionals cfg.enable [ pkgs.customPkgs.hc-core-ensure herdrHere ]
-      ++ lib.optional managedRuns runViewer;
+      ++ lib.optional managedRuns runViewer
+      ++ lib.optional vis herdrPlusSync;
 
     # A user oneshot that must act on the user's own hc state, so no system-service hardening applies.
     systemd.user.services.hc-core-ensure = lib.mkIf cfg.enable {
@@ -598,6 +634,9 @@ in
             || echo "herdr-plus: herdr plugin link failed; relinked on the next switch" >&2
         fi
       )
+    '');
+    home.activation.herdrPlusSync = lib.mkIf vis (lib.hm.dag.entryAfter [ "herdrPlus" ] ''
+      run ${lib.getExe herdrPlusSync} || echo "herdr-plus-sync failed; it runs again when herdr starts" >&2
     '');
 
     # radar's own settings. follow_appearance would drive [theme] name and

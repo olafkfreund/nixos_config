@@ -326,6 +326,10 @@ with the reporter.
 - Step 1 skips two upstream tests by name that need neither network nor a TTY: `TestManifestWindowsCoverage`
   asserts the Windows entries `manifest.patch` removes, and `TestIsInsideGitWorkTree` fails in the sandbox build
   dir. The package sits after `herdr-github` in `pkgs/default.nix`, because #3629 removes `zoetrope`.
+- Step 3 seeds `herdrPlusProjects` from local GitHub clones with a `github.com` origin (nixos_config, Factory,
+  agent-mcp, AIFactory, CFactory, nixarchy, ai-mirror), because `herdr workspace list` held only `~`. The freund
+  startup hook and action run a new `layouts-sync.sh`, which looks for `herdr-plus-sync` on the profile paths,
+  because herdr gives plugin commands a minimal `PATH`.
 
 ## Evidence
 
@@ -338,6 +342,9 @@ with the reporter.
 - 2: `nix eval --raw …p510…xdg.configFile."herdr/config.toml".text | tomllib` → no prefix+alt+o
 - 2: `nix eval --json .#nixosConfigurations.p510…xdg.configFile # names matching herdr-plus` → []
 - 2: `herdr --default-config | grep -c 'prefix+alt+o'` → 0
+- 3: `bash home/development/herdr-plus-sync.test.sh` → ok (default, override, 3 rule breaks, ownership, parse, panes)
+- 3: `bash home/development/herdr-plugins/freund/test.sh` → ok
+- 3: `HERDR_PLUS_CONFIG_DIR=<tmp> <p620 home-path>/bin/herdr-plus-sync` → 7 projects and 7 worktree files, marked
 
 ## Review triage
 
