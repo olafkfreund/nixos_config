@@ -116,6 +116,7 @@ None yet.
 - O2: `python3 -I scripts/test_check_plan_evidence.py PostMerge` → fail, exit 75, timeout and manual rows stay unticked
 - O3: `python3 -I scripts/test_check_plan_evidence.py PostMerge` → one gh issue comment call with the printed lines
 - 1: 5dfb16841
+- 1: 225ce4bb0
 
 ## Review triage
 
@@ -127,3 +128,5 @@ None yet.
 - codex-diff r1: 2 findings
 - codex-diff r1 F1 [blocker] a row without a leading pipe skipped validation but ran => fixed (5dfb16841)
 - codex-diff r1 F2 a stderr-only failure lost its diagnostic => fixed (5dfb16841)
+- codex-diff r2: 1 findings
+- codex-diff r2 F1 a timeout killed bash but left its children running => fixed (225ce4bb0)
