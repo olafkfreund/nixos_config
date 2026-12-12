@@ -110,3 +110,5 @@ None yet.
 - codex-plan r1: 2 findings
 - codex-plan r1 F1 [blocker] the test needs the built herdr-team => fixed (plan/2026-12-12-3650-lean-team-members.md)
 - codex-plan r1 F2 reviewers keep Bash: not fully read-only => fixed (plan/2026-12-12-3650-lean-team-members.md)
+- codex-diff r1: 1 findings
+- codex-diff r1 F1 [blocker] live token and tool counts not visible to the reviewer => rejected: manager ran them, see Evidence
