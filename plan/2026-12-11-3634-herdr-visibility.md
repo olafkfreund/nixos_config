@@ -356,6 +356,11 @@ with the reporter.
 - 7: `tomllib on the built hm_herdrconfig.toml # rows + rows_by_agent` → 10 of 10 lists carry `$plan`
 - 7: `diff of the p510 [ui.sidebar.agents] block, this branch vs main` → byte-identical
 - 2: `tomllib on the built p620 hm_herdrconfig.toml` → prefix+alt+o bound
+- 8: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors
+- O7: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors; section "Plan progress in the sidebar and project layouts"
+- O1: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (one fixture per table row)
+- O2: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (no task, cleared map, two sockets in plan-task test)
+- O3: `bash home/development/herdr-plugins/plan-progress/test.sh` → ok (Evidence append reported within 30 s)
 
 ## Review triage
 

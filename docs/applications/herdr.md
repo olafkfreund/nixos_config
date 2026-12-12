@@ -86,6 +86,68 @@ packages it with its own `PATH` (herdr runs plugin commands with a minimal one) 
 is not running, the link step only warns and the next switch links it. It reads plans through the deployed `plan-status`
 and `plan-report` (`home/development/plan-commands.nix`), so no task-branch code runs in the pane.
 
+## Plan progress in the sidebar and project layouts
+
+On p620 and razer, `programs.herdrSkill.visibility.enable` (set in `Users/olafkfreund/p620_home.nix` and
+`razer_home.nix`) adds two things to the herdr TUI (#3634). p510 imports the same module with the option off, so it
+gets none of this section except the refresh rule.
+
+### The task line under each agent
+
+Each agent row in the Agents sidebar gets a line with its task, the `$plan` token:
+
+| Task files | Line |
+| --- | --- |
+| Plan approved | `#3634 plan 3/8 · next: 4 home/development/...` |
+| Plan approved, all steps done | `#3634 plan 8/8 ✓` |
+| Plan draft | `#3634 plan draft` |
+| Spec only | `#3634 spec approved` |
+| Intent only | `#3634 intent draft` |
+| None | no line |
+
+- **The task.** A Claude Code `PostToolUse` hook, `herdr-plan-task`, records which worktree an agent edits: a numbered
+  branch writes `$XDG_STATE_HOME/herdr-plan-task/<socket hash>/<pane id>`, main-branch work deletes it, and a path
+  outside git leaves it. A record under 12 hours old wins; otherwise the pane's cwd and the first number in its
+  branch decide.
+- **The reporter.** `plan-sidebar.sh` in `nixos.plan-progress` runs once per herdr server. A `[[startup]]` hook and
+  the switch start it (action `nixos.plan-progress.sidebar`); a reporter from a newer plugin root takes over from the
+  old one. Every 10 s it reports changed lines with `herdr pane report-metadata --token plan=...`, so a new Evidence
+  line shows within about 10 s. Its log is `sidebar.log` in the plugin's state directory.
+- **The row.** `herdr.nix` adds the `$plan` row to every list in radar's frozen sidebar block. A radar regeneration
+  must keep the `radarSidebar` wrapper.
+
+### herdr-plus projects and layouts
+
+[herdr-plus](https://github.com/cloudmanic/herdr-plus) is built by the flake (`pkgs/herdr-plus`) and linked as a local
+plugin. `prefix+alt+o` opens its Projects picker. Every project opens one layout: the agent on top, and below it the
+project's open GitHub issues and its Actions runs side by side (the freund `issues` and `actions` panes). Opening a
+git worktree of a listed repo through herdr gives the same layout.
+
+To add a project, add an entry to `herdrPlusProjects` in `home/development/herdr.nix` and switch:
+
+```nix
+{ name = "my-repo"; dir = "/mnt/code/Source-home/GitHub/my-repo"; repo = "olafkfreund/my-repo"; }
+```
+
+`agent` defaults to `claude`. `herdr-plus-sync` writes `projects/nix-<slug>.toml` and `worktrees/nix-<slug>.toml` into
+herdr-plus's config directory, each starting with `# managed-by: herdr-plus-sync`. It never overwrites or deletes a
+file without that line, so hand-written projects stay. It runs at the switch, when herdr starts, and from the action
+`nixos.freund.layouts-sync`.
+
+A repo can commit its own layout as `.herdr-plus/layout.toml`, holding only `[[tabs]]`. It is used only when it follows
+these rules, and otherwise the default is used with a warning:
+
+- tab keys are `name`, `command`, `working_dir` and `panes`, with either `command` or `panes`;
+- at most 4 panes, with keys `command`, `working_dir`, `split` and `ratio`;
+- `split` is `down` or `right`, and `ratio` is between 0 and 1.
+
+### Refresh of the issues and runs panes
+
+The freund `issues` and `actions` panes reload fully every 5 minutes. Every 60 s they also make a conditional request
+(`gh api -i` with `If-None-Match`) for the first page of issues or runs, and on the runs pane for each run that was
+still running at the last reload. A changed ETag reloads the pane at once, so an opened or closed issue, or a started
+or finished run, shows within about a minute. A `304` costs no rate limit.
+
 ## Use the TUI instead of herdr-app
 
 The TUI and herdr-app hold separate terminals: herdr-app's agents run in the hc core. `nixos.freund`
