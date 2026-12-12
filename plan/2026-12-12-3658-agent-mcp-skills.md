@@ -101,6 +101,7 @@ None yet.
 - 3: `markdownlint-cli2 home/development/claude-code-skills/handoff/SKILL.md` → 0 errors (with the other two)
 
 ## Review triage
+
 - codex-plan r1: 3 findings
 - codex-plan r1 F1 [blocker] O1 check tested one role and lost the remote quoting => fixed (549d1c502)
 - codex-plan r1 F2 step 1 did not pin the locked rev or name the red run => fixed (549d1c502)
