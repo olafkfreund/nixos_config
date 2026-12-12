@@ -219,13 +219,6 @@
                       }
                     },
                     {
-                      "id": "gitlab",
-                      "type": "block",
-                      "content": {
-                        "mod": "gitlab"
-                      }
-                    },
-                    {
                       "id": "actions",
                       "type": "block",
                       "content": {

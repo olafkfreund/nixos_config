@@ -116,6 +116,10 @@ None yet.
 
 ## Evidence
 
+- 1: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-gitview` → mjr2fh7q…-herdr-gitview-0.7.0
+- 1: `grep -c 'every(100,' <built gitview main.js>; grep -c 'every(300,'` → 0 and 1
+- 5: `jq '[..|objects|select(.mod?=="gitlab")]|length' home/development/herdr-app/layouts/freund.json` → 0
+
 ## Review triage
 
 - codex-plan r1: 3 findings
