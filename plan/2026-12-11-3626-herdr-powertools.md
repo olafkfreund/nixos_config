@@ -230,3 +230,4 @@ Revert the merge commit and deploy. herdr-app-sync does not delete mods it no lo
 - codex-diff r1: 2 findings
 - codex-diff r1 F1 O3 lacks per-host tool and login evidence => fixed (plan/2026-12-11-3626-herdr-powertools.md)
 - codex-diff r1 F2 the settings panel shows a devcontainer switch that P3 made dead => fixed (pkgs/herdr-powertools/usage-local.patch)
+- codex-diff r2: 0 findings
