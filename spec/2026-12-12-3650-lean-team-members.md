@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3650
 intent: intent/2026-12-12-3650-lean-team-members.md
 ---
