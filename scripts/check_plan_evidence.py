@@ -8,6 +8,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shlex
+import signal
 import subprocess
 import sys
 
@@ -297,15 +298,21 @@ def post_merge(source, timeout=POST_MERGE_TIMEOUT):
                 shlex.quote(cmd),
             ]
         shown = f"`{cmd}`" + (f" on {host}" if host else "")
+        # Its own process group, so a timeout stops the check's children too.
+        child = subprocess.Popen(
+            argv,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
         try:
-            run = subprocess.run(
-                argv,
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-            )
+            out, err = child.communicate(timeout=timeout)
+            run = subprocess.CompletedProcess(argv, child.returncode, out, err)
         except subprocess.TimeoutExpired:
+            os.killpg(child.pid, signal.SIGKILL)
+            child.communicate()
             lines.append(f"{head}{shown} → unknown (timeout)")
             passed = False
             continue

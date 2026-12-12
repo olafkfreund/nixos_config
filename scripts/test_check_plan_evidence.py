@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 from types import ModuleType
 import unittest
 
@@ -1014,6 +1015,20 @@ class PostMerge(GateCase):
             lines, ["- [ ] O2 err — `echo diagnostic >&2; exit 3` → exit 3: diagnostic"]
         )
         self.assertFalse(ok)
+
+    def test_timeout_stops_children(self):
+        marker = self.root / "late"
+        rows = (
+            "| Outcome | Proven by | When |\n|---|---|---|\n"
+            f"| O1 slow | `cmd: (sleep 1; touch {marker}) ; true` | post-merge |"
+        )
+        lines, ok = load_checker().post_merge(self.source(rows), timeout=0.2)
+        self.assertEqual(
+            lines,
+            [f"- [ ] O1 slow — `(sleep 1; touch {marker}) ; true` → unknown (timeout)"],
+        )
+        time.sleep(1.5)
+        self.assertFalse(marker.exists(), "a timed-out check's child kept running")
 
     def test_malformed_runs_nothing(self):
         marker = self.root / "marker"
