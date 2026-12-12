@@ -99,10 +99,10 @@ None yet.
 ## Evidence
 
 - 1: `nix build -L --rebuild <herdr-team drv>^out` → checkPhase shellcheck + herdr-team-test.sh pass, exit 0
-- 1: `claude -p` with the member flags (haiku) → review 14,961 tokens, implement 15,545 (plain start 66,171)
+- 1: `claude -p --model haiku --output-format json <member flags>` → review 14,961 tokens, implement 15,545 (plain 66,171)
 - 2: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors
-- O1: `claude -p` with the member flags → about 15k tokens per first request, against 66k
-- O2: stream-json init → review tools Bash,Glob,Grep,Read,ToolSearch; implement adds Edit,Write
+- O1: `claude -p --model haiku --output-format json <member flags>` → about 15k tokens per request, against 66k
+- O2: `claude -p --verbose --output-format stream-json <member flags>` → review tools Bash,Glob,Grep,Read,ToolSearch; implement adds Edit,Write
 - O3: `nix build -L --rebuild <herdr-team drv>^out` → existing hook, mode and override assertions pass
 
 ## Review triage
