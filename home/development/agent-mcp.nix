@@ -28,6 +28,8 @@ let
         codex.sandbox = dev.agentMcpCodexWorker;
         agy.permission_mode = dev.agentMcpAgyWorker;
       };
+      # Explorers may search the web (agent-mcp #106 lean tool lists).
+      explorer.claude.lean.tools = [ "Bash" "Read" "Glob" "Grep" "ToolSearch" "WebSearch" ];
     };
     backends = {
       claude.allow_unverified = true;
