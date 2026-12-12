@@ -241,6 +241,7 @@ git -C "$s1" checkout -q feat/42-x
 sed -i '/^- 2: /d' "$s1/plan/2026-12-09-42-fixture.md"
 s2="$work/s2"
 cp -r "$s1" "$s2"
+# shellcheck disable=SC2016 # literal backticks in a plan line
 echo '- 2: `true` → ok' >>"$s2/plan/2026-12-09-42-fixture.md"
 task "$work/s3" 51 plan draft
 task "$work/s4" 52 spec approved
@@ -287,6 +288,7 @@ done
 pidf=$(ls "$sb"/state/sidebar-*.pid)
 read -r loop_pid _ <"$pidf"
 kill -0 "$loop_pid" || fail "sidebar: loop not running"
+# shellcheck disable=SC2016 # literal backticks in a plan line
 echo '- 2: `true` → ok' >>"$s1/plan/2026-12-09-42-fixture.md"
 start=$EPOCHSECONDS
 until [ "$(last p1)" = "#42 plan 2/2 ✓" ]; do

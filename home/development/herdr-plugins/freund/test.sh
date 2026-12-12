@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Fixture test for the nixos.freund herdr plugin (#3616): bash home/development/herdr-plugins/freund/test.sh -> ok
 # Stubs for hc, herdr and fzf record every call; nothing reaches a running herdr or hc core.
+# shellcheck disable=SC2030,SC2031 # the probe tests set their environment inside subshells on purpose
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 W=$(mktemp -d)
