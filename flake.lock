@@ -2752,11 +2752,11 @@
         "systems": "systems_8"
       },
       "locked": {
-        "lastModified": 1796916544,
-        "narHash": "sha256-IPRXLEU5wDedxoRSiqZUj0qndcru/Ws5aiqRsYCimtw=",
+        "lastModified": 1797004889,
+        "narHash": "sha256-/ETsL1W3YZrhRl61IvbioNNx+7/Pbz/FmcUg2rRBvt8=",
         "owner": "olafkfreund",
         "repo": "nixarchy-meetingai",
-        "rev": "da1c69630899fe4ca85a3b74f2b330f96ada84a9",
+        "rev": "20036070a1aeb4505c98b19f9f5ee7882291ae85",
         "type": "github"
       },
       "original": {
@@ -3281,11 +3281,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796736977,
-        "narHash": "sha256-Ur5MtWOi7jJbV0d/fiq9+m2OjEsWizHibzZVbNLlsdE=",
+        "lastModified": 1797005220,
+        "narHash": "sha256-RhhUxkCrZT+35pgWk8+EJrG3WyWdSPCf+IkYq/IRSjk=",
         "owner": "olafkfreund",
         "repo": "nixoarchy-snowflake",
-        "rev": "59c3d2b37003e53430b85e187a484b675ac04f25",
+        "rev": "a1a74c86dd62b491ae405edf2380cd1ba117a831",
         "type": "github"
       },
       "original": {

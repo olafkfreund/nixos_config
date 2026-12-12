@@ -100,6 +100,14 @@ let
     ./herdr-app/patches/on-screen-reader-entry.patch
     "on-screen/mods/on-screen/editors.js";
 
+  # herdr-github (#3625): the store binary instead of a download, and the upstream review's F4-F6 fixes.
+  githubMod = pkgs.applyPatches {
+    name = "herdr-github-app";
+    src = "${pkgs.customPkgs.herdr-github}/share/herdr-github/app";
+    patches = [ ./herdr-app/patches/github-store-binary.patch ./herdr-app/patches/github-hardening.patch ];
+    postPatch = "substituteInPlace mods/github/main.js --subst-var-by herdrGithub ${lib.getExe pkgs.customPkgs.herdr-github}";
+  };
+
   ours = [ "inbox" "notify" "splits" "freund-tabs" "freund-agents" "reviewer" "plan-progress" "actions" ];
   planCommands = import ./plan-commands.nix { inherit pkgs; };
 
@@ -109,7 +117,13 @@ let
     (key: dir: lib.nameValuePair "${prefix}-${key}" "splits.${cmd}-${dir}") [ "h" "j" "k" "l" ]
     dirs);
 
-  keys = {
+  # Power Tools (#3626): the 18 mods from the pinned, patched package.
+  powertools = pkgs.customPkgs.herdr-powertools;
+  ptMods = powertools.mods;
+
+  # Power Tools keys first, ours second: on a clash ours win (#3626).
+  keys = lib.recursiveUpdate (import ./herdr-app/powertools-keys.nix) ourKeys;
+  ourKeys = {
     # ctrl+hjkl moves and alt+hjkl resizes, through Neovim splits too (alt-hjkl
     # replaces the app's pane.go on purpose: that is ctrl's job now).
     terminal = bind "ctrl" "go" // bind "alt" "resize";
@@ -122,7 +136,9 @@ let
       "ctrl-shift-i" = "mod.open:inbox";
       "ctrl-shift-d" = "splits.review-toggle";
       "ctrl-shift-m" = "mod.open:on-screen";
+      "ctrl-shift-h" = "mod.open:github";
     };
+    "mod:github".escape = "github.escape";
   };
 
   settings = { theme = "omarchy"; sounds.enabled = true; };
@@ -132,8 +148,9 @@ let
     attrs);
 
   managed = {
-    mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" ];
-    layouts = [ "freund" "tui" ];
+    mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" "github" ]
+      ++ ptMods;
+    layouts = [ "freund" "tui" "herdr-powertools" ];
     themes = [ "gruber-darker-renaissance" ];
     first_layout = "freund";
   };
@@ -193,16 +210,22 @@ let
 
   source = pkgs.linkFarm "herdr-app-sync-source" (
     map (name: { name = "mods/${name}"; path = ./herdr-app/mods + "/${name}"; }) ours
+    ++ map (name: { name = "mods/${name}"; path = "${powertools}/share/herdr-powertools/mods/${name}"; }) ptMods
     ++ [
       { name = "mods/issues"; path = "${issues}/mods/issues"; }
       { name = "mods/gitlab"; path = "${gitlab}/mods/gitlab"; }
       { name = "mods/agent-plans"; path = "${agentPlans}/mods/agent-plans"; }
       { name = "mods/terminal-ids"; path = "${terminalIds}/mods/terminal-ids"; }
+      { name = "mods/github"; path = "${githubMod}/mods/github"; }
       { name = "mods/tui"; path = "${tuiMode}/mods/tui"; }
       { name = "mods/markdown-browser"; path = "${markdownBrowser}/mods/markdown-browser"; }
       { name = "mods/on-screen"; path = "${onScreen}/on-screen/mods/on-screen"; }
       { name = "layouts/freund.json"; path = ./herdr-app/layouts/freund.json; }
       { name = "layouts/tui.json"; path = "${tuiMode}/layouts/tui.json"; }
+      {
+        name = "layouts/herdr-powertools.json";
+        path = "${powertools}/share/herdr-powertools/layouts/herdr-powertools.json";
+      }
       {
         name = "themes/gruber-darker-renaissance.json";
         path = "${tuiMode}/themes/gruber-darker-renaissance.json";
