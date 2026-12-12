@@ -172,6 +172,7 @@ cat >"$tmp/bin/claude" <<'FAKE'
 #!/usr/bin/env bash
 printf 'claude %s\n' "$*" >>"$TEST_STATE/launched"
 env | grep -E '^(NIX_CONFIG|GITHUB_API_TOKEN|ANTHROPIC_API_KEY|ANTHROPIC_API_KEY_FILE)=' >>"$TEST_STATE/env-dump" || :
+env | grep -E '^(ENABLE_CLAUDEAI_MCP_SERVERS|SLASH_COMMAND_TOOL_CHAR_BUDGET)=' | sort >"$TEST_STATE/lean-env" || :
 state=$TEST_STATE/claude-${FAKE_PANE:?}
 while (($#)); do
   [[ $1 != --settings ]] || printf '%s\n' "$2" >"$state.settings"
@@ -1574,8 +1575,12 @@ ok claude-refusals
 creset
 ANTHROPIC_API_KEY=decoy ANTHROPIC_API_KEY_FILE=decoy up t1 claude-review
 w=$(field t1 claude-review work)
-[[ $(cat "$TEST_STATE/launched") == "claude --model opus --effort medium --permission-mode plan --settings $w/claude-settings.json" ]] \
+[[ $(cat "$TEST_STATE/launched") == "claude --model opus --effort medium --permission-mode plan --settings $w/claude-settings.json --exclude-dynamic-system-prompt-sections --strict-mcp-config --mcp-config $w/claude-mcp.json --tools Bash,Read,Glob,Grep,ToolSearch --disable-slash-commands" ]] \
   || die "claude review launch: $(cat "$TEST_STATE/launched")"
+[[ $(cat "$TEST_STATE/lean-env") == $'ENABLE_CLAUDEAI_MCP_SERVERS=false\nSLASH_COMMAND_TOOL_CHAR_BUDGET=2000' ]] \
+  || die "claude lean env: $(cat "$TEST_STATE/lean-env")"
+jq -e '.disableClaudeAiConnectors == true' "$w/claude-settings.json" >/dev/null || die 'review connectors'
+jq -e '. == {mcpServers: {}}' "$w/claude-mcp.json" >/dev/null || die 'review mcp config'
 [[ ! -s $TEST_STATE/env-dump ]] || die "a key reached claude: $(cat "$TEST_STATE/env-dump")"
 [[ $(field t1 claude-review kind) == claude ]]
 jq -e --arg p "$(printf '%q ' "$claude_sink" prompt "$w/turns")" --arg s "$(printf '%q ' "$claude_sink" stop "$w/turns")" \
@@ -1600,10 +1605,12 @@ creset
 up t1 claude-review
 up t1 claude-implement --step 3
 w=$(field t1 claude-implement work)
-[[ $(tail -n1 "$TEST_STATE/launched") == "claude --model sonnet --effort medium --permission-mode bypassPermissions --settings $w/claude-settings.json" ]] \
+[[ $(tail -n1 "$TEST_STATE/launched") == "claude --model sonnet --effort medium --permission-mode bypassPermissions --settings $w/claude-settings.json --exclude-dynamic-system-prompt-sections --strict-mcp-config --mcp-config $w/claude-mcp.json --tools Bash,Read,Edit,Write,Glob,Grep,ToolSearch" ]] \
   || die "Claude implementation launch: $(tail -n1 "$TEST_STATE/launched")"
 jq -e --arg g "$(printf '%q' "$guard")" '.hooks.PreToolUse == [{matcher:"Bash",hooks:[{type:"command",command:$g,timeout:5,onFailure:"block"}]}]
-  and (.hooks | has("Stop") and has("UserPromptSubmit"))' "$w/claude-settings.json" >/dev/null || die 'claude-implement settings'
+  and .disableClaudeAiConnectors == true and (.hooks | has("Stop") and has("UserPromptSubmit"))' "$w/claude-settings.json" >/dev/null \
+  || die 'claude-implement settings'
+jq -e '. == {mcpServers: {}}' "$w/claude-mcp.json" >/dev/null || die 'implement mcp config'
 team up t2 claude-implement
 assert_code 2
 is '.reason | test("implementer or a finish")'
