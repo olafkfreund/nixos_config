@@ -373,15 +373,15 @@ with the reporter.
 
 ## Review triage
 
-- codex r1: 8 findings
-- codex r1 F1 [blocker] layout runs the 444 freund scripts directly => fixed (spec/2026-12-11-3634-herdr-visibility.md)
-- codex r1 F2 [blocker] runs page-one ETag misses old runs finishing => fixed (spec/2026-12-11-3634-herdr-visibility.md)
-- codex r1 F3 [blocker] hook map keyed by pane ID only, never cleared => fixed (spec/2026-12-11-3634-herdr-visibility.md)
-- codex r1 F4 setsid keeps Herdr's output pipes open => fixed (spec/2026-12-11-3634-herdr-visibility.md)
-- codex r1 F5 tomllib parse does not prove herdr-plus loads it => fixed (spec/2026-12-11-3634-herdr-visibility.md)
-- codex r1 F6 Done-when checks can pass unobserved => fixed (spec/2026-12-11-3634-herdr-visibility.md)
-- codex r1 F7 sync ownership inferred from the nix- prefix => fixed (spec/2026-12-11-3634-herdr-visibility.md)
-- codex r1 F8 p510 imports the same herdr config => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex-plan r1: 8 findings
+- codex-plan r1 F1 [blocker] layout runs the 444 freund scripts directly => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex-plan r1 F2 [blocker] runs page-one ETag misses old runs finishing => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex-plan r1 F3 [blocker] hook map keyed by pane ID only, never cleared => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex-plan r1 F4 setsid keeps Herdr's output pipes open => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex-plan r1 F5 tomllib parse does not prove herdr-plus loads it => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex-plan r1 F6 Done-when checks can pass unobserved => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex-plan r1 F7 sync ownership inferred from the nix- prefix => fixed (spec/2026-12-11-3634-herdr-visibility.md)
+- codex-plan r1 F8 p510 imports the same herdr config => fixed (spec/2026-12-11-3634-herdr-visibility.md)
 - codex-diff r1: 9 findings
 - codex-diff r1 F1 [blocker] packaged reporter lacks sed => fixed (home/development/herdr.nix)
 - codex-diff r1 F2 [blocker] worktree selector uses the remote name => fixed (home/development/herdr-plus-sync.sh)
