@@ -375,7 +375,7 @@ with the reporter.
 - 4: `bash home/development/herdr-plugins/freund/test.sh # after codex-diff r1` → ok
 - 5: `bash home/development/herdr-plugins/plan-progress/test.sh # after codex-diff r1` → ok (#12 vs December, handover)
 - 6: `bash home/development/herdr-plan-task.test.sh # after the codex PR review` → ok (main-checkout Bash keeps the map)
-- O1: `HERDR_SOCKET_PATH=<Devlopment-Local sock> herdr pane get w1K:pE5 # after a worktree edit` → tokens.plan set
+- O1: `HERDR_SOCKET_PATH=<session sock> herdr pane get w1K:pE5 # after a worktree edit` → tokens.plan set
 - 5: `grep -n herdr/sessions <built p620 activate>; bash -n` → session loop present, syntax ok
 
 ## Review triage
