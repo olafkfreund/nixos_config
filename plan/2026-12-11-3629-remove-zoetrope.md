@@ -98,6 +98,6 @@ Revert the merge commit and switch again; the activation step relinks the plugin
 ## Review triage
 
 - codex-diff r1: 3 findings
-- codex-diff r1 F1 [blocker] herdr-app-sync merges keys, so the live keys.json keeps both zoe bindings => fixed (plan Post-merge 4 drops them on each host)
+- codex-diff r1 F1 [blocker] herdr-app-sync merges keys, so the live keys.json keeps both zoe bindings => fixed (plan/2026-12-11-3629-remove-zoetrope.md)
 - codex-diff r1 F2 razer build and docs build results missing from Evidence => fixed (plan/2026-12-11-3629-remove-zoetrope.md)
 - codex-diff r1 F3 freund-agents NIXOS.md still names the Graph button => fixed (home/development/herdr-app/mods/freund-agents/NIXOS.md)
