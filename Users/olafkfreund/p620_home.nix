@@ -11,6 +11,9 @@
   # The nixi-plugin skill (nixoarchy-snowflake#127): one directory link, so template/ holds real files.
   home.file.".claude/skills/nixi-plugin".source = "${inputs.nixi-companion}/skills/nixi-plugin";
 
+  # #3634: plan progress in the herdr sidebar and herdr-plus layouts.
+  programs.herdrSkill.visibility.enable = true;
+
   desktop.gnome.profile = "workstation";
 
   # Workstation terminal preferences

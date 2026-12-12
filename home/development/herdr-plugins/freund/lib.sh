@@ -61,11 +61,12 @@ pane_once() {
 freund_item() { "$BASH" "$FREUND_PANE_SCRIPT" "$@"; }
 
 freund_rows() {
-  local rows updated=$EPOCHSECONDS delay=60 status=0
+  # #3634: a full reload every 300 s; the 60 s probe in pane_timer reloads sooner on a change.
+  local rows updated=$EPOCHSECONDS delay=300 status=0
   rows=$(freund_item --rows) || status=$?
-  if [[ $rows == '#active'$'\n'* ]]; then
-    delay=10
-    rows=${rows#*$'\n'}
+  rows=${rows#'#active'$'\n'}
+  if [ "$(basename "$FREUND_PANE_SCRIPT")" = actions.sh ]; then
+    awk -F'\t' '$1 ~ /^[0-9]+$/ && $3 != "completed" { print $1 }' <<<"$rows" >"$FREUND_PANE_DIR/active"
   fi
   printf '%s %s\n' "$updated" "$delay" >"$FREUND_PANE_DIR/cadence"
   [ -z "$rows" ] || printf '%s\n' "$rows"
@@ -81,15 +82,65 @@ freund_link() {
   esac
 }
 
+# One conditional GET (#3634). Succeeds on a 200 whose ETag differs from the stored one, the first included, so a
+# change between the pane's load and its first probe still reloads. gh may exit non-zero on a 304: the status line decides.
+probe_one() {
+  local dir=$1 key=$2 endpoint=$3 old="" head status etag
+  [ -s "$dir/etag-$key" ] && old=$(<"$dir/etag-$key")
+  head=$(gh api -i -H "If-None-Match: $old" "$endpoint" 2>/dev/null | sed -n '1,/^\r\{0,1\}$/p') || true
+  status=$(awk 'NR == 1 { print $2 }' <<<"$head")
+  [ "$status" = 200 ] || return 1
+  etag=$(awk 'tolower($1) == "etag:" { sub(/\r$/, ""); $1 = ""; sub(/^ /, ""); print; exit }' <<<"$head")
+  [ -n "$etag" ] && [ "$etag" != "$old" ] || return 1
+  printf '%s\n' "$etag" >"$dir/etag-$key"
+}
+
+# Probes the pane's endpoint, and on the runs pane each run that was active at the last reload. Succeeds on a change.
+probe() {
+  local dir=$1 repo changed=1 id
+  case $(basename "$FREUND_PANE_SCRIPT") in
+    issues.sh | actions.sh) ;;
+    *) return 1 ;;
+  esac
+  if [ ! -e "$dir/repo" ]; then
+    gh repo view --json nameWithOwner --jq .nameWithOwner >"$dir/repo" 2>/dev/null || : >"$dir/repo"
+  fi
+  repo=$(<"$dir/repo")
+  [ -n "$repo" ] || return 1
+  case $(basename "$FREUND_PANE_SCRIPT") in
+    issues.sh) probe_one "$dir" issues "repos/$repo/issues?state=all&sort=updated&direction=desc&per_page=20" && changed=0 ;;
+    actions.sh)
+      probe_one "$dir" runs "repos/$repo/actions/runs?per_page=20" && changed=0
+      if [ -s "$dir/active" ]; then
+        while read -r id; do
+          probe_one "$dir" "run-$id" "repos/$repo/actions/runs/$id" && changed=0
+        done <"$dir/active"
+      fi
+      ;;
+  esac
+  return "$changed"
+}
+
+pane_reload() {
+  curl --disable --fail --silent --max-time 2 --unix-socket "$1/fzf.sock" \
+    --data 'trigger(ctrl-r)' http://localhost/ >/dev/null
+}
+
 pane_timer() {
-  local dir=$1 updated delay last_request=0
+  local dir=$1 updated delay last_request=0 last_probe=0
   # The private socket triggers the existing key binding, including its current filter.
   while sleep 5; do
     [ -s "$dir/cadence" ] || continue
     read -r updated delay <"$dir/cadence" || continue
+    if ((EPOCHSECONDS - last_probe >= 60)); then
+      last_probe=$EPOCHSECONDS
+      if [ "$(repo_host)" = github ] && probe "$dir"; then
+        pane_reload "$dir" && last_request=$updated
+        continue
+      fi
+    fi
     ((updated > last_request && EPOCHSECONDS - updated >= delay)) || continue
-    curl --disable --fail --silent --max-time 2 --unix-socket "$dir/fzf.sock" \
-      --data 'trigger(ctrl-r)' http://localhost/ >/dev/null || continue
+    pane_reload "$dir" || continue
     last_request=$updated
   done
 }
