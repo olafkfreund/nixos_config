@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3626
 spec: spec/2026-12-11-3626-herdr-powertools.md
 tiers:
