@@ -604,7 +604,8 @@ in
               || echo "plan-progress: sidebar reporter not started; it starts with the next herdr server" >&2
             for sock in "$XDG_CONFIG_HOME"/herdr/sessions/*/herdr.sock; do
               [ -S "$sock" ] || continue
-              HERDR_SOCKET_PATH=$sock run ${pkgs.herdr}/bin/herdr server reload-config >/dev/null 2>&1 || true
+              HERDR_SOCKET_PATH=$sock run ${pkgs.herdr}/bin/herdr server reload-config >/dev/null 2>&1 \
+                || echo "plan-progress: $sock did not reload its config; the \$plan row shows after it restarts" >&2
               HERDR_SOCKET_PATH=$sock run ${pkgs.herdr}/bin/herdr plugin action invoke --plugin nixos.plan-progress sidebar \
                 >/dev/null 2>&1 || echo "plan-progress: no sidebar reporter for $sock until it restarts" >&2
             done

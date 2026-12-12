@@ -399,3 +399,5 @@ with the reporter.
 - codex-diff r1 F7 whole-second cache key => fixed (home/development/herdr-plugins/plan-progress/plan-sidebar.sh)
 - codex-diff r1 F8 task glob matches dates => fixed (home/development/herdr-plugins/plan-progress/test.sh)
 - codex-diff r1 F9 [blocker] O1 live evidence missing => fixed (plan/2026-12-11-3634-herdr-visibility.md)
+- codex-diff r2: 1 finding
+- codex-diff r2 F1 session reload-config failure passed silently => fixed (home/development/herdr.nix)
