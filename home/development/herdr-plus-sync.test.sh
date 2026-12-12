@@ -53,7 +53,7 @@ for bad in \
   '[[tabs]]\nname = "x"\ncommand = "c"\n[[tabs.panes]]\ncommand = "p"\n' \
   '[[tabs]]\nname = "x"\n[[tabs.panes]]\n[[tabs.panes]]\n[[tabs.panes]]\n[[tabs.panes]]\n[[tabs.panes]]\n' \
   '[[tabs]]\nname = "x"\n[[tabs.panes]]\ncommand = "a"\n[[tabs.panes]]\nsplit = "left"\n'; do
-  printf "$bad" >"$W/a/.herdr-plus/layout.toml"
+  printf %b "$bad" >"$W/a/.herdr-plus/layout.toml"
   sync
   grep -q 'using the default layout' "$W/err" || fail "warning for: $bad"
   [ "$(field "$p" 'd["tabs"][0]["name"]')" = agent ] || fail "fallback for: $bad"

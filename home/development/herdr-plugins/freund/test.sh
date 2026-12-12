@@ -55,6 +55,14 @@ case "$1 $2" in
       *) exit 2 ;;
     esac
     ;;
+  "api -i")
+    ep=${*: -1}
+    read -r st et <"$W/api/$(printf %s "$ep" | tr '/?&=' '____')" || exit 1
+    [ "$st" = err ] && { echo 'gh: connection refused' >&2; exit 1; }
+    printf 'HTTP/2.0 %s X\r\nEtag: %s\r\n\r\n{}\n' "$st" "$et"
+    [ "$st" = 200 ] || exit 1
+    ;;
+  "repo view") echo owner/repo ;;
   *) exit 2 ;;
 esac
 EOF
@@ -312,5 +320,53 @@ for entry in markdown lazygit; do
     || fail "open.sh $entry: herdr call"
   ! grep -q -- "--placement" "$W/herdr.calls" || fail "open.sh $entry: unexpected --placement"
 done
+
+# #3634 refresh: conditional probes reload on a changed ETag only; the full reload is every 300 s.
+P=$(mktemp -d "$W/probe.XXXX")
+api() {
+  mkdir -p "$W/api"
+  printf '%s %s\n' "$2" "${3:--}" >"$W/api/$(printf %s "$1" | tr '/?&=' '____')"
+}
+probe_in() (
+  export FREUND_PANE_SCRIPT=$1 PATH=$W/bin:$PATH
+  # shellcheck source=/dev/null
+  . "$here/lib.sh"
+  if probe "$P"; then echo changed; else echo same; fi
+)
+issues_ep='repos/owner/repo/issues?state=all&sort=updated&direction=desc&per_page=20'
+rm -f "$W/gh.calls"
+api "$issues_ep" 200 '"e0"'
+[ "$(probe_in "$W/src/issues.sh")" = same ] || fail "probe: first ETag reloaded"
+api "$issues_ep" 304
+[ "$(probe_in "$W/src/issues.sh")" = same ] || fail "probe: 304 reloaded"
+api "$issues_ep" 200 '"e1"'
+[ "$(probe_in "$W/src/issues.sh")" = changed ] || fail "probe: new ETag did not reload"
+[ "$(probe_in "$W/src/issues.sh")" = same ] || fail "probe: same ETag reloaded twice"
+api "$issues_ep" err
+[ "$(probe_in "$W/src/issues.sh")" = same ] || fail "probe: error reloaded"
+grep -q 'If-None-Match: "e1"' "$W/gh.calls" || fail "probe: stored ETag not sent"
+[ "$(grep -c '^repo view' "$W/gh.calls")" = 1 ] || fail "probe: repo resolved more than once"
+
+# Runs: page one stays 304 while an active run's own GET changes.
+rm -f "$P"/etag-* && echo 55 >"$P/active"
+runs_ep='repos/owner/repo/actions/runs?per_page=20'
+api "$runs_ep" 200 '"r0"'
+api 'repos/owner/repo/actions/runs/55' 200 '"a0"'
+[ "$(probe_in "$W/src/actions.sh")" = same ] || fail "probe: runs first pass"
+api "$runs_ep" 304
+api 'repos/owner/repo/actions/runs/55' 200 '"a1"'
+[ "$(probe_in "$W/src/actions.sh")" = changed ] || fail "probe: active run change missed"
+[ "$(probe_in "$W/src/gitlab.sh")" = same ] || fail "probe: gitlab pane probed"
+
+# The cadence is 300 s, and the runs pane records its active runs.
+printf '[{"databaseId":7,"displayTitle":"ci","status":"in_progress","conclusion":"","headBranch":"main","event":"push","createdAt":"t","url":"u"},{"databaseId":8,"displayTitle":"ci","status":"completed","conclusion":"success","headBranch":"main","event":"push","createdAt":"t","url":"u"}]' >"$W/actions.json"
+(
+  cd "$W/repo" && export FREUND_PANE_SCRIPT=$W/src/actions.sh FREUND_PANE_DIR=$P PATH=$W/bin:$PATH
+  # shellcheck source=/dev/null
+  . "$here/lib.sh"
+  freund_rows >/dev/null
+)
+[ "$(cut -d' ' -f2 "$P/cadence")" = 300 ] || fail "cadence is not 300"
+[ "$(cat "$P/active")" = 7 ] || fail "active runs: $(cat "$P/active")"
 
 echo ok

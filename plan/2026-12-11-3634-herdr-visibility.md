@@ -345,6 +345,7 @@ with the reporter.
 - 3: `bash home/development/herdr-plus-sync.test.sh` → ok (default, override, 3 rule breaks, ownership, parse, panes)
 - 3: `bash home/development/herdr-plugins/freund/test.sh` → ok
 - 3: `HERDR_PLUS_CONFIG_DIR=<tmp> <p620 home-path>/bin/herdr-plus-sync` → 7 projects and 7 worktree files, marked
+- 4: `bash home/development/herdr-plugins/freund/test.sh` → ok (304 then new ETag, active run, error, repo once, 300 s)
 
 ## Review triage
 
