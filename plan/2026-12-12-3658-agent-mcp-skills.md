@@ -34,19 +34,21 @@ default folders are the ones Home Manager fills.
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 p620 and razer run the skills build, and worker and reviewer runs accept skills | `cmd: agent-mcp run --dry-run --kind ask --backend codex --role reviewer --skill nixos-standards && ssh -o BatchMode=yes razer bash -lc 'agent-mcp run --dry-run --kind ask --backend codex --role reviewer --skill nixos-standards'` | post-merge |
+| O1 p620 and razer run the skills build, and worker and reviewer runs accept skills | `cmd: set -e; for r in reviewer worker; do agent-mcp run --dry-run --kind ask --backend codex --role $r --skill nixos-standards; ssh -o BatchMode=yes razer "bash -lc 'agent-mcp run --dry-run --kind ask --backend codex --role $r --skill nixos-standards'"; done` | post-merge |
 | O2 an agy session on p620 can start a run that names a skill | an agy session calls run_start with skills nixos-standards and the run is admitted | post-merge |
 | O3 a plan step's Skills line reaches run_start on standard runs | one handoff on p620 whose step names a skill returns it in the result skills | post-merge |
 
 ## Steps
 
-1. `flake.lock` and `pkgs/agent-mcp/herdr-observation.patch`: run `nix flake update agent-mcp` (to 14f33e9). In
+1. `flake.lock` and `pkgs/agent-mcp/herdr-observation.patch`: run `nix flake update agent-mcp`, then confirm the
+   locked rev is `14f33e93d3dc1aec836fa2045b3de9fbe95a6451` (the input follows `main`, so a later commit would need
+   this plan revisited). In
    the patch's `src/server.ts` hunk that changes `manager.start` (header `@@ -515,7 +516,9 @@`), change the
    context line `tool("run_start", "Start a subagent run; waits up to wait_s for its result.", startInput,` to
    `tool("run_start", "Start a subagent run.", startInput,` and set the header to the new line numbers, found with
    `git apply --check` against the new source.
-   → verify: `git apply --check` of the patch against the 14f33e9 source passes, and the p620 HM `agent-mcp`
-   package builds.
+   → verify: red first: the old patch fails `git apply --check` against the 14f33e9 tarball; then the whole
+   refreshed patch passes it, and the p620 HM `agent-mcp` package builds (the overlay runs `npm run check`).
    Deps: none.
    Traps: the herdr patch is applied in `overlays/default.nix`; leave the patch's other hunks unchanged.
 2. `home/development/agent-mcp.nix`, inside `roles = lib.recursiveUpdate roles { ... }`: add
@@ -71,7 +73,10 @@ default folders are the ones Home Manager fills.
 ## Post-merge
 
 1. Announce on the bus, deploy p620 and razer.
-2. Run the Done-when checks and tick them on the issue with `--post-merge` and `--tick 3658`.
+2. Run `check_plan_evidence.py --post-merge` with `--tick 3658` for O1. O2 and O3 are manual rows, which the
+   checker posts unticked: run them, then tick them on the issue by hand with the admitted agy run's ID (O2) and
+   the handoff's run ID and the `skills` entry from its result (O3).
+3. Reply to the agent-mcp session that agent-mcp#110 O3 is not run here (no `allow_delegate`).
 
 ## Tests
 
