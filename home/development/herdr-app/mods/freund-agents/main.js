@@ -316,15 +316,9 @@ export default class Agents extends View {
       const subs = collapsed ? [] : this.tree(all, a.address);
       const r = row(a, i, subs);
       const count = collapsed ? null : this.subagentCount(a, all.find((item) => item.address === a.address), cx);
-      const cwd = panes().find((item) => item.terminal === a.address)?.cwd;
       const line = count === null ? [] : [h_flex().id(`task-subagents-${a.address}`).pl(39).pr(8).h(25).items_center()
         .text_size(11.5).text_color(t.dim)
-        .child(div().flex_1().child(`Task subagents: ${count}`))
-        .child(div().id(`graph-${a.address}`).px(7).rounded(5).cursor_pointer()
-          .hover((el) => el.bg(t.hover)).on_click(() => {
-            run("agent.focus", { terminal: a.address });
-            run("terminal.open", { argv: ["zoe", cwd].filter(Boolean), place: "right" });
-          }).child("Graph"))];
+        .child(div().flex_1().child(`Task subagents: ${count}`))];
       return [r, ...line, ...(this.folded.has(a.address) ? [] : subs.map((s) => this.subRow(t, s, shown, byPriority)))];
     };
 

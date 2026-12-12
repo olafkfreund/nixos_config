@@ -206,4 +206,125 @@ touch -d '8 days ago' "$work/wt43/plan/2026-12-11-43-follow.md"
 out=$(cd "$repo" && pane)
 [ "$out" = "no plan (main)" ] || fail "stale worktree followed: $out"
 
+# The sidebar reporter (#3634): a stub herdr serves $sb/panes.json and records report-metadata calls.
+sb="$work/sidebar"
+mkdir -p "$sb/bin" "$sb/state" "$sb/xdg"
+cat >"$sb/bin/herdr" <<EOF
+#!/usr/bin/env bash
+case "\$1 \$2" in
+  "pane list") [ -e "$sb/gone" ] && exit 1; cat "$sb/panes.json" ;;
+  "pane report-metadata") printf '%s\n' "\${*: -2:1} \${*: -1}" >>"$sb/reports" ;;
+esac
+EOF
+printf '#!/usr/bin/env bash\nexit 0\n' >"$sb/bin/herdr-plan-task"
+chmod +x "$sb/bin/"*
+sed "s|@path@|$sb/bin:$work/bin:$PATH|" "$here/plan-sidebar.sh" >"$work/src/plan-sidebar.sh"
+export HERDR_PLUGIN_STATE_DIR="$sb/state" XDG_STATE_HOME="$sb/xdg" HERDR_SOCKET_PATH="$sb/sock-a" XDG_CONFIG_HOME="$sb/cfg"
+sidebar() { bash "$work/src/plan-sidebar.sh" "$@"; }
+panes() { # pane_id=cwd ...
+  local args=() p
+  for p in "$@"; do args+=("{\"pane_id\":\"${p%%=*}\",\"foreground_cwd\":\"${p#*=}\",\"agent\":\"claude\"}"); done
+  (
+    IFS=,
+    printf '{"result":{"panes":[%s]}}\n' "${args[*]}"
+  ) >"$sb/panes.json"
+}
+last() { grep "^plan=.* $1\$" "$sb/reports" | tail -n 1 | sed "s/^plan=//; s/ $1\$//"; }
+task() { # dir n kind status
+  git init -q -b "feat/$2-x" "$1"
+  mkdir -p "$1/$3"
+  printf -- '---\nstatus: %s\nissue: %s\n---\n\n# x\n' "$4" "$2" >"$1/$3/2026-12-12-$2-x.md"
+}
+s1="$work/s1"
+cp -r "$repo" "$s1"
+git -C "$s1" checkout -q feat/42-x
+sed -i '/^- 2: /d' "$s1/plan/2026-12-09-42-fixture.md"
+s2="$work/s2"
+cp -r "$s1" "$s2"
+# shellcheck disable=SC2016 # literal backticks in a plan line
+echo '- 2: `true` → ok' >>"$s2/plan/2026-12-09-42-fixture.md"
+task "$work/s3" 51 plan draft
+task "$work/s4" 52 spec approved
+task "$work/s5" 53 intent draft
+git init -q -b feat/54-x "$work/s6"
+task "$work/s8" 3312 intent draft
+git -C "$work/s8" checkout -q -b feat/12-x
+mkdir -p "$work/nogit"
+panes p1="$s1" p2="$s2" p3="$work/s3" p4="$work/s4" p5="$work/s5" p6="$work/s6" p7="$work/nogit" p8="$work/s8"
+sidebar --once
+[ "$(last p1)" = "#42 plan 1/2 · next: 2 code: second step →" ] || fail "sidebar: approved plan: $(last p1)"
+[ "$(last p2)" = "#42 plan 2/2 ✓" ] || fail "sidebar: plan done: $(last p2)"
+[ "$(last p3)" = "#51 plan draft" ] || fail "sidebar: plan draft: $(last p3)"
+[ "$(last p4)" = "#52 spec approved" ] || fail "sidebar: spec: $(last p4)"
+[ "$(last p5)" = "#53 intent draft" ] || fail "sidebar: intent: $(last p5)"
+grep -qx 'plan= p6' "$sb/reports" || fail "sidebar: no-task-file pane not cleared"
+grep -qx 'plan= p7' "$sb/reports" || fail "sidebar: non-git pane not cleared"
+grep -qx 'plan= p8' "$sb/reports" || fail "sidebar: issue 12 matched a December file of #3312"
+
+# The hook map wins for 12 h; a stale map falls back to the pane's cwd. Same pane ID, other socket: its own map.
+mkdir -p "$sb/xdg/herdr-plan-task/$(printf %s "$sb/sock-a" | sha256sum | cut -c1-12)"
+map="$sb/xdg/herdr-plan-task/$(printf %s "$sb/sock-a" | sha256sum | cut -c1-12)/p7"
+printf '%s\t42\n' "$s2" >"$map"
+mkdir -p "$sb/xdg/herdr-plan-task/$(printf %s "$sb/sock-b" | sha256sum | cut -c1-12)"
+printf '%s\t51\n' "$work/s3" >"$sb/xdg/herdr-plan-task/$(printf %s "$sb/sock-b" | sha256sum | cut -c1-12)/p7"
+panes p7="$work/nogit"
+sidebar --once
+[ "$(last p7)" = "#42 plan 2/2 ✓" ] || fail "sidebar: hook map: $(last p7)"
+touch -d '13 hours ago' "$map"
+sidebar --once
+grep -q '^plan= p7$' <(tail -n 1 "$sb/reports") || fail "sidebar: stale map used"
+
+# --start returns at once with its output closed, and the loop reports an Evidence append within 30 s.
+panes p1="$s1"
+: >"$sb/reports"
+start=$EPOCHSECONDS
+timeout 5 bash -c "bash '$work/src/plan-sidebar.sh' --start | cat" || fail "sidebar: --start held its output"
+((EPOCHSECONDS - start <= 2)) || fail "sidebar: --start took over 2 s"
+for _ in $(seq 20); do
+  [ -n "$(last p1)" ] && break
+  sleep 0.5
+done
+[ "$(last p1)" = "#42 plan 1/2 · next: 2 code: second step →" ] || fail "sidebar: loop first report: $(last p1)"
+pidf=$(ls "$sb"/state/sidebar-*.pid)
+read -r loop_pid _ <"$pidf"
+kill -0 "$loop_pid" || fail "sidebar: loop not running"
+# shellcheck disable=SC2016 # literal backticks in a plan line
+echo '- 2: `true` → ok' >>"$s1/plan/2026-12-09-42-fixture.md"
+start=$EPOCHSECONDS
+until [ "$(last p1)" = "#42 plan 2/2 ✓" ]; do
+  ((EPOCHSECONDS - start < 30)) || fail "sidebar: Evidence append not reported in 30 s"
+  sleep 1
+done
+
+# Concurrency: a second reporter from the same root leaves the first; one from a new root replaces it.
+sidebar --loop &
+second=$!
+sleep 1
+! kill -0 "$second" 2>/dev/null || fail "sidebar: two reporters on one socket"
+kill -0 "$loop_pid" || fail "sidebar: the first reporter died"
+mkdir -p "$work/new-root" "$sb/cfg/herdr/plugins"
+ln -s "$work/new-root" "$sb/cfg/herdr/plugins/nixos.plan-progress"
+HERDR_PLUGIN_ROOT="$work/new-root" bash "$work/src/plan-sidebar.sh" --loop &
+third=$!
+for _ in $(seq 24); do
+  kill -0 "$loop_pid" 2>/dev/null || break
+  sleep 0.5
+done
+! kill -0 "$loop_pid" 2>/dev/null || fail "sidebar: the old root kept running"
+sleep 1
+kill -0 "$third" || fail "sidebar: the new root did not take over"
+grep -q " $work/new-root\$" "$pidf" || fail "sidebar: pid file not handed over"
+# A late launcher from the old root does not displace the linked one.
+bash "$work/src/plan-sidebar.sh" --loop &
+late=$!
+sleep 1
+! kill -0 "$late" 2>/dev/null || fail "sidebar: an old-root launcher stayed"
+kill -0 "$third" || fail "sidebar: an old-root launcher displaced the linked reporter"
+touch "$sb/gone"
+for _ in $(seq 30); do
+  kill -0 "$third" 2>/dev/null || break
+  sleep 0.5
+done
+! kill -0 "$third" 2>/dev/null || fail "sidebar: loop outlived its server"
+
 echo ok
