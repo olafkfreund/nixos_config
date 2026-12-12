@@ -102,7 +102,8 @@ export default class Agents extends View {
     if (!Array.isArray(this.pendingPins)) this.pendingPins = [];
     if (!this.pendingPins.length) localStorage.removeItem("pins");
     this.migratingPins = new Set();
-    cx.timer.every(5000, (cx) => cx.notify());
+    // Agent state changes already redraw the list, so elapsed times can update every 30 s (#3646).
+    cx.timer.every(30000, (cx) => cx.notify());
   }
 
   send() {

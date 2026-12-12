@@ -112,13 +112,19 @@ Revert the merge commit and switch; herdr-app-sync restores the previous mods an
 
 ## Deviations
 
-None yet.
+- Step 4: `this.behind` is cleared after the loading/busy guard but before the `!cwd` return, not only when a load
+  starts: with no folder there is nothing to catch up on, and render would otherwise re-enter refresh each time.
 
 ## Evidence
 
 - 1: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-gitview` → mjr2fh7q…-herdr-gitview-0.7.0
 - 1: `grep -c 'every(100,' <built gitview main.js>; grep -c 'every(300,'` → 0 and 1
 - 5: `jq '[..|objects|select(.mod?=="gitlab")]|length' home/development/herdr-app/layouts/freund.json` → 0
+- 2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok (tickDue, sameRows cases)
+- 2: `herdr-app check home/development/herdr-app/mods/plan-progress` → check passed
+- 3: `herdr-app check home/development/herdr-app/mods/freund-agents` → check passed
+- 4: `herdr-app check home/development/herdr-app/mods/reviewer` → check passed
+- 4: `grep -n behind home/development/herdr-app/mods/reviewer/main.js` → set on skip, cleared in refresh, render
 
 ## Review triage
 

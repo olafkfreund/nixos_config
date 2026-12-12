@@ -4,10 +4,17 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, utimesSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseWorktrees, pickTask, scanArgs, FRONT_STATUS, statusMap, stageOf, leftOf, panelRows, issueOf, rowsOf, wantsReport } from "./rows.js";
+import { parseWorktrees, pickTask, scanArgs, FRONT_STATUS, statusMap, stageOf, leftOf, panelRows, issueOf, rowsOf, wantsReport, tickDue, sameRows } from "./rows.js";
 
 const now = 1_800_000_000, day = 86400;
 const rec = (t, p) => `${t} ${p}\0`;
+
+assert.equal(tickDue(11, false), false);
+assert.equal(tickDue(12, false), true);
+assert.equal(tickDue(1, true), true);
+assert.equal(sameRows(undefined, panelRows()), false);
+assert.equal(sameRows(panelRows(), panelRows()), true);
+assert.equal(sameRows(panelRows(), panelRows({ remote: true })), false);
 
 // parseWorktrees
 const wts = parseWorktrees(["worktree /r", "HEAD a", "branch refs/heads/main", "", "worktree /r-1", "HEAD b",

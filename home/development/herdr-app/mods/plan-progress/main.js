@@ -2,7 +2,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex } from "gpui-base";
 import { focused, panes, spaces, exec, watchFolder, theme, checking, props, openOverlay, closeOverlay } from "herdr";
-import { panelRows, parseWorktrees, pickTask, scanArgs, FRONT_STATUS, statusMap, issueOf, wantsReport } from "./rows.js";
+import { panelRows, parseWorktrees, pickTask, scanArgs, FRONT_STATUS, statusMap, issueOf, wantsReport, tickDue, sameRows } from "./rows.js";
 
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
 
@@ -34,16 +34,20 @@ export default class PlanProgress extends View {
     if (!checking()) { this.refresh(cx); cx.timer.every(2500, (cx) => this.onTick(cx)); }
   }
 
-  // Every 2.5 s (timer callbacks cost the app memory and CPU, #3606): a focus change refreshes at once, else every
-  // second tick (5 s). render() shows only the focused key's rows.
+  // Check focus every 2.5 s and fall back to a 30 s refresh to reduce idle work (#3646).
   onTick(cx) {
-    if (locKey() !== this.loc || ++this.tick % 2 === 0) this.refresh(cx);
+    if (tickDue(++this.tick, locKey() !== this.loc)) this.refresh(cx);
   }
 
   refresh(cx) {
     const { cwd, on } = location(), seq = (this.seq = (this.seq ?? 0) + 1), key = `${on}|${cwd}`;
     if (key !== this.loc) { this.loc = key; this.tick = 0; }  // timer and watcher refreshes alike
-    const show = (rows) => { if (seq === this.seq) { this.byLoc.set(key, rows); cx.notify(); } };
+    const show = (rows) => {
+      if (seq === this.seq && !sameRows(this.byLoc.get(key), rows)) {
+        this.byLoc.set(key, rows);
+        cx.notify();
+      }
+    };
     if (on) return show(panelRows({ remote: true }));
     if (!cwd) return show(panelRows());
     cx.spawn(async (cx) => {
