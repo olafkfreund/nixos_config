@@ -115,6 +115,7 @@ None yet.
 - O1: `python3 -I scripts/test_check_plan_evidence.py PostMerge` → pass, cmd and cmd@host rows print checklist lines
 - O2: `python3 -I scripts/test_check_plan_evidence.py PostMerge` → fail, exit 75, timeout and manual rows stay unticked
 - O3: `python3 -I scripts/test_check_plan_evidence.py PostMerge` → one gh issue comment call with the printed lines
+- 1: 5dfb16841
 
 ## Review triage
 
@@ -123,3 +124,6 @@ None yet.
 - codex-plan r1 F2 [blocker] ssh quoting and host names untested => fixed (plan/2026-12-12-3652-post-merge-checks.md)
 - codex-plan r1 F3 no all-pass or gh-failure CLI case => fixed (plan/2026-12-12-3652-post-merge-checks.md)
 - codex-plan r1 F4 a malformed row must stop all runs => fixed (plan/2026-12-12-3652-post-merge-checks.md)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 [blocker] a row without a leading pipe skipped validation but ran => fixed (5dfb16841)
+- codex-diff r1 F2 a stderr-only failure lost its diagnostic => fixed (5dfb16841)
