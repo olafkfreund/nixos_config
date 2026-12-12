@@ -27,7 +27,10 @@ let
         claude.permission_mode = dev.agentMcpClaudeWorker;
         codex.sandbox = dev.agentMcpCodexWorker;
         agy.permission_mode = dev.agentMcpAgyWorker;
+        skills = [ "*" ];
       };
+      # Workers and reviewers may be given any trusted skill (agent-mcp #110); explorers run light models.
+      reviewer.skills = [ "*" ];
       # Explorers may search the web (agent-mcp #106 lean tool lists).
       explorer.claude.lean.tools = [ "Bash" "Read" "Glob" "Grep" "ToolSearch" "WebSearch" ];
     };

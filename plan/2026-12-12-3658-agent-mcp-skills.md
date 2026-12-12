@@ -92,6 +92,14 @@ None yet.
 
 ## Evidence
 
+- 1 red: `git apply --check pkgs/agent-mcp/herdr-observation.patch` → error: patch failed: src/server.ts:515
+- 1: `git apply --check pkgs/agent-mcp/herdr-observation.patch` → exit 0 against the 14f33e9 tarball
+- 1: `jq -r '.nodes["agent-mcp"].locked.rev' flake.lock` → 14f33e93d3dc1aec836fa2045b3de9fbe95a6451
+- 1: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.activationPackage` → exit 0
+- 2: `agent-mcp run --dry-run --kind ask --backend codex --role worker --skill nixos-standards` → admitted, exit 0
+- 2: `agent-mcp run --dry-run --kind ask --backend codex --role explorer --skill nixos-standards` → skill_not_allowed
+- 3: `markdownlint-cli2 home/development/claude-code-skills/handoff/SKILL.md` → 0 errors (with the other two)
+
 ## Review triage
 - codex-plan r1: 3 findings
 - codex-plan r1 F1 [blocker] O1 check tested one role and lost the remote quoting => fixed (549d1c502)
