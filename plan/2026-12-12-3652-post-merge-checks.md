@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3652
 spec: spec/2026-12-12-3652-post-merge-checks.md
 tiers:
