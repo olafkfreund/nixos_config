@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3634
 spec: spec/2026-12-11-3634-herdr-visibility.md
 tiers:
