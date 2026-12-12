@@ -17,6 +17,14 @@ rustPlatform.buildRustPackage rec {
   postInstall = ''
     mkdir -p $out/share/herdr-gitview
     cp -r herdr-app $out/share/herdr-gitview/
+    # #3646: drop the 100 ms follow timer; the 300 ms one's stale() already checks follow (UI-thread idle cost).
+    substituteInPlace $out/share/herdr-gitview/herdr-app/mods/gitview/main.js --replace-fail \
+      '    if (this.follow) cx.timer.every(100, (cx) => {
+          if (!this.follow.stale()) return;
+          this.notice(cx);
+          cx.notify();
+        });
+    ' ""
   '';
   meta = {
     description = "Git changes view for the Herdr app";

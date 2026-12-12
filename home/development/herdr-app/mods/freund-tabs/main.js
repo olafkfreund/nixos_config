@@ -158,7 +158,8 @@ export default class Tabs extends View {
       : 10;
     const panel = find(root, "panel"), body = find(root, "panel-body");
     // GitLab (mods/gitlab) and Markdown (mods/markdown-browser) sit in the same stack as Files and Changes; Issues has its own button block.
-    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), "gitlab", "markdown"];
+    // GitLab only where the layout has its block (#3646: freund dropped it).
+    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), ...(find(body, "gitlab") ? ["gitlab"] : []), "markdown"];
     // Issues and Plans have their own buttons (not in `enabled`), but a space must still restore them.
     this.syncPanel(space, panel, body, [...enabled, "issues", "plans", "review", "actions"]);
     const panelButton = (id, label, icon) => {

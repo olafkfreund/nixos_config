@@ -3,6 +3,9 @@ const MARK = { done: "✓", "in-progress": "●", unknown: "?" };
 const clip = (s, n = 60) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const slugOf = (plan) => String(plan ?? "").split("/").pop().replace(/\.md$/, "");
 
+export const tickDue = (tick, focusChanged) => focusChanged || tick % 12 === 0;
+export const sameRows = (a, b) => a !== undefined && JSON.stringify(a) === JSON.stringify(b);
+
 export function rowsOf(r) {
   // r is the exec result: { code, stdout, stderr }, or { error } when the command did not start.
   if (r.error) return [{ kind: "msg", text: clip(String(r.error)), tone: "error" }];

@@ -49,7 +49,7 @@
 //          base: the branch reviews are against (default: origin/HEAD, else main, else master) }.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea, Scrollbar, v_virtual_list, VirtualListScrollHandle, Popover } from "gpui-base";
-import { spaces, panes, agents, focused, exec, readTextFile, watchFolder, openOverlay, theme, settings, nextCommand, props, shared, setShared } from "herdr";
+import { spaces, panes, agents, focused, exec, readTextFile, watchFolder, openOverlay, theme, settings, nextCommand, props, shared, setShared, layout } from "herdr";
 import { tokenize, languageOf } from "./highlight.js";
 import { ask } from "./ask.js";
 import { palette } from "./palette.js";
@@ -58,6 +58,15 @@ import { Turns, createTracker, workState, READ, alternates, turnFor } from "./tu
 import { commentState } from "./stale.js";
 
 const SESSION = `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+
+function find(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const found = find(child, id);
+    if (found) return found;
+  }
+  return null;
+}
 
 function location() {
   const space = spaces().find((s) => s.active), f = focused();
@@ -161,7 +170,10 @@ export default class Changes extends View {
     // A request left by a previous app session must never replay.
     setShared("reviewer.send", null);
     this.refresh(cx);
-    cx.timer.every(10000, (cx) => this.refresh(cx));
+    cx.timer.every(10000, (cx) => {
+      if (this.visible()) this.refresh(cx);
+      else this.behind = true;
+    });
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
@@ -173,6 +185,12 @@ export default class Changes extends View {
         cx.notify();
       }
     });
+  }
+
+  visible() {
+    const root = layout(), panel = find(root, "panel"), body = find(root, "panel-body");
+    if (!panel || !body || !find(body, "review")) return true;
+    return !panel.hidden && body.active === "review";
   }
 
   initTracker(cx) {
@@ -274,6 +292,7 @@ export default class Changes extends View {
       this.context = context; this.root = null; this.log = null; this.files = []; this.open = null; this.comments = []; this.composer = null;
       this.setLines([]); this.error = null; this.note_ = null; this.watched = null; this.closed = false; this.limited = false;
     }
+    this.behind = false;  // a load starts here, or there is no folder to catch up on
     if (!cwd) return;
     this.loading = true;
     cx.spawn(async (cx) => {
@@ -861,6 +880,7 @@ export default class Changes extends View {
     if (this.scope === "turn" && (turn?.gen !== this.scopeInfo?.turn?.gen || turn?.to !== this.scopeInfo?.turn?.to)) cx.timer.after(1, (cx) => this.refresh(cx));
     if (request != null && this.stale(request)) cx.timer.after(1, () => setShared(OPEN, null));
     else if (key() !== this.context || (request?.id !== this.tried && this.requestedFile(request) !== null)) this.refresh(cx);
+    if (this.behind && this.visible()) this.refresh(cx);
     const size = codeSize();
     if (size !== this.fontSize) { this.fontSize = size; this.row = rowOf(size); this.measure(); }
     // "Full file" may have been switched in another copy of the panel.
