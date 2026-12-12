@@ -683,12 +683,15 @@ Mod JS runs on herdr-app's UI thread, so a timer that fires while nothing change
 | reviewer | the 10 s refresh skips while the Review panel is hidden and catches up when it is shown |
 | gitview | one 300 ms check; the separate 100 ms follow timer is patched out in `pkgs/herdr-gitview` |
 | gitlab | not in the `freund` layout (the mod stays installed) |
-| spaces | a 250 ms scan inside the herdr-app binary, reported upstream |
+| spaces | a 250 ms scan inside the herdr-app binary, to be reported upstream (#3646) |
 
-To measure the UI thread, sample the main thread for 10 s:
+To measure the UI thread, take two samples of the main thread 10 s apart:
 
 ```bash
-P=$(pgrep -x .herdr-app-wrap); grep voluntary_ctxt /proc/$P/task/$P/status; cat /proc/$P/task/$P/stat
+P=$(pgrep -x .herdr-app-wrap); s() { awk '/^voluntary_ctxt/{v=$2} END{printf "%s ", v}' /proc/$P/task/$P/status
+  awk '{print $14+$15}' /proc/$P/task/$P/stat; }
+read -r w1 c1 < <(s); sleep 10; read -r w2 c2 < <(s)
+echo "wakeups/s $(( (w2 - w1) / 10 ))  cpu $(( (c2 - c1) * 100 / ($(getconf CLK_TCK) * 10) ))%"
 ```
 
 ### Known gaps

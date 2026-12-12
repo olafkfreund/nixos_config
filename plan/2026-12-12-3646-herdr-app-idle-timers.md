@@ -130,6 +130,9 @@ Revert the merge commit and switch; herdr-app-sync restores the previous mods an
 - 4: `herdr-app check home/development/herdr-app/mods/reviewer` → check passed
 - 4: `grep -n behind home/development/herdr-app/mods/reviewer/main.js` → set on skip, cleared in refresh, render
 - 6: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors; section "Idle cost of mod timers"
+- 5: `herdr-app check home/development/herdr-app/mods/freund-tabs` → check passed (GitLab button follows the layout)
+- 6: `the doc's two-sample command on p620 before the switch` → wakeups/s 69, cpu 5%
+- O2: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → zffbll1k…-nixos-system-p620
 
 ## Review triage
 
@@ -137,3 +140,7 @@ Revert the merge commit and switch; herdr-app-sync restores the previous mods an
 - codex-plan r1 F1 [blocker] step 1 grep matches every(10000 => fixed (plan/2026-12-12-3646-herdr-app-idle-timers.md)
 - codex-plan r1 F2 [blocker] O2 had no pre-merge proof => fixed (plan/2026-12-12-3646-herdr-app-idle-timers.md)
 - codex-plan r1 F3 [blocker] reviewer catch-up lost during a load => fixed (plan/2026-12-12-3646-herdr-app-idle-timers.md)
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 [blocker] freund-tabs keeps a GitLab button => fixed (home/development/herdr-app/mods/freund-tabs/main.js)
+- codex-diff r1 F2 doc measurement reads counters once => fixed (docs/applications/herdr.md)
+- codex-diff r1 F3 spaces "reported upstream" unverified => fixed (docs/applications/herdr.md)
