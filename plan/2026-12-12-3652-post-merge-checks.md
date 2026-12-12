@@ -108,10 +108,18 @@ None yet.
 
 ## Evidence
 
+- 1 red: `python3 -I scripts/test_check_plan_evidence.py PostMerge` → FAILED (failures=1, errors=1) before the change
+- 1: `python3 -I scripts/test_check_plan_evidence.py` → OK, PostMerge included
+- 1: `python3 -I scripts/check_plan_evidence.py --post-merge plan/2026-12-12-3646-herdr-app-idle-timers.md` → exit 1
+- 2: `markdownlint-cli2 home/development/claude-code-skills/artifact-workflow/SKILL.md` → 0 errors
+- O1: `python3 -I scripts/test_check_plan_evidence.py PostMerge` → pass, cmd and cmd@host rows print checklist lines
+- O2: `python3 -I scripts/test_check_plan_evidence.py PostMerge` → fail, exit 75, timeout and manual rows stay unticked
+- O3: `python3 -I scripts/test_check_plan_evidence.py PostMerge` → one gh issue comment call with the printed lines
+
 ## Review triage
 
 - codex-plan r1: 4 findings
-- codex-plan r1 F1 [blocker] commands could run from an unreviewed local copy => fixed (plan/2026-12-12-3652-post-merge-checks.md)
+- codex-plan r1 F1 [blocker] could run an unreviewed local copy => fixed (plan/2026-12-12-3652-post-merge-checks.md)
 - codex-plan r1 F2 [blocker] ssh quoting and host names untested => fixed (plan/2026-12-12-3652-post-merge-checks.md)
 - codex-plan r1 F3 no all-pass or gh-failure CLI case => fixed (plan/2026-12-12-3652-post-merge-checks.md)
-- codex-plan r1 F4 a malformed row must stop before any command runs => fixed (plan/2026-12-12-3652-post-merge-checks.md)
+- codex-plan r1 F4 a malformed row must stop all runs => fixed (plan/2026-12-12-3652-post-merge-checks.md)

@@ -111,6 +111,13 @@ Rules:
     `- [ ] O<n> ...` lines as a checklist on the issue. After each check
     on main, tick its line with the command and its result; close the
     issue when every line is ticked.
+  - A post-merge row's "Proven by" cell may hold `` `cmd: <command>` ``
+    or `` `cmd@<host>: <command>` ``: no `|`, and nothing secret, because
+    the command and its last output line are posted.
+    `python3 -I scripts/check_plan_evidence.py --post-merge plan/<slug>.md`
+    runs them from the plan on `origin/main`, never the working tree. A
+    timeout or exit 75 counts as unknown. `--tick <issue>` posts the
+    lines as one issue comment. Rows without a command stay manual.
   - From issue 3522 on, an approved plan is locked to its approval commit
     (subject `docs(plan): approve <slug> (#<n>)`). After approval change only
     `## Evidence`, `## Deviations` and `## Review triage`; any other edit

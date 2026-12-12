@@ -928,5 +928,90 @@ class Report(GateCase):
         )
 
 
+class PostMerge(GateCase):
+    ROWS = """| Outcome | Proven by | When |
+|---|---|---|
+| O1 a | t | pre-merge |
+| O2 pass | `cmd: echo one; echo two` | post-merge |
+| O3 fail | `cmd: echo hi; false` | post-merge |
+| O4 busy | `cmd: exit 75` | post-merge |
+| O5 slow | `cmd: sleep 5` | post-merge |
+| O6 remote | `cmd@h: echo 'a b'; exit 3` | post-merge |
+| O7 owner | the owner checks | post-merge |"""
+
+    def setUp(self):
+        super().setUp()
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        self.log = self.root / "fake.log"
+        # The fake ssh drops its options, -- and the host, then runs the rest like a remote shell would.
+        self.fake(
+            "ssh",
+            'echo "ssh $*" >>"$LOG"\nwhile [ "$1" != -- ]; do shift; done\nshift 2\nexec sh -c "$*"',
+        )
+        self.env.update(PATH=f"{bin_dir}:{self.env['PATH']}", LOG=str(self.log))
+
+    def fake(self, name, body):
+        path = self.root / "bin" / name
+        path.write_text("#!/bin/sh\n" + body + "\n")
+        path.chmod(0o755)
+
+    def source(self, rows):
+        return plan17(self.plan).replace(DONE, rows)
+
+    def test_rows(self):
+        old = os.environ.copy()
+        os.environ.update(PATH=self.env["PATH"], LOG=str(self.log))
+        try:
+            lines, ok = load_checker().post_merge(self.source(self.ROWS), timeout=1)
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
+        self.assertFalse(ok)
+        self.assertEqual(
+            lines,
+            [
+                "- [x] O2 pass — `echo one; echo two` → exit 0: two",
+                "- [ ] O3 fail — `echo hi; false` → exit 1: hi",
+                "- [ ] O4 busy — `exit 75` → unknown (exit 75)",
+                "- [ ] O5 slow — `sleep 5` → unknown (timeout)",
+                "- [ ] O6 remote — `echo 'a b'; exit 3` on h → exit 3: a b",
+                "- [ ] O7 owner — manual: the owner checks",
+            ],
+        )
+        self.assertIn("ssh -o BatchMode=yes -- h bash -c", self.log.read_text())
+
+    def test_cli(self):
+        rows = (
+            "| Outcome | Proven by | When |\n|---|---|---|\n| O1 a | `cmd: true` | post-merge |\n"
+            "| O2 b | t | pre-merge |"
+        )
+        self.record(self.source(rows), code=False, path=PLAN17)
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        marker = self.root / "marker"
+        self.write(
+            PLAN17, self.source(rows.replace("`cmd: true`", f"`cmd: touch {marker}`"))
+        )
+        self.fake("gh", 'echo "gh $*" >>"$LOG"\ncat >>"$LOG"')
+        out = self.cli(0, "--post-merge", PLAN17, "--tick", "9")
+        self.assertEqual(out, "- [x] O1 a — `true` → exit 0: \n")
+        self.assertEqual(
+            self.log.read_text(), "gh issue comment 9 --body-file -\n" + out
+        )
+        self.assertFalse(marker.exists(), "a working-tree edit ran")
+        self.fake("gh", "exit 1")
+        self.cli(2, "--post-merge", PLAN17, "--tick", "9")
+
+    def test_malformed_runs_nothing(self):
+        marker = self.root / "marker"
+        rows = (
+            f"| Outcome | Proven by | When |\n|---|---|---|\n| O1 a | `cmd: touch {marker}` | post-merge |\n"
+            "| O2 b | t | someday |"
+        )
+        self.record(self.source(rows), code=False, path=PLAN17)
+        self.cli(2, "--post-merge", PLAN17, "--base", "HEAD")
+        self.assertFalse(marker.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
