@@ -51,6 +51,8 @@ let
   '';
   # nixos.freund (#3616): herdr-app's mods in the TUI, packaged like plan-progress.
   freundPlugin = "herdr/plugins/nixos.freund";
+  vis = cfg.enable && cfg.visibility.enable;
+  herdrPlusPlugin = "herdr/plugins/cloudmanic.herdr-plus";
   freundPluginPath = lib.makeBinPath [
     pkgs.coreutils
     pkgs.gnugrep
@@ -169,6 +171,8 @@ let
 in
 {
   options.programs.herdrSkill.enable = lib.mkEnableOption "herdr skill";
+  # #3634: plan progress in the Agents sidebar and herdr-plus project layouts.
+  options.programs.herdrSkill.visibility.enable = lib.mkEnableOption "herdr plan-progress sidebar line and herdr-plus layouts";
 
   config = {
     home.file = lib.mkIf cfg.enable {
@@ -440,6 +444,14 @@ in
       type = "plugin_action"
       command = "nixos.freund.agent-plans"
       description = "agent plan"
+      ${lib.optionalString vis ''
+
+        [[keys.command]]
+        key = "prefix+alt+o"
+        type = "plugin_action"
+        command = "cloudmanic.herdr-plus.projects"
+        description = "projects"
+      ''}
 
       # reviewr: diff sidebar whose point is the round trip — select lines with v,
       # comment with c, send with s, and the comments land in the agent's input
@@ -567,6 +579,23 @@ in
                 '.result.plugins[]? | select(.enabled and .source.kind == "local" and .manifest_path == $manifest)' >/dev/null; then
           run "''${herdr[@]}" plugin link "$XDG_CONFIG_HOME/${githubPlugin}" \
             || echo "herdr-github: herdr plugin link failed; relinked on the next switch" >&2
+        fi
+      )
+    '');
+
+    # herdr-plus (#3634): the same link step as freund; a herdr failure only warns.
+    xdg.configFile.${herdrPlusPlugin} = lib.mkIf vis { source = "${pkgs.customPkgs.herdr-plus}/share/${herdrPlusPlugin}"; };
+    home.activation.herdrPlus = lib.mkIf vis (lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      (
+        export XDG_CONFIG_HOME=${lib.escapeShellArg config.xdg.configHome}
+        herdr=(${pkgs.coreutils}/bin/env -u HERDR_SOCKET_PATH -u HERDR_SESSION ${pkgs.herdr}/bin/herdr)
+        jq=${lib.getExe pkgs.jq}
+        manifest="${pkgs.customPkgs.herdr-plus}/share/${herdrPlusPlugin}/herdr-plugin.toml"
+        if ! "''${herdr[@]}" plugin list --plugin cloudmanic.herdr-plus --json 2>/dev/null \
+            | "$jq" -e --arg manifest "$manifest" \
+                '.result.plugins[]? | select(.enabled and .source.kind == "local" and .manifest_path == $manifest)' >/dev/null; then
+          run "''${herdr[@]}" plugin link "$XDG_CONFIG_HOME/${herdrPlusPlugin}" \
+            || echo "herdr-plus: herdr plugin link failed; relinked on the next switch" >&2
         fi
       )
     '');

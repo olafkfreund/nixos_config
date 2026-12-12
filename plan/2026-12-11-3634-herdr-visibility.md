@@ -334,6 +334,10 @@ with the reporter.
 - 1: `python3 -I -c 'tomllib …' herdr-plugin.toml # installed` → no build key, no powershell, store binary only
 - 1: `sed -n 96,99p config.go # at the pin` → configBaseDir returns HERDR_PLUGIN_CONFIG_DIR first
 - 1: `sed -n 28,35p,86,91p worktree.go # at the pin` → `<config>/worktrees`, matched on `repo` (basename)
+- 2: `nix eval --raw …p620…xdg.configFile."herdr/config.toml".text | tomllib` → prefix+alt+o → cloudmanic.herdr-plus.projects
+- 2: `nix eval --raw …p510…xdg.configFile."herdr/config.toml".text | tomllib` → no prefix+alt+o
+- 2: `nix eval --json .#nixosConfigurations.p510…xdg.configFile # names matching herdr-plus` → []
+- 2: `herdr --default-config | grep -c 'prefix+alt+o'` → 0
 
 ## Review triage
 
