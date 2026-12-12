@@ -104,11 +104,31 @@ Check the run events and log for guard blocks. The only eligible outcomes are:
   state and confirm the same failure.
 
 Keep valid edits and remove only invalid changes from the failed attempt
-that you can separate from existing work. Include the failure evidence in
-one fresh attempt on the same backend, from light to standard or standard to heavy. Set
-`escalated_from` to the first run's ID and use the next tier's model and
-effort. A heavy failure, second failure or any other failed verdict returns
-to the manager, even if files changed. Refusals, guard or workspace failures,
+that you can separate from existing work. Then climb this ladder, at most
+three worker attempts per step in all:
+
+1. **Resume, one effort up.** `run_start` on the same backend, model and
+   tier with `resume_session` set to the failed run's `session_id`,
+   `effort` one level up (low → medium → high) and `escalated_from` set to
+   the first run's ID. The prompt carries the failure evidence and says:
+   reproduce the failure, name its cause, make the smallest fix, rerun the
+   step's check. Skip this rung when the effort is already `high` or the
+   run has no `session_id`.
+2. **Triage.** If the resume fails too, or rung 1 was skipped, start one
+   read-only `kind: ask`, `role: explorer` on Codex with the light tier's
+   model and effort. Give it the plan step, `git diff`, the check output
+   and the final text of each run so far (and the skip reason, if any). Ask for one class and one line of reason: `capability`,
+   `plan-gap`, `environment` or `flaky`. Its answer is advice: check it.
+3. **Act on the class.** `capability`: one fresh run on the same backend
+   on the next tier (light to standard, standard to heavy), with the
+   failure evidence, `escalated_from` set to the first run's ID and that
+   tier's model and effort.
+   `plan-gap`: return to the manager, who fixes the plan (a deviation or
+   a re-approval) or asks the owner. `environment` or `flaky`: report it
+   to the manager.
+
+A heavy step's `capability` failure, a failure after the ladder or any
+other failed verdict returns to the manager, even if files changed. Refusals, guard or workspace failures,
 cancellations, timeouts and provider or quota failures also return to the
 manager. The preflight probe above is separate from a tier retry.
 
