@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3670
 intent: intent/2026-12-13-3670-agent-mcp-llm-index.md
 ---
