@@ -141,6 +141,12 @@ None yet.
 - 1: `bwrap --unshare-all ... --bind sock /run/llm-docs.sock bash guard mcp --tier private` → passed to the real binary;
   without the socket → exit 77 with the refusal
 - O1: `bash hosts/common/nixos/llm-index-guard.test.sh` → refusals exit 77 for `--tier private` and `--tier=private`
+- 2: `nix eval` of p620 and razer `mcpServers.public.command`, unit `ExecStart` and `ExecStartPre` → all
+  `/nix/store/j9sdkcxd…-llm-index-guarded/bin/llm-index`
+- 2: guarded package: `bin/llm-index` has a store-bash shebang, `share/llm-index` kept; `status --json --brief`
+  answers; public MCP `initialize` answers; `mcp --tier private` and `--tier=private` → exit 77
+- 2: `just test-host p620` and `just test-host razer` → both toplevels built (8567smam…, dlf2gzpm…)
+- O1: guarded package `mcp --tier private </dev/null` → exit 77, "the private tier is only served inside llm-docs"
 
 ## Review triage
 

@@ -43,12 +43,24 @@ in
       jq = "${pkgs.jq}/bin/jq";
       want = cfg.mcpServers.public;
       wantJson = builtins.toJSON { inherit (want) command args; };
+      upstream = inputs.nixarchy-llm-index.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      # bin/llm-index refuses `mcp --tier private` outside the llm-docs sandbox (#3672);
+      # a store-bash shebang, because the sandbox has no /usr/bin/env
+      guard = pkgs.writeShellScript "llm-index"
+        (builtins.replaceStrings [ "@real@" ] [ "${upstream}/bin/llm-index" ] (builtins.readFile ./llm-index-guard.sh));
     in
     {
       imports = [ inputs.nixarchy-llm-index.homeManagerModules.default ];
 
       services.llm-index = {
         enable = true;
+        # upstream resolves the binary with lib.getExe, so mainProgram must name it
+        package = pkgs.symlinkJoin {
+          name = "llm-index-guarded";
+          paths = [ upstream ];
+          postBuild = "rm $out/bin/llm-index && install -m755 ${guard} $out/bin/llm-index";
+          meta = upstream.meta // { mainProgram = "llm-index"; };
+        };
         # the activation below registers the server itself, under the name "llm-index"
         registerPublic = false;
         roots = {
