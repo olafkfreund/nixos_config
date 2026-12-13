@@ -18,7 +18,7 @@ SH
 cat >"$tmp/bin/nix" <<'SH'
 #!/usr/bin/env bash
 if [[ $1 == flake && $2 == update ]]; then
-  if [[ $CASE == changed || $CASE == no_deploy_changed || $CASE == merge_fail || $CASE == pull_fail || $CASE == health_fail ]]; then
+  if [[ $CASE == changed || $CASE == no_deploy_changed || $CASE == merge_fail || $CASE == checks_fail || $CASE == pull_fail || $CASE == health_fail ]]; then
     jq '.nodes.nixpkgs.locked.rev = "new" | .nodes.nixpkgs.locked.lastModified = 2' flake.lock >flake.lock.tmp
     mv flake.lock.tmp flake.lock
   fi
@@ -34,7 +34,12 @@ pr_url=https://github.com/example/nixos-config/pull/1
 case "$1 $2" in
   'api '*) exit 1 ;;
   'pr create') printf '%s\n' "$pr_url" 'Hint: try gh event listen' ;;
+  'pr checks')
+    printf '%s\n' "$*" >>"$RUN_DIR/gh-calls"
+    [[ $CASE != checks_fail ]] ;;
   'pr merge')
+    printf '%s\n' "$*" >>"$RUN_DIR/gh-calls"
+    [[ " $* " != *' --auto '* ]] || exit 0
     [[ $3 == "$pr_url" && $CASE != merge_fail ]] || exit 1
     "$REAL_GIT" -C "$MERGE_DIR" fetch -q origin "$BRANCH_FOR_TEST"
     "$REAL_GIT" -C "$MERGE_DIR" merge --squash -q FETCH_HEAD
@@ -149,7 +154,7 @@ SH
     printf '\n' >>"$RUN_DIR/src/flake.lock"
     "$real_git" -C "$RUN_DIR/src" add flake.lock
   fi
-  if [[ $CASE == changed || $CASE == no_deploy_changed || $CASE == merge_fail || $CASE == pull_fail || $CASE == health_fail ]]; then
+  if [[ $CASE == changed || $CASE == no_deploy_changed || $CASE == merge_fail || $CASE == checks_fail || $CASE == pull_fail || $CASE == health_fail ]]; then
     # The branch name is derived from the changed lock; the stub needs it after the push.
     local changed_lock
     changed_lock=$(jq '.nodes.nixpkgs.locked.rev = "new" | .nodes.nixpkgs.locked.lastModified = 2' "$RUN_DIR/src/flake.lock")
@@ -178,11 +183,20 @@ SH
     [[ $(cat "$RUN_DIR/calls") == "sync $host $expected_tree" ]] || fail "wrong sync arguments"
   fi
   if [[ $CASE == changed ]]; then
+    grep -qx 'pr checks https://github.com/example/nixos-config/pull/1 --watch --required --interval 60' "$RUN_DIR/gh-calls" || fail 'merged without waiting for the required checks'
+    [[ $(grep -n '^pr checks' "$RUN_DIR/gh-calls" | cut -d: -f1) -lt $(grep -n '^pr merge' "$RUN_DIR/gh-calls" | cut -d: -f1) ]] || fail 'merged before the checks wait'
+  fi
+  if [[ $CASE == checks_fail ]]; then
+    grep -q -- '^pr merge .* --auto ' "$RUN_DIR/gh-calls" || fail 'failed checks did not arm auto-merge'
+    ! grep -v -- '--auto' "$RUN_DIR/gh-calls" | grep -q '^pr merge' || fail 'merged despite failed checks'
+    [[ $("$real_git" -C "$RUN_DIR/src" branch --show-current) == main ]] || fail 'not back on main'
+  fi
+  if [[ $CASE == changed ]]; then
     [[ $("$real_git" -C "$RUN_DIR/src" rev-parse 'HEAD^{tree}') != "$expected_tree" ]] || fail 'post-merge tree did not differ'
   fi
   printf 'ok %s\n' "$CASE"
 }
 
-for case_name in no_pr changed noop noop_no_deploy noop_staged boot activation_fail health_fail no_deploy_unchanged no_deploy_changed local merge_fail pull_fail recorder_fail; do
+for case_name in no_pr changed noop noop_no_deploy noop_staged boot activation_fail health_fail no_deploy_unchanged no_deploy_changed local merge_fail checks_fail pull_fail recorder_fail; do
   run_case "$case_name"
 done
