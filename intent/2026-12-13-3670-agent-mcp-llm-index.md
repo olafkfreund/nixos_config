@@ -23,15 +23,16 @@ cut off.
 
 ## Proposed outcome
 
-- **Every role can search.** Every delegated run, on every backend and
-  role, can call the **public** llm-index tools.
-- **No other server is added,** and the private tier is never reachable
+- **O1.** Every delegated run, on every backend and role, can call the
+  **public** llm-index tools, on the hosts that run llm-index.
+- **O2.** No other server is added, and the private tier is never reachable
   from a child.
-- **It works, on every backend:** an ask run on Claude, Codex and agy each
-  calls llm-index `search`.
+- **O3.** It works on every backend: an ask run on Claude, Codex and agy
+  each calls llm-index `search` successfully.
+- **O4.** The effect is measured 30 days after deploy (#3670 G5), with
+  olafkfreund/nixarchy-llm-index#20.
 
-The measurable goals are G1–G5 in #3670. G5 is the effect after 30 days,
-measured with olafkfreund/nixarchy-llm-index#20.
+The measurable goals are G1–G5 in #3670.
 
 ## Affected users and systems
 
