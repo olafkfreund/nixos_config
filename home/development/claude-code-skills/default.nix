@@ -65,7 +65,10 @@ let
   };
   humanizerTree = pkgs.runCommand "skill-humanizer" { } ''
     s=${humanizerSrc}
-    test -e $s/SKILL.md && test -e $s/LICENSE && test -e $s/agents/openai.yaml
+    # one test per line: set -e ignores a failure before the last command of an && chain
+    test -e $s/SKILL.md
+    test -e $s/LICENSE
+    test -e $s/agents/openai.yaml
     mkdir -p $out/agents
     ln -s $s/SKILL.md $s/LICENSE $out/
     ln -s $s/agents/openai.yaml $out/agents/

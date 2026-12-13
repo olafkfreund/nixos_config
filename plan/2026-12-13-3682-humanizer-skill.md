@@ -71,3 +71,6 @@ None yet.
 - O3: `rg -n 'humanizer|npx skills' --type nix .` → only default.nix (pinned fetchFromGitHub); no runtime installer
 
 ## Review triage
+
+- codex-diff r1: 1 findings
+- codex-diff r1 F1 an && chain of tests does not fail the build under set -e => fixed (home/development/claude-code-skills/default.nix)
