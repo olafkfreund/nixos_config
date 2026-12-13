@@ -96,8 +96,8 @@ None yet.
 - 1: `git apply --check pkgs/agent-mcp/herdr-observation.patch` → exit 0 against the 14f33e9 tarball
 - 1: `jq -r '.nodes["agent-mcp"].locked.rev' flake.lock` → 14f33e93d3dc1aec836fa2045b3de9fbe95a6451
 - 1: `nix build .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.activationPackage` → exit 0
-- 2: `AGENT_MCP_CONFIG=$G/home-files/.config/agent-mcp/config.json $G/home-path/bin/agent-mcp run --dry-run --kind ask --role worker --skill nixos-standards` → admitted (G = the built p620 HM generation)
-- 2: `AGENT_MCP_CONFIG=$G/home-files/.config/agent-mcp/config.json $G/home-path/bin/agent-mcp run --dry-run --kind ask --role explorer --skill nixos-standards` → skill_not_allowed
+- 2: `AGENT_MCP_CONFIG=$C $B run --dry-run --kind ask --role worker --skill nixos-standards` → admitted (B, C: agent-mcp and config of the built p620 HM generation)
+- 2: `AGENT_MCP_CONFIG=$C $B run --dry-run --kind ask --role explorer --skill nixos-standards` → skill_not_allowed
 - 3: `markdownlint-cli2 home/development/claude-code-skills/handoff/SKILL.md` → 0 errors (with the other two)
 
 ## Review triage
