@@ -5,6 +5,8 @@ import io
 import json
 import os
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
@@ -40,8 +42,19 @@ def get(path):
             "X-GitHub-Api-Version": "2022-11-28",
         },
     )
-    with OPENER.open(request, timeout=30) as response:
-        return response.read()
+    # A 5xx or a dropped connection, often from the artifact blob store, is retried:
+    # one storage timeout failed a required check (nixos_config#3674).
+    for attempt in range(4):
+        try:
+            with OPENER.open(request, timeout=30) as response:
+                return response.read()
+        except urllib.error.HTTPError as err:
+            if err.code < 500 or attempt == 3:
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 3:
+                raise
+        time.sleep(2**attempt)
 
 
 def promoted(edge, runs, artifacts):
