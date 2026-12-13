@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3682
 spec: spec/2026-12-13-3682-humanizer-skill.md
 tiers:
