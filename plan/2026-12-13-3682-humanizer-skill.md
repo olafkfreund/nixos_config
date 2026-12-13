@@ -65,4 +65,9 @@ None yet.
 
 ## Evidence
 
+- 1: `readlink -f $HM/home-files/.claude/skills/humanizer/SKILL.md` (p620, p510) → /nix/store/bgp0f490…-source/SKILL.md
+- 1: `readlink -f $HM/home-files/.agents/skills/humanizer/SKILL.md` (p620, p510) → /nix/store/bgp0f490…-source/SKILL.md
+- O1: `readlink -f` of both SKILL.md links in the p620 and p510 home generations → the pinned bgp0f490… source
+- O3: `rg -n 'humanizer|npx skills' --type nix .` → only default.nix (pinned fetchFromGitHub); no runtime installer
+
 ## Review triage
