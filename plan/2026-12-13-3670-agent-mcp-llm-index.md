@@ -159,6 +159,16 @@ From the spec, found in the plan reviews (Codex and agy, 2026-12-13):
     servers.
 
   Both are fixed, and the lead ran every check.
+- **Diff review fixes** (Codex, r1): the activation no longer rewrites
+  `~/.claude.json` with jq and mv, which could lose a concurrent save by
+  Claude. It lists projects whose `mcpServers` *has* the `llm-index` key,
+  so a `null` override is included, and removes each with
+  `claude mcp remove -s local llm-index` in that project, through Claude's
+  own config writer.
+- **Scope of O2.** It covers the MCP route only. Any agent with a shell can
+  already run `llm-index mcp --tier private` or read `private.db`
+  directly. That predates this change, which does not make it worse, and
+  is tracked in #3672.
 
 ## Evidence
 
@@ -177,6 +187,12 @@ From the spec, found in the plan reviews (Codex and agy, 2026-12-13):
   project-local entry; an entry injected into the first project is
   detected, and removing it gives a file identical to the original
   (`jq -S` diff empty).
+- 1 (after review): detection on a synthetic file → `/a /d`, i.e. the null
+  override and the real entry, but not the project without servers or the
+  one with other servers; `{}` gives none. In an isolated
+  `CLAUDE_CONFIG_DIR`, `claude mcp add -s local llm-index` then the
+  activation's `claude mcp remove -s local llm-index` → 1 entry, then 0.
+- 1 (after review): `just validate` → passes; the p620 toplevel builds.
 
 ## Review triage
 

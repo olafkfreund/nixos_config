@@ -115,21 +115,24 @@ in
             fi
           fi
         done
-        # Remove any project-local llm-index entries from ~/.claude.json so agent-mcp uses the user-level public entry.
+        # agent-mcp prefers a project-local Claude entry over the user-level public one (#3670):
+        # remove any, by key presence (a null override counts), through Claude's own config writer.
         _llm_cf="$HOME/.claude.json"
-        if [ -e "$_llm_cf" ] && ${jq} -e 'any(.projects[]?; .mcpServers["llm-index"]? != null)' "$_llm_cf" >/dev/null 2>&1; then
-          if [[ -v DRY_RUN ]]; then
-            echo "llm-index: would remove project-local entries from $_llm_cf"
-          else
-            _llm_tmp=$(mktemp "$_llm_cf.XXXXXX")
-            if ${jq} '.projects |= with_entries(if .value.mcpServers["llm-index"]? != null then .value.mcpServers |= del(.["llm-index"]) else . end)' "$_llm_cf" > "$_llm_tmp"; then
-              mv "$_llm_tmp" "$_llm_cf"
-              echo "llm-index: removed project-local entries from $_llm_cf"
-            else
-              rm -f "$_llm_tmp"
-              echo "llm-index: could not update $_llm_cf; left unchanged"
-            fi
-          fi
+        _llm_cl=""
+        for _llm_d in "${config.home.profileDirectory}/bin" /run/current-system/sw/bin; do
+          if [ -x "$_llm_d/claude" ]; then _llm_cl="$_llm_d/claude"; break; fi
+        done
+        if [ -n "$_llm_cl" ] && [ -e "$_llm_cf" ]; then
+          ${jq} -r '.projects // {} | to_entries[] | select((.value.mcpServers // {}) | has("llm-index")) | .key' "$_llm_cf" 2>/dev/null \
+            | while IFS= read -r _llm_p; do
+              if [[ -v DRY_RUN ]]; then
+                echo "llm-index: would remove the project-local entry in $_llm_p"
+              elif [ -d "$_llm_p" ] && (cd "$_llm_p" && "$_llm_cl" mcp remove -s local llm-index >/dev/null 2>&1); then
+                echo "llm-index: removed the project-local entry in $_llm_p"
+              else
+                echo "llm-index: could not remove the project-local entry in $_llm_p; run: claude mcp remove -s local llm-index"
+              fi
+            done
         fi
       '';
     };
