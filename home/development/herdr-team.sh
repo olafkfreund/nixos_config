@@ -81,6 +81,8 @@ claude_screen() { # visible screen
 claude_argv() { # role work model effort: writes the member's hook settings and sets argv
   local m=$claude_review_model e=$claude_review_effort mode=plan guard='' prompt stop
   local tools=Bash,Read,Glob,Grep,ToolSearch extra=(--disable-slash-commands)
+  # context-mode's code-running tools stay with the owner's session (#3683).
+  local ctx_deny=mcp__plugin_context-mode_context-mode__ctx_execute,mcp__plugin_context-mode_context-mode__ctx_batch
   if [[ $1 == claude-implement ]]; then
     m=$claude_worker_model e=$claude_worker_effort mode=bypassPermissions
     guard=$(printf '%q' "$claude_guard")
@@ -98,7 +100,7 @@ claude_argv() { # role work model effort: writes the member's hook settings and 
     SLASH_COMMAND_TOOL_CHAR_BUDGET=2000 claude
     --model "${3:-$m}" --effort "${4:-$e}" --permission-mode "$mode" --settings "$2/claude-settings.json"
     --exclude-dynamic-system-prompt-sections --strict-mcp-config --mcp-config "$2/claude-mcp.json"
-    --tools "$tools" "${extra[@]}")
+    --tools "$tools" --disallowedTools "$ctx_deny" "${extra[@]}")
 }
 # Field n of /proc/<pid>/stat after the command name: 2 ppid, 4 session, 20 start time.
 stat_field() {

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016 # single-quoted code and jq filters are payload, not for this shell
 # ctx-guard-adapter (#3683): the guards judge context-mode's ctx_execute and ctx_batch like Bash.
 # Uses the real bus, shared-checkout and p510 guards. Set CTX_GUARD_BUS, CTX_GUARD_SHARED and CTX_GUARD_DEPLOY to
 # their paths, or the test builds them from p620's configuration (slow). Payloads are written from this script, never
@@ -42,6 +43,7 @@ mk "$tmp/shared" "$shared"
 mk "$tmp/deploy" "$deploy"
 mk "$tmp/crashing" "$tmp/crash"
 mk "$tmp/recording" "$tmp/record"
+mk "$tmp/none"
 
 # A project root, and a fake shared checkout at $HOME/.config/nixos for the shared-checkout guard.
 proj="$tmp/proj"
@@ -122,5 +124,9 @@ CLAUDE_PROJECT_DIR="$tmp" expect allow "$tmp/recording" "$(execute 'a')"
 [ "$(cat "$CTX_RECORD")" = "$(realpath "$tmp")" ] || {
   echo "FAIL: no-git root $(cat "$CTX_RECORD")"; exit 1
 }
+
+# With every guard switched off, the shape, root and delegation checks still apply.
+expect allow "$tmp/none" "$(execute 'echo ok')"
+expect deny "$tmp/none" "$(execute 'print(1)' python)" "shell only"
 
 echo "ctx-guard-adapter: $n cases passed"
