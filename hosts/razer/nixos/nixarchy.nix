@@ -40,6 +40,7 @@
     ../../common/nixos/omarchy-omapod.nix
     ../../common/nixos/omarchy-expose.nix
     ../../common/nixos/omarchy-omateams.nix
+    ../../common/nixos/rusty-teams.nix
     ../../common/nixos/omarchy-omaoutlook.nix
     ../../common/nixos/omarchy-govee.nix
     ../../common/nixos/omarchy-omamail.nix
