@@ -284,9 +284,9 @@ index 2836ee5..323d9b3 100644
  // The MCP surface over the run manager. stdout carries protocol traffic only.
  import { randomUUID } from "node:crypto";
  import { readFileSync, statSync } from "node:fs";
-@@ -515,7 +516,9 @@
+@@ -518,7 +519,9 @@
  
-   tool("run_start", "Start a subagent run; waits up to wait_s for its result.", startInput,
+   tool("run_start", "Start a subagent run.", startInput,
      async (input, at, ctx) => ({
 -      ...await manager.start(input, { deadlineAt: at, onAdmitted: (run_id) => watch(ctx, run_id) }),
 +      ...await manager.start(input, {

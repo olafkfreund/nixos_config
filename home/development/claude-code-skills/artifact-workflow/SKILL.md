@@ -229,6 +229,7 @@ Self-contained summary of the approved decisions.
 1. <file>:<lines>: <change> → verify by <command>
    Deps: <step numbers this step needs first, or "none">
    Traps: <repo rules that apply, or "none">
+   Skills: <skill names a worker or reviewer needs, or "none">
 
 ## Post-merge
 
