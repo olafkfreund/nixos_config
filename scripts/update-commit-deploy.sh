@@ -758,28 +758,37 @@ fi
 
 # --- 12. Finalize: squash-merge the PR (lock lands on main) ---------------
 if [ -n "${PR_URL:-}" ]; then
-  log "health check passed (or skipped) — squash-merging PR ${PR_URL}"
-  if ! gh pr merge "${PR_URL}" --squash --delete-branch; then
-    warn "PR merge failed — ${HOST} is on the new generation but the lock is NOT on main."
-    warn "  PR still open at: ${PR_URL}"
-    warn "  Manual fix: merge via the UI, then  git checkout main && git pull --ff-only origin main"
-    # Return to main even though the merge failed. Leaving the checkout on the
-    # lock-bump branch is how a host ends up silently building the wrong tree:
-    # razer sat on chore/lock-bump-all-676bfa20 for two hours, three merges
-    # behind, and every deploy from it looked like it worked while shipping
-    # neither the module nor the app selection those merges had added.
-    #
-    # The branch is KEPT, unlike the failure paths above: the PR is still open
-    # and still needs it.
+  # The branch policy refuses a merge while required checks are pending, and a
+  # deploy usually finishes before CI does, so wait for them first.
+  log "waiting up to $((${NHS_CHECKS_TIMEOUT:-1800} / 60)) min for the PR's required checks"
+  if ! timeout "${NHS_CHECKS_TIMEOUT:-1800}" gh pr checks "${PR_URL}" --watch --required --interval 60 >/dev/null; then
+    warn "required checks did not pass in time — ${HOST} is on the new generation but the lock is NOT on main yet."
+    warn "  PR still open at: ${PR_URL}. When its checks pass: gh pr merge ${PR_URL} --squash --delete-branch && git checkout main && git pull --ff-only origin main"
     git checkout main 2>/dev/null || warn "  could not return to main — you are still on ${BRANCH_NAME}"
   else
-    log "syncing local main"
-    git checkout main
-    if ! git pull --ff-only origin main; then
-      err "could not fast-forward local main after merge. Resolve manually and re-run."
+    log "checks passed — squash-merging PR ${PR_URL}"
+    if ! gh pr merge "${PR_URL}" --squash --delete-branch; then
+      warn "PR merge failed — ${HOST} is on the new generation but the lock is NOT on main."
+      warn "  PR still open at: ${PR_URL}"
+      warn "  Manual fix: merge via the UI, then  git checkout main && git pull --ff-only origin main"
+      # Return to main even though the merge failed. Leaving the checkout on the
+      # lock-bump branch is how a host ends up silently building the wrong tree:
+      # razer sat on chore/lock-bump-all-676bfa20 for two hours, three merges
+      # behind, and every deploy from it looked like it worked while shipping
+      # neither the module nor the app selection those merges had added.
+      #
+      # The branch is KEPT, unlike the failure paths above: the PR is still open
+      # and still needs it.
+      git checkout main 2>/dev/null || warn "  could not return to main — you are still on ${BRANCH_NAME}"
+    else
+      log "syncing local main"
+      git checkout main
+      if ! git pull --ff-only origin main; then
+        err "could not fast-forward local main after merge. Resolve manually and re-run."
+      fi
+      ok "lock landed as $(git rev-parse --short HEAD) (via merged ${PR_URL})"
+      MERGED=1
     fi
-    ok "lock landed as $(git rev-parse --short HEAD) (via merged ${PR_URL})"
-    MERGED=1
   fi
 fi
 

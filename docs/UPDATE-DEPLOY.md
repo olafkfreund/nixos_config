@@ -55,7 +55,13 @@ Both invoke the same script: `scripts/update-commit-deploy.sh`.
     Skipped if `nh os switch` fell back to `nh os boot` (the new gen isn't
     running yet — verify manually after reboot).
 11. **Finalize OR rollback** —
-    - **Healthy:** squash-merge the open PR, pull `main`, done.
+    - **Healthy:** wait for the PR's required checks (`gh pr checks --watch
+      --required`, up to 30 minutes, `NHS_CHECKS_TIMEOUT` seconds to change
+      it), then squash-merge it and pull `main`. The branch policy refuses a
+      merge while checks are pending, and a deploy usually finishes first. If a
+      check fails or the wait runs out, the host stays on the new generation,
+      the PR stays open with the merge command printed (this repository does
+      not allow auto-merge), and the checkout returns to `main`.
     - **Unhealthy:** SSH (or local) to run the snapshotted generation's
       `switch-to-configuration switch`, close the PR + delete its branch,
       discard the local dirty `flake.lock`, return to clean `main`, exit 1.

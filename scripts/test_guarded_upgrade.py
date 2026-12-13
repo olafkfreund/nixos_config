@@ -26,6 +26,7 @@ from guarded_upgrade import (
     should_start,
     user_sessions,
 )
+import check_edge_promotion
 from check_edge_promotion import DropAuthOffGitHub, promoted
 
 REAL_GATE = gu.gate
@@ -53,6 +54,41 @@ class GuardedUpgradeFixtures(unittest.TestCase):
             req, None, 302, "Found", {}, "https://api.github.com/repos/o/r/other"
         )
         self.assertEqual(same.get_header("Authorization"), "Bearer secret")
+
+    def test_promotion_api_retries_server_errors_only(self):
+        import io
+        import urllib.error
+
+        def error(code):
+            return urllib.error.HTTPError("u", code, "x", {}, io.BytesIO())
+
+        class Reply(io.BytesIO):
+            def __enter__(self):
+                return self
+
+        env = mock.patch.dict(os.environ, {"GH_TOKEN": "t"})
+        nap = mock.patch.object(check_edge_promotion.time, "sleep")
+        with env, nap:
+            opener = mock.patch.object(
+                check_edge_promotion.OPENER,
+                "open",
+                side_effect=[error(500), urllib.error.URLError("reset"), Reply(b"ok")],
+            )
+            with opener as call:
+                self.assertEqual(check_edge_promotion.get("/x"), b"ok")
+                self.assertEqual(call.call_count, 3)
+            with mock.patch.object(
+                check_edge_promotion.OPENER, "open", side_effect=[error(404)]
+            ) as call:
+                with self.assertRaises(urllib.error.HTTPError):
+                    check_edge_promotion.get("/x")
+                self.assertEqual(call.call_count, 1)
+            with mock.patch.object(
+                check_edge_promotion.OPENER, "open", side_effect=[error(500)] * 4
+            ) as call:
+                with self.assertRaises(urllib.error.HTTPError):
+                    check_edge_promotion.get("/x")
+                self.assertEqual(call.call_count, 4)
 
     def test_promotion_evidence_stale_or_mismatched(self):
         self.assertFalse(promotion_safe("abc", "def", "abc", "success", "main", 1, 1))
