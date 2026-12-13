@@ -201,6 +201,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
+    # rusty-teams: native Teams chat client (GPUI); hosts/common/nixos/rusty-teams.nix (#3678).
+    # Tracks main: v0.8.0 predates upstream's flake.nix. The libwebrtc zips are its own inputs.
+    rusty-teams = {
+      url = "github:danieldaeschle/rusty-teams";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # omateams: Microsoft Teams web in an Omarchy-themed window, from our fork;
     # hosts/common/nixos/omarchy-omateams.nix (#3028). nixpkgs-qt is not followed:
     # it pins QtWebEngine 6.140.0 (QTBUG-142040) until our nixpkgs has it.
