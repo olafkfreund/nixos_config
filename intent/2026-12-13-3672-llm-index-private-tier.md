@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3672
 author: olafkfreund
 ---
@@ -33,9 +33,9 @@ and #3670 does not make it worse.
 - **O1.** A hosted agent process (Claude Code, Codex or agy, interactive or
   started by agent-mcp) that runs `llm-index mcp --tier private` gets a
   refusal, not a working server.
-- **O2.** The same agent process cannot read `private.db`, `private.db-wal` or
-  `private.db-shm`. Opening them, for example with `sqlite3`, fails with
-  permission denied.
+- **O2.** The agent instructions loaded by Claude Code, Codex and agy say
+  that `~/.local/state/llm-index/private.db*` and `~/Documents` are off-limits
+  to hosted agents, and name llm-docs as the only way to query them.
 - **O3.** llm-docs still answers a question about a document in `~/Documents`
   with its local model, as before (#3022).
 - **O4.** The public tier is unchanged. Claude, Codex, agy and agent-mcp
@@ -57,33 +57,25 @@ and #3670 does not make it worse.
 - Must not give any hosted-model process a path to the private tier, the
   database files or the private MCP server.
 - Must not break llm-docs or the public tier (O3, O4).
-- Agent sandboxing must not break agents that legitimately work in
-  `~/Documents`. Whether any such agents exist is an open question below.
 - Secrets rules apply: nothing from the private tier goes into the Nix store.
 - Services follow the repo hardening rules (DynamicUser, ProtectSystem,
   ProtectHome, NoNewPrivileges) unless an exception is documented.
 - p510 is not involved. If that changes, build or deploy there only with the
   owner's OK.
 
+## Out of scope
+
+Enforced isolation is deferred to #3677: a hosted agent unable to read
+`private.db*` or `~/Documents` at all. Agents run as the owner, who has
+passwordless sudo, so no file owner, mode or sandbox can stop an agent running
+`sudo cat`. Only running agents under a separate user without sudo can enforce
+it. This intent adds the guard (O1) and the rule (O2). It does not claim
+enforcement against an agent that ignores its instructions.
+
 ## Open questions
 
-1. **How far must enforcement go?** There are three levels, from weakest to
-   strongest:
-   - **(a)** Only `--tier private` refuses to start outside the llm-docs
-     sandbox. This is defence in depth only, because `sqlite3` still works.
-   - **(b)** Also move `private.db` to a separate Unix user that the agents'
-     user cannot read. llm-docs reaches it over a socket, the way it already
-     reaches the model proxy.
-   - **(c)** Also hide `~/Documents` itself from agent processes.
+1. **Fix in this repo or upstream?** Does the tier check land in
+   nixarchy-llm-index (#25) or in this repo's modules? The spec settles it.
 
-   O1 needs (a), O2 needs (b), and hiding `~/Documents` needs (c).
-2. **Must raw `~/Documents` be hidden too?** If an agent can read the files
-   directly, protecting the index does not stop the data leaking. Hiding them
-   needs a Landlock or bwrap wrapper around every agent launch, or moving the
-   files. Do agents ever need `~/Documents` (for example to write reports or
-   meeting notes there)?
-3. **Is a separate service user acceptable** for the private indexer, given
-   it must read `~/Documents`? That would need group read access or an ACL on
-   `~/Documents`.
-4. **Fix in this repo or upstream?** Should the tier check and the user split
-   land in nixarchy-llm-index (#25) or in this repo's modules?
+Settled on 2026-12-13: the owner chose the guard now and the user split later
+(#3677). O2 changed from "cannot read `private.db*`" to the agent rule above.
