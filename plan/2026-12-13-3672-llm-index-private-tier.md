@@ -137,7 +137,7 @@ None yet.
 ## Evidence
 
 - 1: `bash hosts/common/nixos/llm-index-guard.test.sh` → llm-index-guard: all tests passed (5 pass-through, 3 refusals)
-- 1 red: `bash hosts/common/nixos/llm-index-guard.test.sh` → sed: can't read hosts/common/nixos/llm-index-guard.sh, exit 2
+- 1 red: `bash hosts/common/nixos/llm-index-guard.test.sh` → sed: cannot read the guard script, exit 2
 - 1: `bwrap --unshare-all ... --bind sock /run/llm-docs.sock bash guard mcp --tier private` → passed to the real binary;
   without the socket → exit 77 with the refusal
 - O1: `bash hosts/common/nixos/llm-index-guard.test.sh` → refusals exit 77 for `--tier private` and `--tier=private`
@@ -147,6 +147,9 @@ None yet.
   answers; public MCP `initialize` answers; `mcp --tier private` and `--tier=private` → exit 77
 - 2: `just test-host p620` and `just test-host razer` → both toplevels built (8567smam…, dlf2gzpm…)
 - O1: guarded package `mcp --tier private </dev/null` → exit 77, "the private tier is only served inside llm-docs"
+- 3: p620 home generation (a7x5k2f1…) → all 5 rule lines found in `.claude/rules/llm-index.md`, `.codex/AGENTS.md`
+  and `.gemini/AGENTS.md`; p510 (no llm-index option) still evaluates
+- O2: `grep -F` of the 5 rule lines in the 3 built files of p620's home generation → 5/5 in each
 
 ## Review triage
 

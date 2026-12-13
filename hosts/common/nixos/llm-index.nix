@@ -78,7 +78,7 @@ in
       programs.nixarchy.plugins."olafkfreund.llm-index".src =
         inputs.nixarchy-llm-index.packages.${pkgs.stdenv.hostPlatform.system}.plugin;
       local.omarchy.enableOnce = [ "olafkfreund.llm-index" ];
-      home.file.".claude/rules/llm-index.md".text = cfg.agentInstructions;
+      home.file.".claude/rules/llm-index.md".text = cfg.agentInstructions + "\n" + builtins.readFile ./llm-index-private.md;
 
       # Converge each client's `llm-index` entry on the current store path; write only
       # on a difference. Never `exit`: activation entries are one script.
