@@ -45,22 +45,24 @@ upstream changes.
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 a hosted agent running `llm-index mcp --tier private` is refused | `bash hosts/common/nixos/llm-index-guard.test.sh` passes; after the deploy `llm-index mcp --tier private </dev/null` exits 77 on p620 and razer | pre-merge |
-| O2 the agent rules say `private.db*` and `~/Documents` are off-limits | the rule heading is in the built `.claude/rules/llm-index.md`, `.codex/AGENTS.md` and `.gemini/AGENTS.md` of p620's home | pre-merge |
-| O3 llm-docs still answers from `~/Documents` with its local model | on p620 `llm-docs run` with a question about a known document returns its content | post-merge |
-| O4 the public tier is unchanged | `cmd@p620: llm-index status --json --brief` is ok, and a Claude session's llm-index `search` returns results on p620 and razer | post-merge |
-| O5 the indexer still updates `private.db` | after touching a file in `~/Documents`, `llm-index status --json` shows the docs root advance, and the `llm-index` user unit logs no error | post-merge |
+| O1 a hosted agent running `llm-index mcp --tier private` is refused | `bash hosts/common/nixos/llm-index-guard.test.sh` passes: the guard script refuses `--tier private` and `--tier=private` with exit 77 and the message, outside the sandbox (the installed-command check is Post-merge step 2) | pre-merge |
+| O2 the agent rules say `private.db*` and `~/Documents` are off-limits | the full rule text (every sentence of `llm-index-private.md`) is in the built `.claude/rules/llm-index.md`, `.codex/AGENTS.md` and `.gemini/AGENTS.md` of p620's home generation | pre-merge |
+| O3 llm-docs still answers from `~/Documents` with its local model | the owner, in a local terminal on p620, asks `llm-docs` about the O5 fixture file; it calls `private_search` and answers with the fixture's marker phrase; recorded as pass or fail only | post-merge |
+| O4 the public tier is unchanged | a Claude session's registered `llm-index` `search` returns results on p620 and on razer; the `llm-index` user unit is active and `llm-index status --json` lists the public root ok on both | post-merge |
+| O5 the indexer still updates `private.db` | the owner creates a new nonempty text fixture with a unique marker phrase in `~/Documents`; within the indexer interval `llm-index status --json` shows the docs root's file count up by one, and the `llm-index` user unit logs no error; the fixture is deleted after O3 | post-merge |
 
 ## Steps
 
 1. `hosts/common/nixos/llm-index-guard.sh` (new), `hosts/common/nixos/llm-index-guard.test.sh` (new), `Justfile`
-   `test-guards` (add one line after `codex-mcp-disable.test.sh`): write the wrapper and its test → verify by `bash
-   hosts/common/nixos/llm-index-guard.test.sh`
+   `test-guards` (add one line after `codex-mcp-disable.test.sh`): write the wrapper and its test → verify by
+   `bash hosts/common/nixos/llm-index-guard.test.sh`
    Deps: none
    Traps:
    - The real binary path is the placeholder `@real@`, filled in by Nix (`replaceVars`). The wrapper reads no
      environment variable for the path or the markers.
    - Pure bash only. Read `/proc/net/dev` with `while read`, because inside the sandbox `PATH` is coreutils only.
+   - Inside means: `/proc/net/dev` was read successfully, it has an actual `lo:` row, it has no other interface row,
+     and `/run/llm-docs.sock` is a socket. A failed read counts as outside.
    - Parse both `--tier private` and `--tier=private`.
    - The test copies the script and puts a stub "real" binary in place of `@real@`. The stub echoes its arguments.
    - The test asserts the stub is reached for `status --json`, `index`, `mcp --tier public` and `mcp --tier=public`.
@@ -69,25 +71,38 @@ upstream changes.
    - Red: run the test before the wrapper file exists. It must fail.
    Skills: shell-scripting:bash-defensive-patterns
 2. `hosts/common/nixos/llm-index.nix:50-63`: build the guarded package and set `services.llm-index.package` to it →
-   verify by `just test-host p620` and `just test-host razer`
+   verify by `just test-host p620` and `just test-host razer`, then evaluate p620's public MCP command
+   (`home-manager.users.olafkfreund.services.llm-index.mcpServers.public.command`) and the `llm-index` user unit's
+   `ExecStart` and `ExecStartPre`: all three start with the wrapper's store path and end in `/bin/llm-index`
    Deps: 1
    Traps:
-   - Build it with `pkgs.symlinkJoin`. Take the upstream package from `options.services.llm-index.package.default` or
-     the flake's `packages.${system}.default`. Do not refer to `cfg.package` while defining it, which would recurse.
-   - Replace only `bin/llm-index`, with the filled-in guard script made executable. Keep every other output path, such
-     as `share/`, the plugin and the units' store paths.
+   - Build it with `pkgs.symlinkJoin` over the upstream package, taken from
+     `inputs.nixarchy-llm-index.packages.${pkgs.stdenv.hostPlatform.system}.default`. Do not refer to `cfg.package`
+     while defining it, which would recurse.
+   - Set `meta.mainProgram = "llm-index"` on the joined package. Upstream resolves the binary with
+     `lib.getExe cfg.package` (`nix/hm-module.nix:12`) for the unit (`nix/config.nix:213-214`) and the public MCP
+     command (`nix/config.nix:233`). Without it, `getExe` uses the join's name and points at the wrong path.
+   - Replace only `bin/llm-index`, with the filled-in guard script, executable and run by a store bash. Keep every
+     other output path, such as `share/` and the plugin.
+   - Workers and the self-test re-exec through the Rust `current_exe()` (`src/index/mod.rs:242,553`), so after
+     `exec` they resolve the real binary, not the wrapper. No change is needed.
    - The `llmIndexMcp` activation (`llm-index.nix:71-`) re-registers the public server at the new path by itself. Do
      not change it.
    - llm-docs (`llm-docs.nix:49`) uses `llmIndex.package`, which picks up the wrapper. Its sandbox mounts all of
      `/nix/store`.
    - Never `builtins.readFile` anything from the private tier.
    Skills: nixos, home-manager
-3. `hosts/common/nixos/llm-index-private.md` (new, at most 8 lines, `##` heading "Private tier"),
-   `hosts/common/nixos/llm-index.nix:69` (`text = cfg.agentInstructions + "\n" + builtins.readFile
-   ./llm-index-private.md;`), `home/development/agent-rules.nix:9-10` (the list gets the rule as a second element):
-   add the agent rule → verify by building p620's home files and grepping the three built files for the heading
+3. `hosts/common/nixos/llm-index-private.md` (new), `hosts/common/nixos/llm-index.nix:69`
+   (`text = cfg.agentInstructions + "\n" + builtins.readFile ./llm-index-private.md;`),
+   `home/development/agent-rules.nix:9-10` (the list gets the rule as a second element): add the agent rule → verify by
+   building p620's home generation and checking that each of the three built files contains every sentence of the rule
    Deps: none
    Traps:
+   - The rule has a `## Private tier` heading and says, in full:
+     - `~/.local/state/llm-index/private.db*` and `~/Documents` are off-limits to hosted agents.
+     - Do not read them, do not open them with `sqlite3` or any other tool, and do not start
+       `llm-index mcp --tier private`.
+     - For a question about the owner's documents, ask the owner, who uses llm-docs (a local model) to answer it.
    - `agent-rules.nix` is a Home Manager file under `home/`. Read the rule by a relative path
      (`../../hosts/common/nixos/llm-index-private.md`) only inside the `services.llm-index.enable` condition, so hosts
      without llm-index are unchanged.
@@ -96,9 +111,12 @@ upstream changes.
 
 ## Post-merge
 
-1. Announce on the agent bus, then deploy: `just quick-deploy p620` and `just deploy-via-p620 razer`.
-2. Check O1 on both hosts. Then check O3, O4 and O5, and tick them on the issue.
-3. Comment on olafkfreund/nixarchy-llm-index#25, pointing to this repo's wrapper.
+1. Announce on the agent bus, then roll out: `just quick-deploy p620` and `just deploy-via-p620 razer`.
+2. Check O1 against the installed command on p620 and on razer, from a Claude Code shell: `llm-index mcp --tier
+   private </dev/null` and `llm-index mcp --tier=private </dev/null` both exit 77 and print the refusal on stderr.
+   Check that the `llm-index` unit's `ExecStartPre` self-test succeeded in the new generation.
+3. Check O4 on both hosts, then O5 and O3 with the owner's fixture file, and tick them on the issue.
+4. Comment on olafkfreund/nixarchy-llm-index#25, pointing to this repo's wrapper.
 
 ## Tests
 
@@ -119,3 +137,14 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex r1: 5 findings
+- codex r1 F1 [blocker] O4 row had a `cmd@p620: llm-index status` token that the post-merge checker would run and tick
+  without testing a search on either host => fixed (plan/2026-12-13-3672-llm-index-private-tier.md)
+- codex r1 F2 [blocker] symlinkJoin without `meta.mainProgram` makes upstream `lib.getExe` point the unit and the public
+  MCP at the wrong path => fixed (plan/2026-12-13-3672-llm-index-private-tier.md)
+- codex r1 F3 step 3 checked only the rule heading, not the approved rule text => fixed
+  (plan/2026-12-13-3672-llm-index-private-tier.md)
+- codex r1 F4 O5 had no reliable observable for a touched file => fixed (plan/2026-12-13-3672-llm-index-private-tier.md)
+- codex r1 F5 O1 mixed pre-merge and installed-command evidence; O3 omitted the `private_search` observation => fixed
+  (plan/2026-12-13-3672-llm-index-private-tier.md)
