@@ -55,6 +55,17 @@ run on 2>/dev/null
 run off
 [ "$(cat "$cfg")" = "$snap" ] || fail "off touched a foreign entry"
 
+# Other TOML spellings of our own table are found, rewritten and removed.
+for h in "[mcp_servers.'context-mode']" '[ mcp_servers . "context-mode" ]'; do
+  printf 'model = "x"\n\n%s\ncommand = "%s"\nargs = []\n\n[profiles.review]\nmodel = "y"\n' "$h" "$bin" >"$cfg"
+  run on
+  [ "$(entry)" = '{"command": "'"$bin"'", "args": ["--agent", "codex"], "enabled_tools": ["ctx_index", "ctx_search", "ctx_stats", "ctx_resume"]}' ] \
+    || fail "on: $h not rewritten"
+  printf 'model = "x"\n\n%s\ncommand = "%s"\n' "$h" "$bin" >"$cfg"
+  run off
+  [ "$(entry)" = null ] || fail "off: $h not removed"
+done
+
 # No config: on creates it, off does nothing.
 rm "$cfg"
 run off

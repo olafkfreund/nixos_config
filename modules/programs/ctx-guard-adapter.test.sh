@@ -52,7 +52,6 @@ git -C "$proj" init -q
 export HOME="$tmp/home"
 mkdir -p "$HOME/.config/nixos"
 git -C "$HOME/.config/nixos" init -q
-git -C "$HOME/.config/nixos" commit -q --allow-empty -m init
 unset AGENT_MCP_DEPTH GIT_WORK_TREE
 
 X=mcp__plugin_context-mode_context-mode__ctx_execute
@@ -98,6 +97,7 @@ expect deny "$tmp/all" '{}' "shell only"
 expect deny "$tmp/all" "$(batch)" "shell only"
 expect deny "$tmp/all" '{"tool_name":"'"$B"'","tool_input":{"commands":[1],"queries":["q"]}}' "shell only"
 AGENT_MCP_DEPTH=1 expect deny "$tmp/all" "$(execute 'echo ok')" "delegated"
+AGENT_MCP_DEPTH='' expect deny "$tmp/all" "$(execute 'echo ok')" "delegated"
 AGENT_MCP_DEPTH=0 expect allow "$tmp/all" "$(execute 'echo ok')"
 env -u CLAUDE_PROJECT_DIR bash -c 'printf %s "$1" | bash "$2"' _ "$(execute 'echo ok')" "$tmp/all" 2>/dev/null \
   && {
@@ -128,5 +128,22 @@ CLAUDE_PROJECT_DIR="$tmp" expect allow "$tmp/recording" "$(execute 'a')"
 # With every guard switched off, the shape, root and delegation checks still apply.
 expect allow "$tmp/none" "$(execute 'echo ok')"
 expect deny "$tmp/none" "$(execute 'print(1)' python)" "shell only"
+
+# An invalid .git (no HEAD behind it) is skipped, as the server skips it: the root is the repo above.
+mkdir -p "$proj/sub/bad"
+printf 'gitdir: /nonexistent\n' >"$proj/sub/bad/.git"
+: >"$CTX_RECORD"
+CLAUDE_PROJECT_DIR="$proj/sub/bad" expect allow "$tmp/recording" "$(execute 'a')"
+[ "$(cat "$CTX_RECORD")" = "$(realpath "$proj")" ] || {
+  echo "FAIL: invalid .git root $(cat "$CTX_RECORD")"; exit 1
+}
+# A gitdir file pointing at a real git dir is a worktree root.
+mkdir -p "$tmp/wt"
+printf 'gitdir: %s\n' "$proj/.git" >"$tmp/wt/.git"
+: >"$CTX_RECORD"
+CLAUDE_PROJECT_DIR="$tmp/wt" expect allow "$tmp/recording" "$(execute 'a')"
+[ "$(cat "$CTX_RECORD")" = "$(realpath "$tmp/wt")" ] || {
+  echo "FAIL: gitdir-file root $(cat "$CTX_RECORD")"; exit 1
+}
 
 echo "ctx-guard-adapter: $n cases passed"

@@ -9,7 +9,7 @@ deny() {
   exit 2
 }
 
-case "${AGENT_MCP_DEPTH:-0}" in
+case "${AGENT_MCP_DEPTH-0}" in # unset is the owner session; empty is not
   0) ;;
   *) deny "ctx_execute and ctx_batch are not available in delegated sessions" ;;
 esac
@@ -31,13 +31,31 @@ units="$(printf '%s' "$payload" | @jq@ -ce '
 
 dir="${CLAUDE_PROJECT_DIR:-}"
 [ -n "$dir" ] && [ -d "$dir" ] || deny "CLAUDE_PROJECT_DIR is not a directory, so the run root is unknown"
-# The server's own walk: up from the real path to the first directory holding .git, else the real path.
+# The server's own walk (gitDirs/gitDirAt in context-mode 2.2.20): up from the real path to the first directory whose
+# .git is a directory holding HEAD, or a file whose first line is "gitdir: X" with X/HEAD; else the real path.
+git_dir_at() {
+  local dot=$1 line g
+  if [ -d "$dot" ]; then
+    g=$dot
+  elif [ -f "$dot" ]; then
+    IFS= read -r line <"$dot" || [ -n "$line" ] || return 1
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
+    case "$line" in "gitdir: "*) ;; *) return 1 ;; esac
+    g="${line#gitdir: }"
+    case "$g" in /*) ;; *) g="$(dirname "$dot")/$g" ;; esac
+  else
+    return 1
+  fi
+  [ -e "$g/HEAD" ]
+}
 start="$(cd "$dir" && pwd -P)" || deny "cannot resolve CLAUDE_PROJECT_DIR"
 root="$start"
 d="$start"
 while :; do
-  if [ -e "$d/.git" ]; then
-    root="$d"; break
+  if git_dir_at "$d/.git"; then
+    root="$d"
+    break
   fi
   [ "$d" = / ] && break
   d="$(dirname "$d")"
