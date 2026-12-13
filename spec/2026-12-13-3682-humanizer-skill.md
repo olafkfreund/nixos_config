@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3682
 intent: intent/2026-12-13-3682-humanizer-skill.md
 ---
