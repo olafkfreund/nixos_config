@@ -88,7 +88,12 @@ Revert the merge commit; the old lock, patch and config come back together.
 
 ## Deviations
 
-None yet.
+- Post-merge O2 failed: with `run_start` marked eager in agy's MCP config (#3316), agy 1.5.29 drops it ("tool run_start
+  is not enabled for server agent-mcp"), before and after the skills build. Loaded lazily, an agy-started run followed
+  its skill (run 8688b29d, agent-mcp#110 O2). Follow-up: `home/development/antigravity-config.nix` leaves `run_start`
+  out of the eager list, and `antigravityMcpSync` deletes the eager `run_start` an older generation left in
+  `mcp_config.json` (existing entries otherwise win the merge; Codex diff review P1). The other agent-mcp tools stay
+  eager. Docs updated to match.
 
 ## Evidence
 
@@ -109,3 +114,6 @@ None yet.
 - codex-diff r1: 2 findings
 - codex-diff r1 F1 role-check evidence ran the installed binary, not the candidate build and config => fixed (632b08e9b)
 - codex-diff r1 F2 the diff-review round was not recorded yet => fixed (632b08e9b)
+- codex-diff r2: 2 findings
+- codex-diff r2 F1 existing mcp_config.json keeps the eager run_start, so a switch fixes nothing => fixed (6e6b12d0d)
+- codex-diff r2 F2 docs implied every tool but run_start is eager, run_batch is not => fixed (6e6b12d0d)
