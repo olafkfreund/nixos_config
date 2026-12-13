@@ -180,6 +180,7 @@ test-guards:
     @bash ./modules/programs/agy-host-guard-adapter.test.sh
     @bash ./home/development/agy-guard-probe-auto.test.sh
     @bash ./home/development/codex-mcp-disable.test.sh
+    @bash ./hosts/common/nixos/llm-index-guard.test.sh
     @python3 -I ./scripts/test_nix_query.py
     @bash ./scripts/test-guard-safe-recipes.sh
 

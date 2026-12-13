@@ -43,12 +43,29 @@ in
       jq = "${pkgs.jq}/bin/jq";
       want = cfg.mcpServers.public;
       wantJson = builtins.toJSON { inherit (want) command args; };
+      upstream = inputs.nixarchy-llm-index.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      # bin/llm-index refuses `mcp --tier private` outside the llm-docs sandbox (#3672);
+      # a store-bash shebang, because the sandbox has no /usr/bin/env
+      guard = pkgs.writeShellScript "llm-index"
+        (builtins.replaceStrings [ "@real@" ] [ "${upstream}/bin/llm-index" ] (builtins.readFile ./llm-index-guard.sh));
     in
     {
       imports = [ inputs.nixarchy-llm-index.homeManagerModules.default ];
 
+      assertions = [{
+        assertion = !(lib.any (a: lib.hasInfix "private" a) want.args);
+        message = "llm-index: agents must only get the public tier";
+      }];
+
       services.llm-index = {
         enable = true;
+        # upstream resolves the binary with lib.getExe, so mainProgram must name it
+        package = pkgs.symlinkJoin {
+          name = "llm-index-guarded";
+          paths = [ upstream ];
+          postBuild = "rm $out/bin/llm-index && install -m755 ${guard} $out/bin/llm-index";
+          meta = upstream.meta // { mainProgram = "llm-index"; };
+        };
         # the activation below registers the server itself, under the name "llm-index"
         registerPublic = false;
         roots = {
@@ -66,7 +83,7 @@ in
       programs.nixarchy.plugins."olafkfreund.llm-index".src =
         inputs.nixarchy-llm-index.packages.${pkgs.stdenv.hostPlatform.system}.plugin;
       local.omarchy.enableOnce = [ "olafkfreund.llm-index" ];
-      home.file.".claude/rules/llm-index.md".text = cfg.agentInstructions;
+      home.file.".claude/rules/llm-index.md".text = cfg.agentInstructions + "\n" + builtins.readFile ./llm-index-private.md;
 
       # Converge each client's `llm-index` entry on the current store path; write only
       # on a difference. Never `exit`: activation entries are one script.
@@ -110,6 +127,25 @@ in
             fi
           fi
         done
+        # agent-mcp prefers a project-local Claude entry over the user-level public one (#3670):
+        # remove any, by key presence (a null override counts), through Claude's own config writer.
+        _llm_cf="$HOME/.claude.json"
+        _llm_cl=""
+        for _llm_d in "${config.home.profileDirectory}/bin" /run/current-system/sw/bin; do
+          if [ -x "$_llm_d/claude" ]; then _llm_cl="$_llm_d/claude"; break; fi
+        done
+        if [ -n "$_llm_cl" ] && [ -e "$_llm_cf" ]; then
+          ${jq} -r '.projects // {} | to_entries[] | select((.value.mcpServers // {}) | has("llm-index")) | .key' "$_llm_cf" 2>/dev/null \
+            | while IFS= read -r _llm_p; do
+              if [[ -v DRY_RUN ]]; then
+                echo "llm-index: would remove the project-local entry in $_llm_p"
+              elif [ -d "$_llm_p" ] && (cd "$_llm_p" && "$_llm_cl" mcp remove -s local llm-index >/dev/null 2>&1); then
+                echo "llm-index: removed the project-local entry in $_llm_p"
+              else
+                echo "llm-index: could not remove the project-local entry in $_llm_p; run: claude mcp remove -s local llm-index"
+              fi
+            done
+        fi
       '';
     };
 }

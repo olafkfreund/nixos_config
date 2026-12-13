@@ -73,7 +73,7 @@ let inherit (lib) mkEnableOption mkOption types; in {
       agentMcpClaudeWorker = mkOption {
         type = types.enum [ "acceptEdits" "bypassPermissions" ];
         default = "acceptEdits";
-        description = "Permission mode of agent-mcp's Claude Code workers";
+        description = "Permission mode of agent-mcp's Claude Code workers; acceptEdits denies MCP tool calls, so children lose llm-index.";
       };
       agentMcpCodexWorker = mkOption {
         type = types.enum [ "workspace-write" "danger-full-access" ];

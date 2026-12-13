@@ -6,8 +6,10 @@
 { config, lib, pkgs, ... }:
 let
   # Hosts that import hosts/common/nixos/llm-index.nix (p620, razer): tool instructions (#2882); empty elsewhere.
-  llmIndex = lib.optional (lib.attrByPath [ "services" "llm-index" "enable" ] false config)
-    config.services.llm-index.agentInstructions;
+  llmIndex = lib.optionals (lib.attrByPath [ "services" "llm-index" "enable" ] false config) [
+    config.services.llm-index.agentInstructions
+    (builtins.readFile ../../hosts/common/nixos/llm-index-private.md) # private-tier rule (#3672)
+  ];
 
   team = import ../../modules/programs/agent-team.nix;
 

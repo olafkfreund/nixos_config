@@ -55,12 +55,32 @@ let
     hash = "sha256-OBqGXILvtpMiwe7ErNVeY71j2FCO2mSwNomu0T+4ngU=";
   };
 
+  # Third-party (blader/humanizer v5.0.0, MIT): prose rewriting skill (#3682). Only the
+  # skill's own files; the repo root also holds its README, tests and scripts.
+  humanizerSrc = pkgs.fetchFromGitHub {
+    owner = "blader";
+    repo = "humanizer";
+    rev = "a7d8ee075f06e624024beac0d4485b179a5e16ab";
+    hash = "sha256-68wIor6AOHc5s49HX4872VFlnTpNkgplGIlDMzSQqjg=";
+  };
+  humanizerTree = pkgs.runCommand "skill-humanizer" { } ''
+    s=${humanizerSrc}
+    # one test per line: set -e ignores a failure before the last command of an && chain
+    test -e $s/SKILL.md
+    test -e $s/LICENSE
+    test -e $s/agents/openai.yaml
+    mkdir -p $out/agents
+    ln -s $s/SKILL.md $s/LICENSE $out/
+    ln -s $s/agents/openai.yaml $out/agents/
+  '';
+
   # Every skill written in this repo, and the agents it goes to.
   everyAgent = [ "claude" "agents" ];
   localSkills = lib.genAttrs [ "obsidian-markdown" "obsidian-bases" "json-canvas" ]
     (name: { src = "${obsidianSkills}/plugins/obsidian/skills/${name}"; to = everyAgent; })
   // {
     gog = { src = ./gog; to = everyAgent; };
+    humanizer = { src = humanizerTree; to = everyAgent; };
     notebooklm = { src = notebooklmTree; to = everyAgent; };
     artifact-workflow = { src = ./artifact-workflow; to = everyAgent; }; # #1832
     dns = { src = ./dns; to = everyAgent; };
