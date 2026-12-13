@@ -43,6 +43,11 @@ in
       jq = "${pkgs.jq}/bin/jq";
       want = cfg.mcpServers.public;
       wantJson = builtins.toJSON { inherit (want) command args; };
+      upstream = inputs.nixarchy-llm-index.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      # bin/llm-index refuses `mcp --tier private` outside the llm-docs sandbox (#3672);
+      # a store-bash shebang, because the sandbox has no /usr/bin/env
+      guard = pkgs.writeShellScript "llm-index"
+        (builtins.replaceStrings [ "@real@" ] [ "${upstream}/bin/llm-index" ] (builtins.readFile ./llm-index-guard.sh));
     in
     {
       imports = [ inputs.nixarchy-llm-index.homeManagerModules.default ];
@@ -54,6 +59,13 @@ in
 
       services.llm-index = {
         enable = true;
+        # upstream resolves the binary with lib.getExe, so mainProgram must name it
+        package = pkgs.symlinkJoin {
+          name = "llm-index-guarded";
+          paths = [ upstream ];
+          postBuild = "rm $out/bin/llm-index && install -m755 ${guard} $out/bin/llm-index";
+          meta = upstream.meta // { mainProgram = "llm-index"; };
+        };
         # the activation below registers the server itself, under the name "llm-index"
         registerPublic = false;
         roots = {
@@ -71,7 +83,7 @@ in
       programs.nixarchy.plugins."olafkfreund.llm-index".src =
         inputs.nixarchy-llm-index.packages.${pkgs.stdenv.hostPlatform.system}.plugin;
       local.omarchy.enableOnce = [ "olafkfreund.llm-index" ];
-      home.file.".claude/rules/llm-index.md".text = cfg.agentInstructions;
+      home.file.".claude/rules/llm-index.md".text = cfg.agentInstructions + "\n" + builtins.readFile ./llm-index-private.md;
 
       # Converge each client's `llm-index` entry on the current store path; write only
       # on a difference. Never `exit`: activation entries are one script.
