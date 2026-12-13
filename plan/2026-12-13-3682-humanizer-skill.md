@@ -65,9 +65,11 @@ None yet.
 
 ## Evidence
 
-- 1: `readlink -f $HM/home-files/.claude/skills/humanizer/SKILL.md` (p620, p510) → /nix/store/bgp0f490…-source/SKILL.md
-- 1: `readlink -f $HM/home-files/.agents/skills/humanizer/SKILL.md` (p620, p510) → /nix/store/bgp0f490…-source/SKILL.md
-- O1: `readlink -f` of both SKILL.md links in the p620 and p510 home generations → the pinned bgp0f490… source
+- 1: `readlink -f p620-hm/home-files/.claude/skills/humanizer/SKILL.md` → /nix/store/bgp0f4902x7b7rai6bxdz4ry60qi2ca8-source/SKILL.md
+- 1: `readlink -f p510-hm/home-files/.agents/skills/humanizer/SKILL.md` → /nix/store/bgp0f4902x7b7rai6bxdz4ry60qi2ca8-source/SKILL.md
+- 1: `bash -ec 'test -e /nonexistent; echo reached'` → exit 1, nothing printed (per-line tests fail the build)
+- O1: `readlink -f p620-hm/home-files/.agents/skills/humanizer/SKILL.md` → /nix/store/bgp0f4902x7b7rai6bxdz4ry60qi2ca8-source/SKILL.md
+- O1: `readlink -f p510-hm/home-files/.claude/skills/humanizer/SKILL.md` → /nix/store/bgp0f4902x7b7rai6bxdz4ry60qi2ca8-source/SKILL.md
 - O3: `rg -n 'humanizer|npx skills' --type nix .` → only default.nix (pinned fetchFromGitHub); no runtime installer
 
 ## Review triage
