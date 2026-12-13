@@ -527,9 +527,10 @@ let
             $DRY_RUN_CMD echo "Antigravity: seeded mcp_config.json (shared + secure github)"
           fi
         elif merged=$(${pkgs.jq}/bin/jq -s --arg w ${lib.escapeShellArg obsidianWrapper} \
-            '.[1] + {mcpServers: ((.[0].mcpServers // {}) + (.[1].mcpServers // {}) + (.[2].mcpServers // {}))} | ${dropObsidian}' \
+            '.[1] + {mcpServers: ((.[0].mcpServers // {}) + (.[1].mcpServers // {}) + (.[2].mcpServers // {}))} | ${dropObsidian} | del(.mcpServers["agent-mcp"].tools.run_start)' \
             "$shared" "$cfgfile" "$override" 2>/dev/null); then
           # Precedence: override (.[2]) > existing (.[1]) > shared (.[0]).
+          # Existing entries keep their own tools, so drop the eager run_start older generations wrote (#3658).
           # Existing servers preserved; gaps filled by shared; github-mcp-server
           # replaced by the agenix-backed wrapper (drops the plaintext token).
           $DRY_RUN_CMD printf '%s\n' "$merged" > "$cfgfile"
