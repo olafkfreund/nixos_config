@@ -114,6 +114,6 @@ Revert the merge commit; the old lock, patch and config come back together.
 - codex-diff r1: 2 findings
 - codex-diff r1 F1 role-check evidence ran the installed binary, not the candidate build and config => fixed (632b08e9b)
 - codex-diff r1 F2 the diff-review round was not recorded yet => fixed (632b08e9b)
-- codex-diff r2 (follow-up, O2): 2 findings
+- codex-diff r2: 2 findings
 - codex-diff r2 F1 existing mcp_config.json keeps the eager run_start, so a switch fixes nothing => fixed (6e6b12d0d)
 - codex-diff r2 F2 docs implied every tool but run_start is eager, run_batch is not => fixed (6e6b12d0d)
