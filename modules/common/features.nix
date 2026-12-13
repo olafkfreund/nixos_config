@@ -52,6 +52,7 @@ let inherit (lib) mkOption mkEnableOption types; in {
     ai = {
       enable = mkEnableOption "Enable AI tools";
       antigravity-cli = mkEnableOption "Enable Google Antigravity CLI (agy) — replaces gemini-cli (EOL 2026-06-18)";
+      contextMode = mkEnableOption "context-mode for Claude Code and Codex (#3683)";
       claude-desktop = mkOption {
         type = types.bool;
         default = true;
