@@ -39,7 +39,6 @@ case "$1 $2" in
     [[ $CASE != checks_fail ]] ;;
   'pr merge')
     printf '%s\n' "$*" >>"$RUN_DIR/gh-calls"
-    [[ " $* " != *' --auto '* ]] || exit 0
     [[ $3 == "$pr_url" && $CASE != merge_fail ]] || exit 1
     "$REAL_GIT" -C "$MERGE_DIR" fetch -q origin "$BRANCH_FOR_TEST"
     "$REAL_GIT" -C "$MERGE_DIR" merge --squash -q FETCH_HEAD
@@ -187,8 +186,7 @@ SH
     [[ $(grep -n '^pr checks' "$RUN_DIR/gh-calls" | cut -d: -f1) -lt $(grep -n '^pr merge' "$RUN_DIR/gh-calls" | cut -d: -f1) ]] || fail 'merged before the checks wait'
   fi
   if [[ $CASE == checks_fail ]]; then
-    grep -q -- '^pr merge .* --auto ' "$RUN_DIR/gh-calls" || fail 'failed checks did not arm auto-merge'
-    ! grep -v -- '--auto' "$RUN_DIR/gh-calls" | grep -q '^pr merge' || fail 'merged despite failed checks'
+    ! grep -q '^pr merge' "$RUN_DIR/gh-calls" || fail 'merged despite failed checks'
     [[ $("$real_git" -C "$RUN_DIR/src" branch --show-current) == main ]] || fail 'not back on main'
   fi
   if [[ $CASE == changed ]]; then

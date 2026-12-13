@@ -60,8 +60,8 @@ Both invoke the same script: `scripts/update-commit-deploy.sh`.
       it), then squash-merge it and pull `main`. The branch policy refuses a
       merge while checks are pending, and a deploy usually finishes first. If a
       check fails or the wait runs out, the host stays on the new generation,
-      auto-merge is armed so the lock lands once the checks pass, and the
-      checkout returns to `main`.
+      the PR stays open with the merge command printed (this repository does
+      not allow auto-merge), and the checkout returns to `main`.
     - **Unhealthy:** SSH (or local) to run the snapshotted generation's
       `switch-to-configuration switch`, close the PR + delete its branch,
       discard the local dirty `flake.lock`, return to clean `main`, exit 1.

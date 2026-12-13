@@ -763,11 +763,7 @@ if [ -n "${PR_URL:-}" ]; then
   log "waiting up to $((${NHS_CHECKS_TIMEOUT:-1800} / 60)) min for the PR's required checks"
   if ! timeout "${NHS_CHECKS_TIMEOUT:-1800}" gh pr checks "${PR_URL}" --watch --required --interval 60 >/dev/null; then
     warn "required checks did not pass in time — ${HOST} is on the new generation but the lock is NOT on main yet."
-    if gh pr merge "${PR_URL}" --auto --squash --delete-branch; then
-      warn "  auto-merge is armed: the lock lands on main once the checks pass. Then: git checkout main && git pull --ff-only origin main"
-    else
-      warn "  could not arm auto-merge either. PR still open at: ${PR_URL}"
-    fi
+    warn "  PR still open at: ${PR_URL}. When its checks pass: gh pr merge ${PR_URL} --squash --delete-branch && git checkout main && git pull --ff-only origin main"
     git checkout main 2>/dev/null || warn "  could not return to main — you are still on ${BRANCH_NAME}"
   else
     log "checks passed — squash-merging PR ${PR_URL}"
