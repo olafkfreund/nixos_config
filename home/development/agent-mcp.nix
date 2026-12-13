@@ -20,19 +20,27 @@ let
 
   guard = path: [{ inherit path; kind = "executable"; }];
 
+  llmIndexChild = lib.optionals (lib.attrByPath [ "services" "llm-index" "enable" ] false config) [ "llm-index" ];
+  llmIndexAttr = lib.optionalAttrs (llmIndexChild != [ ]) { child_mcp = llmIndexChild; };
+
   settings = {
     # Worker permissions are per-user options (#2812); review and ask stay read-only.
     roles = lib.recursiveUpdate roles {
-      worker = {
+      manager = llmIndexAttr;
+      worker = llmIndexAttr // {
         claude.permission_mode = dev.agentMcpClaudeWorker;
         codex.sandbox = dev.agentMcpCodexWorker;
         agy.permission_mode = dev.agentMcpAgyWorker;
         skills = [ "*" ];
       };
       # Workers and reviewers may be given any trusted skill (agent-mcp #110); explorers run light models.
-      reviewer.skills = [ "*" ];
+      reviewer = llmIndexAttr // {
+        skills = [ "*" ];
+      };
       # Explorers may search the web (agent-mcp #106 lean tool lists).
-      explorer.claude.lean.tools = [ "Bash" "Read" "Glob" "Grep" "ToolSearch" "WebSearch" ];
+      explorer = llmIndexAttr // {
+        claude.lean.tools = [ "Bash" "Read" "Glob" "Grep" "ToolSearch" "WebSearch" ];
+      };
     };
     backends = {
       claude.allow_unverified = true;
