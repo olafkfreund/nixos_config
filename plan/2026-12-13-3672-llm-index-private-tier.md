@@ -136,30 +136,24 @@ None yet.
 
 ## Evidence
 
-- 1: `bash hosts/common/nixos/llm-index-guard.test.sh` → llm-index-guard: all tests passed (5 pass-through, 3 refusals)
+- 1: c67066adf
+- 1: `bash hosts/common/nixos/llm-index-guard.test.sh` → llm-index-guard: all tests passed
 - 1 red: `bash hosts/common/nixos/llm-index-guard.test.sh` → sed: cannot read the guard script, exit 2
-- 1: `bwrap --unshare-all ... --bind sock /run/llm-docs.sock bash guard mcp --tier private` → passed to the real binary;
-  without the socket → exit 77 with the refusal
-- O1: `bash hosts/common/nixos/llm-index-guard.test.sh` → refusals exit 77 for `--tier private` and `--tier=private`
-- 2: `nix eval` of p620 and razer `mcpServers.public.command`, unit `ExecStart` and `ExecStartPre` → all
-  `/nix/store/j9sdkcxd…-llm-index-guarded/bin/llm-index`
-- 2: guarded package: `bin/llm-index` has a store-bash shebang, `share/llm-index` kept; `status --json --brief`
-  answers; public MCP `initialize` answers; `mcp --tier private` and `--tier=private` → exit 77
-- 2: `just test-host p620` and `just test-host razer` → both toplevels built (8567smam…, dlf2gzpm…)
-- O1: guarded package `mcp --tier private </dev/null` → exit 77, "the private tier is only served inside llm-docs"
-- 3: p620 home generation (a7x5k2f1…) → all 5 rule lines found in `.claude/rules/llm-index.md`, `.codex/AGENTS.md`
-  and `.gemini/AGENTS.md`; p510 (no llm-index option) still evaluates
-- O2: `grep -F` of the 5 rule lines in the 3 built files of p620's home generation → 5/5 in each
+- 2: c0158469d
+- 2: `nix build .#…p620…services.llm-index.package` → mcp --tier private exits 77; public initialize answers
+- 2: `nix eval .#…p620…mcpServers.public.command` → /nix/store/j9sdkcxd…-llm-index-guarded/bin/llm-index
+- 3: hosts/common/nixos/llm-index-private.md
+- 3: `grep -cF 'Private tier' $HM/home-files/{.claude/rules/llm-index.md,.codex/AGENTS.md,.gemini/AGENTS.md}` → 1 1 1
+- O1: `bash hosts/common/nixos/llm-index-guard.test.sh` → tier private and tier=private refused, exit 77
+- O2: `grep -cF 'Private tier' $HM/home-files/{.claude/rules/llm-index.md,.codex/AGENTS.md,.gemini/AGENTS.md}` → 1 1 1
 
 ## Review triage
 
 - codex r1: 5 findings
-- codex r1 F1 [blocker] O4 row had a `cmd@p620: llm-index status` token that the post-merge checker would run and tick
-  without testing a search on either host => fixed (plan/2026-12-13-3672-llm-index-private-tier.md)
-- codex r1 F2 [blocker] symlinkJoin without `meta.mainProgram` makes upstream `lib.getExe` point the unit and the public
-  MCP at the wrong path => fixed (plan/2026-12-13-3672-llm-index-private-tier.md)
-- codex r1 F3 step 3 checked only the rule heading, not the approved rule text => fixed
-  (plan/2026-12-13-3672-llm-index-private-tier.md)
-- codex r1 F4 O5 had no reliable observable for a touched file => fixed (plan/2026-12-13-3672-llm-index-private-tier.md)
-- codex r1 F5 O1 mixed pre-merge and installed-command evidence; O3 omitted the `private_search` observation => fixed
-  (plan/2026-12-13-3672-llm-index-private-tier.md)
+- codex r1 F1 [blocker] O4 cmd token would tick without a search => fixed (7ed4f3e18)
+- codex r1 F2 [blocker] symlinkJoin lacked meta.mainProgram for getExe => fixed (7ed4f3e18)
+- codex r1 F3 step 3 checked only the rule heading => fixed (7ed4f3e18)
+- codex r1 F4 O5 had no reliable observable => fixed (7ed4f3e18)
+- codex r1 F5 O1 mixed pre- and post-merge evidence; O3 lacked private_search => fixed (7ed4f3e18)
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 [blocker] evidence format => fixed (plan/2026-12-13-3672-llm-index-private-tier.md)
