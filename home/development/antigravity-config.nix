@@ -120,8 +120,9 @@ let
       command = "${config.home.profileDirectory}/bin/agent-mcp";
       args = [ "serve" ];
       timeoutSeconds = 300;
+      # run_start stays lazy: agy 1.5.29 drops an eager run_start (#3658).
       tools = lib.genAttrs
-        [ "agents_list" "run_start" "run_status" "run_result" "run_send" "run_cancel" "config_preview" "config_apply" ]
+        [ "agents_list" "run_status" "run_result" "run_send" "run_cancel" "config_preview" "config_apply" ]
         (_: { eager = true; });
     };
   };

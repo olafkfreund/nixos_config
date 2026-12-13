@@ -83,7 +83,7 @@ The Codex table is `[mcp_servers.agent_mcp]`, with `tool_timeout_sec = 60`. It p
 For Codex, the server matches the calling thread in MCP request metadata to
 the live pane session. A shared daemon with absent or stale pane context
 produces a host-level entry.
-The agy entry sets `timeoutSeconds = 300` and marks six tools as eager. `codex-cli.nix` runs the Codex script,
+The agy entry sets `timeoutSeconds = 300` and marks every agent-mcp tool but `run_start` as eager: agy 1.5.29 drops `run_start` when it is eager (#3658). `codex-cli.nix` runs the Codex script,
 which upgrades the original depth-only managed stanza and preserves custom entries.
 
 Turning the flag off does not remove every registration:

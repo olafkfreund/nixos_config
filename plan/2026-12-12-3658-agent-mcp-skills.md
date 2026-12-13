@@ -88,7 +88,10 @@ Revert the merge commit; the old lock, patch and config come back together.
 
 ## Deviations
 
-None yet.
+- Post-merge O2 failed: with `run_start` marked eager in agy's MCP config (#3316), agy 1.5.29 drops it ("tool run_start
+  is not enabled for server agent-mcp"), before and after the skills build. Loaded lazily, an agy-started run followed
+  its skill (run 8688b29d, agent-mcp#110 O2). Follow-up: `home/development/antigravity-config.nix` leaves `run_start`
+  out of the eager list; the other agent-mcp tools stay eager. Docs updated to match.
 
 ## Evidence
 
