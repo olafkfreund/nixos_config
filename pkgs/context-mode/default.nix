@@ -12,7 +12,7 @@
 let
   version = "2.2.20";
 in
-stdenvNoCC.mkDerivation (finalAttrs: {
+stdenvNoCC.mkDerivation {
   pname = "context-mode";
   inherit version;
 
@@ -82,4 +82,4 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     mainProgram = "context-mode-mcp";
     platforms = lib.platforms.linux;
   };
-})
+}
