@@ -106,3 +106,6 @@ None yet.
 - codex-plan r1 F1 [blocker] O1 check tested one role and lost the remote quoting => fixed (549d1c502)
 - codex-plan r1 F2 step 1 did not pin the locked rev or name the red run => fixed (549d1c502)
 - codex-plan r1 F3 tick cannot close the manual O2 and O3 rows => fixed (549d1c502)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 role-check evidence ran the installed binary, not the candidate build and config => fixed (632b08e9b)
+- codex-diff r1 F2 the diff-review round was not recorded yet => fixed (632b08e9b)
