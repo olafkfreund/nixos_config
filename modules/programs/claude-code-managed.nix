@@ -678,6 +678,24 @@ let
     }];
   }];
 
+  # context-mode's code-running tools (#3683): shell only, the run root, and every host guard on each unit.
+  # Applies even with every guard off, so the shape, root and delegation checks still hold.
+  ctxGuardAdapter = pkgs.writeShellScript "ctx-guard-adapter"
+    (builtins.replaceStrings [ "@jq@" "@guards@" ]
+      [ "${pkgs.jq}/bin/jq" (lib.concatStringsSep " " hostGuards) ]
+      (builtins.readFile ./ctx-guard-adapter.sh));
+  ctxGuardHooks = lib.optionalAttrs (config.features.ai.contextMode or false) {
+    PreToolUse = [{
+      matcher = "^mcp__plugin_context-mode_context-mode__ctx_(execute|batch)$";
+      hooks = [{
+        type = "command";
+        command = toString ctxGuardAdapter;
+        timeout = 15;
+        onFailure = "block";
+      }];
+    }];
+  };
+
   busAnnounceHooks = lib.optionalAttrs cfg.busAnnounceGuard.enable {
     PreToolUse = guardOn busAnnounceScript;
   };
@@ -887,6 +905,7 @@ let
         deployGuardHooks
         sharedCheckoutGuardHooks
         busAnnounceHooks
+        ctxGuardHooks
         busPeekHooks
         subagentHooks
         agentPlansHooks

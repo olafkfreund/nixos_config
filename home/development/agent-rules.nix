@@ -3,13 +3,17 @@
 # (#1832). Codex reads ~/.codex/AGENTS.md; Antigravity reads ~/.gemini/AGENTS.md.
 #
 # Policy and templates are inlined so they do not depend on skill selection.
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, osConfig ? null, ... }:
 let
   # Hosts that import hosts/common/nixos/llm-index.nix (p620, razer): tool instructions (#2882); empty elsewhere.
   llmIndex = lib.optionals (lib.attrByPath [ "services" "llm-index" "enable" ] false config) [
     config.services.llm-index.agentInstructions
     (builtins.readFile ../../hosts/common/nixos/llm-index-private.md) # private-tier rule (#3672)
   ];
+  # Codex only: agy is not given context-mode (#3683).
+  contextModeRule = lib.optional
+    (llmIndex != [ ] && osConfig != null && (osConfig.features.ai.contextMode or false))
+    "llm-index finds files on this machine. ctx_search searches output that context-mode indexed for this project; pass scope: session to limit it to this session.";
 
   team = import ../../modules/programs/agent-team.nix;
 
@@ -61,7 +65,7 @@ in
     (builtins.readFile ./agent-rules/codex-standards.md)
     "## PARR protocol\n"
     (builtins.readFile ../../modules/programs/parr-protocol.txt)
-  ] ++ llmIndex);
+  ] ++ llmIndex ++ contextModeRule);
   home.file.".gemini/AGENTS.md".source = agentsMd ([
     (builtins.readFile ./agent-rules/agy-standards.md)
     "## PARR protocol\n"

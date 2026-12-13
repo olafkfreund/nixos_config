@@ -80,6 +80,10 @@ let
     if obsidianActive then "."
     else "if .mcpServers[\"obsidian-rest\"].command == $w then del(.mcpServers[\"obsidian-rest\"]) else . end";
 
+  # agy is not given context-mode (#3683); the filter drops an entry with our command.
+  dropContextMode = builtins.readFile ./agy-drop-context-mode.jq;
+  contextModeWrapper = "${config.home.profileDirectory}/bin/context-mode-mcp";
+
   overrideMcpFile = (pkgs.formats.json { }).generate "antigravity-override-mcp.json" {
     mcpServers = overrideMcpServers;
   };
@@ -519,15 +523,15 @@ let
 
         if [ ! -f "$cfgfile" ]; then
           # Seed = shared servers, with the secure github override applied.
-          if seeded=$(${pkgs.jq}/bin/jq -s --arg w ${lib.escapeShellArg obsidianWrapper} \
-              '.[0] + {mcpServers: ((.[0].mcpServers // {}) + (.[1].mcpServers // {}))} | ${dropObsidian}' \
+          if seeded=$(${pkgs.jq}/bin/jq -s --arg w ${lib.escapeShellArg obsidianWrapper} --arg cm ${lib.escapeShellArg contextModeWrapper} \
+              '.[0] + {mcpServers: ((.[0].mcpServers // {}) + (.[1].mcpServers // {}))} | ${dropObsidian} | ${dropContextMode}' \
               "$shared" "$override" 2>/dev/null); then
             $DRY_RUN_CMD printf '%s\n' "$seeded" > "$cfgfile"
             $DRY_RUN_CMD chmod 0644 "$cfgfile"
             $DRY_RUN_CMD echo "Antigravity: seeded mcp_config.json (shared + secure github)"
           fi
-        elif merged=$(${pkgs.jq}/bin/jq -s --arg w ${lib.escapeShellArg obsidianWrapper} \
-            '.[1] + {mcpServers: ((.[0].mcpServers // {}) + (.[1].mcpServers // {}) + (.[2].mcpServers // {}))} | ${dropObsidian} | del(.mcpServers["agent-mcp"].tools.run_start)' \
+        elif merged=$(${pkgs.jq}/bin/jq -s --arg w ${lib.escapeShellArg obsidianWrapper} --arg cm ${lib.escapeShellArg contextModeWrapper} \
+            '.[1] + {mcpServers: ((.[0].mcpServers // {}) + (.[1].mcpServers // {}) + (.[2].mcpServers // {}))} | ${dropObsidian} | ${dropContextMode} | del(.mcpServers["agent-mcp"].tools.run_start)' \
             "$shared" "$cfgfile" "$override" 2>/dev/null); then
           # Precedence: override (.[2]) > existing (.[1]) > shared (.[0]).
           # Existing entries keep their own tools, so drop the eager run_start older generations wrote (#3658).
