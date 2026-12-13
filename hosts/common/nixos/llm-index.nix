@@ -47,6 +47,11 @@ in
     {
       imports = [ inputs.nixarchy-llm-index.homeManagerModules.default ];
 
+      assertions = [{
+        assertion = !(lib.any (a: lib.hasInfix "private" a) want.args);
+        message = "llm-index: agents must only get the public tier";
+      }];
+
       services.llm-index = {
         enable = true;
         # the activation below registers the server itself, under the name "llm-index"
@@ -110,6 +115,22 @@ in
             fi
           fi
         done
+        # Remove any project-local llm-index entries from ~/.claude.json so agent-mcp uses the user-level public entry.
+        _llm_cf="$HOME/.claude.json"
+        if [ -e "$_llm_cf" ] && ${jq} -e 'any(.projects[]?; .mcpServers["llm-index"]? != null)' "$_llm_cf" >/dev/null 2>&1; then
+          if [[ -v DRY_RUN ]]; then
+            echo "llm-index: would remove project-local entries from $_llm_cf"
+          else
+            _llm_tmp=$(mktemp "$_llm_cf.XXXXXX")
+            if ${jq} '.projects |= with_entries(if .value.mcpServers["llm-index"]? != null then .value.mcpServers |= del(.["llm-index"]) else . end)' "$_llm_cf" > "$_llm_tmp"; then
+              mv "$_llm_tmp" "$_llm_cf"
+              echo "llm-index: removed project-local entries from $_llm_cf"
+            else
+              rm -f "$_llm_tmp"
+              echo "llm-index: could not update $_llm_cf; left unchanged"
+            fi
+          fi
+        fi
       '';
     };
 }

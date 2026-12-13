@@ -149,10 +149,34 @@ From the spec, found in the plan reviews (Codex and agy, 2026-12-13):
   could otherwise bypass the assertion.
 - **The assertion matches any `private` substring** in the arguments, not
   only the exact element.
+- **Step 1 implementation.** agy's run `4ff1204f` ended `failed` with reason
+  `denied_actions`: one `run_command` was refused by the guard, and its
+  edits were left in the worktree. The lead reviewed them and fixed two bugs
+  in the activation's jq:
+  - the detection used `jq -e` over a stream, which looks only at the last
+    project, so an entry in an earlier project was missed;
+  - the removal wrote `"mcpServers": null` into every project that has no
+    servers.
+
+  Both are fixed, and the lead ran every check.
 
 ## Evidence
 
-(Filled in during implementation.)
+- 1: `just validate` → "All validations complete!"
+- 1: the O1 build of `xdg.configFile."agent-mcp/config.json".source` gives
+  `{"explorer":["llm-index"],"manager":["llm-index"],"reviewer":["llm-index"],"worker":["llm-index"]}`,
+  the same on p620 and razer.
+- 1: on the media server, `nix eval` only (no build without the owner's OK)
+  gives `{"agentMcp":true,"llmIndex":false}`. So `llmIndexChild = []`,
+  every role merges `{}`, and its generated config is unchanged by
+  construction. Its CI job builds it.
+- 1: negative probe: with `want = cfg.mcpServers.private`, evaluating p620's
+  `toplevel.drvPath` fails with "llm-index: agents must only get the public
+  tier". Restored afterwards.
+- 1: activation probe on a copy of `~/.claude.json`: the real file has no
+  project-local entry; an entry injected into the first project is
+  detected, and removing it gives a file identical to the original
+  (`jq -S` diff empty).
 
 ## Review triage
 
