@@ -69,7 +69,13 @@ if header is None:
     sep = "" if not data or data.endswith("\n\n") else ("\n" if data.endswith("\n") else "\n\n")
     updated = data + sep + table
 else:
-    nxt = re.search(r"(?m)^[ \t]*\[", data[header.end():])
+    # The section runs to the next header that is not one of our own subtables ([mcp_servers.context-mode.env]).
+    own = re.compile(r"""\[\[?[ \t]*mcp_servers[ \t]*\.[ \t]*(?:context-mode|"context-mode"|'context-mode')[ \t]*\.""")
+    nxt = None
+    for m in re.finditer(r"(?m)^[ \t]*\[.*$", data[header.end():]):
+        if not own.match(m.group().lstrip()):
+            nxt = m
+            break
     end = header.end() + nxt.start() if nxt else len(data)
     body = table + ("\n" if nxt else "") if mode == "on" else ""
     updated = data[:header.start()] + body + data[end:]

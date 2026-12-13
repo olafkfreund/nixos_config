@@ -66,6 +66,16 @@ for h in "[mcp_servers.'context-mode']" '[ mcp_servers . "context-mode" ]'; do
   [ "$(entry)" = null ] || fail "off: $h not removed"
 done
 
+# Our table with a subtable: off removes both, on replaces both; the next table stays.
+printf '[mcp_servers.context-mode]\ncommand = "%s"\n\n[mcp_servers.context-mode.env]\nA = "1"\n\n[profiles.review]\nmodel = "y"\n' "$bin" >"$cfg"
+run off
+[ "$(entry)" = null ] || fail "off left a subtable"
+grep -q '^\[profiles.review\]' "$cfg" || fail "off removed the next table"
+printf '[mcp_servers.context-mode]\ncommand = "%s"\n\n[mcp_servers.context-mode.env]\nA = "1"\n' "$bin" >"$cfg"
+run on
+[ "$(entry)" = '{"command": "'"$bin"'", "args": ["--agent", "codex"], "enabled_tools": ["ctx_index", "ctx_search", "ctx_stats", "ctx_resume"]}' ] \
+  || fail "on kept a subtable: $(entry)"
+
 # No config: on creates it, off does nothing.
 rm "$cfg"
 run off
