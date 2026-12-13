@@ -172,47 +172,38 @@ From the spec, found in the plan reviews (Codex and agy, 2026-12-13):
 
 ## Evidence
 
-- 1: `just validate` → "All validations complete!"
-- 1: the O1 build of `xdg.configFile."agent-mcp/config.json".source` gives
-  `{"explorer":["llm-index"],"manager":["llm-index"],"reviewer":["llm-index"],"worker":["llm-index"]}`,
-  the same on p620 and razer.
-- 1: on the media server, `nix eval` only (no build without the owner's OK)
-  gives `{"agentMcp":true,"llmIndex":false}`. So `llmIndexChild = []`,
-  every role merges `{}`, and its generated config is unchanged by
-  construction. Its CI job builds it.
-- 1: negative probe: with `want = cfg.mcpServers.private`, evaluating p620's
-  `toplevel.drvPath` fails with "llm-index: agents must only get the public
-  tier". Restored afterwards.
-- 1: activation probe on a copy of `~/.claude.json`: the real file has no
-  project-local entry; an entry injected into the first project is
-  detected, and removing it gives a file identical to the original
-  (`jq -S` diff empty).
-- 1 (after review): detection on a synthetic file → `/a /d`, i.e. the null
-  override and the real entry, but not the project without servers or the
-  one with other servers; `{}` gives none. In an isolated
-  `CLAUDE_CONFIG_DIR`, `claude mcp add -s local llm-index` then the
-  activation's `claude mcp remove -s local llm-index` → 1 entry, then 0.
-- 1 (after review): `just validate` → passes; the p620 toplevel builds.
+- 1: `just validate` → All validations complete!
+- 1: `jq -c '[.roles[].child_mcp]' <p620, razer config.json>` → four ["llm-index"] lists on both hosts
+- 1: `nix eval --json <third host: services.llm-index.enable>` → false, so no child_mcp there
+- 1: `nix eval --raw <p620 toplevel drvPath, want = private>` → error: agents must only get the public tier
+- 1: `jq -r '<has("llm-index") per project>' <synthetic projects file>` → /a /d (null and real entries only)
+- 1: `claude mcp add -s local llm-index; claude mcp remove -s local llm-index` → 1 local entry, then 0
+- 1: `agent-mcp config preview patch3670.json` → loosening: the four roles' child_mcp only
+- 1: a173a166c
+- 1: f115d307a
+- O1: `jq -c '[.roles[].child_mcp]' <p620, razer config.json>` → four ["llm-index"]; third host has none
+- O2: `agent-mcp config preview patch3670.json` → only child_mcp loosened; the private probe fails eval
 
 ## Review triage
 
-- **codex-plan r1:** 10 findings. Accepted:
-  - the p510 gate;
-  - local-scope precedence;
-  - the checker format (Done when, numbered steps, post-merge);
-  - successful-result evidence for O3;
-  - building the exact JSON file;
-  - the preview;
-  - the declared option file;
-  - a forced, correct negative probe;
-  - the O4 baseline at deploy;
-  - the flag on the razer deploy.
-- **agy-plan r1:** 5 findings, overlapping. Accepted:
-  - the p510 blocker;
-  - the option file;
-  - the assertion substring and the probe mutation;
-  - the explorer role in O3 and `ok` results;
-  - a runnable JSON check and the razer flag.
-
-  Unverified, by agy: whether `agyTarget` is on. It is
-  (`modules/programs/agent-team.nix:26`).
+- codex-plan r1: 10 findings
+- codex-plan r1 F1 [blocker] unconditional child_mcp breaks Claude runs on the host without llm-index => fixed (3557bd006)
+- codex-plan r1 F2 a project-local Claude entry takes precedence over the public user entry => fixed (3557bd006)
+- codex-plan r1 F3 plan not in the checker format (Done when, numbered steps, post-merge) => fixed (3557bd006)
+- codex-plan r1 F4 O3 must require a successful search result, not just a call => fixed (3557bd006)
+- codex-plan r1 F5 the O1 check must build and inspect the exact JSON file => fixed (3557bd006)
+- codex-plan r1 F6 attach the agent-mcp config preview, not only a jq diff => fixed (3557bd006)
+- codex-plan r1 F7 the option is declared in Users/common/features.nix => fixed (3557bd006)
+- codex-plan r1 F8 the negative probe must mutate want and force the toplevel => fixed (3557bd006)
+- codex-plan r1 F9 capture the O4 baseline at deploy time => fixed (3557bd006)
+- codex-plan r1 F10 the bus flag must also prefix the razer deploy => fixed (3557bd006)
+- agy-plan r1: 5 findings
+- agy-plan r1 F1 [blocker] the host without llm-index breaks at runtime => fixed (3557bd006)
+- agy-plan r1 F2 the grep cannot find the option declaration => fixed (3557bd006)
+- agy-plan r1 F3 assertion should match any private substring; the probe mutated the wrong thing => fixed (3557bd006)
+- agy-plan r1 F4 O3 must use the explorer role and check ok tool results => fixed (3557bd006)
+- agy-plan r1 F5 unrunnable nix eval check and missing razer flag => fixed (3557bd006)
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 a later private registration or any shell can still reach the private tier => deferred: #3672
+- codex-diff r1 F2 jq and mv rewrite of ~/.claude.json can lose a concurrent Claude save => fixed (f115d307a)
+- codex-diff r1 F3 null llm-index overrides were not detected or removed => fixed (f115d307a)
