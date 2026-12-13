@@ -136,6 +136,12 @@ None yet.
 
 ## Evidence
 
+- 1: `bash hosts/common/nixos/llm-index-guard.test.sh` → llm-index-guard: all tests passed (5 pass-through, 3 refusals)
+- 1 red: `bash hosts/common/nixos/llm-index-guard.test.sh` → sed: can't read hosts/common/nixos/llm-index-guard.sh, exit 2
+- 1: `bwrap --unshare-all ... --bind sock /run/llm-docs.sock bash guard mcp --tier private` → passed to the real binary;
+  without the socket → exit 77 with the refusal
+- O1: `bash hosts/common/nixos/llm-index-guard.test.sh` → refusals exit 77 for `--tier private` and `--tier=private`
+
 ## Review triage
 
 - codex r1: 5 findings
