@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3672
 spec: spec/2026-12-13-3672-llm-index-private-tier.md
 tiers:
