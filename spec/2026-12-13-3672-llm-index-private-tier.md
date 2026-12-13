@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3672
 intent: intent/2026-12-13-3672-llm-index-private-tier.md
 ---
