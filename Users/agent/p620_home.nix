@@ -24,6 +24,7 @@ in
     ../../home/development/agent-definitions.nix
     ../../home/development/claude-code-output-styles.nix
     ../../home/development/claude-code-agents.nix
+    ../../home/development/nixd.nix
   ];
 
   home.stateVersion = "26.05";
@@ -34,6 +35,11 @@ in
     package = pkgs.claude-code-native;
   };
   programs.claude-code-skills.enable = true;
+  # nixd-agent, which the Codex MCP entry and the Claude LSP plugin start, on the agent's own clone.
+  development.nixd = {
+    enable = true;
+    flakeDir = "/home/agent/src/nixos_config";
+  };
   programs.claude-code-commands.enable = true;
   programs.git = {
     enable = true;

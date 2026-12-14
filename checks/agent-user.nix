@@ -106,6 +106,14 @@ pkgs.testers.runNixOSTest {
       environment.etc."agent-test/allowed".source = config.features.agentUser.launch.allowed;
       environment.etc."agent-test/path-check".source = "${config.features.agentUser.launch.pathCheck}/bin/agent-path-check";
       environment.etc."agent-test/nixi-claude".source = "${pkgs.nixi-claude}/bin/claude";
+      # An unknown store script shadowing codex fails the path check; Omarchy's dispatcher location passes.
+      environment.etc."agent-test/store-codex".source = pkgs.writeShellScript "codex" "exec true";
+      environment.etc."agent-test/dispatch".source = pkgs.writeTextFile {
+        name = "dispatch";
+        destination = "/share/omarchy/agent-dispatch/codex";
+        executable = true;
+        text = "#!/bin/sh\nexec codex \"$@\"\n";
+      };
       # The owner's ~/bin and ~/.cargo/bin are on an interactive PATH, as on p620.
       # A store shim first on PATH that finds the CLI by name, like Omarchy's agent-dispatch.
       programs.bash.interactiveShellInit =
@@ -379,6 +387,11 @@ pkgs.testers.runNixOSTest {
             on.fail(as_owner("setsid -w /etc/agent-test/path-check </dev/null"))
             on.succeed(as_owner(undo))
         on.succeed(as_owner("setsid -w /etc/agent-test/path-check </dev/null"))
+        on.succeed(as_owner(f"mkdir -p {H}/bin && ln -sfn /etc/agent-test/store-codex {H}/bin/codex"))
+        on.fail(as_owner("setsid -w /etc/agent-test/path-check </dev/null"))
+        on.succeed(as_owner(f"ln -sfn /etc/agent-test/dispatch/share/omarchy/agent-dispatch/codex {H}/bin/codex"))
+        on.succeed(as_owner("setsid -w /etc/agent-test/path-check </dev/null"))
+        on.succeed(as_owner(f"rm {H}/bin/codex"))
 
     with subtest("off: none of it exists"):
         off.wait_for_unit("multi-user.target")

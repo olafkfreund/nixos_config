@@ -110,9 +110,9 @@ with lib; let
         while IFS= read -r p; do
           r=$(realpath -e "$p")
           grep -Fxq "$r" ${allowed} && continue
-          # A store script that names no CLI binary finds it on PATH, and so meets the guard (Omarchy's
-          # agent-dispatch); the closure check covers every store path of the generation.
-          if [[ $r == /nix/store/* ]] && [ "$(head -c2 "$r")" = '#!' ] \
+          # Omarchy's agent-dispatch script names no CLI binary: it finds the CLI on PATH, and so meets the
+          # wrapper or the guard. Any other store script is refused.
+          if [[ $r == /nix/store/*/share/omarchy/agent-dispatch/"$c" ]] && [ "$(head -c2 "$r")" = '#!' ] \
             && ! grep -qE '/nix/store/[^[:space:]"]*/bin/(claude|codex|agy)([^[:alnum:]_-]|$)' "$r"; then
             continue
           fi

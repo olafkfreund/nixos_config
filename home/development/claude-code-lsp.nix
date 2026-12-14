@@ -15,12 +15,14 @@ let
   # cannot disable it by editing this file. See issue #398.
   userSettingsTemplate = pkgs.writeText "claude-user-settings.json"
     (builtins.toJSON (
-      {
-        statusLine = {
-          type = "command";
-          command = "${config.home.homeDirectory}/.claude/statusline-alien-hud.sh";
-        };
-      }
+      # Not for the agent: its profile has no claude-powerline script (#3677).
+      lib.optionalAttrs (config.home.username != "agent")
+        {
+          statusLine = {
+            type = "command";
+            command = "${config.home.homeDirectory}/.claude/statusline-alien-hud.sh";
+          };
+        }
       // lib.optionalAttrs cfg.enableNixLsp {
         enabledPlugins = {
           "nix-lsp@nixos-lsp-marketplace" = true;

@@ -98,7 +98,8 @@ in
     # After codexNixdMcp, so the two never edit config.toml at once (#3316).
     codexAgentMcp = lib.mkIf (dev.enable && dev.agentMcp) (lib.hm.dag.entryAfter [ "codexNixdMcp" ] ''
       if [ -x "${codexPath}" ]; then
-        PATH="${bin}:${lib.makeBinPath [ pkgs.jq pkgs.python3 ]}:$PATH" DRY_RUN_CMD="$DRY_RUN_CMD" \
+        # The helper runs bare `codex`: this user's own CLI, not the agent-as wrapper on the profile (#3677).
+        PATH="${pkgs.writeShellScriptBin "codex" ''exec ${codexRun} "$@"''}/bin:${bin}:${lib.makeBinPath [ pkgs.jq pkgs.python3 ]}:$PATH" DRY_RUN_CMD="$DRY_RUN_CMD" \
           ${pkgs.bash}/bin/bash ${./codex-agent-mcp.sh} "$HOME/.codex/config.toml" "${bin}/agent-mcp"
       fi
     '');
