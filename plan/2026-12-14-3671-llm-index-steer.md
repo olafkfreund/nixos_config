@@ -208,3 +208,4 @@ Set `local.llmIndex.steer.enable = false` on p620 and deploy, or `export LLM_IND
 - codex-diff r1 F7 a second refresh could run for one miss => fixed (hosts/common/nixos/llm-index-steer.py)
 - codex-diff r1 F8 trailing newline passed the identifier check => fixed (hosts/common/nixos/llm-index-steer.py)
 - codex-diff r1 F9 a future-dated cache counted as fresh => fixed (hosts/common/nixos/llm-index-steer.py)
+- codex-diff r2: 0 findings
