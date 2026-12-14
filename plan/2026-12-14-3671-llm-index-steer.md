@@ -179,9 +179,9 @@ Set `local.llmIndex.steer.enable = false` on p620 and deploy, or `export LLM_IND
 - O3: `bash hosts/common/nixos/llm-index-steer.test.sh` → fail-open, repeat, race and kill-switch cases pass
 - 2: `just test-guards` → rc 0; llm-index-steer 40 passed
 - 2: `python3 -I o5check.py <built settings: p620 on, forced off, razer>` → on minus steer == off; razer none
-- 2: `python3 -I bench3671.py <built script>` → 200/200 exit 2, median 39.9 ms, p95 43.0 ms
-- 2: `strace -f -e trace=openat <built script> refresh` → 165 opens, public.db yes, private.db 0
-- O3: `python3 -I bench3671.py <built script>` → p95 43.0 ms (under 50)
+- 2: `python3 -I bench3671.py <built script>` → 200/200 exit 2, median 40.5 ms, p95 43.5 ms (after review r1)
+- 2: `strace -f -e trace=openat <built script> refresh` → 167 opens, private.db 0 (after review r1)
+- O3: `python3 -I bench3671.py <built script>` → p95 43.5 ms (under 50)
 - O4: `python3 -I o5check.py` → 189-char note in built Codex and agy AGENTS.md; absent with the option off
 - O5: `python3 -I o5check.py` → steer hooks only with the option on; razer settings have none
 - 3: `python3 -I scripts/test_steer_usage.py` → all cases passed
