@@ -78,9 +78,6 @@ PY
 # --- component definitions -------------------------------------------------
 # Each: tracker-key | nix file | url template (uses $V) | tracker hash path
 declare -A FILE URLT HASHKEY
-# A held component is reported and never rewritten.
-declare -A HOLD
-HOLD[cli]="agy 1.5.30 fails agent-mcp's ACP permission probe (#3704); lift with agent-mcp#126 or when a version passes the probe"
 COMPONENTS=(cli ide hub sdk)
 
 # URLT[*] carry a literal `__V__` token, replaced with the resolved version
@@ -118,10 +115,6 @@ for c in "${COMPONENTS[@]}"; do
     warn "$c: not in tracker — skipping"
     continue
   }
-  if [ -n "${HOLD[$c]:-}" ]; then
-    printf "%-6s %-26s %-26s %s\n" "$c" "$cur" "$latest" "held: ${HOLD[$c]}"
-    continue
-  fi
 
   if [ "$cur" = "$latest" ]; then
     printf "%-6s %-26s %-26s %s\n" "$c" "$cur" "$latest" "current"
@@ -145,7 +138,7 @@ done
 echo
 
 if [ "$updates" -eq 0 ]; then
-  ok "nothing to apply: every packaged antigravity component is current or held"
+  ok "all packaged antigravity components are current — nothing to do"
   exit 0
 fi
 
