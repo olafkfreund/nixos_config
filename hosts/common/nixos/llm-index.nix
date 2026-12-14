@@ -58,8 +58,6 @@ let
         exclude.paths = hostCfg.excludePaths;
         limits.memoryMaxMb = 2048; # the 1 GB default throttled at 768 MB in the trial
       };
-
-      home.packages = [ cfg.package ];
     } // lib.optionalAttrs forAgent {
       # #3677 step 8: no indexer; the server reads the public snapshot copy the refresh unit keeps here.
       # The public root only: the server returns no hits outside a declared root.
@@ -75,6 +73,8 @@ let
         inputs.nixarchy-llm-index.packages.${pkgs.stdenv.hostPlatform.system}.plugin;
       local.omarchy.enableOnce = [ "olafkfreund.llm-index" ];
     } // {
+      # Every `home` key lives in this last set: `//` is shallow, so a `home` above would be replaced (#3718).
+      home.packages = [ cfg.package ];
       home.file.".claude/rules/llm-index.md".text = cfg.agentInstructions + "\n" + builtins.readFile ./llm-index-private.md
       + lib.optionalString contextMode "\nllm-index finds files on this machine. ctx_search searches output that context-mode indexed for this project; pass scope: session to limit it to this session.\n";
 
