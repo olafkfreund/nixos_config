@@ -141,7 +141,7 @@ pkgs.testers.runNixOSTest {
       # A console login, so the probes run inside an active logind session (test only).
       users.users.agent = {
         hashedPassword = lib.mkForce null;
-        password = "agentpw";
+        initialPassword = "agentpw";
       };
       systemd.tmpfiles.rules = [ "L+ /etc/nixos - - - - /home/${owner}/.config/nixos" ];
     };
