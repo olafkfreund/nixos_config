@@ -58,6 +58,12 @@ let
     customPkgs = (prev.customPkgs or { }) // { antigravity-cli = stub "agy"; };
   };
 
+  testImage = pkgs.dockerTools.buildImage {
+    name = "agent-test";
+    tag = "1";
+    copyToRoot = [ (pkgs.writeScriptBin "hello" "#!${pkgs.busybox}/bin/sh\necho hello from rootless\n") pkgs.busybox ];
+  };
+
   base = { ... }: {
     imports = [ ageStub ];
     users.users.${owner} = {
@@ -83,7 +89,7 @@ let
       guiPasswordFile = "${pkgs.writeText "st-pass" "test-gui-pass"}";
       settings.gui.user = owner;
     };
-    environment.systemPackages = with pkgs; [ git socat curl polkit util-linux ];
+    environment.systemPackages = with pkgs; [ git socat curl polkit util-linux sqlite python3 ];
     virtualisation.memorySize = 2048;
   };
 in
@@ -330,6 +336,37 @@ pkgs.testers.runNixOSTest {
         for probe in [f"cat {H}/Documents/note.txt", "sudo -n true", f"cat {H}/.local/state/llm-index/private.db"]:
             rc, out = owner_run(f"agent-as - {probe}")
             assert rc != 0, f"through agent-as: {probe}: {out}"
+
+    with subtest("rootless Docker: the agent's own daemon, through the owner's wrapper"):
+        on.wait_until_succeeds("systemctl --user -M agent@ is-active docker.service", timeout=120)
+        rc, out = owner_run("env")
+        assert "DOCKER_HOST" not in out, out
+        rc, out = owner_run("agent-as - docker info --format '{{.SecurityOptions}} {{.DockerRootDir}}'")
+        assert rc == 0 and "rootless" in out and "/home/agent" in out, out
+        rc, out = owner_run("agent-as - docker load -i ${testImage}")
+        assert rc == 0, out
+        rc, out = owner_run("agent-as - docker run --rm agent-test:1 /bin/hello")
+        assert rc == 0 and "hello from rootless" in out, out
+        # the owner's rootful daemon still answers the owner, and has no agent images
+        out = on.succeed(as_owner("docker images --format '{{.Repository}}'"))
+        assert "agent-test" not in out, out
+
+    with subtest("llm-index: public snapshot for the agent, refreshed under a reader"):
+        db = f"{H}/.local/state/llm-index/public.db"
+        on.succeed(as_owner(f"sqlite3 {db} 'PRAGMA journal_mode=WAL; CREATE TABLE t(v); INSERT INTO t VALUES (1);'"))
+        copy = "/home/agent/.local/state/llm-index/public.db"
+        on.succeed("systemctl start llm-index-public-snapshot.service")
+        on.wait_until_succeeds(f"test -s {copy}")
+        assert on.succeed("stat -c '%U:%G %a' /var/lib/llm-index-public").strip() == f"{OWNER}:agent 2750"
+        on.fail("ls /var/lib/llm-index-public/private.db* /home/agent/.local/state/llm-index/private.db*")
+        # an agent reader keeps the copy open (no transaction) across two refreshes
+        on.succeed(f"runuser -u agent -- python3 -c 'import sqlite3,time; c=sqlite3.connect(\"{copy}\"); c.execute(\"select 1\"); time.sleep(40)' >/dev/null 2>&1 &")
+        for v in (2, 3):
+            on.succeed(as_owner(f"sqlite3 {db} 'INSERT INTO t VALUES ({v});'"))
+            on.succeed("systemctl start llm-index-public-snapshot.service")
+            on.wait_until_succeeds(f"runuser -u agent -- sqlite3 {copy} 'select max(v) from t' | grep -qx {v}", timeout=60)
+        assert on.succeed(f"runuser -u agent -- sqlite3 {copy} 'PRAGMA integrity_check'").strip() == "ok"
+        on.fail(as_owner(f"cat {copy}"))
 
     with subtest("path check: clean passes; ~/.local/share/claude and shadow CLIs fail"):
         on.succeed(as_owner("setsid -w /etc/agent-test/path-check </dev/null"))

@@ -205,6 +205,7 @@ in
       createHome = true;
       hashedPassword = "!"; # no password login
       linger = true;
+      autoSubUidGidRange = true; # rootless Docker
       description = "Coding agents (#3677)";
     };
     services.openssh.settings.DenyUsers = [ "agent" ];
@@ -235,6 +236,76 @@ in
         Type = "oneshot";
         ExecStart = deployScript;
       };
+    };
+
+    # The public llm-index tier for the agent (plan step 8): the owner's unit snapshots public.db, never private.db,
+    # into a directory only the agent's group reads; on success the agent's unit refreshes its own copy in place.
+    systemd.tmpfiles.settings."10-agent-llm-index" = {
+      "/var/lib/llm-index-public".d = { user = owner; group = "agent"; mode = "2750"; };
+      "/home/agent/.local".d = { user = "agent"; group = "agent"; mode = "0755"; };
+      "/home/agent/.local/state".d = { user = "agent"; group = "agent"; mode = "0755"; };
+      "/home/agent/.local/state/llm-index".d = { user = "agent"; group = "agent"; mode = "0700"; };
+    };
+    systemd.services.llm-index-public-snapshot = {
+      description = "Snapshot the owner's public llm-index for the agent user (#3677)";
+      unitConfig = {
+        ConditionPathExists = "/home/${owner}/.local/state/llm-index/public.db";
+        OnSuccess = [ "llm-index-agent-refresh.service" ];
+      };
+      serviceConfig = {
+        Type = "oneshot";
+        User = owner;
+        UMask = "0027";
+        ProtectSystem = "strict";
+        ProtectHome = "tmpfs";
+        BindPaths = [ "/home/${owner}/.local/state/llm-index" ]; # sqlite needs the -shm of a WAL database
+        ReadWritePaths = [ "/var/lib/llm-index-public" ];
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+      };
+      script = ''
+        ${pkgs.sqlite}/bin/sqlite3 /home/${owner}/.local/state/llm-index/public.db \
+          ".timeout 5000" ".backup /var/lib/llm-index-public/public.db.tmp"
+        # a WAL snapshot needs a -shm beside it, which the agent cannot create in this directory
+        ${pkgs.sqlite}/bin/sqlite3 /var/lib/llm-index-public/public.db.tmp "PRAGMA journal_mode=DELETE;" >/dev/null
+        mv -f /var/lib/llm-index-public/public.db.tmp /var/lib/llm-index-public/public.db
+      '';
+    };
+    systemd.timers.llm-index-public-snapshot = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = { OnBootSec = "5min"; OnUnitActiveSec = "30min"; };
+    };
+    systemd.services.llm-index-agent-refresh = {
+      description = "Refresh the agent user's copy of the public llm-index (#3677)";
+      unitConfig.ConditionPathExists = "/var/lib/llm-index-public/public.db";
+      serviceConfig = {
+        Type = "oneshot";
+        User = "agent";
+        ProtectSystem = "strict";
+        ProtectHome = "tmpfs";
+        BindPaths = [ "/home/agent/.local/state/llm-index" ];
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+      };
+      script = ''
+        snap=/var/lib/llm-index-public/public.db
+        copy=/home/agent/.local/state/llm-index/public.db
+        if [ ! -e "$copy" ]; then
+          cp "$snap" "$copy.tmp" && mv -f "$copy.tmp" "$copy"
+        elif ! ${pkgs.sqlite}/bin/sqlite3 "$copy" ".timeout 5000" ".restore $snap"; then
+          echo "llm-index-agent-refresh: could not restore (the copy may be busy); skipped this round"
+        fi
+      '';
+    };
+
+    # Its own rootless Docker daemon (plan step 7); the owner's rootful one is unchanged. agent-enter sets
+    # DOCKER_HOST, so no one else's session gets it.
+    virtualisation.docker.rootless = mkIf config.virtualisation.docker.enable {
+      enable = true;
+      setSocketVariable = false;
+    };
+    systemd.user.services.docker = mkIf config.virtualisation.docker.enable {
+      unitConfig.ConditionUser = mkOverride 40 "agent"; # over nixpkgs "!root" and nixarchy's forced "!@system"
     };
 
     age.secrets = {
