@@ -119,8 +119,9 @@ three worker attempts per step in all:
    run has no `session_id`.
 2. **Triage.** If the resume fails too, or rung 1 was skipped, start one
    read-only `kind: ask`, `role: explorer` on Codex with the light tier's
-   model and effort. Give it the plan step, `git diff`, the check output
-   and the final text of each run so far (and the skip reason, if any). Ask for one class and one line of reason: `capability`,
+   model and effort and `escalated_from` set to the first run's ID. Give it the plan step, `git diff`, the check output
+   and the final text of each run so far (and the skip reason, if any). Ask for one class as the first word of
+   the answer, then one line of reason: `capability`,
    `plan-gap`, `environment` or `flaky`. Its answer is advice: check it.
 3. **Act on the class.** `capability`: one fresh run on the same backend
    on the next tier (light to standard, standard to heavy), with the
@@ -134,6 +135,11 @@ A heavy step's `capability` failure, a failure after the ladder or any
 other failed verdict returns to the manager, even if files changed. Refusals, guard or workspace failures,
 cancellations, timeouts and provider or quota failures also return to the
 manager. The preflight probe above is separate from a tier retry.
+
+After the acceptance check of every tiered step, record its outcome once:
+`python3 -I <this skill's directory>/route-outcomes.py record <last run id> --outcome accepted|rejected`.
+It appends one line per step to `~/.local/state/route-outcomes/outcomes.jsonl`
+(tiers, models, tokens, class), which `suggest` and `report` read (#3686).
 
 ## Prompt template
 
