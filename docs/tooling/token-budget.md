@@ -34,8 +34,9 @@ the change since the last snapshot. A signal is flagged when it is in the top fi
 
 The `## Routing` section (#3378) reads the agent-mcp run records. Its rows group runs by tier, backend and kind, with
 tier `none` for untiered runs. Each row shows the runs, the succeeded share, and the median tokens and minutes of
-succeeded runs, with the change since the last snapshot. Escalations, acceptance and rework are not in the run
-records, so they are judged from the PRs. To judge a routing change, run the repository's `scripts/agent-usage.py
+succeeded runs, with the change since the last snapshot. Acceptance and escalation per step come from the route
+outcome log (#3686): `python3 -I ~/.claude/skills/handoff/route-outcomes.py report --days 28`. Rework is judged from
+the PRs. To judge a routing change, run the repository's `scripts/agent-usage.py
 --days 28 --no-post --state <dir>` before the rollout and again four weeks after, each with its own state directory
 so the weekly snapshots stay apart.
 
