@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3697
 intent: intent/2026-12-14-3697-agent-mcp-routing.md
 ---
@@ -10,7 +10,17 @@ intent: intent/2026-12-14-3697-agent-mcp-routing.md
 
 These were taken as recommended when the intent was approved (2026-12-14):
 
-1. **Tier floors:** light has none, standard is floored at the light pair, and heavy at the reviewer pair.
+1. **Tier floors:** none (revised 2026-12-14, owner-approved). The first version floored standard at the light pair
+   and heavy at the reviewer pair, and floored the reviewer and manager roles. A dry-run matrix showed that refuses
+   runs that work today:
+   - of 660 patterns covering every backend, kind, role and tier, and every role-table model at every effort,
+     226 were refused;
+   - they were reviews on the explorer or worker role, runs labelled `tier: heavy` on a cheaper role, and explicit
+     pairs off the ladder.
+
+   The owner's constraint is that nothing that works today may break. With domain floors only, all 660 are still
+   admitted, because agent-mcp checks a run against the ladder only when a floor applies, and domains come only
+   with `route`.
 2. **Domain floors:** `security`, `secrets` and `deploy`, each at the reviewer pair.
 3. **`route-outcomes.py`:** `record` stays beside `runs label` until 2027-01-14, then it is retired.
 4. **Pick:** automatic from the start.
@@ -46,11 +56,10 @@ These were taken as recommended when the intent was approved (2026-12-14):
 - `ladder`: from `team.ladder`.
 - `start`: `{ light = "r0"; standard = "r1"; heavy = "r3"; }`. These are today's tier pairs (`tiers` maps
   light → explorer, standard → worker, heavy → manager), so cold history behaves as it does today.
-- `floors.roles`: `{ reviewer = "r2"; manager = "r3"; }`. Every review run (`kind: review`) also gets the reviewer
-  floor inside agent-mcp.
-- `floors.tiers`: `{ standard = "r0"; heavy = "r2"; }`. The standard floor at `r0` is the bottom rung. It records
-  decision 1 and turns on the ladder check (`off_ladder`) for standard runs.
-- `floors.domains`: `{ security = "r2"; secrets = "r2"; deploy = "r2"; }`.
+- `floors.domains`: `{ security = "r2"; secrets = "r2"; deploy = "r2"; }`. There are no role or tier floors
+  (decision 1). A floor applies only to a run whose `route` names one of these domains.
+- Reviewer and manager runs keep their role pairs, as today: nothing routes them, so nothing picks a cheaper rung
+  for them (O2).
 - `memory_days` keeps agent-mcp's default (90).
 
 The existing build step (`agent-mcp runs list` against the generated file) already rejects a config agent-mcp
@@ -58,11 +67,10 @@ cannot parse, so a bad ladder fails the host build.
 
 **Effect on runs started today without a route.**
 
-- Their model comes from the role table, so every pair is on the ladder.
-- The one new refusal is a run below its floor, for example a heavy-tier run given the worker pair. That is the
-  point of the change.
-- The `handoff` skill's "resume one effort up" step (for example sonnet at high) would be `off_ladder` under a
-  floor. It is replaced, as described below.
+- No floor applies to them, so agent-mcp neither checks nor changes their pair. Every one of today's patterns is
+  admitted exactly as before (the 660-pattern dry-run matrix, a pre-merge check).
+- The `handoff` skill's "resume one effort up" step (for example sonnet at high) is replaced by `runs next`. On a
+  routed run with a domain floor, it would be `off_ladder`.
 
 ### `handoff` skill (O3, O4): `home/development/claude-code-skills/handoff/SKILL.md`
 
@@ -109,7 +117,7 @@ its removal.
   - It never picks below the floor.
 
   This is agent-mcp#118's approved pick rule, stated as the clients will see it.
-- The tier rubric (light, standard, heavy) stays. It now chooses the start rung and the floor, not a fixed pair.
+- The tier rubric (light, standard, heavy) stays. It now chooses the start rung, not a fixed pair.
 - Codex and agy read the same file through `agent-rules.nix`, so they get the same text.
 
 ## Alternatives rejected
@@ -127,8 +135,11 @@ its removal.
 
 ## Risks
 
-- **A run below a new floor is refused.** This applies to heavy-tier runs given a cheaper explicit model, and to
-  security, secrets or deploy work started cheaply. This is intended, and the refusal names the floor.
+- **A routed run below a domain floor is refused.** This applies to security, secrets or deploy work started
+  cheaply. This is intended, and the refusal names the floor. Unrouted runs are never refused by routing.
+- **Routed heavy work can drift down.** With no heavy-tier floor, a routed heavy step starts at `r3` but may move
+  to a cheaper rung once that rung has two labelled passes for the same work class. The domain floors cover the
+  riskiest heavy work. Tier floors can be added later, once the owner accepts the refusals they bring.
 - **Model availability.** Cheaper rungs are used only after two labelled passes. A weak rung that slips through
   costs one `model-fail` and a climb.
 - **Hosts:** p620 and razer build the new config. p510 builds it only at its next deploy, which needs the owner's
@@ -142,11 +153,12 @@ its removal.
   - `nix build` of the p620 and razer toplevels exits 0, which runs agent-mcp's config check.
   - `nix eval` of `team.ladder` shows four rungs with no duplicate pair.
   - Every `roles.<r>` pair matches a rung (eval check).
-- **O2:** on p620 after deploy, `agent-mcp run --dry-run` runs give the following. Each names its backend, kind
-  and role, and uses a `--cwd` outside the protected path.
-  - `--backend codex --kind review --role worker` → `below_floor` (floor `r2`);
-  - `--backend claude --kind ask --role worker --route nix/secrets --tier light` → admitted at `r2`;
-  - `--backend claude --kind ask --role worker --tier heavy` (the worker pair) → `below_floor`.
+- **O2 and no regressions:**
+  - Before merge, the dry-run matrix admits all 660 patterns under both the live config and the new one.
+  - On p620 after deploy, these dry runs (with a `--cwd` outside the protected path) give:
+    - `--backend claude --kind ask --role worker --route nix/secrets --tier light` → admitted at `r2`;
+    - `--backend codex --kind review --role reviewer --route nix/deploy` → admitted at `r2`;
+    - `--backend codex --kind review --role worker` → admitted on the worker pair, as today.
 - **O3:** on p620, with no `nix` labels in route memory:
   - `agent-mcp run --dry-run --backend claude --kind ask --role worker --route nix --tier standard` → admitted
     at `r1` (today's worker pair), with reason `cold start at r1`;

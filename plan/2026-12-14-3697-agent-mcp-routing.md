@@ -1,10 +1,10 @@
 ---
-status: approved
+status: draft
 issue: 3697
 spec: spec/2026-12-14-3697-agent-mcp-routing.md
 tiers:
   1: "standard — new derived Nix value with an eval assert plus a rename across three files; route-outcomes: standard no history"
-  2: "heavy — sets the security, secrets and deploy admission floors (risk-first), checked by a direct build of the generated config, which runs agent-mcp's config check"
+  2: "heavy — sets the security, secrets and deploy admission floors (risk-first); checked by a direct config build and a 660-pattern no-regression dry-run matrix"
   3: "light — skill documentation only, one file, checked by the host build and a grep"
   4: "light — policy text only, one file, checked by the host build and a grep of the generated policy"
 reviewers:
@@ -46,9 +46,8 @@ decisions it carries are:
 **agent-mcp config.**
 
 - `start`: `{ light = "r0"; standard = "r1"; heavy = "r3"; }`, today's tier pairs.
-- `floors.roles`: `{ reviewer = "r2"; manager = "r3"; }`.
-- `floors.tiers`: `{ standard = "r0"; heavy = "r2"; }`.
-- `floors.domains`: `{ security = "r2"; secrets = "r2"; deploy = "r2"; }`.
+- `floors.domains`: `{ security = "r2"; secrets = "r2"; deploy = "r2"; }`, and no role or tier floors.
+  This is the spec's revised decision 1: nothing that works today may be refused.
 - `memory_days` stays at agent-mcp's default.
 
 **`handoff`, tiered steps.**
@@ -95,7 +94,7 @@ the probe.)
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 The generated agent-mcp config holds a ladder built from the role table, with every current role and tier pair on it, validated at build time | the step 1 eval returns `true` (each rung equals its role's normalized pair, in role order); the direct build of the generated config exits 0 and its `.routing.ladder` has 4 rungs and `.routing.start` is r0, r1, r3 | pre-merge |
-| O2 Reviewer and manager runs and the security, secrets and deploy domains never fall below their floors | the generated config's `.routing.floors` equals the spec values (pre-merge); the post-merge dry runs on p620 refuse `--kind review --role worker` and a `--tier heavy` worker-pair run with `below_floor` | post-merge |
+| O2 Reviewer and manager runs and the security, secrets and deploy domains never fall below their floors | `.routing.floors` is domains only and the no-regression matrix admits all 660 patterns (pre-merge); the post-merge dry runs on p620 admit `nix/secrets` and `nix/deploy` routes at r2 | post-merge |
 | O3 A tiered handoff passes route and on cold history starts on today's tier pair | the skill text passes `route` with no model; on p620 `agent-mcp run --dry-run --backend claude --kind ask --role worker --route nix --tier standard` is admitted at r1 with reason `cold start at r1`, and `runs pick --backend claude --work-class nix --tier standard` agrees | post-merge |
 | O4 The manager labels every routed attempt and retries by runs next | the skill text has the label, triage mapping and runs next steps (pre-merge grep); for the next real tiered handoff every finished attempt's `run_result` has a `label`, and a retry has `escalated_from` and the rung `runs next` gave | post-merge |
 | O5 The managed policy for Claude, Codex and agy describes the flow consistently with the skill | `grep` finds no `route-outcomes.py suggest` in the policy source; `/etc/claude-code/CLAUDE.md` in the p620 toplevel and the built `.codex/AGENTS.md` and `.gemini/AGENTS.md` all contain "picks the start rung from labelled history" | pre-merge |
@@ -134,8 +133,12 @@ the probe.)
 
    ```sh
    out=$(nix build --no-link --print-out-paths '.#nixosConfigurations.p620.config.home-manager.users.olafkfreund.xdg.configFile."agent-mcp/config.json".source') || exit 1
-   jq -e '(.routing.ladder | length) == 4 and .routing.start == {light:"r0",standard:"r1",heavy:"r3"} and .routing.floors == {roles:{reviewer:"r2",manager:"r3"},tiers:{standard:"r0",heavy:"r2"},domains:{security:"r2",secrets:"r2",deploy:"r2"}}' "$out"
+   jq -e '(.routing.ladder | length) == 4 and .routing.start == {light:"r0",standard:"r1",heavy:"r3"} and .routing.floors == {domains:{security:"r2",secrets:"r2",deploy:"r2"}}' "$out"
+   python3 -I <matrix script> <live config.json> "$out"
    ```
+
+   The matrix dry-runs 660 patterns (every backend, kind, role and tier, and every role-table model at every
+   effort) against both configs. It must print `newly refused 0`.
 
    The build runs agent-mcp's config check.
 
@@ -213,8 +216,8 @@ the probe.)
    owner wants it now. The media server waits for the owner's OK.
 2. On p620, run `agent-mcp run --dry-run` with `--cwd /mnt/code/Source-home/GitHub/agent-mcp` (outside the
    protected path) for each case:
-   - `--backend codex --kind review --role worker` → `below_floor`, floor `r2`;
-   - `--backend claude --kind ask --role worker --tier heavy` → `below_floor`, floor `r2`;
+   - `--backend codex --kind review --role worker` → admitted on the worker pair, as today;
+   - `--backend claude --kind ask --role worker --tier heavy` → admitted on the worker pair, as today;
    - `--backend claude --kind ask --role worker --route nix --tier standard` → admitted at `r1`, reason
      `cold start at r1` (check first that `route-memory.ndjson` has no `nix` line);
    - `--backend claude --kind ask --role worker --route nix/secrets --tier light` → admitted at `r2`.
@@ -231,6 +234,7 @@ the probe.)
 
 - **Step 1:** the eval expression → `true`.
 - **Step 2:** the direct config build and the `jq -e` check → exit 0. The red run before the change → exit 1.
+  The matrix prints `newly refused 0`.
 - **Step 4:** the host builds under `set -e`, then the three policy greps → at least 1 each.
 - **Step 3:** the greps named in the step.
 
