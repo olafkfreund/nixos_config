@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3697
 intent: intent/2026-12-14-3697-agent-mcp-routing.md
 ---
@@ -102,7 +102,13 @@ its removal.
 ### Managed policy text (O5): `modules/programs/claude-code-managed-claude.md`
 
 - In **Worker tiers**, replace the `route-outcomes.py suggest … standard` sentence with this one: for a tiered
-  step, `handoff` passes `route` and agent-mcp picks the rung, cheapest that has passed, never below the floor.
+  step, `handoff` passes `route`, and agent-mcp picks the start rung from labelled history.
+  - It picks the cheapest rung with at least two passes and more passes than model failures.
+  - It may first probe one untested rung below that.
+  - With no history, it uses the tier's start rung.
+  - It never picks below the floor.
+
+  This is agent-mcp#118's approved pick rule, stated as the clients will see it.
 - The tier rubric (light, standard, heavy) stays. It now chooses the start rung and the floor, not a fixed pair.
 - Codex and agy read the same file through `agent-rules.nix`, so they get the same text.
 
@@ -136,16 +142,21 @@ its removal.
   - `nix build` of the p620 and razer toplevels exits 0, which runs agent-mcp's config check.
   - `nix eval` of `team.ladder` shows four rungs with no duplicate pair.
   - Every `roles.<r>` pair matches a rung (eval check).
-- **O2:** on p620 after deploy, dry runs give:
-  - `run_start` dry run `kind: review` with the worker pair → `below_floor` at `r2`;
-  - `route: "nix/secrets"`, `tier: light` → admitted at `r2`;
-  - `tier: heavy` with the worker pair → `below_floor`.
-- **O3:** on p620, `agent-mcp run --dry-run --route nix --tier standard` → admitted at `r1`, today's worker pair.
-  `runs pick` agrees.
+- **O2:** on p620 after deploy, `agent-mcp run --dry-run` runs give the following. Each names its backend, kind
+  and role, and uses a `--cwd` outside the protected path.
+  - `--backend codex --kind review --role worker` → `below_floor` (floor `r2`);
+  - `--backend claude --kind ask --role worker --route nix/secrets --tier light` → admitted at `r2`;
+  - `--backend claude --kind ask --role worker --tier heavy` (the worker pair) → `below_floor`.
+- **O3:** on p620, with no `nix` labels in route memory:
+  - `agent-mcp run --dry-run --backend claude --kind ask --role worker --route nix --tier standard` → admitted
+    at `r1` (today's worker pair), with reason `cold start at r1`;
+  - `agent-mcp runs pick --backend claude --work-class nix --tier standard` agrees.
 - **O4:**
   - The skill text has the label, triage-to-label and `runs next` steps.
-  - A real tiered handoff in the next plan is labelled, and shows in `runs report --by route` (post-merge).
+  - Post-merge, for the next real tiered handoff: every finished attempt's `run_result` carries a `label`. A retry
+    carries `escalated_from` and the rung `runs next` gave.
 - **O5:**
   - `grep` finds no `route-outcomes.py suggest` in the managed policy.
-  - The generated `/etc/claude-code/CLAUDE.md` and the Codex and agy rules contain the new sentence.
+  - All three generated files contain the new sentence: `/etc/claude-code/CLAUDE.md`, and Home Manager's
+    `.codex/AGENTS.md` and `.gemini/AGENTS.md`.
 - **O6:** the builds above; the deploy and dry runs on p620 (post-merge).
