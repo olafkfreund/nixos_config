@@ -164,11 +164,15 @@ Set `local.llmIndex.steer.enable = false` on p620 and deploy, or `export LLM_IND
 - Step 3, finding for O6: on the spec's definition (the next tool call is a whole-file `Read`), the 14 days before
   2026-12-14 already show 115/1408 = 8.2%, under the 35% target; the issue's 50% used a different definition. O6's
   search share (9/1408 = 0.6%, target 20%) is the measure that matters. O6 is unchanged.
+- Step 1, after diff review r1: Nix also substitutes `@rootname@` (`source`, the public root's name in
+  `services.llm-index.roots`), and only that root's `state` counts as healthy. A Grep whose path is a file or does not
+  exist passes (a folder filter cannot repeat it). `LLM_INDEX_STEER=0` also silences the session note and the refresh,
+  and the note needs a fresh cache. One `memory.lock`, never removed, orders deny lookups against expiry.
 
 ## Evidence
 
 - 1 red: `bash hosts/common/nixos/llm-index-steer.test.sh` → 28 passed, 12 failed (script missing)
-- 1: `bash hosts/common/nixos/llm-index-steer.test.sh` → 40 passed, 0 failed (three runs)
+- 1: `bash hosts/common/nixos/llm-index-steer.test.sh` → 49 passed, 0 failed (three runs, after diff review r1)
 - 1: `ruff check hosts/common/nixos/llm-index-steer.py` → All checks passed
 - O1: `bash hosts/common/nixos/llm-index-steer.test.sh` → deny cases pass
 - O2: `bash hosts/common/nixos/llm-index-steer.test.sh` → pass cases pass; state names no private root
@@ -192,3 +196,13 @@ Set `local.llmIndex.steer.enable = false` on p620 and deploy, or `export LLM_IND
 - codex r1 F3 O4/O5 checks read inputs, not the generated settings => fixed (plan/2026-12-14-3671-llm-index-steer.md)
 - codex r1 F4 p95 and smoke checks could hit the wrong path => fixed (plan/2026-12-14-3671-llm-index-steer.md)
 - codex r1 F5 O6 could be ticked without meeting the thresholds => fixed (plan/2026-12-14-3671-llm-index-steer.md)
+- codex-diff r1: 9 findings
+- codex-diff r1 F1 status accepted any ok root, not the configured one => fixed (hosts/common/nixos/llm-index-steer.py)
+- codex-diff r1 F2 a file or missing path was steered to a folder search => fixed (hosts/common/nixos/llm-index-steer.py)
+- codex-diff r1 F3 expiry could unlink a deny file mid-append => fixed (hosts/common/nixos/llm-index-steer.py)
+- codex-diff r1 F4 the kill switch did not cover the session note => fixed (hosts/common/nixos/llm-index-steer.py)
+- codex-diff r1 F5 the note showed on a stale ok cache => fixed (hosts/common/nixos/llm-index-steer.py)
+- codex-diff r1 F6 pass cases did not assert silence => fixed (hosts/common/nixos/llm-index-steer.test.sh)
+- codex-diff r1 F7 a second refresh could run for one miss => fixed (hosts/common/nixos/llm-index-steer.py)
+- codex-diff r1 F8 trailing newline passed the identifier check => fixed (hosts/common/nixos/llm-index-steer.py)
+- codex-diff r1 F9 a future-dated cache counted as fresh => fixed (hosts/common/nixos/llm-index-steer.py)

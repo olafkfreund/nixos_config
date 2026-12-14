@@ -36,14 +36,15 @@ for line in sys.stdin:
     if m.get("method") == "initialize":
         print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": {"capabilities": {}}}), flush=True)
     elif m.get("method") == "tools/call":
-        st = {"roots": [{"name": "source", "state": state}, {"name": "docs", "state": "ok"}]}
+        name = os.environ.get("STUB_NAME", "source")
+        st = {"roots": [{"name": name, "state": state}, {"name": "docs", "state": "ok"}]}
         res = {"content": [{"type": "text", "text": json.dumps(st)}]}
         print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": res}), flush=True)
 EOF
 export STUB_LOG="$work/stub.log"
 : >"$STUB_LOG"
 mcp=$(printf '["%s", "-I", "%s", "mcp", "--tier", "public", "--config", "/cfg.toml"]' "$(command -v python3)" "$work/stub.py")
-sed -e "s|@root@|$root|" -e "s|@exclude@|[\"$root/excl\"]|" -e "s|@mcp@|$mcp|" \
+sed -e "s|@rootname@|source|" -e "s|@root@|$root|" -e "s|@exclude@|[\"$root/excl\"]|" -e "s|@mcp@|$mcp|" \
   "$here/llm-index-steer.py" >"$work/steer.py"
 
 hook() { python3 -I "$work/steer.py" "$@"; }
@@ -52,14 +53,21 @@ grep_ev() { # pattern path [session] [extra json]
   printf '{"session_id":"%s","cwd":"%s","tool_name":"Grep","tool_input":{"pattern":"%s","path":"%s"%s}}' \
     "${3:-s1}" "$root" "$1" "$2" "${4:-}"
 }
-expect() { # name code event [args]
-  local name=$1 want=$2 ev=$3 err code
+expect() { # name code event [args]: a pass prints nothing; a deny prints only to stderr
+  local name=$1 want=$2 ev=$3 out code
   shift 3
-  err=$(printf '%s' "$ev" | hook "${@:-pre}" 2>&1 >/dev/null)
+  out=$(printf '%s' "$ev" | hook "${@:-pre}" 2>"$work/err")
   code=$?
-  if [ "$code" = "$want" ]; then ok "$name"; else bad "$name (exit $code, want $want: $err)"; fi
-  LAST_ERR=$err
+  LAST_ERR=$(cat "$work/err")
+  if [ "$code" != "$want" ]; then
+    bad "$name (exit $code, want $want: $LAST_ERR)"
+  elif [ -n "$out" ] || { [ "$want" = 0 ] && [ -n "$LAST_ERR" ]; }; then
+    bad "$name (unexpected output: $out / $LAST_ERR)"
+  else
+    ok "$name"
+  fi
 }
+settle() { sleep 0.5; } # let a detached refresh finish before the next case sets the cache
 
 # O1: deny once, with the exact call
 cache true
@@ -82,6 +90,16 @@ cache false
 expect "pass not-ok cache" 0 "$(grep_ev notok_ident "$root/sub")"
 cache true 61
 expect "pass stale cache" 0 "$(grep_ev stale_ident "$root/sub")"
+settle
+cache true -120
+expect "pass future-dated cache" 0 "$(grep_ev future_ident "$root/sub")"
+settle
+cache true
+: >"$root/sub/file.txt"
+expect "pass file path" 0 "$(grep_ev file_ident "$root/sub/file.txt")"
+expect "pass missing path" 0 "$(grep_ev missing_ident "$root/nope")"
+expect "pass newline in pattern" 0 "$(grep_ev 'nl_ident\n' "$root/sub")"
+expect "pass newline in session id" 0 "$(grep_ev nlsid_ident "$root/sub" 's9\n')"
 
 # O3: fail open, repeats, kill switch
 cache true
@@ -159,6 +177,16 @@ for _ in $(seq 1 50); do
 done
 grep -q '"ok": false' "$state/status.json" && ok "not-ok root writes ok false" || bad "error state: $(cat "$state/status.json")"
 unset STUB_STATE
+STUB_NAME=other
+export STUB_NAME
+rm -f "$state/status.json"
+printf '%s' "$(grep_ev name_ident "$root/sub" s8)" | hook pre >/dev/null 2>&1
+for _ in $(seq 1 50); do
+  [ -s "$state/status.json" ] && break
+  sleep 0.2
+done
+grep -q '"ok": false' "$state/status.json" && ok "other root name writes ok false" || bad "name check: $(cat "$state/status.json")"
+unset STUB_NAME
 
 # O4: session note
 cache true
@@ -168,6 +196,18 @@ case $len in '' | *[!0-9]*) bad "session note: $note ($len)" ;; *) [ "$len" -le 
 cache false
 note=$(printf '{"session_id":"s1"}' | hook start)
 [ -z "$note" ] && ok "no note when not ok" || bad "note when not ok: $note"
+cache true 61
+note=$(printf '{"session_id":"s1"}' | hook start)
+[ -z "$note" ] && ok "no note when stale" || bad "note when stale: $note"
+settle
+cache true
+note=$(printf '{"session_id":"s1"}' | LLM_INDEX_STEER=0 hook start)
+[ -z "$note" ] && ok "kill switch silences the note" || bad "note with kill switch: $note"
+rm -f "$state/status.json"
+: >"$STUB_LOG"
+printf '{"session_id":"s1"}' | LLM_INDEX_STEER=0 hook start >/dev/null
+settle
+[ ! -s "$STUB_LOG" ] && ok "kill switch starts no refresh" || bad "refresh with kill switch: $(cat "$STUB_LOG")"
 
 # The private root is never named
 if grep -rqs -e docs -e Documents "$state"; then bad "private name in state: $(grep -rls -e docs -e Documents "$state")"; else ok "state names no private root"; fi

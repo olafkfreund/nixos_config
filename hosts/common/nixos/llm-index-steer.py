@@ -5,12 +5,13 @@
   start    SessionStart hook: a short note when the index is healthy
   refresh  update the status cache from the public MCP server (started detached)
 
-Any error allows the call. Nix substitutes @root@, @exclude@ and @mcp@.
+Any error allows the call. Nix substitutes @root@, @rootname@, @exclude@ and @mcp@.
 """
 
 import fcntl
 import hashlib
 import json
+import math
 import os
 import re
 import subprocess
@@ -18,10 +19,11 @@ import sys
 import time
 
 ROOT = "@root@"
+ROOT_NAME = "@rootname@"
 EXCLUDE = json.loads("""@exclude@""")
 MCP = json.loads("""@mcp@""")
-IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_.:-]{2,63}$")
-SESSION = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_.:-]{2,63}")
+SESSION = re.compile(r"[A-Za-z0-9-]{1,64}")
 TTL = 60
 NOTE = (
     f"llm-index indexes the code under {ROOT}. For an exact identifier there, use the llm-index search tool "
@@ -36,11 +38,12 @@ def state_dir():
 
 
 def read_cache(d):
-    """(ok, fresh) from the cache; a missing or broken cache is (False, False)."""
+    """(ok, fresh); a missing, broken or future-dated cache is (False, False)."""
     try:
         with open(os.path.join(d, "status.json")) as f:
             c = json.load(f)
-        return c.get("ok") is True, time.time() - float(c["at"]) < TTL
+        age = time.time() - float(c["at"])
+        return c.get("ok") is True, math.isfinite(age) and 0 <= age < TTL
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return False, False
 
@@ -59,14 +62,21 @@ def under(path, top):
     return path == top or path.startswith(top.rstrip("/") + "/")
 
 
+def memory_lock(d):
+    """One lock file that is never removed: it orders deny lookups against expiry."""
+    f = open(os.path.join(d, "memory.lock"), "a")
+    fcntl.flock(f, fcntl.LOCK_EX)
+    return f
+
+
 def pre(ev):
-    if os.environ.get("LLM_INDEX_STEER") == "0" or ev.get("tool_name") != "Grep":
+    if ev.get("tool_name") != "Grep":
         return 0
     ti = ev.get("tool_input") or {}
     pattern = ti.get("pattern")
     if (
         not isinstance(pattern, str)
-        or not IDENT.match(pattern)
+        or not IDENT.fullmatch(pattern)
         or ti.get("glob")
         or ti.get("type")
     ):
@@ -77,13 +87,16 @@ def pre(ev):
         return 0
     path = os.path.realpath(os.path.join(cwd, raw))
     root = os.path.realpath(ROOT)
-    if not under(path, root) or any(under(path, os.path.realpath(e)) for e in EXCLUDE):
+    # a file or a missing path is a narrower search than a folder filter can repeat
+    if not os.path.isdir(path) or not under(path, root):
         return 0
-    p = path if os.path.isdir(path) else os.path.dirname(path)
+    if any(under(path, os.path.realpath(e)) for e in EXCLUDE):
+        return 0
+    p = path
     while True:  # graphify covers repos that have a graph
         if os.path.exists(os.path.join(p, "graphify-out", "graph.json")):
             return 0
-        if p == root or not under(p, root):
+        if p == root:
             break
         p = os.path.dirname(p)
     d = state_dir()
@@ -92,11 +105,10 @@ def pre(ev):
         spawn_refresh()
         return 0
     session = ev.get("session_id")
-    if not ok or not isinstance(session, str) or not SESSION.match(session):
+    if not ok or not isinstance(session, str) or not SESSION.fullmatch(session):
         return 0
     key = hashlib.sha256(f"{pattern}\0{path}".encode()).hexdigest()
-    with open(os.path.join(d, f"denied-{session}"), "a+") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)  # check and record as one step: one deny per pair
+    with memory_lock(d), open(os.path.join(d, f"denied-{session}"), "a+") as f:
         f.seek(0)
         if key in f.read().split():
             return 0
@@ -114,7 +126,7 @@ def start(_ev):
     ok, fresh = read_cache(d)
     if not fresh:
         spawn_refresh()
-    if ok:
+    elif ok:
         print(
             json.dumps(
                 {
@@ -129,7 +141,7 @@ def start(_ev):
 
 
 def public_ok():
-    """Ask the public MCP server (public store only) whether its roots are ok."""
+    """Ask the public MCP server (public store only) whether the configured public root is ok."""
     msgs = [
         {
             "jsonrpc": "2.0",
@@ -163,8 +175,8 @@ def public_ok():
             continue
         if m.get("id") == 2:
             roots = json.loads(m["result"]["content"][0]["text"])["roots"]
-            # the public server lists public roots only
-            return bool(roots) and all(r.get("state") == "ok" for r in roots)
+            mine = [r for r in roots if r.get("name") == ROOT_NAME]
+            return len(mine) == 1 and mine[0].get("state") == "ok"
     return False
 
 
@@ -175,6 +187,8 @@ def refresh():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             return 0  # another refresh is running
+        if read_cache(d)[1]:
+            return 0  # a refresh that just finished already answered this miss
         try:
             ok = public_ok()
         except Exception:  # noqa: BLE001 - any failure means not ok
@@ -183,14 +197,20 @@ def refresh():
         with open(tmp, "w") as f:
             json.dump({"ok": ok, "at": int(time.time())}, f)
         os.replace(tmp, os.path.join(d, "status.json"))
-        for name in os.listdir(d):
-            p = os.path.join(d, name)
-            if name.startswith("denied-") and time.time() - os.path.getmtime(p) > 86400:
-                os.unlink(p)
+        with memory_lock(d):
+            for name in os.listdir(d):
+                p = os.path.join(d, name)
+                if (
+                    name.startswith("denied-")
+                    and time.time() - os.path.getmtime(p) > 86400
+                ):
+                    os.unlink(p)
     return 0
 
 
 def main():
+    if os.environ.get("LLM_INDEX_STEER") == "0":
+        return 0
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "refresh":
         return refresh()

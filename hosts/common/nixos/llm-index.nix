@@ -35,8 +35,9 @@ in
     let
       want = config.home-manager.users.olafkfreund.services.llm-index.mcpServers.public;
       script = pkgs.writeText "llm-index-steer.py" (builtins.replaceStrings
-        [ "@root@" "@exclude@" "@mcp@" ]
-        [ hostCfg.sourcePath (builtins.toJSON hostCfg.excludePaths) (builtins.toJSON ([ want.command ] ++ want.args)) ]
+        [ "@root@" "@rootname@" "@exclude@" "@mcp@" ]
+        # "source" is the public root's name in services.llm-index.roots below
+        [ hostCfg.sourcePath "source" (builtins.toJSON hostCfg.excludePaths) (builtins.toJSON ([ want.command ] ++ want.args)) ]
         (builtins.readFile ./llm-index-steer.py));
       hook = mode: [{ type = "command"; command = "${pkgs.python3}/bin/python3 -I ${script} ${mode}"; timeout = 5; }];
     in
