@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3686
 spec: spec/2026-12-13-3686-route-outcome-log.md
 tiers:
