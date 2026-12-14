@@ -36,7 +36,7 @@ in
       # System monitors
       (optionals cfg.systemMonitors.btop [ btop ])
       (optionals cfg.systemMonitors.htop [ htop ])
-      (optionals cfg.systemMonitors.nvtop [ nvtopPackages.full ])
+      (optionals cfg.systemMonitors.nvtop [ nvtop ])
       (optionals cfg.systemMonitors.iotop [ iotop ])
 
       # Process tools
