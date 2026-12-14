@@ -15,6 +15,10 @@ let
     (llmIndex != [ ] && osConfig != null && (osConfig.features.ai.contextMode or false))
     "llm-index finds files on this machine. ctx_search searches output that context-mode indexed for this project; pass scope: session to limit it to this session.";
 
+  # The same note the Claude SessionStart hook gives (hosts/common/nixos/llm-index-steer.py, #3671).
+  steerRule = lib.optional (llmIndex != [ ] && osConfig != null && (osConfig.local.llmIndex.steer.enable or false))
+    "llm-index indexes the code under ${osConfig.local.llmIndex.sourcePath}. For an exact identifier there, use the llm-index search tool with mode \"words\" (about 10 ms) before Grep; Grep still works for regex.";
+
   team = import ../../modules/programs/agent-team.nix;
 
   # Everything from the Claude Code mechanics heading on is Claude's alone; the
@@ -65,10 +69,10 @@ in
     (builtins.readFile ./agent-rules/codex-standards.md)
     "## PARR protocol\n"
     (builtins.readFile ../../modules/programs/parr-protocol.txt)
-  ] ++ llmIndex ++ contextModeRule);
+  ] ++ llmIndex ++ steerRule ++ contextModeRule);
   home.file.".gemini/AGENTS.md".source = agentsMd ([
     (builtins.readFile ./agent-rules/agy-standards.md)
     "## PARR protocol\n"
     (builtins.readFile ../../modules/programs/parr-protocol.txt)
-  ] ++ llmIndex);
+  ] ++ llmIndex ++ steerRule);
 }
