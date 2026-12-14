@@ -56,8 +56,15 @@ in
   };
 
   config.home-manager.users.olafkfreund =
-    { config, lib, pkgs, ... }:
+    { config, lib, pkgs, osConfig, ... }:
     let
+      # Each client by store path, never a profile wrapper (#3677).
+      clients = lib.concatStringsSep " " (
+        lib.optional (config.programs.claude-code.enable or false) "claude=${config.programs.claude-code.package}/bin/claude"
+        ++ lib.optional (config.programs.codex-cli.enable or false) "codex=${config.programs.codex-cli.package}/bin/codex"
+        ++ lib.optional ((osConfig.features.ai.enable or false) && (osConfig.features.ai.antigravity-cli or false))
+          "agy=${pkgs.customPkgs.antigravity-cli}/bin/agy"
+      );
       cfg = config.services.llm-index;
       jq = "${pkgs.jq}/bin/jq";
       want = cfg.mcpServers.public;
@@ -109,12 +116,9 @@ in
       # on a difference. Never `exit`: activation entries are one script.
       home.activation.llmIndexMcp = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         _llm_want=$(echo ${lib.escapeShellArg wantJson} | ${jq} -cS .)
-        for _llm_c in claude codex agy; do
-          _llm_b=""
-          for _llm_d in "${config.home.profileDirectory}/bin" /run/current-system/sw/bin; do
-            if [ -x "$_llm_d/$_llm_c" ]; then _llm_b="$_llm_d/$_llm_c"; break; fi
-          done
-          [ -n "$_llm_b" ] || continue
+        for _llm_p in ${clients}; do
+          _llm_c=''${_llm_p%%=*}; _llm_b=''${_llm_p#*=}
+          [ -x "$_llm_b" ] || continue
           # Read the current entry. A read error skips the client; only "no entry" or a
           # different entry leads to a write, so a broken read never removes anything.
           _llm_ok=1
@@ -128,7 +132,7 @@ in
             else _llm_have=$(${jq} -cS '.mcpServers["llm-index"] // empty | {command, args}' "$_llm_f") || _llm_ok=0
             fi
           else
-            _llm_have=$("$_llm_b" mcp list --json | ${jq} -cS '.[] | select(.name == "llm-index") | .transport | {command, args}') || _llm_ok=0
+            _llm_have=$(AGENT_GUARD_OWNER=1 "$_llm_b" mcp list --json | ${jq} -cS '.[] | select(.name == "llm-index") | .transport | {command, args}') || _llm_ok=0
           fi
           if [ "$_llm_ok" != 1 ]; then
             echo "llm-index: could not read the $_llm_c MCP config; left unchanged"
@@ -138,8 +142,8 @@ in
               echo "llm-index: would register in $_llm_c"
             else
               # An entry is removed only when one exists; a failed add is retried next activation.
-              [ -z "$_llm_have" ] || "$_llm_b" mcp remove $_llm_s llm-index >/dev/null 2>&1 || true
-              if "$_llm_b" mcp add $_llm_s llm-index -- ${lib.escapeShellArgs ([ want.command ] ++ want.args)} >/dev/null 2>&1; then
+              [ -z "$_llm_have" ] || AGENT_GUARD_OWNER=1 "$_llm_b" mcp remove $_llm_s llm-index >/dev/null 2>&1 || true
+              if AGENT_GUARD_OWNER=1 "$_llm_b" mcp add $_llm_s llm-index -- ${lib.escapeShellArgs ([ want.command ] ++ want.args)} >/dev/null 2>&1; then
                 echo "llm-index: registered in $_llm_c"
               else
                 echo "llm-index: could not register in $_llm_c"

@@ -1,12 +1,16 @@
 { lib
 , pkgs
 , inputs
+, osConfig
 , ...
 }: {
   imports = [
     ./profile.nix
     ./herdr.nix
   ];
+
+  # With agents running as `agent` (#3677), the agy probe runs in the agent's account, not here.
+  programs.antigravityConfig.autoProbe = !(osConfig.features.agentUser.enable or false);
 
   # The nixi-plugin skill (nixoarchy-snowflake#127): one directory link, so template/ holds real files.
   home.file.".claude/skills/nixi-plugin".source = "${inputs.nixi-companion}/skills/nixi-plugin";

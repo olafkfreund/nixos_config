@@ -80,6 +80,9 @@ in
     };
     services.openssh.settings.DenyUsers = [ "agent" ];
 
+    # Its own Home Manager user: agent modules only, its own config homes and logins.
+    home-manager.users.agent = import ../../Users/agent/p620_home.nix;
+
     # 0755 today, so any uid could read it.
     systemd.tmpfiles.rules = [ "z /home/${owner}/Documents 0700 ${owner} users -" ];
 

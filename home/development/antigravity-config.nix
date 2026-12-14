@@ -425,7 +425,7 @@ let
       echo '## acp output'; cat "$base/acp/out/agy.txt" 2>/dev/null
       echo '## acp turns'; cat "$base/acp/out/turns"/*.json 2>/dev/null
     } >"$report.body"
-    gh=${pkgs.gh}/bin/gh
+    gh=${cfg.probeGh}
     if [ "''${AGY_PROBE_NO_ISSUE:-}" = 1 ]; then
       echo "not filed (AGY_PROBE_NO_ISSUE): $title" >&2
     elif $gh auth status >/dev/null 2>&1; then
@@ -456,7 +456,8 @@ let
     home.packages = [ agyGuardProbe ];
 
     # Owner unit: needs the owner's agy and gh logins in $HOME (AGENTS.md rule 2 exception).
-    systemd.user.services.agy-guard-probe-auto = {
+    # With features.agentUser on it runs for `agent` instead, and is off for the owner (#3677).
+    systemd.user.services.agy-guard-probe-auto = lib.mkIf cfg.autoProbe {
       Unit.Description = "Run agy-guard-probe once for a new agy version (#3440)";
       Service = {
         Type = "oneshot";
@@ -473,11 +474,11 @@ let
       };
     };
 
-    home.activation.agyGuardProbeAuto = lib.hm.dag.entryAfter [ "reloadSystemd" "antigravityCoderGuardHook" ] ''
+    home.activation.agyGuardProbeAuto = lib.mkIf cfg.autoProbe (lib.hm.dag.entryAfter [ "reloadSystemd" "antigravityCoderGuardHook" ] ''
       if [ "$(PATH=${autoProbePath}:$PATH ${autoProbe}/bin/agy-guard-probe-auto check)" = start ]; then
         PATH=${autoProbePath}:$PATH $DRY_RUN_CMD ${autoProbe}/bin/agy-guard-probe-auto queue || true
       fi
-    '';
+    '');
 
     programs.bash.initExtra = agyLauncher;
     programs.zsh.initContent = agyLauncher;
@@ -584,6 +585,19 @@ in
         into ~/.gemini/config/mcp_config.json. Existing servers always win;
         this only fills gaps and never removes anything.
       '';
+    };
+
+    autoProbe = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Run agy-guard-probe once per new agy version (#3440). Off for the owner when agents run as `agent` (#3677).";
+    };
+
+    probeGh = lib.mkOption {
+      type = lib.types.str;
+      default = "${pkgs.gh}/bin/gh";
+      defaultText = lib.literalExpression ''"''${pkgs.gh}/bin/gh"'';
+      description = "The gh the probe files a failure issue with; the agent's token wrapper once step 6 adds it (#3677).";
     };
 
     secureGithubMcp = lib.mkOption {

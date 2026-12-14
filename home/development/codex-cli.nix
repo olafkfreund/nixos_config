@@ -1,6 +1,10 @@
 { config, lib, pkgs, osConfig ? null, ... }:
 let
   bin = "${config.home.profileDirectory}/bin";
+  # Activations call the package by store path, never a profile wrapper; the owner passes the guard for
+  # that one command (#3677).
+  codexPath = "${config.programs.codex-cli.package}/bin/codex";
+  codexRun = lib.optionalString (config.home.username != "agent") "env AGENT_GUARD_OWNER=1 " + codexPath;
   dev = config.features.development;
   # The same gate as claude-code-mcp.nix, which installs the wrapper.
   mcpCfg = if osConfig == null then { } else osConfig.features.ai.mcp or { };
@@ -85,15 +89,15 @@ in
   # Never `exit` in an activation entry: they are concatenated into one script.
   home.activation = {
     codexNixdMcp = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      if [ -x "${bin}/codex" ] && ! "${bin}/codex" mcp get nixd >/dev/null 2>&1; then
-        $DRY_RUN_CMD "${bin}/codex" mcp add nixd -- \
+      if [ -x "${codexPath}" ] && ! ${codexRun} mcp get nixd >/dev/null 2>&1; then
+        $DRY_RUN_CMD ${codexRun} mcp add nixd -- \
           "${bin}/mcp-language-server" --workspace . --lsp "${bin}/nixd-agent"
       fi
     '';
 
     # After codexNixdMcp, so the two never edit config.toml at once (#3316).
     codexAgentMcp = lib.mkIf (dev.enable && dev.agentMcp) (lib.hm.dag.entryAfter [ "codexNixdMcp" ] ''
-      if [ -x "${bin}/codex" ]; then
+      if [ -x "${codexPath}" ]; then
         PATH="${bin}:${lib.makeBinPath [ pkgs.jq pkgs.python3 ]}:$PATH" DRY_RUN_CMD="$DRY_RUN_CMD" \
           ${pkgs.bash}/bin/bash ${./codex-agent-mcp.sh} "$HOME/.codex/config.toml" "${bin}/agent-mcp"
       fi
@@ -108,24 +112,24 @@ in
 
     # After both, for the same reason. A stale command (an old store path) is replaced (#3425).
     codexObsidianMcp = lib.mkIf obsidianActive (lib.hm.dag.entryAfter [ "codexNixdMcp" "codexAgentMcp" ] ''
-      if [ -x "${bin}/codex" ]; then
-        cur=$("${bin}/codex" mcp get obsidian-rest --json 2>/dev/null | ${pkgs.jq}/bin/jq -r '.transport.command // empty' || true)
+      if [ -x "${codexPath}" ]; then
+        cur=$(${codexRun} mcp get obsidian-rest --json 2>/dev/null | ${pkgs.jq}/bin/jq -r '.transport.command // empty' || true)
         if [ -n "$cur" ] && [ "$cur" != "${bin}/obsidian-rest-mcp" ]; then
-          $DRY_RUN_CMD "${bin}/codex" mcp remove obsidian-rest
+          $DRY_RUN_CMD ${codexRun} mcp remove obsidian-rest
           cur=
         fi
         if [ -z "$cur" ]; then
-          $DRY_RUN_CMD "${bin}/codex" mcp add obsidian-rest -- "${bin}/obsidian-rest-mcp"
+          $DRY_RUN_CMD ${codexRun} mcp add obsidian-rest -- "${bin}/obsidian-rest-mcp"
         fi
       fi
     '');
 
     # Where Obsidian is off, drop the entry above; one with another command is the owner's (#3427).
     codexObsidianMcpRemove = lib.mkIf (!obsidianActive) (lib.hm.dag.entryAfter [ "codexNixdMcp" "codexAgentMcp" ] ''
-      if [ -x "${bin}/codex" ]; then
-        cur=$("${bin}/codex" mcp get obsidian-rest --json 2>/dev/null | ${pkgs.jq}/bin/jq -r '.transport.command // empty' || true)
+      if [ -x "${codexPath}" ]; then
+        cur=$(${codexRun} mcp get obsidian-rest --json 2>/dev/null | ${pkgs.jq}/bin/jq -r '.transport.command // empty' || true)
         if [ "$cur" = "${bin}/obsidian-rest-mcp" ]; then
-          $DRY_RUN_CMD "${bin}/codex" mcp remove obsidian-rest
+          $DRY_RUN_CMD ${codexRun} mcp remove obsidian-rest
         fi
       fi
     '');
@@ -133,17 +137,17 @@ in
     # nixos and github point at /run/current-system, which no rebuild or GC leaves stale; the optional
     # fetch, git and BrowserOS registrations stay but do not start (#3547).
     codexSystemMcp = lib.mkIf (mcpCfg.enable or false) (lib.hm.dag.entryAfter [ "codexNixdMcp" "codexAgentMcp" ] ''
-      if [ -x "${bin}/codex" ]; then
+      if [ -x "${codexPath}" ]; then
         codexMcpEnsure() {
           name=$1; shift
           want=$(${pkgs.jq}/bin/jq -nc '[true] + $ARGS.positional' --args -- "$@")
-          cur=$("${bin}/codex" mcp get "$name" --json 2>/dev/null | ${pkgs.jq}/bin/jq -c '[.enabled != false, .transport.command] + (.transport.args // [])' || true)
+          cur=$(${codexRun} mcp get "$name" --json 2>/dev/null | ${pkgs.jq}/bin/jq -c '[.enabled != false, .transport.command] + (.transport.args // [])' || true)
           if [ -n "$cur" ] && [ "$cur" != "$want" ]; then
-            $DRY_RUN_CMD "${bin}/codex" mcp remove "$name"
+            $DRY_RUN_CMD ${codexRun} mcp remove "$name"
             cur=
           fi
           if [ -z "$cur" ]; then
-            $DRY_RUN_CMD "${bin}/codex" mcp add "$name" -- "$@"
+            $DRY_RUN_CMD ${codexRun} mcp add "$name" -- "$@"
           fi
         }
         codexMcpEnsure nixos /run/current-system/sw/bin/mcp-nixos
