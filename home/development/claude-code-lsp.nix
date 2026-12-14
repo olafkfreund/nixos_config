@@ -176,8 +176,9 @@ in
           claudeCodeLspSetup = lib.hm.dag.entryAfter [ "claudeUserSettingsInit" ] ''
             # The package by store path with the owner's escape: a `claude` on PATH may be the agent-as
             # wrapper, which would set up the agent's plugins instead (#3677).
-            claude() { AGENT_GUARD_OWNER=1 AGENT_GUARD_VIA=activation ${config.programs.claude-code.package}/bin/claude "$@"; }
-            if [ ! -x ${config.programs.claude-code.package}/bin/claude ]; then
+            _cc=${lib.optionalString config.programs.claude-code.enable "${config.programs.claude-code.package}/bin/claude"}
+            claude() { AGENT_GUARD_OWNER=1 AGENT_GUARD_VIA=activation "$_cc" "$@"; }
+            if [ -z "$_cc" ] || [ ! -x "$_cc" ]; then
               $DRY_RUN_CMD echo "Claude Code not found, skipping LSP setup"
             else
               $DRY_RUN_CMD echo "Setting up Claude Code LSP plugins..."
