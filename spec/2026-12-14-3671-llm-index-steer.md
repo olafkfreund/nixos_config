@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3671
 intent: intent/2026-12-14-3671-llm-index-steer.md
 ---
