@@ -153,13 +153,16 @@ Revert the PR. The log file stays in `~/.local/state/route-outcomes/` and is rea
   the spec's rule for a star and also covers a chain; test case `chained_step`.
 - Step 1, `date`: the spec names the field but not its value; it is the UTC day of the first attempt's `created_at`.
 - Step 1, `kind`: a step with no changed files gets `mixed`, the literal majority rule.
+- Step 1, after diff review r1: `report` adds an `escalated` column (steps with an attempt above the starting tier),
+  so the routing review can read escalations; `record` exits 1 when a named earlier run is missing; `suggest` cites
+  at most the two accepted lines or the one capability line that decide it; an unreadable log exits 1.
 
 ## Evidence
 
 - 1 red: `python3 -I home/development/claude-code-skills/handoff/route-outcomes.test.py` → 0/14 passed (script missing)
-- 1: `python3 -I home/development/claude-code-skills/handoff/route-outcomes.test.py` → 14/14 passed
+- 1: `python3 -I home/development/claude-code-skills/handoff/route-outcomes.test.py` → 17/17 passed
 - 1: `ruff check route-outcomes.py route-outcomes.test.py` → All checks passed
-- 2: `just test-guards` → rc 0 after merging main; route-outcomes 14/14
+- 2: `just test-guards` → rc 0 after merging main; route-outcomes 14/14 (17/17 after diff review r1)
 - 2: `ls $HF/.claude/skills/handoff/route-outcomes.py` → present in p620 home-files
 - 2: `ls $HF/.agents/skills/handoff/route-outcomes.py` → present in p620 home-files
 - 3: `grep -c 'route-outcomes.py suggest' <managed CLAUDE.md>` → 1
@@ -178,3 +181,11 @@ Revert the PR. The log file stays in `~/.local/state/route-outcomes/` and is rea
 - codex r1 F4 admission refusals have no tier or result => fixed (spec/2026-12-13-3686-route-outcome-log.md)
 - codex r1 F5 sequential dedup did not cover concurrent writers => fixed (plan/2026-12-13-3686-route-outcome-log.md)
 - codex r1 F6 suggest citations and the 28-day edge were untested => fixed (plan/2026-12-13-3686-route-outcome-log.md)
+- codex-diff r1: 7 findings
+- codex-diff r1 F1 [blocker] model and effort pattern admits token-shaped secrets => rejected: agent-mcp config sets both
+- codex-diff r1 F2 [blocker] a retry with a missing ancestor became its own first run => fixed (home/development/claude-code-skills/handoff/route-outcomes.py)
+- codex-diff r1 F3 report median rounded away .5 => fixed (home/development/claude-code-skills/handoff/route-outcomes.py)
+- codex-diff r1 F4 uncovered runs used a millisecond cutoff, steps a UTC day => fixed (home/development/claude-code-skills/handoff/route-outcomes.py)
+- codex-diff r1 F5 an unreadable log read as empty history => fixed (home/development/claude-code-skills/handoff/route-outcomes.py)
+- codex-diff r1 F6 report had no escalation count => fixed (home/development/claude-code-skills/handoff/route-outcomes.py)
+- codex-diff r1 F7 suggest printed every matching line => fixed (home/development/claude-code-skills/handoff/route-outcomes.py)

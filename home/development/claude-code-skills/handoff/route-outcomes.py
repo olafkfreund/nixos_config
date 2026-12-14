@@ -128,8 +128,10 @@ def load_log():
     try:
         with LOG.open() as f:
             return read_log(f)
-    except OSError:
+    except FileNotFoundError:
         return []
+    except OSError as e:
+        fail(f"cannot read {LOG}: {e}")
 
 
 def record(rid, outcome):
@@ -139,11 +141,9 @@ def record(rid, outcome):
     runs = all_runs()
     # Walk to the root: retries name the first run, older ladders named the previous retry.
     first, seen = rid, {rid}
-    while (
-        (up := (runs.get(first) or {}).get("escalated_from"))
-        and up in runs
-        and up not in seen
-    ):
+    while (up := (runs.get(first) or {}).get("escalated_from")) and up not in seen:
+        if up not in runs:
+            fail(f"run {first} names {up!r}, which is missing or unreadable")
         seen.add(up)
         first = up
     root = runs.get(first) or m
@@ -240,7 +240,7 @@ def report(days):
         if r.get("date", "") >= start:
             rows.setdefault((r.get("kind"), r.get("start_tier")), []).append(r)
     print(
-        f"{'kind':8} {'tier':9} {'steps':>5} {'first_ok':>8} {'accepted':>8} {'median_tokens':>13}"
+        f"{'kind':8} {'tier':9} {'steps':>5} {'first_ok':>8} {'accepted':>8} {'escalated':>9} {'median_tokens':>13}"
     )
     for (kind, tier), steps in sorted(
         rows.items(), key=lambda kv: (str(kv[0][0]), str(kv[0][1]))
@@ -253,14 +253,24 @@ def report(days):
             for s in acc
             if s.get("tokens_complete")
         ]
-        med = f"{statistics.median(sums):.0f}" if sums else "-"
+        esc = sum(
+            1
+            for s in steps
+            if any(
+                TIERS.index(a["tier"]) > TIERS.index(tier)
+                for a in s.get("attempts", [])
+                if a.get("tier") in TIERS and tier in TIERS
+            )
+        )
+        med = f"{statistics.median(sums):g}" if sums else "-"
         print(
-            f"{kind:8} {tier:9} {n:>5} {first * 100 // n:>7}% {len(acc) * 100 // n:>7}% {med:>13}"
+            f"{kind:8} {tier:9} {n:>5} {first * 100 // n:>7}% {len(acc) * 100 // n:>7}% {esc:>9} {med:>13}"
         )
     covered = {a.get("run") for r in log for a in r.get("attempts", [])}
     cutoff = (
-        (datetime.now(timezone.utc) - timedelta(days=days)).timestamp() * 1000
-        if days
+        datetime.strptime(start, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+        * 1000
+        if start
         else 0
     )
     uncovered = sum(
@@ -295,11 +305,11 @@ def suggest(kind, tier):
     ]
     if len(accepted) >= 2 and not capability:
         print("light")
-        for r in accepted:
+        for r in accepted[-2:]:
             print(json.dumps(r))
     else:
         print("standard")
-        for r in capability:
+        for r in capability[-1:]:
             print(json.dumps(r))
 
 

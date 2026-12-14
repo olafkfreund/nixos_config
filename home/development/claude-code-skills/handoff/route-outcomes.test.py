@@ -220,6 +220,32 @@ def chained_step(e):
 
 
 @case
+def missing_ancestor(e):
+    first = e.run(state="failed")
+    retry = e.run(tier="standard", esc=first)
+    (e.store / first / "meta.json").unlink()
+    p = e.cli("record", retry, "--outcome", "accepted")
+    assert p.returncode == 1 and e.lines() == [], (p.returncode, p.stdout)
+
+
+@case
+def report_median_and_escalation(e):
+    up = logged(tokens=50)
+    up["attempts"].append(dict(up["attempts"][0], tier="standard", tokens=51))
+    e.write_lines([logged(tokens=100), up])
+    out = e.cli("report").stdout.split()
+    i = out.index("nix")
+    assert out[i + 5 : i + 7] == ["1", "100.5"], out
+
+
+@case
+def unreadable_log(e):
+    e.log.mkdir(parents=True)  # a directory: exists but cannot be read as a file
+    for args in (("report",), ("suggest", "nix", "standard")):
+        assert e.cli(*args).returncode == 1, args
+
+
+@case
 def rejected_after_triage(e):
     first = e.run(state="failed")
     tri = e.run(
@@ -355,7 +381,7 @@ def report(e):
     }
     nix = rows[("nix", "light")]
     # kind tier steps first_ok accepted median
-    assert nix[2:6] == ["5", "60%", "80%", "200"], nix
+    assert nix[2:7] == ["5", "60%", "80%", "0", "200"], nix
     assert rows[("shell", "standard")][2] == "1", rows
     assert "uncovered tiered runs: 0" in p.stdout, p.stdout
     rid = e.run()
