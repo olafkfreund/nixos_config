@@ -112,9 +112,11 @@ the probe.)
      `home/development/agent-rules.nix:31` and `modules/programs/claude-code-managed.nix:1203`.
 
    → verify by:
+
    ```sh
    nix eval --impure --expr 'let t = import ./modules/programs/agent-team.nix; n = r: { claude = { inherit (r.claude) model effort; }; codex = { inherit (r.codex) model effort; }; agy = { model = "${r.agy.model}-${r.agy.effort}"; }; }; in map (x: removeAttrs x [ "id" ]) t.ladder == map n [ t.roles.explorer t.roles.worker t.roles.reviewer t.roles.manager ] && map (x: x.id) t.ladder == [ "r0" "r1" "r2" "r3" ]'
    ```
+
    (`true`), and `grep -rn "team.routing\b" --include=*.nix .` (no hits).
 
    Deps: none
@@ -129,10 +131,12 @@ the probe.)
    values above.
 
    → verify by:
+
    ```sh
    out=$(nix build --no-link --print-out-paths '.#nixosConfigurations.p620.config.home-manager.users.olafkfreund.xdg.configFile."agent-mcp/config.json".source') || exit 1
    jq -e '(.routing.ladder | length) == 4 and .routing.start == {light:"r0",standard:"r1",heavy:"r3"} and .routing.floors == {roles:{reviewer:"r2",manager:"r3"},tiers:{standard:"r0",heavy:"r2"},domains:{security:"r2",secrets:"r2",deploy:"r2"}}' "$out"
    ```
+
    The build runs agent-mcp's config check.
 
    Red: before the change, `jq -e '.routing.floors.domains.secrets == "r2"'` on the same build exits 1.
@@ -180,6 +184,7 @@ the probe.)
    the policy text above. Then build both hosts and check all three generated policy files.
 
    → verify by `grep -c "route-outcomes.py suggest" modules/programs/claude-code-managed-claude.md` (0), then:
+
    ```sh
    set -e
    for h in p620 razer; do
@@ -193,6 +198,7 @@ the probe.)
      grep -c "picks the start rung from labelled history" "$p"
    done
    ```
+
    (each count at least 1; any failed build stops the script).
 
    Deps: 1, 2, 3
@@ -239,27 +245,32 @@ None yet.
 
 ## Evidence
 
-- 1: `nix eval --impure --expr '<step 1 expression>'` → true (each rung equals its role's normalized pair; ids r0-r3)
+$CFG is the built p620 `xdg.configFile."agent-mcp/config.json".source`; $TOP the built p620 toplevel; $HF the
+built Home Manager files; `<step 1 expr>` the expression in step 1.
+
+- 1: `nix eval --impure --expr '<step 1 expr>'` → true (each rung equals its role pair; ids r0-r3)
 - 1: `grep -rn "team.routing\b" --include=*.nix .` → no hits (exit 1)
-- O1: `nix eval --impure --expr '<step 1 expression>'` → true
-- 2 red: `jq -e '.routing.floors.domains.secrets == "r2"' $(nix build --no-link --print-out-paths '.#nixosConfigurations.p620.config.home-manager.users.olafkfreund.xdg.configFile."agent-mcp/config.json".source')` → false, exit 1 (before step 2)
-- 2: `out=$(nix build --no-link --print-out-paths '.#nixosConfigurations.p620.config.home-manager.users.olafkfreund.xdg.configFile."agent-mcp/config.json".source') && jq -e '<ladder 4, start r0/r1/r3, floors as planned>' "$out"` → true, exit 0 (the build ran agent-mcp's config check)
-- O1: `jq -c '.routing.ladder[1]' $(nix build --no-link --print-out-paths '.#nixosConfigurations.p620.config.home-manager.users.olafkfreund.xdg.configFile."agent-mcp/config.json".source')` → r1 = sonnet/medium, gpt-6.2-sol/medium, gemini-4-hydrogen-medium
-- 3: `grep -c "runs label" home/development/claude-code-skills/handoff/SKILL.md` → 2 (runs next 1, route: 1, one level up 0, safeguards 7)
+- O1: `nix eval --impure --expr '<step 1 expr>'` → true
+- 2 red: `jq -e '.routing.floors.domains.secrets == "r2"' $CFG` → false, exit 1 (before step 2)
+- 2: `nix build <$CFG attr> && jq -e '<ladder, start, floors>' $CFG` → true, exit 0 (config check passed)
+- O1: `jq -c '.routing.ladder[1]' $CFG` → r1 = sonnet/medium, gpt-6.2-sol/medium, hydrogen-medium
+- 3: `grep -c "runs label" home/development/claude-code-skills/handoff/SKILL.md` → 2
+- 3: `grep -c "one level up" home/development/claude-code-skills/handoff/SKILL.md` → 0
+- 3: `grep -c "workspace_unverified\|guard blocks\|explorer" <handoff SKILL.md>` → 7 (also after f7f12bfa9)
 - 4: `grep -c "route-outcomes.py suggest" modules/programs/claude-code-managed-claude.md` → 0
-- 4: `set -e; for h in p620 razer; do nix build --no-link --print-out-paths .#nixosConfigurations.$h.config.system.build.toplevel; done` → p620 fmhck9ma…, razer crb45c8v… (both built)
-- 4: `grep -c "picks the start rung from labelled history" $top/etc/claude-code/CLAUDE.md` → 1 (and 1 each in the built .codex/AGENTS.md and .gemini/AGENTS.md)
-- O5: `grep -c "picks the start rung from labelled history" $top/etc/claude-code/CLAUDE.md .codex/AGENTS.md .gemini/AGENTS.md` → 1 each
-- O6: `set -e; for h in p620 razer; do nix build --no-link --print-out-paths .#nixosConfigurations.$h.config.system.build.toplevel; done` → both built (pre-merge part)
-- 3: `grep -c "one level up" home/development/claude-code-skills/handoff/SKILL.md` → 0 (after the agy-diff r1 fix; runs label 2, runs next 1, route: 1, safeguards 7)
+- 4: `set -e; nix build <p620 and razer toplevels>` → both built (fmhck9ma…, crb45c8v…)
+- 4: `grep -c "picks the start rung from labelled history" $TOP/etc/claude-code/CLAUDE.md` → 1
+- O5: `grep -c "picks the start rung from labelled history" $HF/.codex/AGENTS.md` → 1
+- O5: `grep -c "picks the start rung from labelled history" $HF/.gemini/AGENTS.md` → 1
+- O6: `set -e; nix build <p620 and razer toplevels>` → both built (pre-merge part)
 
 ## Review triage
 
 - codex-plan r1: 5 findings
-- codex-plan r1 F1 [blocker] the policy sentence "cheapest that has passed" omits agent-mcp's probe one rung below => fixed (97e701944)
-- codex-plan r1 F2 [blocker] the O3/O6 dry run lacks --kind (fails `run needs --kind`) and the cold-start and runs pick checks => fixed (97e701944)
-- codex-plan r1 F3 O1 checks only rung count and O5 only Claude's policy file => fixed (97e701944)
-- codex-plan r1 F4 step 3's replacement range would drop the retry safeguards and the triage ask; O4 checked via an aggregate report => fixed (97e701944)
-- codex-plan r1 F5 step 2's check relied on step 4's later build, the build loop hid failures, and step 2's domain floors are heavy => fixed (97e701944)
+- codex-plan r1 F1 [blocker] "cheapest that has passed" omits the probe one rung below => fixed (97e701944)
+- codex-plan r1 F2 [blocker] the dry runs lacked --kind and the cold-start check => fixed (97e701944)
+- codex-plan r1 F3 O1 counted rungs only; O5 checked only Claude's policy => fixed (97e701944)
+- codex-plan r1 F4 step 3 would drop the retry safeguards and triage ask => fixed (97e701944)
+- codex-plan r1 F5 step 2 lacked its own check; the build loop hid failures => fixed (97e701944)
 - agy-diff r1: 1 finding
-- agy-diff r1 F1 in handoff/SKILL.md the label step (incl. pass) sits under the failed-attempt lead-in and before triage, so a pass or an unclear failure is labelled in the wrong order => fixed (f7f12bfa9)
+- agy-diff r1 F1 the pass label sat under the failure lead-in, before triage => fixed (f7f12bfa9)
