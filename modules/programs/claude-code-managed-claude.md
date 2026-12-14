@@ -65,9 +65,11 @@ read. Models per role:
     a regression check.
   - `heavy`: security, secrets, money, migration, concurrency or deployment
     changes, or no reliable check of a critical invariant, regardless of size.
-  Before writing a `standard` tier, run
-  `python3 -I <handoff skill dir>/route-outcomes.py suggest <kind> standard`;
-  when it prints `light`, use `light` and cite its line in the reason.
+  The tier sets the start rung and the floor, not a fixed model: for a tiered
+  step, `handoff` passes `route`, and agent-mcp
+  picks the start rung from labelled history. That is the cheapest rung with at least two passes and
+  more passes than model failures, maybe after probing one untested rung
+  below it; with no history, the tier's start rung; never below the floor.
   Write an acceptance check before handing off an ordinary step that lacks one.
   A manager-executed step's tier records the decision only. Planning, review
   and the manager's own implementation use their existing role models.

@@ -246,6 +246,11 @@ None yet.
 - 2: `nix build '.#nixosConfigurations.p620.config.home-manager.users.olafkfreund.xdg.configFile."agent-mcp/config.json".source'` → built (agent-mcp config check passed); `jq -e '<ladder 4, start, floors>'` → true, exit 0
 - O1: `jq '.routing.ladder[1]'` on the built config → r1 = sonnet/medium, gpt-6.2-sol/medium, gemini-4-hydrogen-medium
 - 3: `grep -c` on home/development/claude-code-skills/handoff/SKILL.md → "runs label" 2, "runs next" 1, "route:" 1, "one level up" 0, "workspace_unverified\|guard blocks\|explorer" 7
+- 4: `grep -c "route-outcomes.py suggest" modules/programs/claude-code-managed-claude.md` → 0
+- 4: `set -e; nix build .#nixosConfigurations.{p620,razer}.config.system.build.toplevel` → p620 fmhck9ma…, razer crb45c8v… (both built)
+- 4: `grep -c "picks the start rung from labelled history"` → 1 in p620 /etc/claude-code/CLAUDE.md, 1 in .codex/AGENTS.md, 1 in .gemini/AGENTS.md
+- O5: `grep -c "picks the start rung from labelled history"` on the three generated policy files → 1 each
+- O6: `nix build` of the p620 and razer toplevels → both built under set -e (pre-merge part)
 
 ## Review triage
 
