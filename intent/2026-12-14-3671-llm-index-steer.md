@@ -51,7 +51,7 @@ down.
 
 - Never block `Read`, `Edit` or `Bash`; never rewrite shell `rg` calls.
 - The hook must not reveal private roots, and must not open `private.db*` or anything in `~/Documents`.
-- The status check is cached (younger than 60 s), so the hook does not wait on the index service.
+- The status check is cached (younger than 10 min), so the hook does not wait on the index service.
 - It must coexist with the coder-guard, bus and p510 guards, the context-mode hooks, and the graphify `Bash|Grep`
   nudge in `.claude/settings.json`.
 
