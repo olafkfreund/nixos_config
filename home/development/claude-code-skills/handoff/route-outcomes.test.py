@@ -426,6 +426,16 @@ def suggest_capability_window(e):
     assert e.cli("suggest", "nix", "standard").stdout.split()[0] == "standard"
 
 
+@case
+def capability_without_files(e):
+    first = e.run(state="failed", files=())
+    e.run(kind="ask", role="explorer", tier=None, esc=first, final="capability")
+    assert e.cli("record", first, "--outcome", "rejected").returncode == 0
+    assert e.lines()[0]["kind"] == "unknown", e.lines()
+    e.write_lines([logged(), logged()])
+    assert e.cli("suggest", "nix", "standard").stdout.split()[0] == "standard"
+
+
 def main():
     failed = 0
     for fn in CASES:

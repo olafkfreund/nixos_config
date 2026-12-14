@@ -152,7 +152,8 @@ Revert the PR. The log file stays in `~/.local/state/route-outcomes/` and is rea
   `01e30bd2`). `record` follows `escalated_from` to the root and takes every `implement` run below it, which equals
   the spec's rule for a star and also covers a chain; test case `chained_step`.
 - Step 1, `date`: the spec names the field but not its value; it is the UTC day of the first attempt's `created_at`.
-- Step 1, `kind`: a step with no changed files gets `mixed`, the literal majority rule.
+- Step 1, `kind` (after Codex PR review r1): a step with no changed files gets `unknown`, and a recent light
+  `capability` failure of kind `unknown` blocks `suggest` from lowering any kind.
 - Step 1, after diff review r1: `report` adds an `escalated` column (steps with an attempt above the starting tier),
   so the routing review can read escalations; `record` exits 1 when a named earlier run is missing; `suggest` cites
   at most the two accepted lines or the one capability line that decide it; an unreadable log exits 1.
@@ -160,9 +161,9 @@ Revert the PR. The log file stays in `~/.local/state/route-outcomes/` and is rea
 ## Evidence
 
 - 1 red: `python3 -I home/development/claude-code-skills/handoff/route-outcomes.test.py` → 0/14 passed (script missing)
-- 1: `python3 -I home/development/claude-code-skills/handoff/route-outcomes.test.py` → 17/17 passed
+- 1: `python3 -I home/development/claude-code-skills/handoff/route-outcomes.test.py` → 18/18 passed
 - 1: `ruff check route-outcomes.py route-outcomes.test.py` → All checks passed
-- 2: `just test-guards` → rc 0 after merging main; route-outcomes 14/14 (17/17 after diff review r1)
+- 2: `just test-guards` → rc 0 after merging main; route-outcomes 14/14 (18/18 after reviews)
 - 2: `ls $HF/.claude/skills/handoff/route-outcomes.py` → present in p620 home-files
 - 2: `ls $HF/.agents/skills/handoff/route-outcomes.py` → present in p620 home-files
 - 3: `grep -c 'route-outcomes.py suggest' <managed CLAUDE.md>` → 1
@@ -189,3 +190,5 @@ Revert the PR. The log file stays in `~/.local/state/route-outcomes/` and is rea
 - codex-diff r1 F5 an unreadable log read as empty history => fixed (home/development/claude-code-skills/handoff/route-outcomes.py)
 - codex-diff r1 F6 report had no escalation count => fixed (home/development/claude-code-skills/handoff/route-outcomes.py)
 - codex-diff r1 F7 suggest printed every matching line => fixed (home/development/claude-code-skills/handoff/route-outcomes.py)
+- codex-pr r1: 1 finding
+- codex-pr r1 F1 a failed step with no edits logged as mixed hid its capability failure => fixed (home/development/claude-code-skills/handoff/route-outcomes.py)

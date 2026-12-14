@@ -73,7 +73,7 @@ def all_runs():
 
 def kind_of(paths):
     if not paths:
-        return "mixed"
+        return "unknown"
     counts = {}
     for p in paths:
         k = KINDS.get(os.path.splitext(p)[1].lower(), "other")
@@ -285,11 +285,8 @@ def report(days):
 
 
 def suggest(kind, tier):
-    light = [
-        r
-        for r in load_log()
-        if r.get("kind") == kind and r.get("start_tier") == "light"
-    ]
+    log = load_log()
+    light = [r for r in log if r.get("kind") == kind and r.get("start_tier") == "light"]
     if tier != "standard":
         print(tier)
         return
@@ -300,8 +297,11 @@ def suggest(kind, tier):
     start = since(CAPABILITY_DAYS)
     capability = [
         r
-        for r in light
-        if r.get("class") == "capability" and r.get("date", "") >= start
+        for r in log
+        if r.get("kind") in (kind, "unknown")
+        and r.get("start_tier") == "light"
+        and r.get("class") == "capability"
+        and r.get("date", "") >= start
     ]
     if len(accepted) >= 2 and not capability:
         print("light")
