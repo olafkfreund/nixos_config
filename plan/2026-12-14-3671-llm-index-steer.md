@@ -158,7 +158,12 @@ Set `local.llmIndex.steer.enable = false` on p620 and deploy, or `export LLM_IND
 
 ## Deviations
 
-None yet.
+- Step 3: `steer-usage.py` reads every `~/.claude/projects/**/*.jsonl`, not only `*/*.jsonl`. Subagent transcripts
+  (`<session>/subagents/*.jsonl`) hold most Grep calls (1,179 of 1,407 in 14 days), and the hook reaches subagents
+  too. It reports transcripts instead of sessions; test case added.
+- Step 3, finding for O6: on the spec's definition (the next tool call is a whole-file `Read`), the 14 days before
+  2026-12-14 already show 115/1408 = 8.2%, under the 35% target; the issue's 50% used a different definition. O6's
+  search share (9/1408 = 0.6%, target 20%) is the measure that matters. O6 is unchanged.
 
 ## Evidence
 
@@ -175,6 +180,9 @@ None yet.
 - O3: `python3 -I bench3671.py <built script>` → p95 43.0 ms (under 50)
 - O4: `python3 -I o5check.py` → 189-char note in built Codex and agy AGENTS.md; absent with the option off
 - O5: `python3 -I o5check.py` → steer hooks only with the option on; razer settings have none
+- 3: `python3 -I scripts/test_steer_usage.py` → all cases passed
+- 3: `python3 -I scripts/steer-usage.py --since <now-14d> --until <now>` → 1146 transcripts, search 9/1408
+- 3: `ruff check scripts/steer-usage.py scripts/test_steer_usage.py` → All checks passed
 
 ## Review triage
 
