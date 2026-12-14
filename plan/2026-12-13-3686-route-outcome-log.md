@@ -27,29 +27,36 @@ The approved spec's decisions:
 - **Script.** `home/development/claude-code-skills/handoff/route-outcomes.py` ships in the handoff skill directory,
   so every agent and host with the skill has it. It is standard-library Python 3, run as
   `python3 -I <skill dir>/route-outcomes.py`. It has three commands:
-  - **`record LAST_RUN_ID --outcome accepted|rejected`:**
-    - walks `escalated_from` back from the last run to the first attempt;
+  - **`record RUN_ID --outcome accepted|rejected`:**
+    - finds the first attempt (the run, or the run its `escalated_from` names); the attempts are it and every
+      `implement` run whose `escalated_from` is it, in `created_at` order. A first run without `tier` exits 1;
     - reads each attempt's `tier`, `request.backend`, `model`, `effort`, `state` and `result.usage.total_tokens` from
       `<store>/<id>/meta.json`;
     - takes the class from an `ask` run with `request.role == "explorer"` whose `escalated_from` is the first attempt:
-      the first word of its `final.md`, if it is `capability`, `plan-gap`, `environment` or `flaky`, else null;
+      the first word of its `final.md`, if it is `capability`, `plan-gap`, `environment` or `flaky`, else null
+      (also when `final.md` is missing);
     - reads the issue from `git -C <first cwd> branch --show-current` matching `^[a-z]+/(\d+)-`, else null;
-    - sets the kind from all attempts' `result.changed_files` by extension: `.nix` gives `nix`; `.sh` and `.bash`
+    - sets the kind from the `path` of all attempts' `result.changed_files` (objects) by extension:
+      `.nix` gives `nix`; `.sh` and `.bash`
       give `shell`; `.py` gives `python`; `.js`, `.mjs` and `.ts` give `js`; `.md` gives `docs`; others give
       `other`. The kind is the one holding more than half the files, else `mixed`;
-    - appends one JSON line to the log; it never logs a first run id twice;
+    - validates every value: run ids are UUIDs; backend, tier, state, kind, class and outcome come from closed
+      lists; model and effort match `[A-Za-z0-9._:-]{1,64}` or become `unknown`; tokens are non-negative integers,
+      and a missing `total_tokens` counts 0 and sets `tokens_complete: false`;
+    - appends one JSON line to the log under an exclusive `fcntl.flock` that covers the duplicate lookup; it never
+      logs a first run id twice;
     - on a missing or unreadable run, exits 1 with the reason and writes nothing.
   - **`report [--days N]`:** one row per kind and starting tier: steps, first-attempt accepted share, accepted
-    share, median tokens per accepted step. It also counts tiered implement runs in the window that no logged chain
-    covers.
+    share, median tokens per accepted step (the sum over attempts, only steps with `tokens_complete`). It also
+    counts tiered implement runs in the window that no logged step covers.
   - **`suggest KIND TIER`:**
     - prints `light` and the log lines behind it only when TIER is `standard`, at least two `light` steps of KIND were
       accepted on the first attempt, and no `light` step of KIND had a `capability` class in the last 28 days;
     - otherwise prints TIER, plus `no history` when there are fewer than two `light` steps of KIND;
     - never lowers `heavy` and never raises.
 - **Fields.** The log line has exactly: `date`, `issue`, `kind`, `start_tier`, `attempts` (each `run`, `tier`,
-  `backend`, `model`, `effort`, `state`, `tokens`), `class`, `outcome`, `first_attempt_accepted`. No prompt, file
-  contents or paths.
+  `backend`, `model`, `effort`, `state`, `tokens`), `class`, `outcome`, `first_attempt_accepted`, `tokens_complete`.
+  No prompt, answer text, file contents or paths.
 - **Locations.** The log is `${ROUTE_OUTCOMES_LOG:-~/.local/state/route-outcomes/outcomes.jsonl}`. The run store is
   `${AGENT_MCP_RUNS:-~/.local/state/agent-mcp/runs}`; the variables exist for the test fixture.
 - **Rules.**
@@ -76,15 +83,25 @@ The approved spec's decisions:
    `AGENT_MCP_RUNS` and `ROUTE_OUTCOMES_LOG` set. The fixture's cwd is a scratch git repo on branch `feat/42-x`.
    → verify by `python3 -I home/development/claude-code-skills/handoff/route-outcomes.test.py`:
    - a first-attempt accept gives one line with `first_attempt_accepted: true`, `issue: 42`, `kind: nix`;
-   - a three-attempt chain (light failed, explorer triage `capability ...`, standard succeeded) gives one line, three
-     attempts, `class: capability`, `start_tier: light`, `first_attempt_accepted: false`;
-   - a rejected step gives `outcome: rejected`;
-   - a second `record` of the same chain adds no line;
+   - a step with first worker (light, failed), resumed worker (light, failed), explorer triage
+     (`capability ...`) and higher-tier worker (standard, succeeded), all naming the first: `record` on the last
+     worker gives one line with the three worker ids in `created_at` order, `class: capability`,
+     `start_tier: light`, `first_attempt_accepted: false`;
+   - a rejected step that ends after triage: `record` on the explorer run gives `outcome: rejected`;
+   - an explorer with no `final.md` gives `class: null`;
+   - an admission refusal (no `tier`, no `result`) exits 1 and adds no line;
+   - a second `record`, and two concurrent `record` processes, of the same step leave one complete line;
    - a missing run exits 1 and adds no line;
+   - with markers `SECRET-M`, `SECRET-E`, `SECRET-P` and `SECRET-A` in model, effort, a changed-file path and the
+     triage answer, no marker appears in the log, model and effort read `unknown`, and only the class word survives;
+   - an attempt without `total_tokens` gives `tokens_complete: false`;
    - every line's keys equal the documented set;
-   - `report` rows and shares match the fixture, and it counts one uncovered tiered run;
-   - `suggest nix standard` gives `light` with two light accepts, `standard` with one, `standard` after a recent
-     light capability failure, and `heavy` for `suggest nix heavy`.
+   - `report`: rows and shares match, the median of complete accepted steps is exact (a multi-attempt accepted step,
+     a rejected step and an incomplete one in the fixture), and uncovered runs are 0 for logged steps and 1 for an
+     unlogged tiered run;
+   - `suggest nix standard` gives `light` citing the two accepted first runs, `standard` with `no history` with one
+     accept, `standard` with a light capability failure 27 days old, `light` when it is 29 days old, and
+     `suggest nix heavy` gives `heavy`.
    Write the test first and run it red.
    Deps: none
    Traps: run with `-I`; do not read prompt files from the run store; no third-party modules.
@@ -136,3 +153,11 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex r1: 6 findings
+- codex r1 F1 [blocker] retries name the first run, so a backward walk skipped the resume => fixed (spec/2026-12-13-3686-route-outcome-log.md)
+- codex r1 F2 [blocker] key checks let free text into model and effort => fixed (spec/2026-12-13-3686-route-outcome-log.md)
+- codex r1 F3 the report median had no rule for missing usage or exact test => fixed (spec/2026-12-13-3686-route-outcome-log.md)
+- codex r1 F4 admission refusals have no tier or result => fixed (spec/2026-12-13-3686-route-outcome-log.md)
+- codex r1 F5 sequential dedup did not cover concurrent writers => fixed (plan/2026-12-13-3686-route-outcome-log.md)
+- codex r1 F6 suggest citations and the 28-day edge were untested => fixed (plan/2026-12-13-3686-route-outcome-log.md)
