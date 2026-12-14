@@ -242,6 +242,9 @@ None yet.
 - 1: `nix eval --impure --expr '<step 1 expression>'` → true (each rung equals its role's normalized pair; ids r0-r3)
 - 1: `grep -rn "team.routing\b" --include=*.nix .` → no hits (exit 1)
 - O1: `nix eval --impure --expr '<step 1 expression>'` → true
+- 2 red: `jq -e '.routing.floors.domains.secrets == "r2"' <p620 agent-mcp config.json>` before the change → false, exit 1
+- 2: `nix build '.#nixosConfigurations.p620.config.home-manager.users.olafkfreund.xdg.configFile."agent-mcp/config.json".source'` → built (agent-mcp config check passed); `jq -e '<ladder 4, start, floors>'` → true, exit 0
+- O1: `jq '.routing.ladder[1]'` on the built config → r1 = sonnet/medium, gpt-6.2-sol/medium, gemini-4-hydrogen-medium
 
 ## Review triage
 

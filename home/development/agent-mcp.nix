@@ -65,6 +65,17 @@ let
         agy.AGY_CODER = "1";
       };
     };
+    # agent-mcp #118 cheapest-first routing (#3697): cold history starts on today's tier pairs; floors keep reviews,
+    # managers, heavy work and risky domains from running cheaper than the reviewer pair.
+    routing = {
+      inherit (team) ladder;
+      start = { light = "r0"; standard = "r1"; heavy = "r3"; };
+      floors = {
+        roles = { reviewer = "r2"; manager = "r3"; };
+        tiers = { standard = "r0"; heavy = "r2"; };
+        domains = { security = "r2"; secrets = "r2"; deploy = "r2"; };
+      };
+    };
     herdr.enabled = true;
     # agent-mcp #38: the backend a run gets when the caller names none (team policy: research and reviews go
     # to Codex from a Claude manager; workers are Claude).
