@@ -245,9 +245,6 @@ None yet.
 
 ## Evidence
 
-$CFG is the built p620 `xdg.configFile."agent-mcp/config.json".source`; $TOP the built p620 toplevel; $HF the
-built Home Manager files; `<step 1 expr>` the expression in step 1.
-
 - 1: `nix eval --impure --expr '<step 1 expr>'` → true (each rung equals its role pair; ids r0-r3)
 - 1: `grep -rn "team.routing\b" --include=*.nix .` → no hits (exit 1)
 - O1: `nix eval --impure --expr '<step 1 expr>'` → true
