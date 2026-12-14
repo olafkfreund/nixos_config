@@ -15,12 +15,14 @@ let
   # cannot disable it by editing this file. See issue #398.
   userSettingsTemplate = pkgs.writeText "claude-user-settings.json"
     (builtins.toJSON (
-      {
-        statusLine = {
-          type = "command";
-          command = "${config.home.homeDirectory}/.claude/statusline-alien-hud.sh";
-        };
-      }
+      # Not for the agent: its profile has no claude-powerline script (#3677).
+      lib.optionalAttrs (config.home.username != "agent")
+        {
+          statusLine = {
+            type = "command";
+            command = "${config.home.homeDirectory}/.claude/statusline-alien-hud.sh";
+          };
+        }
       // lib.optionalAttrs cfg.enableNixLsp {
         enabledPlugins = {
           "nix-lsp@nixos-lsp-marketplace" = true;
@@ -174,7 +176,11 @@ in
           # into one activate script, so `exit` aborts ALL later entries. Guard
           # with if/else instead so only this block is skipped.
           claudeCodeLspSetup = lib.hm.dag.entryAfter [ "claudeUserSettingsInit" ] ''
-            if ! command -v claude >/dev/null 2>&1; then
+            # The package by store path with the owner's escape: a `claude` on PATH may be the agent-as
+            # wrapper, which would set up the agent's plugins instead (#3677).
+            _cc=${lib.optionalString config.programs.claude-code.enable "${config.programs.claude-code.package}/bin/claude"}
+            claude() { AGENT_GUARD_OWNER=1 AGENT_GUARD_VIA=activation "$_cc" "$@"; }
+            if [ -z "$_cc" ] || [ ! -x "$_cc" ]; then
               $DRY_RUN_CMD echo "Claude Code not found, skipping LSP setup"
             else
               $DRY_RUN_CMD echo "Setting up Claude Code LSP plugins..."

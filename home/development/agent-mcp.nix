@@ -20,7 +20,8 @@ let
 
   guard = path: [{ inherit path; kind = "executable"; }];
 
-  llmIndexChild = lib.optionals (lib.attrByPath [ "services" "llm-index" "enable" ] false config) [ "llm-index" ];
+  # Where this user has an llm-index server config, the indexer's own or the agent's snapshot reader (#3677).
+  llmIndexChild = lib.optionals (config.xdg.configFile ? "llm-index/config.toml") [ "llm-index" ];
   llmIndexAttr = lib.optionalAttrs (llmIndexChild != [ ]) { child_mcp = llmIndexChild; };
 
   settings = {

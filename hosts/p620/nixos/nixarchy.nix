@@ -8,6 +8,7 @@
 # DankMaterialShell greeter, niri and the DMS sessions this comment used to
 # describe are all gone.
 { config
+, lib
 , inputs
 , pkgs
 , ...
@@ -89,6 +90,16 @@
   # installed imperatively at ~/.local/bin/claude -- that copy is invisible to
   # Nix, which is how the two drifted apart in the first place.
   programs.nixarchy.defaultAgent = "claude";
+
+  # With agents running as `agent` (#3677), Nixi's Claude (card and companion) runs as the owner through
+  # nixi-claude, a declared exception until #3695 (the adapter in overlays/agent-guard.nix). Codex is not pinned.
+  home-manager.users.olafkfreund.services.nixi.agents = lib.mkIf config.features.agentUser.enable
+    (lib.mkForce [ "opencode" "claude" ]);
+  assertions = [{
+    assertion = !config.features.agentUser.enable || !(lib.elem "codex" config.home-manager.users.olafkfreund.services.nixi.agents);
+    message = "#3677: Nixi must not pin codex for the owner while agents run as agent.";
+  }];
+
 
   # The SDDM login screen follows this user's Omarchy theme (#3191, nixarchy#1927).
   programs.nixarchy.greeterThemeUser = "olafkfreund";

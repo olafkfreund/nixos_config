@@ -3,12 +3,15 @@
 # closure (piper-tts -> pyopenjtalk-plus) then carries upstream breakage the
 # overlay already fixes. Build it against our pkgs for those two arguments only;
 # everything else is the same nixpkgs revision and stays cached.
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 {
   home-manager.sharedModules = [
+    # Only users that have omarchy-voice; the agent user (#3677) does not.
     ({ options, ... }: {
-      programs.omarchy-voice.package = options.programs.omarchy-voice.package.default.override {
-        inherit (pkgs) python3Packages piper-tts;
+      config = lib.optionalAttrs (options.programs ? omarchy-voice) {
+        programs.omarchy-voice.package = options.programs.omarchy-voice.package.default.override {
+          inherit (pkgs) python3Packages piper-tts;
+        };
       };
     })
   ];

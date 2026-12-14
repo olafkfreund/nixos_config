@@ -38,6 +38,28 @@ export HERDR_TEAM_WORK_ROOT="$tmp/work"
 export HERDR_ENV=1 HERDR_SOCKET_PATH="$tmp/socket" HERDR_WORKSPACE_ID=workspace HERDR_TEAM_TIME_SCALE=0.05
 export PATH="$tmp/bin:$PATH"
 rt=$HERDR_TEAM_RUNTIME_DIR
+# The package bakes agent_user from the host (#3677): run the suite with it off, and check `up` with it on.
+grep -qx 'agent_user=\(true\|false\)' "$tool" || {
+  echo 'FAIL agent_user line missing from the prefix' >&2; exit 1
+}
+sed 's/^agent_user=true$/agent_user=false/' "$tool" >"$tmp/herdr-team-off"
+sed 's/^agent_user=false$/agent_user=true/' "$tool" >"$tmp/herdr-team-on"
+chmod +x "$tmp/herdr-team-off" "$tmp/herdr-team-on"
+tool=$tmp/herdr-team-off
+code=0
+"$tmp/herdr-team-on" up t3677 review >"$tmp/out" 2>"$tmp/err" || code=$?
+if [[ $code != 2 ]] || ! jq -e '.outcome == "refused" and (.reason | test("#3695"))' "$tmp/out" >/dev/null; then
+  echo "FAIL agent-user-up-refused: exit $code $(cat "$tmp/out")" >&2
+  exit 1
+fi
+[[ -z $(find "$rt" "$tmp/work" -mindepth 1 -print -quit) ]] || {
+  echo 'FAIL agent-user-up left state' >&2; exit 1
+}
+"$tmp/herdr-team-on" status t3677 >"$tmp/out" 2>&1 || :
+! grep -q '#3695' "$tmp/out" || {
+  echo 'FAIL status refused with the flag on' >&2; exit 1
+}
+printf 'ok agent-user-up-refused\n'
 [[ ${2:-} != group ]] || export HERDR_TEAM_NO_SCOPE=1
 
 cat >"$HERDR_BIN_PATH" <<'FAKE'

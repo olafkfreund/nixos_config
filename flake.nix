@@ -614,10 +614,24 @@
       # ========================================
 
       # Quality assurance and validation checks
-      checks.x86_64-linux = import ./checks/default.nix {
-        pkgs = nixpkgs.legacyPackages.x86_64-linux;
-        inherit (nixpkgs) lib;
-      };
+      checks.x86_64-linux =
+        import ./checks/default.nix
+          {
+            pkgs = nixpkgs.legacyPackages.x86_64-linux;
+            inherit (nixpkgs) lib;
+          }
+        // {
+          # #3677 O6: p620 still builds with the agent user forced off.
+          agent-user-off =
+            (inputs.self.nixosConfigurations.p620.extendModules {
+              modules = [{ features.agentUser.enable = nixpkgs.lib.mkForce false; }];
+            }).config.system.build.toplevel;
+        }
+        # #3677: no unguarded claude, codex or agy on p620's owner side, its fixtures, and Nixi's pinned escape.
+        // import ./checks/agent-user-closure.nix {
+          pkgs = inputs.self.nixosConfigurations.p620.pkgs;
+          nixos = inputs.self.nixosConfigurations.p620;
+        };
 
       # Application entries for common workflows
       apps.x86_64-linux =

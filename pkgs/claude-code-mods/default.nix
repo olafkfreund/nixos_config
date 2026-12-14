@@ -12,8 +12,8 @@ stdenvNoCC.mkDerivation {
     runHook preCheck
     export HOME=$TMPDIR
     for p in fleet-guard nix-flavour; do
-      ${claude-code-native}/bin/claude plugin validate ./$p
-      ${claude-code-native}/bin/claude plugin test ./$p
+      ${claude-code-native.passthru.unguarded or claude-code-native}/bin/claude plugin validate ./$p
+      ${claude-code-native.passthru.unguarded or claude-code-native}/bin/claude plugin test ./$p
     done
     runHook postCheck
   '';
