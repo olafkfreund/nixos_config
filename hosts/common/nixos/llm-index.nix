@@ -2,7 +2,7 @@
 # to agents over MCP (#2882). Each host sets its public source path; ~/Documents
 # is private. Only the public server is registered in Claude Code, Codex and agy.
 # The shell plugin (Super+Ctrl+Alt+I, menu entry) comes from the same flake input.
-{ config, lib, inputs, ... }:
+{ config, lib, inputs, pkgs, ... }:
 let
   contextMode = config.features.ai.contextMode or false; # system flag, read here for the nested HM module (#3683)
   hostCfg = config.local.llmIndex;
@@ -20,6 +20,7 @@ in
       default = [ ];
       description = "Paths under a root to leave out of the index.";
     };
+    steer.enable = lib.mkEnableOption "steering identifier Grep calls to the llm-index search (#3671)";
   };
 
   config.local.omarchy.keys.extra = [
@@ -29,6 +30,23 @@ in
       action = "omarchy-shell shell toggle olafkfreund.llm-index '{}'";
     }
   ];
+  # Claude hooks: deny an identifier Grep once and name the search call; a note at session start (#3671).
+  config.modules.programs.claude-code-managed.extraHooks = lib.mkIf hostCfg.steer.enable (
+    let
+      want = config.home-manager.users.olafkfreund.services.llm-index.mcpServers.public;
+      script = pkgs.writeText "llm-index-steer.py" (builtins.replaceStrings
+        [ "@root@" "@rootname@" "@exclude@" "@mcp@" ]
+        # "source" is the public root's name in services.llm-index.roots below
+        [ hostCfg.sourcePath "source" (builtins.toJSON hostCfg.excludePaths) (builtins.toJSON ([ want.command ] ++ want.args)) ]
+        (builtins.readFile ./llm-index-steer.py));
+      hook = mode: [{ type = "command"; command = "${pkgs.python3}/bin/python3 -I ${script} ${mode}"; timeout = 5; }];
+    in
+    {
+      PreToolUse = [{ matcher = "^Grep$"; hooks = hook "pre"; }];
+      SessionStart = [{ hooks = hook "start"; }];
+    }
+  );
+
   config.programs.nixarchy.menu.extraEntries."apps.llm-index" = {
     icon = "";
     label = "llm-index";
