@@ -3,7 +3,7 @@ status: draft
 issue: 3671
 spec: spec/2026-12-14-3671-llm-index-steer.md
 tiers:
-  1: "standard — new hook script with parsing and a test; route-outcomes suggest python standard: no history"
+  1: "heavy — concurrency (per-session deny lock, one refresh) and private-store access rules (plan review r1)"
   2: "standard — Nix wiring over four files plus a Justfile line; route-outcomes suggest nix standard: no history"
   3: "standard — new transcript counter with a test; route-outcomes suggest python standard: no history"
 reviewers:
@@ -28,7 +28,8 @@ The approved spec's decisions:
 
 - **Hook script.** `hosts/common/nixos/llm-index-steer.py`, stdlib Python 3, run as `python3 -I <script> pre|start`.
   Nix substitutes `@root@` (`local.llmIndex.sourcePath`), `@exclude@` (a JSON list of `local.llmIndex.excludePaths`)
-  and `@llmindex@` (the `llm-index` binary).
+  and `@mcp@` (a JSON list: the public MCP server's command and arguments, from the Home Manager option
+  `services.llm-index.mcpServers.public`, i.e. the guarded `llm-index` with `mcp --tier public --config ...`).
   - `pre` (PreToolUse, matcher `^Grep$`) denies with exit 2 and a stderr message only when all hold:
     `LLM_INDEX_STEER` is not `0`; `tool_input.pattern` matches `^[A-Za-z_][A-Za-z0-9_.:-]{2,63}$`;
     `tool_input.glob` and `tool_input.type` are unset; the search path (`tool_input.path`, else `cwd`) resolves with
@@ -39,11 +40,15 @@ The approved spec's decisions:
     (about 10 ms). Repeat this Grep unchanged if you need its exact regex semantics; it will pass.`
   - Any exception exits 0.
   - **Cache:** `$XDG_RUNTIME_DIR/llm-index-steer/status.json` = `{"ok": bool, "at": unix_s}` for the public root only.
-    Missing or older than 60 s: allow, and start one detached `@llmindex@ status --json` refresh under a non-blocking
-    `flock` on `refresh.lock`. The refresh writes the file atomically (temp file and rename) and removes `denied-*`
-    files older than a day.
+    Missing or older than 60 s: allow, and start one detached refresh (`start_new_session`, stdio to `/dev/null`)
+    under a non-blocking `flock` on `refresh.lock`. The refresh runs `@mcp@`, sends `initialize`,
+    `notifications/initialized` and one `tools/call` of `status`, reads the `source` root's `state` (2.95 s on
+    p620), and writes the file atomically (temp file and rename); any failure writes `ok: false`. It removes
+    `denied-*` files older than a day. It never runs the CLI `llm-index status`, which opens `private.db`
+    (`Mode::Both`).
   - **Repeat memory:** `$XDG_RUNTIME_DIR/llm-index-steer/denied-<session_id>`, one SHA-256 hex of `pattern\0path` per
-    line; a session id outside `[A-Za-z0-9-]{1,64}` disables the memory and allows the call.
+    line; the check and the append run under an exclusive `flock` on that file, so two identical calls at once give
+    one deny. A session id outside `[A-Za-z0-9-]{1,64}` disables the memory and allows the call.
   - `start` (SessionStart) prints `{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext":
     NOTE}}` when the cache says `ok`, else nothing. NOTE (at most 300 characters): `llm-index indexes the code under
     <root>. For an exact identifier there, use the llm-index search tool with mode "words" (about 10 ms) before Grep;
@@ -74,7 +79,9 @@ The approved spec's decisions:
 
 1. `hosts/common/nixos/llm-index-steer.py` and `llm-index-steer.test.sh` (both new): the script as above, and a bash
    test that copies the script to a temp dir, substitutes `@root@` with a temp public root, `@exclude@` with one
-   excluded subfolder and `@llmindex@` with a stub that prints a fixed status JSON, sets `XDG_RUNTIME_DIR` to a temp
+   excluded subfolder and `@mcp@` with a stub MCP server (a small script that answers `initialize` and the
+   `status` call, logs its argv, and exits 3 if its arguments are not the public MCP ones),
+   sets `XDG_RUNTIME_DIR` to a temp
    dir, and feeds hook JSON on stdin.
    → verify by `bash hosts/common/nixos/llm-index-steer.test.sh`, cases:
    - deny: `adopt_uuid` under the root with a fresh `ok` cache exits 2, and stderr holds
@@ -82,8 +89,11 @@ The approved spec's decisions:
    - pass (exit 0, empty stderr): `a.*b`, `foo bar`, `x` (too short), a `glob` set, a `type` set, a path outside the
      root, an excluded path, a folder with `graphify-out/graph.json` above it, a missing cache, a 61 s old cache, a
      not-ok cache, `tool_name` `Glob`, `Read`, `Edit`, `Bash`;
-   - a missing cache starts the stub refresh, and the cache appears with `ok: true`;
+   - a missing cache starts the stub refresh, and the cache appears with `ok: true`; the stub's argv log shows only
+     the public MCP arguments;
+   - two cold-cache calls with a stub that sleeps 2 s both return in under 1 s, and the stub runs once;
    - a repeat of the denied call exits 0; a different session is denied again;
+   - two identical calls started together in one session give exactly one exit 2 and one exit 0;
    - `LLM_INDEX_STEER=0`, broken stdin, and a corrupt cache exit 0;
    - `start` prints valid JSON with `additionalContext` of at most 300 characters when `ok`, and nothing when not;
    - no output, cache or memory file contains the private root path or `docs`.
@@ -95,23 +105,31 @@ The approved spec's decisions:
    - `hosts/common/nixos/llm-index.nix`: add `steer.enable` to `options.local.llmIndex`; when on, build the script with
      `builtins.replaceStrings` and `pkgs.writeText`, and set `modules.programs.claude-code-managed.extraHooks` with
      `PreToolUse = [{ matcher = "^Grep$"; hooks = [{ type = "command"; command = "${python3} -I ${script} pre";
-     timeout = 5; }]; }]` and `SessionStart` likewise with `start`. The `llm-index` binary for `@llmindex@` is the
-     upstream package's `bin/llm-index` (status is public-safe).
+     timeout = 5; }]; }]` and `SessionStart` likewise with `start`. `@mcp@` is
+     `builtins.toJSON ([ want.command ] ++ want.args)` from
+     `config.home-manager.users.olafkfreund.services.llm-index.mcpServers.public`.
    - `hosts/p620/nixos/nixarchy.nix:74`: `local.llmIndex.steer.enable = true; # #3671`.
    - `home/development/agent-rules.nix`: a `steerRule` list with NOTE when `osConfig.local.llmIndex.steer.enable`,
      appended to both `.codex/AGENTS.md` and `.gemini/AGENTS.md`.
    - `Justfile` `test-guards` (after line 184): `@bash ./hosts/common/nixos/llm-index-steer.test.sh`.
-   → verify by `just test-guards`; `nix eval` of p620's managed settings `hooks.PreToolUse` and `hooks.SessionStart`
-   holding the script (and none with the option forced off, and none for razer); `grep -c 'llm-index indexes the
-   code'` on p620's built `.codex/AGENTS.md` and `.gemini/AGENTS.md` (1 each); and a 200-run timing of the built
-   script's `pre` against the real cache on p620, p95 under 50 ms.
+   → verify by:
+   - `just test-guards` passing;
+   - building `environment.etc."claude-code/managed-settings.json".source` for p620 (on), p620 with the option forced
+     off, and razer, and parsing the JSON: on has one `^Grep$` PreToolUse entry and one SessionStart entry running the
+     script, off and razer have none, and on minus those two entries equals off;
+   - the full NOTE in p620's built `.codex/AGENTS.md` and `.gemini/AGENTS.md`, and absent with the option off;
+   - a 200-run timing of the built script's `pre` with a fresh `ok` cache in a temp `XDG_RUNTIME_DIR` and 200
+     distinct identifiers, each exiting 2: p95 under 50 ms;
+   - `strace -f -e trace=openat` over one real refresh of the built script on p620: no open of `private.db`.
    Deps: 1
    Traps: managed settings reach agent-mcp children, so a bug blocks every Grep: the fail-open cases must pass first;
    `local.llmIndex` exists only on hosts that import `llm-index.nix`, so read it with `or false` elsewhere.
    Skills: nixos
 3. `scripts/steer-usage.py` and `scripts/test_steer_usage.py` (both new): the counter as above, tested on a fixture
    projects dir with three sessions (one outside the window), covering the counts, the share, whole-file Read after a
-   search vs a ranged Read, and a denied-then-repeated Grep.
+   search vs a ranged Read, and a denied-then-repeated Grep. The report prints each numerator and denominator, and
+   `--check` exits 1 unless the search share is at least 20% and search-then-whole-file-Read at most 35%, with
+   nonzero denominators.
    → verify by `python3 -I scripts/test_steer_usage.py`, and a real run on p620 for the 14 days before now.
    Deps: none
    Traps: read only `~/.claude/projects`; print counts, never transcript text.
@@ -119,10 +137,13 @@ The approved spec's decisions:
 
 ## Post-merge
 
-1. Take the baseline at deploy time T: `python3 -I scripts/steer-usage.py --since T-14d --until T`; post it on #3692.
-2. Deploy p620 (announce on the bus). Start a new Claude session in `~/Source/<repo>` and check that the session note
-   appears and an identifier Grep is denied once.
-3. On T+14d, run `steer-usage.py --since T --until T+14d` and tick O6 on #3692.
+1. Record the deploy time T as an ISO UTC timestamp. Take the baseline:
+   `python3 -I scripts/steer-usage.py --since <T minus 14 days> --until <T>`; post it on #3692 with T.
+2. Deploy p620 (announce on the bus). Warm the cache (one Grep), then start a new Claude session with `--debug` in a
+   `~/Source` repo without `graphify-out/`: the debug log shows the SessionStart context, and an identifier Grep is
+   denied once.
+3. On T plus 14 days, run `steer-usage.py --since <T> --until <T plus 14 days> --check`. Tick O6 on #3692 only on
+   exit 0; otherwise leave it open with the numbers.
 
 ## Tests
 
@@ -142,3 +163,10 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex r1: 5 findings
+- codex r1 F1 [blocker] the CLI status refresh opens the private store (Mode::Both) => fixed (spec/2026-12-14-3671-llm-index-steer.md)
+- codex r1 F2 a deny-once race, and step 1 under-tiered => fixed (plan/2026-12-14-3671-llm-index-steer.md)
+- codex r1 F3 O4/O5 checks read inputs, not the generated settings => fixed (plan/2026-12-14-3671-llm-index-steer.md)
+- codex r1 F4 p95 and smoke checks could hit the wrong path => fixed (plan/2026-12-14-3671-llm-index-steer.md)
+- codex r1 F5 O6 could be ticked without meeting the thresholds => fixed (plan/2026-12-14-3671-llm-index-steer.md)

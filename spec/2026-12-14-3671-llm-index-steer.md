@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3671
 intent: intent/2026-12-14-3671-llm-index-steer.md
 ---
@@ -41,11 +41,17 @@ Any exception inside the script exits 0, so a bug allows the call.
 
 **Status cache.** `$XDG_RUNTIME_DIR/llm-index-steer/status.json` holds only `{"ok": true|false, "at": <unix s>}` for
 the public root. Private roots are never written there or named in any message. When the cache is missing or older
-than 60 s, the hook allows the call and starts one detached `llm-index status --json` refresh, guarded by a
-non-blocking `flock` so only one refresh runs. A refresh takes about 3.4 s on p620, too slow to run inline.
+than 60 s, the hook allows the call and starts one detached refresh, guarded by a non-blocking `flock` so only one
+refresh runs. **(r2)** The refresh starts the public MCP server, with the same command and arguments that agents are
+given (`services.llm-index.mcpServers.public`, `mcp --tier public`), sends `initialize` and one `tools/call` of
+`status` over stdio, and reads the `source` root's `state`. The public server opens its store with
+`Mode::PublicOnly`. The CLI `llm-index status` is never used: in the pinned source it opens the store with
+`Mode::Both`, which touches `private.db`. A refresh takes seconds, too slow to run inline.
 
 **Repeat memory.** `$XDG_RUNTIME_DIR/llm-index-steer/denied-<session_id>` holds one SHA-256 of `pattern\0path` per
-line. A repeat of a denied pair passes. Files older than a day are removed on the next refresh.
+line. A repeat of a denied pair passes. **(r2)** The check and the append run under an exclusive `flock` on that
+session's file, so two identical calls at once give exactly one deny. Files older than a day are removed on the next
+refresh.
 
 On `SessionStart` it prints a context note of at most 300 characters, only when the cache says `ok`:
 
@@ -79,6 +85,7 @@ Before the deploy, the baseline is the 14 days before deploy time T. After the d
 ## Alternatives rejected
 
 - **Run `llm-index status` inside the hook.** It takes 3.4 s, so every Grep would pay that.
+- **(r2) The CLI `llm-index status --json` for the refresh.** It opens the private store (`Mode::Both`).
 - **A systemd user timer for the status cache.** It is one more user unit and one more hardening exception in
   AGENTS.md, for something the hook can refresh itself.
 - **A Beacon-style plugin.** It brings its own index; ours already exists.
@@ -104,12 +111,20 @@ Before the deploy, the baseline is the 14 days before deploy time T. After the d
   the exact `search(...)` call.
 - O2: the same test passes a regex, a phrase, a `glob` or `type` filter, a path outside the root, an excluded path, a
   folder with `graphify-out/graph.json`, a stale, missing or not-ok cache, and `Glob`, `Read`, `Edit` and `Bash`
-  inputs. No message or cache file contains the private root's path or name.
+  inputs. No message or cache file contains the private root's path or name. **(r2)** The test's stub
+  `llm-index` fails if it is called with anything but the public MCP arguments. On p620, `strace -f -e trace=openat`
+  over one real refresh shows no open of `private.db`.
 - O3: the test checks a broken cache and broken stdin (exit 0), a repeated denied call (exit 0), and
-  `LLM_INDEX_STEER=0` (exit 0). A benchmark runs the hook 200 times on p620 and checks p95 under 50 ms.
-- O4: the `SessionStart` output is at most 300 characters and empty when the cache is not `ok`. `grep` finds the
-  sentence in p620's built Codex and agy `AGENTS.md`.
-- O5: `nix eval` of p620's managed settings has the two hook entries with the option on and none with it off; the
-  razer evaluation has none.
+  `LLM_INDEX_STEER=0` (exit 0). **(r2)** Two identical calls started together give one exit 2 and one exit 0; two
+  cold-cache calls with a slow refresh stub both return at once and start one refresh. A benchmark runs the built
+  hook 200 times on p620 with a fresh `ok` cache and 200 distinct eligible patterns, each exiting 2, and checks p95
+  under 50 ms.
+- O4: the `SessionStart` output is at most 300 characters and empty when the cache is not `ok`. **(r2)** The full
+  note text is in p620's built Codex and agy `AGENTS.md`, and absent when the option is off.
+- O5: **(r2)** the built `/etc/claude-code/managed-settings.json` of p620 has the two hook entries with the option
+  on and none with it off, and razer's has none. With the two entries removed, the on and off hook lists are equal,
+  so every existing guard survives.
 - O6: `scripts/steer-usage.py` on the 14 days before T (baseline) and on `T..T+14d`: search share at least 20%, and
-  search-then-whole-file-Read at most 35%. This is posted on the tracking issue.
+  search-then-whole-file-Read at most 35%. **(r2)** The report prints each numerator and denominator. T is the ISO
+  deploy time, used for both windows. O6 stays open if either threshold fails or a denominator is 0. The result is
+  posted on the tracking issue.
