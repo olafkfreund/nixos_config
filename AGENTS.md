@@ -41,8 +41,9 @@ Per-host user files in `Users/<user>/` compose the Home Manager config. Home Man
    `docs/tooling/token-budget.md#weekly-usage-review`; the four `obsidian-*` Nexus feed user units, which
    need the owner's logins and `$HOME`, see `docs/applications/obsidian-nexus.md`; the `agy-guard-probe-auto` user
    unit, which runs the owner's agy guard probe after an agy update, see `docs/tooling/agy-coder-guard.md`; the
-   `agent-deploy` unit, a root switch of `origin/main` that the `agent` user may start, see
-   `docs/architecture/agent-user.md`).
+   `agent-deploy` unit, a root switch of `origin/main` that the `agent` user may start, and the
+   `llm-index-public-snapshot` and `llm-index-agent-refresh` units, which run as the owner and as `agent` to copy the
+   public index between their homes, see `docs/architecture/agent-user.md`).
 3. **Secrets load at runtime only** — `passwordFile` / agenix paths. Never
    `builtins.readFile` a secret; that puts it in the Nix store.
 4. **No `mkIf cond true`** — assign the boolean directly.
