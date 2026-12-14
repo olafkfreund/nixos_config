@@ -148,9 +148,19 @@ Revert the PR. The log file stays in `~/.local/state/route-outcomes/` and is rea
 
 ## Deviations
 
-None yet.
+- Step 1, `record`: the live run store has chains as well as stars (run `c7a59366` names `c434aa90`, which names
+  `01e30bd2`). `record` follows `escalated_from` to the root and takes every `implement` run below it, which equals
+  the spec's rule for a star and also covers a chain; test case `chained_step`.
+- Step 1, `date`: the spec names the field but not its value; it is the UTC day of the first attempt's `created_at`.
+- Step 1, `kind`: a step with no changed files gets `mixed`, the literal majority rule.
 
 ## Evidence
+
+- 1 red: `python3 -I .../handoff/route-outcomes.test.py` → 0/14 passed (script missing)
+- 1: `python3 -I .../handoff/route-outcomes.test.py` → 14/14 passed
+- 1: `ruff check` and `pyright` on both files → no findings
+- O1: `route-outcomes.test.py` record cases → pass
+- O2: `route-outcomes.test.py` report case → pass
 
 ## Review triage
 
