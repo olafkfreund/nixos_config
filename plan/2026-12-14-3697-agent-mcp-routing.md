@@ -245,6 +245,7 @@ None yet.
 - 2 red: `jq -e '.routing.floors.domains.secrets == "r2"' <p620 agent-mcp config.json>` before the change → false, exit 1
 - 2: `nix build '.#nixosConfigurations.p620.config.home-manager.users.olafkfreund.xdg.configFile."agent-mcp/config.json".source'` → built (agent-mcp config check passed); `jq -e '<ladder 4, start, floors>'` → true, exit 0
 - O1: `jq '.routing.ladder[1]'` on the built config → r1 = sonnet/medium, gpt-6.2-sol/medium, gemini-4-hydrogen-medium
+- 3: `grep -c` on home/development/claude-code-skills/handoff/SKILL.md → "runs label" 2, "runs next" 1, "route:" 1, "one level up" 0, "workspace_unverified\|guard blocks\|explorer" 7
 
 ## Review triage
 

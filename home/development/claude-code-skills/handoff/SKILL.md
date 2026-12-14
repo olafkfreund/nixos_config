@@ -47,10 +47,14 @@ in Codex or agy, an agent-mcp `claude` ask).
      agy requires `agyTarget` and a passing owner-run `agy-guard-probe` for
      the installed version. If either is missing, report that route as unavailable;
    - `kind: implement`, `role: worker`;
-   - For a tiered step, `tier` from its `tiers:` entry and the corresponding
-     `model` and `effort` from the managed worker tier table. Return a missing
+   - For a tiered step, `tier` from its `tiers:` entry and
+     `route: "<work_class>[/<domain>]"`, with no `model` or `effort`:
+     agent-mcp picks the start rung from labelled history and never goes
+     below the floor (#3697). The work class is the step's main file kind:
+     `nix`, `shell`, `python`, `js`, `docs` or `other`. Add `/security`,
+     `/secrets` or `/deploy` when the tier reason names one. Return a missing
      or invalid tier entry to the manager. For a legacy step, use the existing
-     backend defaults;
+     backend defaults and no `route`;
    - `cwd`: the absolute path of the task's linked worktree;
    - for an independent step that should not touch the task worktree while
      other work runs, add `worktree: "<task branch>"` instead: agent-mcp
@@ -107,36 +111,40 @@ Check the run events and log for guard blocks. The only eligible outcomes are:
   state and confirm the same failure.
 
 Keep valid edits and remove only invalid changes from the failed attempt
-that you can separate from existing work. Then climb this ladder, at most
-three worker attempts per step in all:
+that you can separate from existing work. Then, at most three worker
+attempts per step in all:
 
-1. **Resume, one effort up.** `run_start` on the same backend, model and
-   tier with `resume_session` set to the failed run's `session_id`,
-   `effort` one level up (low → medium → high) and `escalated_from` set to
-   the first run's ID. The prompt carries the failure evidence and says:
-   reproduce the failure, name its cause, make the smallest fix, rerun the
-   step's check. Skip this rung when the effort is already `high` or the
-   run has no `session_id`.
-2. **Triage.** If the resume fails too, or rung 1 was skipped, start one
-   read-only `kind: ask`, `role: explorer` on Codex with the light tier's
-   model and effort and `escalated_from` set to the first run's ID. Give it the plan step, `git diff`, the check output
-   and the final text of each run so far (and the skip reason, if any). Ask for one class as the first word of
-   the answer, then one line of reason: `capability`,
-   `plan-gap`, `environment` or `flaky`. Its answer is advice: check it.
-3. **Act on the class.** `capability`: one fresh run on the same backend
-   on the next tier (light to standard, standard to heavy), with the
-   failure evidence, `escalated_from` set to the first run's ID and that
-   tier's model and effort.
-   `plan-gap`: return to the manager, who fixes the plan (a deviation or
-   a re-approval) or asks the owner. `environment` or `flaky`: report it
-   to the manager.
+1. **Label the attempt.** After your own acceptance check, label every
+   finished attempt once:
+   `agent-mcp runs label <run id> --outcome pass|model-fail|brief-fail|env-fail`.
+   `model-fail`: the model could not do it. `brief-fail`: the plan or prompt
+   was wrong. `env-fail`: a tool, guard, quota or the machine failed. A
+   refused admission (`refused: true`) is not an attempt: fix its cause and
+   never label it. Only labels teach agent-mcp's pick.
+2. **Triage when the cause is unclear.** Start one read-only `kind: ask`,
+   `role: explorer` on Codex with the light tier's model and effort and
+   `escalated_from` set to the first run's ID. Give it the plan step,
+   `git diff`, the check output and the final text of each run so far. Ask
+   for one class as the first word of the answer, then one line of reason:
+   `capability`, `plan-gap`, `environment` or `flaky`. Its answer is
+   advice: check it, then label `capability` as `model-fail`, `plan-gap` as
+   `brief-fail`, and `environment` or `flaky` as `env-fail`.
+3. **Act on the label.** `model-fail`: run
+   `agent-mcp runs next <last run id>`. If it names a rung, start one fresh
+   run on the same backend with the same `route` and `tier`, the failure
+   evidence and `escalated_from` set to the last run's ID; agent-mcp gives it
+   that rung. If it says `routing_blocked`, return the step to the manager.
+   `brief-fail`: return to the manager, who fixes the plan (a deviation or a
+   re-approval) or asks the owner. `env-fail`: report it to the manager.
 
-A heavy step's `capability` failure, a failure after the ladder or any
-other failed verdict returns to the manager, even if files changed. Refusals, guard or workspace failures,
-cancellations, timeouts and provider or quota failures also return to the
-manager. The preflight probe above is separate from a tier retry.
+A failure after three attempts, `routing_blocked` or any other failed
+verdict returns to the manager, even if files changed. Refusals, guard or
+workspace failures, cancellations, timeouts and provider or quota failures
+also return to the manager. The preflight probe above is separate from a
+retry.
 
-After the acceptance check of every tiered step, record its outcome once:
+After the acceptance check of every tiered step, until 2027-01-14 also
+record its outcome once (then `runs label` replaces it, #3697):
 `python3 -I <this skill's directory>/route-outcomes.py record <last run id> --outcome accepted|rejected`.
 It appends one line per step to `~/.local/state/route-outcomes/outcomes.jsonl`
 (tiers, models, tokens, class), which `suggest` and `report` read (#3686).
