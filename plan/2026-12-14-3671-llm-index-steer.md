@@ -162,6 +162,13 @@ None yet.
 
 ## Evidence
 
+- 1 red: `bash hosts/common/nixos/llm-index-steer.test.sh` → 28 passed, 12 failed (script missing)
+- 1: `bash hosts/common/nixos/llm-index-steer.test.sh` → 40 passed, 0 failed (three runs)
+- 1: `ruff check hosts/common/nixos/llm-index-steer.py` → All checks passed
+- O1: `bash hosts/common/nixos/llm-index-steer.test.sh` → deny cases pass
+- O2: `bash hosts/common/nixos/llm-index-steer.test.sh` → pass cases pass; state names no private root
+- O3: `bash hosts/common/nixos/llm-index-steer.test.sh` → fail-open, repeat, race and kill-switch cases pass
+
 ## Review triage
 
 - codex r1: 5 findings
