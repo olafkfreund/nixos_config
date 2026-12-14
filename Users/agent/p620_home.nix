@@ -1,6 +1,15 @@
 # Home Manager profile of the `agent` user on p620 (#3677): the coding agents and their tools only.
 # No desktop, syncthing or mail. Home Manager sets home.username and homeDirectory from users.users.agent.
-{ pkgs, ... }: {
+{ pkgs, ... }:
+let
+  # gh with the agent's token, read at run time, so it is never in the store.
+  ghToken = pkgs.writeShellScriptBin "gh" ''
+    GH_TOKEN=$(cat /run/agenix/agent-github-token) || exit 1
+    export GH_TOKEN
+    exec ${pkgs.gh}/bin/gh "$@"
+  '';
+in
+{
   imports = [
     ../common/features.nix # option declarations only
     ../../home/development/codex-cli.nix
@@ -26,7 +35,15 @@
   };
   programs.claude-code-skills.enable = true;
   programs.claude-code-commands.enable = true;
-  programs.git.enable = true;
+  programs.git = {
+    enable = true;
+    # #3677 step 6: HTTPS pushes with the token decrypted for the agent, read at run time; github.com only.
+    settings.credential."https://github.com".helper =
+      "!f() { test \"$1\" = get || exit 0; echo username=x-access-token; echo password=$(cat /run/agenix/agent-github-token); }; f";
+  };
+  home.packages = [ ghToken ];
+  # The agy probe files its issue through the same token.
+  programs.antigravityConfig.probeGh = "${ghToken}/bin/gh";
 
   features.development = {
     enable = true;

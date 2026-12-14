@@ -237,8 +237,25 @@ in
       };
     };
 
-    # The agent must not enrol bus identities itself; it is outside `users`.
-    age.secrets.matrix-registration-token.mode = mkForce "0640";
+    age.secrets = {
+      # The agent must not enrol bus identities itself; it is outside `users`.
+      matrix-registration-token.mode = mkForce "0640";
+      # The owner's GitHub token, decrypted a second time for the agent (owner decision 2026-12-14).
+      agent-github-token = {
+        file = ../../secrets/api-github-token.age;
+        owner = "agent";
+        group = "agent";
+        mode = "0400";
+      };
+    } // optionalAttrs (builtins.pathExists ../../secrets/agent-bus.age) {
+      # Its pre-enrolled bus identity; until the owner mints it, the agent has no bus.
+      agent-bus = {
+        file = ../../secrets/agent-bus.age;
+        owner = "agent";
+        group = "agent";
+        mode = "0400";
+      };
+    };
 
     assertions = [{
       assertion = !(elem "users" config.users.users.agent.extraGroups) && config.users.users.agent.group == "agent";

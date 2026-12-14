@@ -45,7 +45,8 @@ let
   # if the host actually decrypts api-github-token.
   ghToken =
     if osConfig != null
-    then (osConfig.age.secrets."api-github-token" or null)
+    # the agent user reads its own decrypted copy (#3677); the owner's is not readable to it
+    then (osConfig.age.secrets.${if config.home.username == "agent" then "agent-github-token" else "api-github-token"} or null)
     else null;
 
   # github-mcp-server only reads GITHUB_PERSONAL_ACCESS_TOKEN (not

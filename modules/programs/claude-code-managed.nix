@@ -640,8 +640,16 @@ let
 
     export MATRIX_HOMESERVER=https://matrix.freundcloud.org.uk
     export MATRIX_SERVER_NAME=freundcloud.org.uk
-    export MATRIX_REGISTRATION_TOKEN_FILE=${config.age.secrets."matrix-registration-token".path}
-    export MATRIX_ADMIN_TOKEN_FILE=${config.age.secrets."agent-bus-matrix-token".path}
+    if [ "$(${pkgs.coreutils}/bin/id -un)" = agent ]; then
+      # #3677: the agent's own pre-enrolled identity; the owner's tokens are not its to read.
+      [ -r /run/agenix/agent-bus ] || exit 0
+      set -a
+      . /run/agenix/agent-bus
+      set +a
+    else
+      export MATRIX_REGISTRATION_TOKEN_FILE=${config.age.secrets."matrix-registration-token".path}
+      export MATRIX_ADMIN_TOKEN_FILE=${config.age.secrets."agent-bus-matrix-token".path}
+    fi
 
     # Exit 1 means there is something addressed to this session; anything else
     # (including a homeserver that is down) means get out of the way.
