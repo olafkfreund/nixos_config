@@ -156,11 +156,17 @@ Revert the PR. The log file stays in `~/.local/state/route-outcomes/` and is rea
 
 ## Evidence
 
-- 1 red: `python3 -I .../handoff/route-outcomes.test.py` → 0/14 passed (script missing)
-- 1: `python3 -I .../handoff/route-outcomes.test.py` → 14/14 passed
-- 1: `ruff check` and `pyright` on both files → no findings
-- O1: `route-outcomes.test.py` record cases → pass
-- O2: `route-outcomes.test.py` report case → pass
+- 1 red: `python3 -I home/development/claude-code-skills/handoff/route-outcomes.test.py` → 0/14 passed (script missing)
+- 1: `python3 -I home/development/claude-code-skills/handoff/route-outcomes.test.py` → 14/14 passed
+- 1: `ruff check route-outcomes.py route-outcomes.test.py` → All checks passed
+- 2: `just test-guards` → rc 0 after merging main; route-outcomes 14/14
+- 2: `ls $HF/.claude/skills/handoff/route-outcomes.py $HF/.agents/skills/handoff/route-outcomes.py` → both present in p620 home-files
+- 3: `grep -c 'route-outcomes.py suggest' <managed CLAUDE.md>` → 1
+- 3: `grep -c 'route-outcomes.py suggest' $HF/.codex/AGENTS.md` → 1
+- 3: `markdownlint-cli2 <the three edited files>` → 0 errors
+- O1: `python3 -I home/development/claude-code-skills/handoff/route-outcomes.test.py` → record cases pass
+- O2: `python3 -I home/development/claude-code-skills/handoff/route-outcomes.test.py` → report case passes
+- O3: `python3 -I home/development/claude-code-skills/handoff/route-outcomes.test.py` → suggest cases pass
 
 ## Review triage
 
