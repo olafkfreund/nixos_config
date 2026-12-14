@@ -65,7 +65,7 @@ read. Models per role:
     a regression check.
   - `heavy`: security, secrets, money, migration, concurrency or deployment
     changes, or no reliable check of a critical invariant, regardless of size.
-  The tier sets the start rung and the floor, not a fixed model: for a tiered
+  The tier sets the start rung, not a fixed model: for a tiered
   step, `handoff` passes `route`, and agent-mcp
   picks the start rung from labelled history. That is the cheapest rung with at least two passes and
   more passes than model failures, maybe after probing one untested rung

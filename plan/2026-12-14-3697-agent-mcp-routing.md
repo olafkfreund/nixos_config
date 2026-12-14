@@ -253,13 +253,15 @@ None yet.
 - 1: `grep -rn "team.routing\b" --include=*.nix .` → no hits (exit 1)
 - O1: `nix eval --impure --expr '<step 1 expr>'` → true
 - 2 red: `jq -e '.routing.floors.domains.secrets == "r2"' $CFG` → false, exit 1 (before step 2)
-- 2: `nix build <$CFG attr> && jq -e '<ladder, start, floors>' $CFG` → true, exit 0 (config check passed)
+- 2: `nix build <$CFG attr> && jq -e '<ladder, start, domain floors>' $CFG` → true, exit 0 (config check passed)
+- 2: `python3 -I regress.py <live config> $CFG` → cases 660; newly refused 0; other changes 0
+- O2: `python3 -I regress.py <live config> $CFG` → all 660 of today's patterns still admitted
 - O1: `jq -c '.routing.ladder[1]' $CFG` → r1 = sonnet/medium, gpt-6.2-sol/medium, hydrogen-medium
 - 3: `grep -c "runs label" home/development/claude-code-skills/handoff/SKILL.md` → 2
 - 3: `grep -c "one level up" home/development/claude-code-skills/handoff/SKILL.md` → 0
 - 3: `grep -c "workspace_unverified\|guard blocks\|explorer" <handoff SKILL.md>` → 7 (also after f7f12bfa9)
 - 4: `grep -c "route-outcomes.py suggest" modules/programs/claude-code-managed-claude.md` → 0
-- 4: `set -e; nix build <p620 and razer toplevels>` → both built (fmhck9ma…, crb45c8v…)
+- 4: `set -e; nix build <p620 and razer toplevels>` → both built (0i0c4xxq…, knbfxal6…)
 - 4: `grep -c "picks the start rung from labelled history" $TOP/etc/claude-code/CLAUDE.md` → 1
 - O5: `grep -c "picks the start rung from labelled history" $HF/.codex/AGENTS.md` → 1
 - O5: `grep -c "picks the start rung from labelled history" $HF/.gemini/AGENTS.md` → 1
