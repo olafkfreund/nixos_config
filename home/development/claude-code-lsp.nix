@@ -174,7 +174,10 @@ in
           # into one activate script, so `exit` aborts ALL later entries. Guard
           # with if/else instead so only this block is skipped.
           claudeCodeLspSetup = lib.hm.dag.entryAfter [ "claudeUserSettingsInit" ] ''
-            if ! command -v claude >/dev/null 2>&1; then
+            # The package by store path with the owner's escape: a `claude` on PATH may be the agent-as
+            # wrapper, which would set up the agent's plugins instead (#3677).
+            claude() { AGENT_GUARD_OWNER=1 AGENT_GUARD_VIA=activation ${config.programs.claude-code.package}/bin/claude "$@"; }
+            if [ ! -x ${config.programs.claude-code.package}/bin/claude ]; then
               $DRY_RUN_CMD echo "Claude Code not found, skipping LSP setup"
             else
               $DRY_RUN_CMD echo "Setting up Claude Code LSP plugins..."

@@ -4,7 +4,7 @@ let
   # Activations call the package by store path, never a profile wrapper; the owner passes the guard for
   # that one command (#3677).
   codexPath = "${config.programs.codex-cli.package}/bin/codex";
-  codexRun = lib.optionalString (config.home.username != "agent") "env AGENT_GUARD_OWNER=1 " + codexPath;
+  codexRun = lib.optionalString (config.home.username != "agent") "env AGENT_GUARD_OWNER=1 AGENT_GUARD_VIA=activation " + codexPath;
   dev = config.features.development;
   # The same gate as claude-code-mcp.nix, which installs the wrapper.
   mcpCfg = if osConfig == null then { } else osConfig.features.ai.mcp or { };
