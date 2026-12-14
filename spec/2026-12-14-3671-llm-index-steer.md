@@ -27,7 +27,7 @@ of these hold; otherwise it exits 0 with no output:
 4. The search path (`tool_input.path`, else the hook's `cwd`) resolves with `os.path.realpath` to the public root or
    a folder under it, and not under an excluded path.
 5. No folder from the search path up to the public root contains `graphify-out/graph.json`.
-6. The status cache says the public root is `ok` and is younger than 60 s.
+6. The status cache says the public root is `ok` and is younger than 10 min.
 7. This session has not already been denied the same (pattern, path) pair.
 
 The deny message names the exact call to make, for example:
@@ -41,7 +41,7 @@ Any exception inside the script exits 0, so a bug allows the call.
 
 **Status cache.** `$XDG_RUNTIME_DIR/llm-index-steer/status.json` holds only `{"ok": true|false, "at": <unix s>}` for
 the public root. Private roots are never written there or named in any message. When the cache is missing or older
-than 60 s, the hook allows the call and starts one detached refresh, guarded by a non-blocking `flock` so only one
+than 10 min, the hook allows the call and starts one detached refresh, guarded by a non-blocking `flock` so only one
 refresh runs. **(r2)** The refresh starts the public MCP server, with the same command and arguments that agents are
 given (`services.llm-index.mcpServers.public`, `mcp --tier public`), sends `initialize` and one `tools/call` of
 `status` over stdio, and reads the `source` root's `state`. The public server opens its store with
@@ -97,7 +97,7 @@ Before the deploy, the baseline is the 14 days before deploy time T. After the d
 ## Risks
 
 - **A deny loop.** The repeat memory lets the second identical call through, and any hook error allows the call.
-- **A stale `ok`.** The cache is at most 60 s old. If the index fails in that time, the agent's search fails, and the
+- **A stale `ok`.** The cache is at most 10 min old. If the index fails in that time, the agent's search fails, and the
   repeated Grep passes.
 - **Hook latency.** Python's start-up costs about 20 ms. It is measured in the plan, and the timeout is 5 s.
 - **Two hooks on Grep.** The context-mode hooks may also see Grep. A deny from either one wins, and our hook never

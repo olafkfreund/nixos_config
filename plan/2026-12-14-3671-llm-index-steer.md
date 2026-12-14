@@ -34,13 +34,13 @@ The approved spec's decisions:
     `LLM_INDEX_STEER` is not `0`; `tool_input.pattern` matches `^[A-Za-z_][A-Za-z0-9_.:-]{2,63}$`;
     `tool_input.glob` and `tool_input.type` are unset; the search path (`tool_input.path`, else `cwd`) resolves with
     `os.path.realpath` to the root or below it and not under an excluded path; no folder from the search path up to the
-    root has `graphify-out/graph.json`; the status cache says `ok` and is younger than 60 s; and this session was not
+    root has `graphify-out/graph.json`; the status cache says `ok` and is younger than 10 min; and this session was not
     already denied the same (pattern, path). Otherwise exit 0, no output.
   - The deny message: `llm-index has this identifier: call search(query="<pattern>", folder="<path>", mode="words")
     (about 10 ms). Repeat this Grep unchanged if you need its exact regex semantics; it will pass.`
   - Any exception exits 0.
   - **Cache:** `$XDG_RUNTIME_DIR/llm-index-steer/status.json` = `{"ok": bool, "at": unix_s}` for the public root only.
-    Missing or older than 60 s: allow, and start one detached refresh (`start_new_session`, stdio to `/dev/null`)
+    Missing or older than 10 min: allow, and start one detached refresh (`start_new_session`, stdio to `/dev/null`)
     under a non-blocking `flock` on `refresh.lock`. The refresh runs `@mcp@`, sends `initialize`,
     `notifications/initialized` and one `tools/call` of `status`, reads the `source` root's `state` (2.95 s on
     p620), and writes the file atomically (temp file and rename); any failure writes `ok: false`. It removes
@@ -87,7 +87,7 @@ The approved spec's decisions:
    - deny: `adopt_uuid` under the root with a fresh `ok` cache exits 2, and stderr holds
      `search(query="adopt_uuid", folder="<root>/sub", mode="words")`;
    - pass (exit 0, empty stderr): `a.*b`, `foo bar`, `x` (too short), a `glob` set, a `type` set, a path outside the
-     root, an excluded path, a folder with `graphify-out/graph.json` above it, a missing cache, a 61 s old cache, a
+     root, an excluded path, a folder with `graphify-out/graph.json` above it, a missing cache, a 601 s old cache, a
      not-ok cache, `tool_name` `Glob`, `Read`, `Edit`, `Bash`;
    - a missing cache starts the stub refresh, and the cache appears with `ok: true`; the stub's argv log shows only
      the public MCP arguments;
@@ -187,6 +187,8 @@ Set `local.llmIndex.steer.enable = false` on p620 and deploy, or `export LLM_IND
 - 3: `python3 -I scripts/test_steer_usage.py` → all cases passed
 - 3: `python3 -I scripts/steer-usage.py --since <now-14d> --until <now>` → 1146 transcripts, search 9/1408
 - 3: `ruff check scripts/steer-usage.py scripts/test_steer_usage.py` → All checks passed
+- 1: `bash hosts/common/nixos/llm-index-steer.test.sh` → 50 passed, 0 failed (three runs, TTL 10 min follow-up)
+- 1 red: `bash llm-index-steer.test.sh with the 60 s script` → FAIL deny on a 5-minute-old cache
 
 ## Review triage
 
@@ -206,3 +208,4 @@ Set `local.llmIndex.steer.enable = false` on p620 and deploy, or `export LLM_IND
 - codex-diff r1 F7 a second refresh could run for one miss => fixed (hosts/common/nixos/llm-index-steer.py)
 - codex-diff r1 F8 trailing newline passed the identifier check => fixed (hosts/common/nixos/llm-index-steer.py)
 - codex-diff r1 F9 a future-dated cache counted as fresh => fixed (hosts/common/nixos/llm-index-steer.py)
+- codex-diff r2: 0 findings
