@@ -48,10 +48,10 @@ chmod +x "$tmp/herdr-team-off" "$tmp/herdr-team-on"
 tool=$tmp/herdr-team-off
 code=0
 "$tmp/herdr-team-on" up t3677 review >"$tmp/out" 2>"$tmp/err" || code=$?
-[[ $code == 2 ]] && jq -e '.outcome == "refused" and (.reason | test("#3695"))' "$tmp/out" >/dev/null \
-  || {
-    echo "FAIL agent-user-up-refused: exit $code $(cat "$tmp/out")" >&2; exit 1
-  }
+if [[ $code != 2 ]] || ! jq -e '.outcome == "refused" and (.reason | test("#3695"))' "$tmp/out" >/dev/null; then
+  echo "FAIL agent-user-up-refused: exit $code $(cat "$tmp/out")" >&2
+  exit 1
+fi
 [[ -z $(find "$rt" "$tmp/work" -mindepth 1 -print -quit) ]] || {
   echo 'FAIL agent-user-up left state' >&2; exit 1
 }
