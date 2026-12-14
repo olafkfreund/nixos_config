@@ -16,6 +16,9 @@ in
   # User passwords
   "secrets/user-password-olafkfreund.age".publicKeys = allUsers ++ allHosts;
 
+  # Syncthing GUI password (#3677), plaintext, for services.syncthing.guiPasswordFile. Every host runs Syncthing.
+  "secrets/syncthing-gui.age".publicKeys = allUsers ++ allHosts;
+
   # API Keys - Available on all hosts for development/AI tools
   "secrets/api-openai.age".publicKeys = allUsers ++ allHosts;
   "secrets/api-gemini.age".publicKeys = allUsers ++ allHosts;
@@ -36,6 +39,9 @@ in
   # Edit: agenix -e secrets/api-deepgram.age
   "secrets/api-deepgram.age".publicKeys = allUsers ++ allHosts;
   "secrets/api-github-token.age".publicKeys = allUsers ++ allHosts;
+  # The agent user's pre-enrolled bus identity (#3677): MATRIX_USER_ID and MATRIX_ACCESS_TOKEN lines, minted by the
+  # owner with scripts/agent-bus-enrol.sh.
+  "secrets/agent-bus.age".publicKeys = allUsers ++ [ p620 ];
   # Cachix auth token (JWT). Decrypted to /run/agenix/cachix-auth-token on
   # every host and exported as CACHIX_AUTH_TOKEN via load-api-keys, so
   # `cachix push` works from any shell without a per-host `cachix authtoken`.

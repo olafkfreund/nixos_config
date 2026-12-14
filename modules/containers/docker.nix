@@ -84,8 +84,9 @@ in
       # also stops container output counting against journald's SystemMaxUse.
       logDriver = "local";
       rootless = {
-        enable = cfg.rootless;
-        setSocketVariable = cfg.rootless;
+        # mkDefault: features.agentUser runs a rootless daemon for `agent` beside the rootful one (#3677).
+        enable = lib.mkDefault cfg.rootless;
+        setSocketVariable = lib.mkDefault cfg.rootless;
       };
       # Explicitly disable Docker Swarm
       daemon.settings = {

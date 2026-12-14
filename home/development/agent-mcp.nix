@@ -20,7 +20,8 @@ let
 
   guard = path: [{ inherit path; kind = "executable"; }];
 
-  llmIndexChild = lib.optionals (lib.attrByPath [ "services" "llm-index" "enable" ] false config) [ "llm-index" ];
+  # Where this user has an llm-index server config, the indexer's own or the agent's snapshot reader (#3677).
+  llmIndexChild = lib.optionals (config.xdg.configFile ? "llm-index/config.toml") [ "llm-index" ];
   llmIndexAttr = lib.optionalAttrs (llmIndexChild != [ ]) { child_mcp = llmIndexChild; };
 
   settings = {
@@ -63,6 +64,15 @@ let
       coder_markers = {
         codex.CODEX_CODER = "1";
         agy.AGY_CODER = "1";
+      };
+    };
+    # agent-mcp #118 cheapest-first routing (#3697): cold history starts on today's tier pairs. Only routed runs in
+    # risky domains get a floor; with no role or tier floors, no run that works today is checked or refused.
+    routing = {
+      inherit (team) ladder;
+      start = { light = "r0"; standard = "r1"; heavy = "r3"; };
+      floors = {
+        domains = { security = "r2"; secrets = "r2"; deploy = "r2"; };
       };
     };
     herdr.enabled = true;

@@ -23,6 +23,8 @@ case "$sub ${2:-}" in
   'up implement' | 'finish implement') refuse 'Codex implementation moved to Handoff via agent-mcp (backend codex, role worker)' ;;
   'up agy-implement' | 'finish agy-implement') refuse 'Antigravity implementation moved to Handoff via agent-mcp and requires agyTarget to be enabled' ;;
 esac
+# Members would run as the owner; until #3695 they do not start while agents run as `agent` (#3677).
+[[ $sub != up || $agent_user != true ]] || refuse 'agents run as the agent user here: team members wait for #3695; use handoff through agent-mcp'
 
 if [[ ${HERDR_ENV:-} == 1 && -n ${HERDR_SOCKET_PATH:-} && -n ${HERDR_WORKSPACE_ID:-} ]]; then
   backend=tui

@@ -91,6 +91,12 @@ in
   };
 
   config = mkIf cfg.enable {
+    age.secrets."syncthing-gui" = {
+      file = ../../secrets/syncthing-gui.age;
+      owner = cfg.user;
+      mode = "0400";
+    };
+
     # Syncthing service configuration
     services.syncthing = {
       enable = true;
@@ -100,12 +106,16 @@ in
       configDir = "/home/${cfg.user}/.config/syncthing";
       openDefaultPorts = cfg.openFirewall;
       inherit (cfg) guiAddress;
+      # The GUI answered any local uid without a login (#3677); the password loads at runtime.
+      guiPasswordFile = config.age.secrets."syncthing-gui".path;
 
       # Declarative configuration
       overrideDevices = true;
       overrideFolders = true;
 
       settings = {
+        gui.user = cfg.user;
+
         # Configure peer devices
         devices = syncDevices;
 

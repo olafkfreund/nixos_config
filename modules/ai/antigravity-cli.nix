@@ -14,7 +14,7 @@
 # Hard-cut from `gemini` to `agy`: no transitional shell alias retained,
 # per the explicit policy choice in the migrating PR.
 let
-  inherit (lib) mkIf mkDefault;
+  inherit (lib) mkIf mkDefault mkOption types;
   cfg = config.features.ai;
   package = pkgs.customPkgs.antigravity-cli;
   environmentVariables = { };
@@ -37,8 +37,21 @@ let
         }
     else
       package;
+  # With agents running as `agent` (#3677), the desktop entry goes through the owner's agy wrapper.
+  launcher =
+    if config.features.agentUser.enable or false
+    then "${config.features.agentUser.launch.wrappers}/bin/agy"
+    else "${agy}/bin/agy";
 in
 {
+  # The system agy, for features.agentUser's allowed list (#3677).
+  options.features.ai.agyPackage = mkOption {
+    type = types.package;
+    internal = true;
+    readOnly = true;
+    default = agy;
+  };
+
   config = mkIf (cfg.enable && cfg.antigravity-cli) {
     environment = {
       systemPackages = [ agy ];
@@ -55,7 +68,7 @@ in
           [Desktop Entry]
           Name=Antigravity CLI
           Comment=Google Antigravity AI Command Line Interface (agy)
-          Exec=env -u OPENAI_API_KEY -u OPENAI_API_KEY_FILE -u GEMINI_API_KEY -u GEMINI_API_KEY_FILE -u GOOGLE_API_KEY -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE ${agy}/bin/agy --dangerously-skip-permissions
+          Exec=env -u OPENAI_API_KEY -u OPENAI_API_KEY_FILE -u GEMINI_API_KEY -u GEMINI_API_KEY_FILE -u GOOGLE_API_KEY -u ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY_FILE ${launcher} --dangerously-skip-permissions
           Icon=terminal
           Type=Application
           Terminal=true
