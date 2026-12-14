@@ -4,6 +4,7 @@
 # The shell plugin (Super+Ctrl+Alt+I, menu entry) comes from the same flake input.
 { config, lib, inputs, ... }:
 let
+  contextMode = config.features.ai.contextMode or false; # system flag, read here for the nested HM module (#3683)
   hostCfg = config.local.llmIndex;
 in
 {
@@ -83,7 +84,8 @@ in
       programs.nixarchy.plugins."olafkfreund.llm-index".src =
         inputs.nixarchy-llm-index.packages.${pkgs.stdenv.hostPlatform.system}.plugin;
       local.omarchy.enableOnce = [ "olafkfreund.llm-index" ];
-      home.file.".claude/rules/llm-index.md".text = cfg.agentInstructions + "\n" + builtins.readFile ./llm-index-private.md;
+      home.file.".claude/rules/llm-index.md".text = cfg.agentInstructions + "\n" + builtins.readFile ./llm-index-private.md
+        + lib.optionalString contextMode "\nllm-index finds files on this machine. ctx_search searches output that context-mode indexed for this project; pass scope: session to limit it to this session.\n";
 
       # Converge each client's `llm-index` entry on the current store path; write only
       # on a difference. Never `exit`: activation entries are one script.

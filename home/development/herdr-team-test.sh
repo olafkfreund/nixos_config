@@ -1575,7 +1575,7 @@ ok claude-refusals
 creset
 ANTHROPIC_API_KEY=decoy ANTHROPIC_API_KEY_FILE=decoy up t1 claude-review
 w=$(field t1 claude-review work)
-[[ $(cat "$TEST_STATE/launched") == "claude --model opus --effort medium --permission-mode plan --settings $w/claude-settings.json --exclude-dynamic-system-prompt-sections --strict-mcp-config --mcp-config $w/claude-mcp.json --tools Bash,Read,Glob,Grep,ToolSearch --disable-slash-commands" ]] \
+[[ $(cat "$TEST_STATE/launched") == "claude --model opus --effort medium --permission-mode plan --settings $w/claude-settings.json --exclude-dynamic-system-prompt-sections --strict-mcp-config --mcp-config $w/claude-mcp.json --tools Bash,Read,Glob,Grep,ToolSearch --disallowedTools mcp__plugin_context-mode_context-mode__ctx_execute,mcp__plugin_context-mode_context-mode__ctx_batch --disable-slash-commands" ]] \
   || die "claude review launch: $(cat "$TEST_STATE/launched")"
 [[ $(cat "$TEST_STATE/lean-env") == $'ENABLE_CLAUDEAI_MCP_SERVERS=false\nSLASH_COMMAND_TOOL_CHAR_BUDGET=2000' ]] \
   || die "claude lean env: $(cat "$TEST_STATE/lean-env")"
@@ -1605,7 +1605,7 @@ creset
 up t1 claude-review
 up t1 claude-implement --step 3
 w=$(field t1 claude-implement work)
-[[ $(tail -n1 "$TEST_STATE/launched") == "claude --model sonnet --effort medium --permission-mode bypassPermissions --settings $w/claude-settings.json --exclude-dynamic-system-prompt-sections --strict-mcp-config --mcp-config $w/claude-mcp.json --tools Bash,Read,Edit,Write,Glob,Grep,ToolSearch" ]] \
+[[ $(tail -n1 "$TEST_STATE/launched") == "claude --model sonnet --effort medium --permission-mode bypassPermissions --settings $w/claude-settings.json --exclude-dynamic-system-prompt-sections --strict-mcp-config --mcp-config $w/claude-mcp.json --tools Bash,Read,Edit,Write,Glob,Grep,ToolSearch --disallowedTools mcp__plugin_context-mode_context-mode__ctx_execute,mcp__plugin_context-mode_context-mode__ctx_batch" ]] \
   || die "Claude implementation launch: $(tail -n1 "$TEST_STATE/launched")"
 jq -e --arg g "$(printf '%q' "$guard")" '.hooks.PreToolUse == [{matcher:"Bash",hooks:[{type:"command",command:$g,timeout:5,onFailure:"block"}]}]
   and .disableClaudeAiConnectors == true and (.hooks | has("Stop") and has("UserPromptSubmit"))' "$w/claude-settings.json" >/dev/null \

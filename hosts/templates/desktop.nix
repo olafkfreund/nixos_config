@@ -52,6 +52,7 @@
       features.ai.enable = lib.mkDefault true;
       features.ai.antigravity-cli = lib.mkDefault true;
       features.ai.claude-desktop = lib.mkDefault true;
+      features.ai.contextMode = lib.mkDefault true; # #3683
       features.media.droidcam = lib.mkDefault false;
       services.openssh.enable = lib.mkDefault true;
     }

@@ -4,6 +4,7 @@ let
   dev = config.features.development;
   # The same gate as claude-code-mcp.nix, which installs the wrapper.
   mcpCfg = if osConfig == null then { } else osConfig.features.ai.mcp or { };
+  contextMode = osConfig != null && (osConfig.features.ai.contextMode or false); # #3683
   obsidianActive = (mcpCfg.enable or false) && (mcpCfg.obsidian.enable or false) && (config.features.desktop.obsidian or false);
   hookCmd = "${config.home.homeDirectory}/.local/bin/codex-nix-format";
   team = import ../../modules/programs/agent-team.nix;
@@ -57,13 +58,13 @@ in
 
   # Complementary dev tooling that pairs well with AI-assisted coding.
   # Codex owns ~/.codex/config.toml; activation edits its root keys in place.
-  home.packages = with pkgs; [
+  home.packages = lib.optional contextMode pkgs.customPkgs.context-mode ++ (with pkgs; [
     prettier
     eslint
     python313Packages.black # Python formatter (pin py3.13 to match languages.nix/nvim.nix; bare `black` is py3.14 now and collides in home-manager-path)
     httpie # User-friendly HTTP client
     mcp-language-server # bridges nixd-agent to Codex as MCP tools (#1983)
-  ];
+  ]);
 
   # Stable path, so the hooks.json entry and Codex's trust hash survive rebuilds.
   home.file.".local/bin/codex-nix-format".source = codexNixFormat;
@@ -97,6 +98,13 @@ in
           ${pkgs.bash}/bin/bash ${./codex-agent-mcp.sh} "$HOME/.codex/config.toml" "${bin}/agent-mcp"
       fi
     '');
+
+    # context-mode, search tools only: registered when on, our table removed when off (#3683).
+    codexContextMode = lib.hm.dag.entryAfter [ "codexNixdMcp" "codexAgentMcp" ] ''
+      PATH="${lib.makeBinPath [ pkgs.python3 ]}:$PATH" DRY_RUN_CMD="$DRY_RUN_CMD" \
+        ${pkgs.bash}/bin/bash ${./codex-context-mode.sh} "$HOME/.codex/config.toml" \
+        "${bin}/context-mode-mcp" ${if contextMode then "on" else "off"}
+    '';
 
     # After both, for the same reason. A stale command (an old store path) is replaced (#3425).
     codexObsidianMcp = lib.mkIf obsidianActive (lib.hm.dag.entryAfter [ "codexNixdMcp" "codexAgentMcp" ] ''
