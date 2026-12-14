@@ -36,6 +36,7 @@ in
     ../../modules/development/default.nix
     ../../modules/security/secrets.nix
     ../../modules/secrets/api-keys.nix
+    ../../modules/security/agent-user.nix # coding agents as their own user, without sudo (#3677)
     ../../modules/containers/docker.nix
     ../../modules/containers/k3d.nix # k3d (k3s in Docker) cluster — ArgoCD + factory/fides workloads
     ../../modules/scrcpy/default.nix
@@ -54,6 +55,8 @@ in
   host.class = "workstation";
   # Stages razer's closure each night and switches p620 itself after draining
   # its CI runners; the drain was tested live on 2026-11-27 (nixarchy#1967).
+  features.agentUser.enable = true; # #3677
+
   features.guarded-upgrade = {
     enable = true;
     autoActivate = true;

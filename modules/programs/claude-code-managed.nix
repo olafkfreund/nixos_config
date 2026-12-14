@@ -580,6 +580,8 @@ let
     disruptive="$disruptive|$just"'(gc|cleanup|boot-space-clean|fix-agenix-remote|p510-clear-sessions|update)'"$end"
     disruptive="$disruptive"'|nix-collect-garbage|nix[[:space:]]+store[[:space:]]+optimise'
     disruptive="$disruptive"'|systemctl[[:space:]]+[^|;]*(restart|stop)'
+    # The agent user's one root action, a switch of origin/main (#3677).
+    disruptive="$disruptive"'|systemctl[[:space:]]+[^|;]*start[^|;]*agent-deploy'
     disruptive="$disruptive"'|(^|[[:space:]])(reboot|poweroff|shutdown)([[:space:]]|$)'
 
     if printf '%s' "$checked" | ${pkgs.gnugrep}/bin/grep -qE "($disruptive)"; then

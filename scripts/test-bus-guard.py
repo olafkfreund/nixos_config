@@ -338,6 +338,24 @@ os.close(fd)
 os.chmod(guard_broken, 0o755)
 
 fail = 0
+CASES += [
+    (
+        "c3lzdGVtY3RsIHN0YXJ0IGFnZW50LWRlcGxveS5zZXJ2aWNl",
+        2,
+        "#3677: agent-deploy start",
+    ),
+    (
+        "QUdFTlRfQlVTX0FOTk9VTkNFRD0xIHN5c3RlbWN0bCBzdGFydCBhZ2VudC1kZXBsb3kuc2VydmljZQ==",
+        0,
+        "ESCAPE: agent-deploy announced",
+    ),
+    (
+        "c3lzdGVtY3RsIHN0YXR1cyBhZ2VudC1kZXBsb3kuc2VydmljZQ==",
+        0,
+        "#3677: agent-deploy status is read-only",
+    ),
+]
+
 for g, b64, want, label in [(guard, *c) for c in CASES] + [
     (guard_broken, *("bHMgLWxh", 2, "#3047 prepare failure denies (ls -la)"))
 ]:
