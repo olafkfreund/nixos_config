@@ -65,6 +65,15 @@ let
         agy.AGY_CODER = "1";
       };
     };
+    # agent-mcp #118 cheapest-first routing (#3697): cold history starts on today's tier pairs. Only routed runs in
+    # risky domains get a floor; with no role or tier floors, no run that works today is checked or refused.
+    routing = {
+      inherit (team) ladder;
+      start = { light = "r0"; standard = "r1"; heavy = "r3"; };
+      floors = {
+        domains = { security = "r2"; secrets = "r2"; deploy = "r2"; };
+      };
+    };
     herdr.enabled = true;
     # agent-mcp #38: the backend a run gets when the caller names none (team policy: research and reviews go
     # to Codex from a Claude manager; workers are Claude).
