@@ -16,6 +16,9 @@ in
   # User passwords
   "secrets/user-password-olafkfreund.age".publicKeys = allUsers ++ allHosts;
 
+  # Syncthing GUI password (#3677), plaintext, for services.syncthing.guiPasswordFile. Every host runs Syncthing.
+  "secrets/syncthing-gui.age".publicKeys = allUsers ++ allHosts;
+
   # API Keys - Available on all hosts for development/AI tools
   "secrets/api-openai.age".publicKeys = allUsers ++ allHosts;
   "secrets/api-gemini.age".publicKeys = allUsers ++ allHosts;
