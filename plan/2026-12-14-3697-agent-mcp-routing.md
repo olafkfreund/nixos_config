@@ -251,6 +251,7 @@ None yet.
 - 4: `grep -c "picks the start rung from labelled history"` → 1 in p620 /etc/claude-code/CLAUDE.md, 1 in .codex/AGENTS.md, 1 in .gemini/AGENTS.md
 - O5: `grep -c "picks the start rung from labelled history"` on the three generated policy files → 1 each
 - O6: `nix build` of the p620 and razer toplevels → both built under set -e (pre-merge part)
+- 3: after the agy-diff r1 F1 fix, `grep -c` on handoff/SKILL.md → "runs label" 2, "runs next" 1, "route:" 1, "one level up" 0, safeguards 7
 
 ## Review triage
 
@@ -260,3 +261,5 @@ None yet.
 - codex r1 F3 O1 checks only rung count and O5 only Claude's policy file => fixed (step 1 eval compares each rung to its role pair; step 2 checks start and floors; step 4 greps CLAUDE.md, .codex/AGENTS.md and .gemini/AGENTS.md)
 - codex r1 F4 step 3's replacement range would drop the retry safeguards and the triage ask; O4 checked via an aggregate report => fixed (step 3 names what is kept; refused admissions are not labelled; O4 checks each attempt's label, escalated_from and rung)
 - codex r1 F5 step 2's check relied on step 4's later build, the build loop hid failures, and step 2's domain floors are heavy => fixed (step 2 has a direct config build and a red check, tier heavy; step 4 depends on 1-3 and runs under set -e)
+- agy-diff r1: 1 finding
+- agy-diff r1 F1 in handoff/SKILL.md the label step (incl. pass) sits under the failed-attempt lead-in and before triage, so a pass or an unclear failure is labelled in the wrong order => fixed (the label rule moves to the top of "Verify and retry" for every finished attempt; the failure ladder starts with "find the cause", triage then label)

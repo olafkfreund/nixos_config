@@ -100,7 +100,15 @@ acceptance check yourself and review the diff before committing.
 
 ## Verify and retry a tiered step
 
-Use this decision for every tiered handoff. Review the diff and verify the
+After your own acceptance check, label every finished attempt of a tiered
+step once, a pass included:
+`agent-mcp runs label <run id> --outcome pass|model-fail|brief-fail|env-fail`.
+`model-fail`: the model could not do it. `brief-fail`: the plan or prompt
+was wrong. `env-fail`: a tool, guard, quota or the machine failed. A refused
+admission (`refused: true`) is not an attempt: fix its cause and never label
+it. Only labels teach agent-mcp's pick.
+
+Use this decision for every tiered handoff that failed. Review the diff and verify the
 original linked worktree, branch and HEAD and a clean index before any retry.
 Check the run events and log for guard blocks. The only eligible outcomes are:
 
@@ -114,13 +122,8 @@ Keep valid edits and remove only invalid changes from the failed attempt
 that you can separate from existing work. Then, at most three worker
 attempts per step in all:
 
-1. **Label the attempt.** After your own acceptance check, label every
-   finished attempt once:
-   `agent-mcp runs label <run id> --outcome pass|model-fail|brief-fail|env-fail`.
-   `model-fail`: the model could not do it. `brief-fail`: the plan or prompt
-   was wrong. `env-fail`: a tool, guard, quota or the machine failed. A
-   refused admission (`refused: true`) is not an attempt: fix its cause and
-   never label it. Only labels teach agent-mcp's pick.
+1. **Find the cause.** When it is clear, label the attempt with it (above).
+   When it is unclear, triage first, then label.
 2. **Triage when the cause is unclear.** Start one read-only `kind: ask`,
    `role: explorer` on Codex with the light tier's model and effort and
    `escalated_from` set to the first run's ID. Give it the plan step,
