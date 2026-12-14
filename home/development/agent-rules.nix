@@ -28,7 +28,7 @@ let
   managedPolicy =
     assert lib.assertMsg (lib.length policyParts == 2)
       "agent-rules: expected exactly one Claude Code mechanics heading in claude-code-managed-claude.md; update the marker in agent-rules.nix";
-    builtins.replaceStrings [ "@team_table@" "@agent_routing@" ] [ team.table team.routing ] (lib.head policyParts);
+    builtins.replaceStrings [ "@team_table@" "@agent_routing@" ] [ team.table team.routingText ] (lib.head policyParts);
 
   # Drop the YAML frontmatter; everything after the closing `---` is the body.
   skill = builtins.readFile ./claude-code-skills/artifact-workflow/SKILL.md;

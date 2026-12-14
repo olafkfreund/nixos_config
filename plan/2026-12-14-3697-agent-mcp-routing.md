@@ -239,6 +239,10 @@ None yet.
 
 ## Evidence
 
+- 1: `nix eval --impure --expr '<step 1 expression>'` → true (each rung equals its role's normalized pair; ids r0-r3)
+- 1: `grep -rn "team.routing\b" --include=*.nix .` → no hits (exit 1)
+- O1: `nix eval --impure --expr '<step 1 expression>'` → true
+
 ## Review triage
 
 - codex r1: 5 findings

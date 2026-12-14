@@ -29,8 +29,25 @@ let
     standard = roles.worker;
     heavy = roles.manager;
   };
+  # agent-mcp's cheapest-first ladder (#3697): one rung per role pair, cheapest first.
+  # agy model names carry the effort, as in home/development/agent-mcp.nix.
+  rungPairs = r: {
+    claude = { inherit (r.claude) model effort; };
+    codex = { inherit (r.codex) model effort; };
+  } // (if agyTarget then { agy.model = "${r.agy.model}-${r.agy.effort}"; } else { });
+  ladderRoles = [ roles.explorer roles.worker roles.reviewer roles.manager ];
+  ladderList = builtins.genList (i: { id = "r${toString i}"; } // rungPairs (builtins.elemAt ladderRoles i))
+    (builtins.length ladderRoles);
+  # Two rungs with one pair would stall the climb, so refuse them at evaluation.
+  distinctPairs = backend:
+    let pairs = map (rung: builtins.toJSON rung.${backend}) ladderList;
+    in builtins.length pairs == builtins.length (builtins.attrNames (builtins.listToAttrs
+      (map (p: { name = p; value = true; }) pairs)));
+  ladder =
+    assert builtins.all distinctPairs (builtins.attrNames (rungPairs roles.worker));
+    ladderList;
   # Who implements and reviews; fills @agent_routing@ in the managed policy.
-  routing =
+  routingText =
     if agyTarget then ''
       - Default routing: large mechanical edits → the manager's own worker or
         Codex (`handoff`); small tricky logic → Codex (`handoff`); the rest → the
@@ -51,7 +68,7 @@ let
     + (if r ? agy then " `${r.agy.model}-${r.agy.effort}` |" else "");
 in
 {
-  inherit roles tiers agyTarget routing;
+  inherit roles tiers agyTarget routingText ladder;
   limits = { subagents = 4; depth = 1; };
   table = ''
     | Role | Claude Code | Codex | agy |
