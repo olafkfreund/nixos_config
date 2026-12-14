@@ -182,6 +182,7 @@ test-guards:
     @bash ./home/development/codex-mcp-disable.test.sh
     @bash ./hosts/common/nixos/llm-index-guard.test.sh
     @python3 -I ./scripts/test_nix_query.py
+    @python3 -I ./home/development/claude-code-skills/handoff/route-outcomes.test.py
     @bash ./scripts/test-guard-safe-recipes.sh
 
 # Check for available updates
