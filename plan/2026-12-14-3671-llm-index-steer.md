@@ -168,6 +168,13 @@ None yet.
 - O1: `bash hosts/common/nixos/llm-index-steer.test.sh` → deny cases pass
 - O2: `bash hosts/common/nixos/llm-index-steer.test.sh` → pass cases pass; state names no private root
 - O3: `bash hosts/common/nixos/llm-index-steer.test.sh` → fail-open, repeat, race and kill-switch cases pass
+- 2: `just test-guards` → rc 0; llm-index-steer 40 passed
+- 2: `python3 -I o5check.py <built settings: p620 on, forced off, razer>` → on minus steer == off; razer none
+- 2: `python3 -I bench3671.py <built script>` → 200/200 exit 2, median 39.9 ms, p95 43.0 ms
+- 2: `strace -f -e trace=openat <built script> refresh` → 165 opens, public.db yes, private.db 0
+- O3: `python3 -I bench3671.py <built script>` → p95 43.0 ms (under 50)
+- O4: `python3 -I o5check.py` → 189-char note in built Codex and agy AGENTS.md; absent with the option off
+- O5: `python3 -I o5check.py` → steer hooks only with the option on; razer settings have none
 
 ## Review triage
 
