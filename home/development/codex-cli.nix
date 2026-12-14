@@ -99,8 +99,10 @@ in
     codexAgentMcp = lib.mkIf (dev.enable && dev.agentMcp) (lib.hm.dag.entryAfter [ "codexNixdMcp" ] ''
       if [ -x "${codexPath}" ]; then
         # The helper runs bare `codex`: this user's own CLI, not the agent-as wrapper on the profile (#3677).
-        PATH="${pkgs.writeShellScriptBin "codex" ''exec ${codexRun} "$@"''}/bin:${bin}:${lib.makeBinPath [ pkgs.jq pkgs.python3 ]}:$PATH" DRY_RUN_CMD="$DRY_RUN_CMD" \
-          ${pkgs.bash}/bin/bash ${./codex-agent-mcp.sh} "$HOME/.codex/config.toml" "${bin}/agent-mcp"
+        # A function, not a package: the closure check refuses any other bin/codex. The subshell scopes it.
+        (codex() { ${codexRun} "$@"; }; export -f codex
+        PATH="${bin}:${lib.makeBinPath [ pkgs.jq pkgs.python3 ]}:$PATH" DRY_RUN_CMD="$DRY_RUN_CMD" \
+          ${pkgs.bash}/bin/bash ${./codex-agent-mcp.sh} "$HOME/.codex/config.toml" "${bin}/agent-mcp")
       fi
     '');
 

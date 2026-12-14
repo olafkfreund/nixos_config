@@ -118,12 +118,18 @@ pkgs.testers.runNixOSTest {
       # A store shim first on PATH that finds the CLI by name, like Omarchy's agent-dispatch.
       programs.bash.interactiveShellInit =
         let
-          shim = pkgs.writeShellScriptBin "claude" ''
-            d=$(dirname "$0"); PATH=''${PATH//"$d:"/}
-            exec claude "$@"
-          '';
+          shim = pkgs.writeTextFile {
+            name = "agent-dispatch";
+            destination = "/share/omarchy/agent-dispatch/claude";
+            executable = true;
+            text = ''
+              #!${pkgs.runtimeShell}
+              d=$(dirname "$0"); PATH=''${PATH//"$d:"/}
+              exec claude "$@"
+            '';
+          };
         in
-        ''PATH=$HOME/bin:$HOME/.cargo/bin:${shim}/bin:$PATH'';
+        ''PATH=$HOME/bin:$HOME/.cargo/bin:${shim}/share/omarchy/agent-dispatch:$PATH'';
       features.agentUser = {
         enable = true;
         deploy = {
