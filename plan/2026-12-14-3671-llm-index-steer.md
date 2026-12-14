@@ -188,7 +188,7 @@ Set `local.llmIndex.steer.enable = false` on p620 and deploy, or `export LLM_IND
 - 3: `python3 -I scripts/steer-usage.py --since <now-14d> --until <now>` → 1146 transcripts, search 9/1408
 - 3: `ruff check scripts/steer-usage.py scripts/test_steer_usage.py` → All checks passed
 - 1: `bash hosts/common/nixos/llm-index-steer.test.sh` → 50 passed, 0 failed (three runs, TTL 10 min follow-up)
-- 1 red: `bash llm-index-steer.test.sh` on the 60 s script → FAIL deny on a 5-minute-old cache
+- 1 red: `bash llm-index-steer.test.sh with the 60 s script` → FAIL deny on a 5-minute-old cache
 
 ## Review triage
 
