@@ -1,9 +1,127 @@
 # A separate Unix user for coding agents, without sudo, Docker or the owner's files (#3677).
 # Design: spec/2026-12-14-3677-agent-user.md. Off restores today's behaviour.
-{ config, lib, pkgs, ... }:
+{ config, lib, options, pkgs, ... }:
 with lib; let
   cfg = config.features.agentUser;
   inherit (cfg) owner;
+
+  # pkgs carries the guard overlay below, so these are the guarded copies.
+  guarded = {
+    claude = "${pkgs.claude-code-native}/bin/claude";
+    codex = "${pkgs.codex}/bin/codex";
+    agy = "${config.features.ai.agyPackage or pkgs.customPkgs.antigravity-cli}/bin/agy";
+  };
+  agentPath = "/etc/profiles/per-user/agent/bin:/run/wrappers/bin:/run/current-system/sw/bin:/home/agent/.local/bin"; # last: codex-project
+
+  # As agent: enter /home/agent/src/<name> (or /home/agent for "-") and run the command. Never falls back.
+  agentEnter = pkgs.writeShellApplication {
+    name = "agent-enter";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      name=''${1:?usage: agent-enter <name|-> [cmd...]}
+      shift
+      uid=$(id -u)
+      export XDG_RUNTIME_DIR=/run/user/$uid DOCKER_HOST=unix:///run/user/$uid/docker.sock
+      refuse() {
+        echo "agent-as: $1" >&2
+        echo "The agent's clones in /home/agent/src:" >&2
+        find /home/agent/src -mindepth 1 -maxdepth 1 -printf '  %f\n' >&2 2>/dev/null || :
+        echo "Clone it as agent (agent-as - git clone https://github.com/...), or run claude-owner, codex-owner or agy-owner as yourself." >&2
+        exit 2
+      }
+      if [ "$name" = - ]; then
+        cd /home/agent
+      else
+        [[ $name =~ ^[A-Za-z0-9._-]+$ ]] || refuse "bad repository name: $name"
+        d=$(realpath -e "/home/agent/src/$name" 2>/dev/null) || refuse "no clone named $name"
+        [[ $d == /home/agent/src/?* ]] || refuse "$name resolves outside /home/agent/src"
+        [ "$(stat -c %U "$d")" = agent ] || refuse "$d is not the agent's"
+        cd "$d"
+      fi
+      [ $# -gt 0 ] || set -- bash -l
+      exec "$@"
+    '';
+  };
+
+  # As the owner: hand the command to agent-enter with a fixed environment; no shell in between.
+  agentAs = pkgs.writeShellScriptBin "agent-as" ''
+    if [ $# -lt 1 ]; then echo "usage: agent-as <repo|-> [cmd...]" >&2; exit 2; fi
+    name=$1
+    shift
+    cd /
+    exec /run/wrappers/bin/sudo -u agent -H -- ${pkgs.coreutils}/bin/env -i \
+      HOME=/home/agent USER=agent LOGNAME=agent PATH=${agentPath} \
+      TERM="''${TERM:-dumb}" COLORTERM="''${COLORTERM:-}" LANG="''${LANG:-C.UTF-8}" \
+      ${agentEnter}/bin/agent-enter "$name" "$@"
+  '';
+
+  # The owner's claude, codex, agy and codex-project: the checkout's origin name, else its basename, else "-".
+  wrapper = cmd: pkgs.writeShellScriptBin cmd ''
+    name=-
+    if top=$(${pkgs.git}/bin/git -c core.fsmonitor=false rev-parse --show-toplevel 2>/dev/null); then
+      url=$(${pkgs.git}/bin/git -c core.fsmonitor=false -C "$top" remote get-url origin 2>/dev/null) || url=
+      if [ -n "$url" ]; then
+        n=''${url%/}; n=''${n%.git}; n=''${n##*/}; name=''${n##*:}
+      else
+        name=''${top##*/}
+      fi
+    fi
+    exec ${agentAs}/bin/agent-as "$name" ${cmd} "$@"
+  '';
+  wrappers = pkgs.symlinkJoin {
+    name = "agent-as-wrappers";
+    paths = [ agentAs (wrapper "claude") (wrapper "codex") (wrapper "agy") (wrapper "codex-project") ];
+  };
+  # The owner's explicit escape: the guarded binary with the flag, as the owner.
+  ownerCmds = pkgs.symlinkJoin {
+    name = "agent-owner-commands";
+    paths = mapAttrsToList
+      (cli: exe: pkgs.writeShellScriptBin "${cli}-owner" ''
+        export AGENT_GUARD_OWNER=1 AGENT_GUARD_VIA=owner
+        exec ${exe} "$@"
+      '')
+      guarded;
+  };
+
+  # Every executable the owner's PATH may resolve claude, codex or agy to, by realpath (one per line).
+  allowed = pkgs.runCommand "agent-allowed-executables" { } ''
+    for f in ${wrappers}/bin/* ${ownerCmds}/bin/* ${guarded.claude} ${guarded.codex} ${guarded.agy} \
+      ${pkgs.customPkgs.antigravity-cli}/bin/agy ${pkgs.nixi-claude}/bin/claude; do
+      realpath -e "$f"
+    done | sort -u >$out
+  '';
+
+  # Fails, naming the offender, on an unguarded copy the owner's interactive PATH can reach.
+  pathCheck = pkgs.writeShellApplication {
+    name = "agent-path-check";
+    excludeShellChecks = [ "SC2016" ]; # the login shell expands $PATH, not this script
+    runtimeInputs = [ pkgs.coreutils pkgs.gnugrep ];
+    text = ''
+      bad=0
+      fail() { echo "agent-user (#3677): $1" >&2; bad=1; }
+      [ ! -e "$HOME/.local/share/claude" ] || fail "remove $HOME/.local/share/claude, an unguarded Claude install outside Nix"
+      out=$(cd "$HOME" && timeout 60 env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" TERM=dumb \
+        ${pkgs.bashInteractive}/bin/bash -ic 'printf "\n@@PATH@@%s\n" "$PATH"' </dev/null 2>/dev/null) || :
+      path=$(printf '%s\n' "$out" | sed -n 's/^@@PATH@@//p' | tail -1)
+      for d in "/etc/profiles/per-user/$USER/bin" /run/current-system/sw/bin; do
+        case ":$path:" in *":$d:"*) ;; *) fail "the interactive PATH lacks $d: $path" ;; esac
+      done
+      for c in claude codex agy; do
+        while IFS= read -r p; do
+          r=$(realpath -e "$p")
+          grep -Fxq "$r" ${allowed} && continue
+          # A store script that names no CLI binary finds it on PATH, and so meets the guard (Omarchy's
+          # agent-dispatch); the closure check covers every store path of the generation.
+          if [[ $r == /nix/store/* ]] && [ "$(head -c2 "$r")" = '#!' ] \
+            && ! grep -qE '/nix/store/[^[:space:]"]*/bin/(claude|codex|agy)([^[:alnum:]_-]|$)' "$r"; then
+            continue
+          fi
+          fail "$p ($r) is an unguarded $c; remove it"
+        done < <(PATH=$path type -aP "$c" || :)
+      done
+      exit "$bad"
+    '';
+  };
 
   # The only root work the agent may ask for: deploy the fetched `main` commit, nothing else.
   deployScript = pkgs.writeShellScript "agent-deploy" ''
@@ -31,6 +149,14 @@ in
 {
   options.features.agentUser = {
     enable = mkEnableOption "the separate `agent` user for coding agents (#3677)";
+
+    launch = mkOption {
+      type = types.attrsOf types.package;
+      internal = true;
+      readOnly = true;
+      default = { inherit agentEnter wrappers ownerCmds allowed pathCheck; };
+      description = "The launch set the owner's Home Manager profile installs (home/development/agent-as.nix).";
+    };
 
     owner = mkOption {
       type = types.str;
@@ -64,7 +190,10 @@ in
     };
   };
 
-  config = mkIf cfg.enable {
+  config = mkIf cfg.enable (mkMerge [{
+    # After the overlays that define these packages; Home Manager uses the same pkgs.
+    nixpkgs.overlays = mkAfter [ (import ../../overlays/agent-guard.nix) ];
+
     users.groups.agent = { };
     # Declared alone, not through hostUsers: no wheel, docker, ydotool, input, libvirtd or users.
     users.users.agent = {
@@ -79,9 +208,6 @@ in
       description = "Coding agents (#3677)";
     };
     services.openssh.settings.DenyUsers = [ "agent" ];
-
-    # Its own Home Manager user: agent modules only, its own config homes and logins.
-    home-manager.users.agent = import ../../Users/agent/p620_home.nix;
 
     # 0755 today, so any uid could read it.
     systemd.tmpfiles.rules = [ "z /home/${owner}/Documents 0700 ${owner} users -" ];
@@ -118,5 +244,9 @@ in
       assertion = !(elem "users" config.users.users.agent.extraGroups) && config.users.users.agent.group == "agent";
       message = "features.agentUser: agent must stay outside `users`, or root:users 0640 files open to it.";
     }];
-  };
+  }
+    # Its own Home Manager user: agent modules only, its own config homes and logins. Absent in the VM test.
+    (optionalAttrs (options ? home-manager) {
+      home-manager.users.agent = import ../../Users/agent/p620_home.nix;
+    })]);
 }

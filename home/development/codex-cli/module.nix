@@ -34,6 +34,12 @@ in
       };
       description = "Shell aliases for codex";
     };
+
+    projectHelper = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Install ~/.local/bin/codex-project. Off for the owner when agents run as `agent` (#3677).";
+    };
   };
 
   config = mkIf cfg.enable {
@@ -46,7 +52,7 @@ in
       };
 
       # Integration script for development workflow
-      file.".local/bin/codex-project" = {
+      file.".local/bin/codex-project" = mkIf cfg.projectHelper {
         text = ''
           #!/usr/bin/env bash
           # OpenAI Codex project integration script

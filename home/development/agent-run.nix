@@ -1,4 +1,4 @@
-{ pkgs, lib, ... }:
+{ pkgs, lib, osConfig ? null, ... }:
 let
   agyMember = true;
   team = import ../../modules/programs/agent-team.nix;
@@ -23,6 +23,7 @@ let
     runtimeInputs = with pkgs; [ jq coreutils util-linux procps git gnugrep gnused gawk findutils systemd ];
     text = ''
       agy_member=${lib.boolToString agyMember}
+      agent_user=${lib.boolToString (osConfig != null && (osConfig.features.agentUser.enable or false))}
       sink_path=${sandbox.herdr-team-sink}/bin/herdr-team-sink
       review_model=${team.roles.reviewer.codex.model}
       review_effort=${team.roles.reviewer.codex.effort}

@@ -7,6 +7,7 @@
   imports = [
     ./profile.nix
     ./herdr.nix
+    ../../home/development/agent-as.nix # #3677: claude, codex and agy run as agent
   ];
 
   # With agents running as `agent` (#3677), the agy probe runs in the agent's account, not here.
