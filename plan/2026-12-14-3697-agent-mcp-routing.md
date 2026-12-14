@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3697
 spec: spec/2026-12-14-3697-agent-mcp-routing.md
 tiers:
