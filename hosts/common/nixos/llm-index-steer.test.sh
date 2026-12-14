@@ -88,7 +88,9 @@ for t in Glob Read Edit Bash; do
 done
 cache false
 expect "pass not-ok cache" 0 "$(grep_ev notok_ident "$root/sub")"
-cache true 61
+cache true 300
+expect "deny on a 5-minute-old cache" 2 "$(grep_ev warm_ident "$root/sub")"
+cache true 601
 expect "pass stale cache" 0 "$(grep_ev stale_ident "$root/sub")"
 settle
 cache true -120
@@ -196,7 +198,7 @@ case $len in '' | *[!0-9]*) bad "session note: $note ($len)" ;; *) [ "$len" -le 
 cache false
 note=$(printf '{"session_id":"s1"}' | hook start)
 [ -z "$note" ] && ok "no note when not ok" || bad "note when not ok: $note"
-cache true 61
+cache true 601
 note=$(printf '{"session_id":"s1"}' | hook start)
 [ -z "$note" ] && ok "no note when stale" || bad "note when stale: $note"
 settle

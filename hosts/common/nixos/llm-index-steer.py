@@ -24,7 +24,7 @@ EXCLUDE = json.loads("""@exclude@""")
 MCP = json.loads("""@mcp@""")
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_.:-]{2,63}")
 SESSION = re.compile(r"[A-Za-z0-9-]{1,64}")
-TTL = 60
+TTL = 600  # 10 min: subagents Grep in bursts minutes apart (#3671 follow-up)
 NOTE = (
     f"llm-index indexes the code under {ROOT}. For an exact identifier there, use the llm-index search tool "
     'with mode "words" (about 10 ms) before Grep; Grep still works for regex.'
