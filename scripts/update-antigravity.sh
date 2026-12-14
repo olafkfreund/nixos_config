@@ -145,7 +145,7 @@ done
 echo
 
 if [ "$updates" -eq 0 ]; then
-  ok "all packaged antigravity components are current — nothing to do"
+  ok "nothing to apply: every packaged antigravity component is current or held"
   exit 0
 fi
 
