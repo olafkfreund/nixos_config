@@ -55,7 +55,7 @@ in
   host.class = "workstation";
   # Stages razer's closure each night and switches p620 itself after draining
   # its CI runners; the drain was tested live on 2026-11-27 (nixarchy#1967).
-  features.agentUser.enable = true; # #3677
+  features.agentUser.enable = false; # #3677: off by owner decision 2026-12-14 (no manual setup wanted)
 
   features.guarded-upgrade = {
     enable = true;
