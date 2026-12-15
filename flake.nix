@@ -218,7 +218,7 @@
     # nixarchy-llm-index: local document and code index served to agents over MCP;
     # hosts/common/nixos/llm-index.nix (#2882). Pinned by rev so an update cannot move it.
     nixarchy-llm-index = {
-      url = "github:olafkfreund/nixarchy-llm-index/0e28880d869213d3a3da580d44f0124203711a80";
+      url = "github:olafkfreund/nixarchy-llm-index/a958b9fee8aea4760b968a4a805f1a2551cf3471";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
