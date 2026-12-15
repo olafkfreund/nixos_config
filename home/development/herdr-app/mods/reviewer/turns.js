@@ -28,6 +28,19 @@ export function createTracker() {
   };
 }
 
+// Tabs no longer open leave the tracker map at once (a returning tab starts fresh) and their watch stops (#3739).
+// `ended` says whether the tab's turn was still open and must be ended by the caller.
+export function forgetGone(trackers, openTabs) {
+  const gone = [];
+  for (const [tab, entry] of trackers) {
+    if (openTabs.has(tab)) continue;
+    trackers.delete(tab);
+    entry.watch?.cancel();
+    gone.push({ tab, entry, ended: entry.edge("resting").ended });
+  }
+  return gone;
+}
+
 // The snapshot's git writes no split index (a sharedindex file under .git) and runs no hook,
 // since a hook such as post-index-change can write anywhere.
 const SNAP = [...READ, "-c", "core.splitIndex=false", "-c", "core.hooksPath=/dev/null"];

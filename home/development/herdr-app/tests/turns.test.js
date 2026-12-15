@@ -4,7 +4,7 @@ import { execFile, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Turns, alternates, createTracker, workState, turnFor } from "../mods/reviewer/turns.js";
+import { Turns, alternates, createTracker, forgetGone, workState, turnFor } from "../mods/reviewer/turns.js";
 
 const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
 const exec = (cmd, args, { cwd }) => new Promise(resolve => execFile(cmd, args, { cwd, env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } }, (err, stdout, stderr) => resolve({ code: err?.code ?? 0, stdout, stderr })));
@@ -49,4 +49,21 @@ test("snapshot is private, frozen at turn end, and selected by tab and repo", as
     if (turns?.scratch) rmSync(turns.scratch, { recursive: true, force: true });
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a closed tab is forgotten at once, its watch cancelled, an open turn flagged to end (#3739)", () => {
+  const entry = (state) => {
+    const edge = createTracker();
+    edge("idle");
+    if (state) edge(state);
+    return { edge, watch: { cancelled: false, cancel() { this.cancelled = true; } } };
+  };
+  const resting = entry(null), working = entry("working"), open = entry("working");
+  const trackers = new Map([["resting", resting], ["working", working], ["open", open]]);
+  const gone = forgetGone(trackers, new Set(["open"]));
+  assert.deepEqual(gone.map((g) => [g.tab, g.ended]).sort(), [["resting", false], ["working", true]]);
+  assert.ok(resting.watch.cancelled && working.watch.cancelled && !open.watch.cancelled);
+  assert.deepEqual([...trackers.keys()], ["open"]);
+  // A tab that comes back starts fresh: nothing of the old entry is left to reuse.
+  assert.equal(trackers.get("working"), undefined);
 });
