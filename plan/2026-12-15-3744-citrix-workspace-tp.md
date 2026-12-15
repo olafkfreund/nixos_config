@@ -173,6 +173,10 @@ None yet.
 
 ## Evidence
 
+- 1: `nix build <pkgs.citrix-workspace, overlay, allowUnfree only>` → /nix/store/2dpbxl3a…-citrix-workspace-26.11.0.53
+- 1: `ldd opt/citrix-icaclient/{wfica,.selfservice-wrapped,lib/libbgblur.so}` → rc 0 each, 0 not found
+- O3: `grep restrict-message builder of pkgs.citrix-workspace.src` → TP URL, tarball name, add-fixed sha256, deploy-via-p620
+
 ## Review triage
 
 - codex-plan r1: 5 findings
