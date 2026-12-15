@@ -72,8 +72,9 @@ The unit runs:
 
 A backend that fails gets one open issue in nixos_config per host, backend and version, titled
 `<host>: <backend> <version> probe failed`, with the doctor lines and the repair command, and one line on the agent
-bus. A later failure adds nothing; a later pass closes the issue with the passing output. Without gh or the bus, the
-report goes to the journal and the next run tries again. A deploy never waits for the unit or fails because of it, and
+bus. A later failure only updates the issue's text; a later pass closes it with the passing output. Without gh, the report
+goes to the journal and the next run files it. The bus line is sent once, when the issue is filed; a missed one is
+only logged. A deploy never waits for the unit or fails because of it, and
 the unit always exits 0.
 
 - **Result:** `journalctl --user -u agent-mcp-reprobe`.

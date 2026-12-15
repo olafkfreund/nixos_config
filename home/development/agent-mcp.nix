@@ -92,16 +92,19 @@ let
   host = if osConfig != null then osConfig.networking.hostName else "unknown-host";
   secrets = if osConfig != null then osConfig.age.secrets or { } else { };
   # The owner's bus identity, as in claude-code-mcp.nix; no bus line where the tokens are not deployed.
-  busPost = lib.optionalString (secrets ? "matrix-registration-token" && secrets ? "agent-bus-matrix-token") (
-    toString (pkgs.writeShellScript "agent-mcp-reprobe-bus" ''
-      export MATRIX_HOMESERVER=https://matrix.freundcloud.org.uk MATRIX_SERVER_NAME=freundcloud.org.uk
-      export MATRIX_REGISTRATION_TOKEN_FILE=${secrets."matrix-registration-token".path}
-      export MATRIX_ADMIN_TOKEN_FILE=${secrets."agent-bus-matrix-token".path}
-      export AGENT_BUS_NAME=agent-mcp-reprobe-${host}
-      export PYTHONPATH=${pkgs.customPkgs.agent-bus-mcp}/share/agent-bus-mcp
-      exec ${pkgs.python3.withPackages (ps: [ ps.mcp ps.httpx ])}/bin/python -c \
-        'import sys; from agent_bus_mcp import post; post(text=sys.argv[1])' "$1"
-    ''));
+  # The agent account cannot read the owner's tokens (agent-user.nix): no bus line there, the issue still is.
+  busPost = lib.optionalString
+    (config.home.username != "agent" && secrets ? "matrix-registration-token" && secrets ? "agent-bus-matrix-token")
+    (
+      toString (pkgs.writeShellScript "agent-mcp-reprobe-bus" ''
+        export MATRIX_HOMESERVER=https://matrix.freundcloud.org.uk MATRIX_SERVER_NAME=freundcloud.org.uk
+        export MATRIX_REGISTRATION_TOKEN_FILE=${secrets."matrix-registration-token".path}
+        export MATRIX_ADMIN_TOKEN_FILE=${secrets."agent-bus-matrix-token".path}
+        export AGENT_BUS_NAME=agent-mcp-reprobe-${host}
+        export PYTHONPATH=${pkgs.customPkgs.agent-bus-mcp}/share/agent-bus-mcp
+        exec ${pkgs.python3.withPackages (ps: [ ps.mcp ps.httpx ])}/bin/python -c \
+          'import sys; from agent_bus_mcp import post; post(text=sys.argv[1])' "$1"
+      ''));
   reprobe = pkgs.writeShellApplication {
     name = "agent-mcp-reprobe";
     runtimeInputs = [ pkgs.coreutils pkgs.gnugrep pkgs.jq ];

@@ -39,6 +39,8 @@ case $mode in
   fail) echo '{"checks":[{"backend":"'$b'","check":"version-gate","status":"fail","message":"not probed: the probe could not run (quota_exhausted)"}],"probed":[{"backend":"'$b'","version":"1.2.3","result":"not_run","probes":[{"kind":"model","result":"not_run"}]}]}'; exit 1 ;;
   failed) echo '{"checks":[{"backend":"'$b'","check":"version-gate","status":"fail","message":"the probe failed for this version; run doctor --probe"}],"probed":[{"backend":"'$b'","version":"1.2.3","result":"skipped","probes":[{"kind":"model","result":"failed"}]}]}'; exit 1 ;;
   recorded) echo '{"checks":[{"backend":"'$b'","check":"version-gate","status":"fail","message":"the probe failed for this version; run doctor --probe"}],"probed":[{"backend":"'$b'","version":"1.2.3","result":"skipped","probes":[{"kind":"model","result":"recorded"}]}]}'; exit 1 ;;
+  disabled) echo '{"checks":[{"backend":"'$b'","check":"backend","status":"warn","message":"disabled in config"}],"probed":[{"backend":"'$b'","version":null,"result":"skipped","probes":[]}]}'; exit 0 ;;
+  empty) exit 1 ;;
 esac
 EOF
   cat >"$work/bin/agy" <<'EOF'
@@ -48,6 +50,8 @@ EOF
   cat >"$work/bin/agy-guard-probe" <<'EOF'
 #!/usr/bin/env bash
 echo "agy-guard-probe" >>"$CALLS"
+# The real one files its own issue unless told not to.
+[ "${AGY_PROBE_NO_ISSUE:-}" = 1 ] || echo "guard-issue" >>"$CALLS"
 # Like the real one: a pass writes the marker.
 [ "${FAKE_GUARD_RC:-0}" = 0 ] && echo "${FAKE_AGY_VERSION:-1.5.30} acp2" >"$XDG_CACHE_HOME/agy-implement/probed"
 exit "${FAKE_GUARD_RC:-0}"
@@ -75,7 +79,8 @@ while [ $# -gt 0 ]; do
     --jq) expr=$2; shift ;;
     --title) title=$2; shift ;;
     --comment) comment=$2; shift ;;
-    -R|--state|--search|--json|--body-file) shift ;;
+    --body-file) cp "$2" "$ISSUES.body"; shift ;;
+    -R|--state|--search|--json) shift ;;
     *) number=$1 ;;
   esac
   shift
@@ -86,6 +91,7 @@ case $sub in
     n=$(( $(jq length "$ISSUES") + 100 ))
     jq --arg t "$title" --argjson n "$n" '. + [{number: $n, title: $t}]' "$ISSUES" >"$ISSUES.new" && mv "$ISSUES.new" "$ISSUES"
     echo "create $title" >>"$CALLS" ;;
+  edit) echo "edit $number" >>"$CALLS" ;;
   close)
     jq --argjson n "$number" 'map(select(.number != $n))' "$ISSUES" >"$ISSUES.new" && mv "$ISSUES.new" "$ISSUES"
     echo "close $number" >>"$CALLS"
@@ -187,7 +193,32 @@ run run FAKE_GUARD_RC=1 >/dev/null
 [ "$(jq -r '.[0].title' "$work/issues.json")" = "host1: agy 1.5.30 probe failed" ] \
   && pass "guard probe failed: agy issue filed" || fail "guard probe failed: $(cat "$work/issues.json")"
 run run FAKE_GUARD_RC=1 >/dev/null
+[ "$(calls guard-issue)" = 0 ] && pass "guard probe: its own issue is off" || fail "guard probe filed its own issue"
 [ "$(calls agy-guard-probe)" = 1 ] && pass "guard probe: once per version per day" || fail "guard probe twice: $(cat "$log")"
+cleanup
+
+# 9. A disabled backend proves nothing: its open issue stays open.
+setup
+run run FAKE_codex=fail REPROBE_BACKENDS=codex >/dev/null
+run run FAKE_codex=disabled REPROBE_BACKENDS=codex >"$work/out"
+[ "$(jq length "$work/issues.json")" = 1 ] && [ "$(calls close)" = 0 ] && grep -q "not checked" "$work/out" \
+  && pass "disabled: issue kept open" || fail "disabled: $(cat "$work/out" "$work/issues.json")"
+cleanup
+
+# 10. No doctor output: an unknown-version issue with a placeholder, not a blank title.
+setup
+run run FAKE_codex=empty REPROBE_BACKENDS=codex >/dev/null
+[ "$(jq -r '.[0].title' "$work/issues.json")" = "host1: codex unknown probe failed" ] && grep -q "(no doctor output)" "$work/issues.json.body" \
+  && pass "empty output: unknown version, placeholder" || fail "empty output: $(cat "$work/issues.json")"
+cleanup
+
+# 11. The repair changes while the issue is open: its body is updated, nothing new is filed or posted.
+setup
+run run FAKE_codex=fail REPROBE_BACKENDS=codex >/dev/null
+run run FAKE_codex=recorded REPROBE_BACKENDS=codex >/dev/null
+[ "$(calls create)" = 1 ] && [ "$(calls bus)" = 1 ] && [ "$(calls edit)" = 1 ] \
+  && grep -q "agent-mcp doctor --probe --backend codex" "$work/issues.json.body" \
+  && pass "repair changed: body updated, no new issue or post" || fail "repair changed: $(cat "$log")"
 cleanup
 
 [ "$fails" = 0 ] && echo "all passed" || {

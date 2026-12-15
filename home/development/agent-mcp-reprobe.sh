@@ -31,7 +31,7 @@ bus() {
   "$REPROBE_BUS" "$1" >/dev/null 2>&1 || say "bus post failed: $1"
 }
 
-# Opens one issue per host, backend and version; a second failure adds nothing.
+# Opens one issue per host, backend and version; a later failure only refreshes its body (the repair may change).
 report_failure() { # $1 backend, $2 version, $3 body file
   local title="$host: $1 $2 probe failed" n
   if ! "$gh" auth status >/dev/null 2>&1; then
@@ -39,14 +39,15 @@ report_failure() { # $1 backend, $2 version, $3 body file
     cat "$3"
     return 0
   fi
-  if ! n=$("$gh" issue list -R "$repo" --state open --search "in:title \"$title\"" --json title \
-    --jq "[.[] | select(.title == \"$title\")] | length" 2>/dev/null); then
+  if ! n=$("$gh" issue list -R "$repo" --state open --search "in:title \"$title\"" --json number,title \
+    --jq "[.[] | select(.title == \"$title\") | .number] | first // 0" 2>/dev/null); then
     say "gh issue list failed; not filed: $title"
     cat "$3"
     return 0
   fi
   if [ "$n" != 0 ]; then
-    say "already open: $title"
+    "$gh" issue edit "$n" -R "$repo" --body-file "$3" >/dev/null 2>&1 || say "could not update #$n"
+    say "already open: #$n $title"
     return 0
   fi
   if "$gh" issue create -R "$repo" --title "$title" --body-file "$3" >/dev/null 2>&1; then
@@ -105,7 +106,8 @@ case "${1:-}" in
           guard_failed="agy-guard-probe already tried today for $agy_version"
         else
           echo "$agy_version $today" >>"$state/guard-tried"
-          agy-guard-probe >"$work/guard.log" 2>&1 || guard_failed="agy-guard-probe failed for $agy_version"
+          # The helper's own issue would be a second one that no pass closes.
+          AGY_PROBE_NO_ISSUE=1 agy-guard-probe >"$work/guard.log" 2>&1 || guard_failed="agy-guard-probe failed for $agy_version"
         fi
       fi
     fi
@@ -122,7 +124,13 @@ case "${1:-}" in
       fi
       agent-mcp doctor --probe-if-changed --backend "$b" --json >"$work/$b.json" 2>/dev/null
       rc=$?
-      version=$(jq -r '.probed[0].version // "unknown"' "$work/$b.json" 2>/dev/null || echo unknown)
+      version=$(jq -r '.probed[0].version // empty' "$work/$b.json" 2>/dev/null)
+      if [ "$rc" = 0 ] && [ -z "$version" ]; then
+        # Disabled, or no version: nothing was proved, so nothing is closed.
+        say "$b: not checked (disabled or no version)"
+        continue
+      fi
+      version=${version:-unknown}
       if [ "$rc" = 0 ]; then
         say "$b $version: ok"
         lines "$work/$b.json" >"$body"
@@ -139,7 +147,7 @@ case "${1:-}" in
       fi
       {
         printf 'agent-mcp doctor --probe-if-changed failed for %s %s on %s.\n\n```\n' "$b" "$version" "$host"
-        lines "$work/$b.json" || echo "(no doctor output)"
+        lines "$work/$b.json" | grep . || echo "(no doctor output)"
         # shellcheck disable=SC2016 # the backticks are Markdown
         printf '```\n\nRepair: run `%s` on %s.\n' "$repair" "$host"
       } >"$body"
