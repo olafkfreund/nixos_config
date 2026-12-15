@@ -173,11 +173,11 @@ None yet.
 
 ## Evidence
 
-- 1: `nix build <pkgs.citrix-workspace, overlay, allowUnfree only>` → /nix/store/2dpbxl3a…-citrix-workspace-26.11.0.53
+- 1: `nix build <citrix-workspace, allowUnfree only>` → 2dpbxl3a…-citrix-workspace-26.11.0.53
 - 1: `ldd opt/citrix-icaclient/{wfica,.selfservice-wrapped,lib/libbgblur.so}` → rc 0 each, 0 not found
-- 2 red: `bash sec-eval.sh # Citrix forced on, before the change` → p620 and razer allowBroken true, tcp [1494,2598], udp [1604,16500]
-- 2: `bash sec-eval.sh # Citrix forced on` → p620 and razer allowBroken false, tcp [], udp [], tarball true; permits 0
-- O3: `grep restrict-message builder of pkgs.citrix-workspace.src` → TP URL, tarball name, add-fixed sha256, deploy-via-p620
+- 2 red: `bash sec-eval.sh # before` → both hosts allowBroken true, tcp [1494,2598], udp [1604,16500]
+- 2: `bash sec-eval.sh` → both hosts allowBroken false, tcp [], udp [], tarball true; module permits 0
+- O3: `grep <restrict-message builder of the src>` → TP URL, tarball name, add-fixed sha256, deploy-via-p620
 
 ## Review triage
 
