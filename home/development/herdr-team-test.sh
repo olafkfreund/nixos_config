@@ -1324,13 +1324,14 @@ ok converse-bounds
 # a deadline, a timeout and a dead target mid-conversation
 conv_setup
 script 1 $'TO: claude-implement\nx\nEND\n'
-echo 1.5 >"$TEST_STATE/reply-delay"
-conv --deadline 1
+# Margins of seconds: converse's setup before hop 1 can take a second under build load (#3753).
+echo 5 >"$TEST_STATE/reply-delay"
+conv --deadline 3
 jq -es 'map(.outcome) == ["ok","deadline"]' "$tmp/out" >/dev/null || die "deadline"
 rm "$TEST_STATE/reply-delay"
 conv_setup
 script 1 $'TO: claude-implement\nx\nEND\n'
-conv --deadline 2
+conv --deadline 5
 jq -es 'map(.outcome) == ["ok","timeout"]' "$tmp/out" >/dev/null || die "timeout mid-conversation"
 conv_setup
 script 1 $'TO: claude-implement\nx\nEND\n'
