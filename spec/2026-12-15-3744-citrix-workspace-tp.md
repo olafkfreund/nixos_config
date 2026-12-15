@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3744
 intent: intent/2026-12-15-3744-citrix-workspace-tp.md
 ---
