@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3736
 intent: intent/2026-12-15-3736-razer-dbus-power-cleanup.md
 ---
@@ -52,18 +52,32 @@ D-Bus noise at the source for every host. The power cleanup stays razer-only.
 
 ## Design
 
-1. **Silence the duplicate-name message in journald** on both buses. Add a drop-in
-   for `dbus-broker.service`, through `systemd.services.dbus-broker` and
-   `systemd.user.services.dbus-broker`, with
-   `serviceConfig.LogFilterPatterns = "~^Ignoring duplicate name '"`.
-   - `LogFilterPatterns=` is a systemd 253+ setting (razer runs 262). The leading
-     `~` makes journald discard matching messages from that unit. Every other
-     dbus-broker message is still logged.
-   - It goes in one small module in `modules/system/`, imported for all hosts by
-     the file every host already shares. The implementation step will find that
-     file and name it.
-   - It is enabled by default. It only changes logging, and the approved scope is
-     every host, so no feature flag.
+1. **Silence the duplicate-name message in journald** on both buses, using
+   `LogFilterPatterns = "~^Ignoring duplicate name"` (systemd 253+; razer runs 262).
+   The leading `~` makes journald discard matching messages. Every other message
+   is still logged.
+   - **System bus:** a drop-in on `dbus-broker.service`
+     (`systemd.services.dbus-broker.serviceConfig.LogFilterPatterns`).
+   - **User bus:** a drop-in on the system unit `user@.service`
+     (`systemd.services."user@".serviceConfig.LogFilterPatterns`), not on the user
+     unit. `systemd.exec(5)` says the setting works "only in system services, not
+     in per-user services".
+     - A transient user-unit test on razer confirmed that the user-unit form is
+       ignored, while the system form works.
+     - journald finds the filter by walking a message's cgroup up to its first
+       system unit (`cg_path_get_unit_path` in `journald-client.c`, v262). A user
+       unit's messages therefore use the filter on `user@<uid>.service`.
+     - The pattern then covers every unit under the user manager. That is
+       acceptable: only dbus-broker writes this text.
+     - The xattr is written when the unit starts, so the user-bus part takes
+       effect at the next login or reboot, not at switch time.
+   - The pattern drops the trailing `'` from the earlier draft. A transient-unit
+     test proved the unquoted form works, and that avoids any quoting in the unit
+     file.
+   - It goes in the always-on block of `modules/system/logging.nix`, next to the
+     coredump cap. `modules/core.nix` imports that file on every host. It is not
+     behind `enableFiltering`: it only changes logging, and the approved scope is
+     every host.
 2. **Remove the repo's redundant D-Bus registration.** Delete `gcr_3` from
    `services.dbus.packages` in `modules/services/gnome/gnome-services.nix`, along
    with its now-stale comment. Keep `gnome-settings-daemon`: no other source
@@ -107,9 +121,15 @@ D-Bus noise at the source for every host. The power cleanup stays razer-only.
   plan records a one-liner for checking collisions with real paths resolved, for
   use when debugging.
 - **`LogFilterPatterns` silently does nothing** if the drop-in lands on the wrong
-  unit name, for example on `dbus.service` while dbus-broker is the
-  implementation.
-  Mitigation: post-merge, O1 is checked on the journal, not on the config.
+  unit, for example on `dbus.service` while dbus-broker is the implementation.
+  The user-bus half has not been tested live. A runtime `set-property` cannot
+  set the option, and a real test needs a new login.
+  Mitigation: post-merge, O1 is checked on the journal, after a reboot or a
+  re-login, not on the config.
+- **The `user@.service` filter drops a user unit's own line that starts with
+  "Ignoring duplicate name".**
+  Mitigation: the pattern is anchored to the start of the line. Only D-Bus
+  launchers write it.
 - **Removing `gcr_3` drops the gcr prompter on a host that has GNOME services but
   not gnome-keyring.**
   Mitigation: `gnome-keyring.enable = true` sits in the same module, so both are
@@ -126,12 +146,12 @@ D-Bus noise at the source for every host. The power cleanup stays razer-only.
 
 - O1:
   - Pre-merge: `nix eval` shows `LogFilterPatterns` on
-    `systemd.services.dbus-broker` and `systemd.user.services.dbus-broker` for
-    razer and p620. `just test-host razer` builds.
-  - Post-merge on razer, after `just deploy-via-p620 razer` and one Home Manager
-    activation (a deploy includes one):
-    `journalctl -b -u dbus-broker -g 'Ignoring duplicate'` and the `--user` form
-    return no entries newer than the deploy.
+    `systemd.services.dbus-broker` and `systemd.services."user@"` for razer and
+    p620. `just test-host razer` builds.
+  - Post-merge on razer, after `just deploy-via-p620 razer` and the next reboot
+    or re-login, with one Home Manager activation or `systemctl --user
+    daemon-reload` after it: `journalctl -b -u dbus-broker -g 'Ignoring duplicate'`
+    and the `--user` form return no entries.
 - O2:
   - Pre-merge: `python3 -I scripts/nix-query.py where powerManagement.cpuFreqGovernor --host razer`
     reports no definition in `hosts/razer/`, and `nix-query.py value` gives
