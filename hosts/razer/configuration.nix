@@ -271,6 +271,25 @@ in
     "${fleet.p510.tailnet}" = [ "p510" "p510.lan" ];
   };
 
+  # p510's media share over Tailscale, so it works away from home. Options
+  # match p620's /mnt/media (see its comment): automount, soft, bounded timeout.
+  fileSystems."/mnt/media" = {
+    device = "${fleet.p510.tailnet}:/mnt/media";
+    fsType = "nfs";
+    options = [
+      "noauto"
+      "x-systemd.automount"
+      "x-systemd.idle-timeout=300"
+      "soft"
+      "timeo=50"
+      "retrans=3"
+      "bg"
+      "noatime"
+      "rsize=1048576"
+      "wsize=1048576"
+    ];
+  };
+
   environment.sessionVariables = vars.environmentVariables // {
     NH_FLAKE = vars.paths.flakeDir;
   };
