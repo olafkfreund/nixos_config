@@ -185,6 +185,8 @@ off. A full revert of the PR restores the 25.08 pin, which then needs its own ta
 - O3: `nix path-info -r <p620 and razer toplevel> | grep linuxx64-26.11.0.53.tar.gz` → 1 each
 - 4: `shellcheck pkgs/citrix-workspace/*.sh` → clean; `git check-ignore -v <tarball>` → pkgs/citrix-workspace/.gitignore:2
 - O4: `bash <tmp>/pkgs/citrix-workspace/update-hashes.sh` → copy gets the approved hash, only that line; worktree unchanged
+- 5: `markdownlint-cli2 docs/applications/CITRIX-WORKSPACE-SETUP.md` → 0 issues
+- O4: `grep -cE '1494|2598|16500|permittedInsecure|quick-deploy razer|25.08.10' <setup doc>` → 0; TP URL 2, deploy-via 3
 - O3: `grep <restrict-message builder of the src>` → TP URL, tarball name, add-fixed sha256, deploy-via-p620
 
 ## Review triage
