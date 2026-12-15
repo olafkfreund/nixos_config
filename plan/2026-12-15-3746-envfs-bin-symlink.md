@@ -1,14 +1,17 @@
 ---
-status: approved
+status: draft
 issue: 3746
 spec: spec/2026-12-15-3746-envfs-bin-symlink.md
 tiers:
   1: "heavy — a setuid/device mount option on a system path and a deploy-blocking evaluation; red/green eval checks"
+  2: "light — three deleted list entries in two files, checked by evaluating both hosts"
 reviewers:
   - "codex (plan) — agent-team plan review (step 1 is heavy)"
   - "codex (diff) — agent-team diff review by a fresh run, given only the plan, the diff and the reviewer contract"
 files:
   - modules/programs/claude-code-managed.nix
+  - home/development/vscode.nix  # step 2: github.copilot and github.copilot-chat, removed in nixpkgs 39b5f66
+  - home/desktop/gnome/default.nix  # step 2: gnome-screenshot, removed in nixpkgs 39b5f66
   - plan/2026-12-15-3746-envfs-bin-symlink.md
 dependencies: []
 ---
@@ -90,6 +93,21 @@ The approved spec's decisions:
 
    Skills: nixos-standards.
 
+2. Delete three entries nixpkgs 39b5f66 removed (owner's decision, 2026-12-15):
+   - `home/development/vscode.nix:116-117`: `github.copilot` (removed upstream as deprecated) and
+     `github.copilot-chat` (nixpkgs: "moved to be part of VS Code"). Copilot then comes from VS Code's built-in chat.
+   - `home/desktop/gnome/default.nix:88`: `gnome-screenshot` (nixpkgs: removed in favour of GNOME Shell's own
+     screenshots).
+
+   Verify by:
+   - before the deletion, with step 1 applied, the p620 and razer toplevels on 39b5f66 fail on `github.copilot` and,
+     with that gone, on `gnome-screenshot`;
+   - after it, both evaluate on 39b5f66 and on a349d4b, and `nix build` both toplevels on 39b5f66.
+
+   Deps: 1.
+   Traps: none beyond step 1's.
+   Skills: none.
+
 ## Post-merge
 
 1. Check that no self-hosted runner is busy and nothing is queued, and announce on the agent bus. Then
@@ -134,7 +152,10 @@ Two different things:
 
 ## Deviations
 
-None yet.
+- Step 2 was added after approval. Step 1's green evaluation on 39b5f66 then stopped on two more removals in the same
+  nixpkgs: `github.copilot`/`github.copilot-chat`, then `gnome-screenshot`. With all three dropped (a probe, restored
+  afterwards), both hosts evaluate. The owner chose to fix them in this PR. This changed plan is re-approved before
+  the code is committed.
 
 ## Evidence
 
