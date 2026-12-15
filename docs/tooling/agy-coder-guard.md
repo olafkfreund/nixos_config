@@ -59,33 +59,40 @@ checks the hook registration and owner stamp before dispatch.
 
 ### After an update
 
-The deploy runs both checks by itself (#3440). When an activation finds an agy version that is neither stamped nor
-already tried, it queues the `agy-guard-probe-auto` user unit without waiting for it. The unit runs, in the manual
-order:
+The deploy runs the checks by itself, for every agent-mcp backend, not only agy (agent-mcp #124; it replaces the
+`agy-guard-probe-auto` unit of #3440). When an activation finds that the `claude`, `codex` or `agy` on `PATH` resolves
+to a new store path, it queues the `agent-mcp-reprobe` user unit without waiting for it. A daily timer runs it too.
+The unit runs:
 
-1. `agy-guard-probe`. It is skipped when the stamp already matches the installed version.
-2. `agent-mcp doctor --probe --backend agy`, where agent-mcp is installed.
+1. `agy-guard-probe`, when agy is enabled and the stamp does not name the installed version. It runs at most once per
+   version per day (`~/.local/state/agent-mcp-reprobe/guard-tried`). If it fails, agy is reported and not given to
+   `doctor` this run, so no guard failure is recorded that `--probe-if-changed` would never retry.
+2. `agent-mcp doctor --probe-if-changed --backend <name>` for `claude`, `codex` and `agy`. It runs only the probes the
+   installed version has no result for, so a run with nothing new spends no model turn.
 
-Each version is tried once per host. The unit appends the version to
-`${XDG_CACHE_HOME:-$HOME/.cache}/agy-implement/auto-attempted` before probing, and never retries a listed version,
-including after a rollback. A deploy never waits for the probe or fails because of it. Activation prints whether the
-unit was queued.
+A backend that fails gets one open issue in nixos_config per host, backend and version, titled
+`<host>: <backend> <version> probe failed`, with the doctor lines and the repair command, and one line on the agent
+bus. A later failure only updates the issue's text; a later pass closes it with the passing output. Without gh, the report
+goes to the journal and the next run files it. The bus line is sent once, when the issue is filed; a missed one is
+only logged. A deploy never waits for the unit or fails because of it, and
+the unit always exits 0.
 
-- **Result:** `journalctl --user -u agy-guard-probe-auto`. A failure also shows in `systemctl --user --failed`.
-- **The guard probe failed:** run `agy-guard-probe` by hand, then `agent-mcp doctor --probe --backend agy`.
-- **Only `doctor` failed:** run `agent-mcp doctor --probe --backend agy` by hand.
-- **One more automatic try:** remove the version's line from `auto-attempted`, then run
-  `systemctl --user start agy-guard-probe-auto`.
+- **Result:** `journalctl --user -u agent-mcp-reprobe`.
+- **Run it now:** `systemctl --user start agent-mcp-reprobe`.
+- **The guard probe failed:** run `agy-guard-probe` by hand, then `agent-mcp doctor --probe-if-changed --backend agy`.
+- **A recorded probe failed:** run `agent-mcp doctor --probe --backend <name>`, as the issue says.
+- **Off:** `programs.antigravityConfig.autoProbe = false` for that user.
 
-The unit runs as the owner, with the owner's agy and gh logins. That makes it an exception to AGENTS.md rule 2. It has
+The unit runs as the owner, with the owner's CLI and gh logins. That makes it an exception to AGENTS.md rule 2. It has
 `NoNewPrivileges` and `ProtectSystem = "strict"`. Its only persistent writes are to `$HOME` and `$XDG_RUNTIME_DIR`.
 `PrivateTmp` gives it a private, writable `/tmp` and `/var/tmp` for the probe's scratch repositories. It stops after
-30 minutes.
+45 minutes.
 
 ## Files
 
 - `home/development/antigravity-config.nix`: the private agent-mcp backend, registration check and owner probe.
-- `home/development/agy-guard-probe-auto.sh`, `agy-guard-probe-auto.test.sh`: the automatic run after an update.
+- `home/development/agent-mcp-reprobe.sh`, `agent-mcp-reprobe.test.sh`, and its unit in `agent-mcp.nix`: the
+  automatic run after an update (agent-mcp #124).
 - `modules/programs/agy-guard-adapter.sh`: the hook adapter, installed at `/etc/antigravity/hooks/coder-guard`.
 - `modules/programs/agy-guard-adapter.test.sh`: the guard's test cases.
 - `modules/programs/claude-code-managed.nix`: builds the adapter and the shared coder guard.

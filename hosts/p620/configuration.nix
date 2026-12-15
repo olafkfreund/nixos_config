@@ -519,7 +519,7 @@ in
   #
   # New options:
   #   soft+timeo+retrans  - fail an RPC after 5 s × 3 instead of blocking forever
-  #   bg                  - background-mount on first attempt; don't stall boot
+  #   mount-timeout=15    - bound first access; `bg` would make it infinite (systemd.mount(5))
   #   noauto+automount    - mount on first access, not at boot
   #   idle-timeout        - auto-unmount after 5 min idle so a flap can't
   #                         poison long-running sessions
@@ -531,7 +531,7 @@ in
   fileSystems."/mnt/media" = {
     # LAN IP, not p510.lan: the router change dropped the .lan search domain,
     # so the name no longer resolves and the automount hangs. Keep a DHCP
-    # reservation for 192.168.1.65 on the router to stop this drifting again.
+    # reservation for 192.168.1.64 on the router to stop this drifting again.
     device = "${fleet.p510.lan}:/mnt/media";
     fsType = "nfs";
     options = [
@@ -541,7 +541,7 @@ in
       "soft"
       "timeo=50"
       "retrans=3"
-      "bg"
+      "x-systemd.mount-timeout=15"
       "noatime"
       "rsize=1048576"
       "wsize=1048576"

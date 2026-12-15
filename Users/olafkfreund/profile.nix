@@ -183,8 +183,7 @@ in
     # `obsidian` Claude Code skill in home/development/claude-code-skills.
     pkgs.customPkgs.obsidian-cli
     # secret-tool — libsecret's CLI. The gnome-keyring daemon is already
-    # running here; only the binary was missing. Omamail (Omarchy mail plugin)
-    # stores every OAuth refresh token and IMAP password through it.
+    # running here; only the binary was missing.
     pkgs.libsecret
     # zenity — GTK dialog CLI. SpokenShelf (Omarchy Audiobookshelf plugin)
     # draws its server/credential prompt with it and reports the dependency
