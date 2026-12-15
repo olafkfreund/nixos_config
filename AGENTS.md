@@ -39,8 +39,8 @@ Per-host user files in `Users/<user>/` compose the Home Manager config. Home Man
    `guarded-idle-report` and `guarded-idle-beat` user units, the `guarded-upgrade-recover` unit and the `nixos-upgrade`
    unit it runs as, see `docs/applications/guarded-upgrade.md`; the `agent-usage` user unit, see
    `docs/tooling/token-budget.md#weekly-usage-review`; the four `obsidian-*` Nexus feed user units, which
-   need the owner's logins and `$HOME`, see `docs/applications/obsidian-nexus.md`; the `agy-guard-probe-auto` user
-   unit, which runs the owner's agy guard probe after an agy update, see `docs/tooling/agy-coder-guard.md`; the
+   need the owner's logins and `$HOME`, see `docs/applications/obsidian-nexus.md`; the `agent-mcp-reprobe` user
+   unit, which re-probes agent-mcp backends after a CLI update, see `docs/tooling/agy-coder-guard.md`; the
    `agent-deploy` unit, a root switch of `origin/main` that the `agent` user may start, and the
    `llm-index-public-snapshot` and `llm-index-agent-refresh` units, which run as the owner and as `agent` to copy the
    public index between their homes, see `docs/architecture/agent-user.md`).

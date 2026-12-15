@@ -179,7 +179,7 @@ test-guards:
     @bash ./modules/programs/agy-guard-adapter.test.sh
     @bash ./modules/programs/agy-host-guard-adapter.test.sh
     @bash ./modules/programs/ctx-guard-adapter.test.sh
-    @bash ./home/development/agy-guard-probe-auto.test.sh
+    @bash ./home/development/agent-mcp-reprobe.test.sh
     @bash ./home/development/codex-mcp-disable.test.sh
     @bash ./hosts/common/nixos/llm-index-guard.test.sh
     @bash ./hosts/common/nixos/llm-index-steer.test.sh
