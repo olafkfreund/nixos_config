@@ -9,7 +9,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 git init -qb main seed
-printf 'result\n.ci-dash/\n' >seed/.gitignore
+printf 'result\n.ci-dash/\n*.data\n' >seed/.gitignore
 git -C seed add .gitignore
 git -C seed commit -q -m base
 git -C seed commit -q --allow-empty -m merged
@@ -27,6 +27,7 @@ git -C ../repo-dirty add tracked
 touch ../repo-untracked/file
 touch ../repo-cache/result                                                # ignored and disposable: still a candidate
 mkdir ../repo-ignored/.ci-dash && touch ../repo-ignored/.ci-dash/artifact # ignored, not disposable: inspect
+(cd ../repo-ignored && seq -f "f%g.data" 20000 | xargs touch)             # enough lines to SIGPIPE an early-exit grep
 for branch in pr cache ignored unpushed reused; do
   git -C "../repo-$branch" commit -q --allow-empty -m "$branch"
 done

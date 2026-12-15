@@ -227,9 +227,9 @@ export default class Changes extends View {
           if (entry.turns) { await entry.turns.end(); this.publishTurn(tab, entry); }
         });
       }
-      for (const { tab, entry, ended } of forgetGone(this.trackers, byTab)) if (ended) {
+      for (const { tab, entry, ended } of forgetGone(this.trackers, byTab)) {
         this.queueTurn(entry, cx, async () => {
-          try { if (entry.turns) { await entry.turns.end(); this.publishTurn(tab, entry); } }
+          try { if (ended && entry.turns) { await entry.turns.end(); this.publishTurn(tab, entry); } }
           finally { settleClosed(this.trackers, tab, entry); }
         });
       }

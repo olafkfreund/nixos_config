@@ -28,7 +28,7 @@ unchanged() {
   current=$(git -C "$path" symbolic-ref -q HEAD) && [[ $current == "$ref" ]] \
     && current=$(git -C "$path" rev-parse HEAD) && [[ $current == "$tip" ]] \
     && changes=$(git -C "$path" status --porcelain --untracked-files=all --ignored=matching --ignore-submodules=none) \
-    && ! grep -v -E "$disposable" <<<"$changes" | grep -q .
+    && [[ $(grep -c -v -E "$disposable|^$" <<<"$changes") == 0 ]] # not grep -q: its early exit is SIGPIPE under pipefail
 }
 
 # Merged means the tip is exactly the head of a merged PR for the branch. A tip that is only in origin/main is not

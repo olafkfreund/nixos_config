@@ -61,10 +61,10 @@ test("a closed tab is forgotten; an open turn ends first, and a returning tab ke
   const resting = entry(null), working = entry("working"), back = entry("working"), open = entry("working");
   const trackers = new Map([["resting", resting], ["working", working], ["back", back], ["open", open]]);
 
-  // Resting goes at once; the two open turns are only marked closing, so their end can run first.
+  // Every gone tab is only marked closing, so its pending work (and the end of an open turn) can run first.
   const gone = forgetGone(trackers, new Set(["open"]));
   assert.deepEqual(gone.map((g) => [g.tab, g.ended]).sort(), [["back", true], ["resting", false], ["working", true]]);
-  assert.ok(resting.watch.cancelled && !trackers.has("resting"));
+  assert.ok(trackers.get("resting") === resting && resting.closing && !resting.watch.cancelled);
   assert.ok(trackers.get("working") === working && working.closing && !working.watch.cancelled);
   // A second tick while the end is pending does not touch a closing entry again.
   assert.deepEqual(forgetGone(trackers, new Set(["open"])), []);
@@ -73,7 +73,9 @@ test("a closed tab is forgotten; an open turn ends first, and a returning tab ke
   forgetGone(trackers, new Set(["open", "back"]));
   assert.ok(trackers.get("back") === back && !back.closing);
 
-  // The queued ends finish: the closed tab goes, the returned one stays.
+  // The queued work finishes: the closed tabs go, the returned one stays.
+  assert.equal(settleClosed(trackers, "resting", resting), true);
+  assert.ok(resting.watch.cancelled && !trackers.has("resting"));
   assert.equal(settleClosed(trackers, "working", working), true);
   assert.ok(working.watch.cancelled && !trackers.has("working"));
   assert.equal(settleClosed(trackers, "back", back), false);

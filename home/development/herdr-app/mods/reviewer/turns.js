@@ -28,19 +28,17 @@ export function createTracker() {
   };
 }
 
-// Tabs no longer open leave the tracker map and their watch stops (#3739). A resting tab goes at once. A tab whose
-// turn is still open is only marked `closing` and returned with `ended`: the caller ends the turn in its queue, then
-// calls settleClosed. A tab that returns meanwhile clears `closing` and keeps its entry, so two trackers never share
-// the tab's scratch folder.
+// Tabs no longer open leave the tracker map and their watch stops (#3739). A gone tab is only marked `closing` and
+// returned, with `ended` when its turn was still open: the caller queues behind the entry's pending work (ending the
+// turn if `ended`), then calls settleClosed. A tab that returns meanwhile clears `closing` and keeps its entry, so two
+// trackers never share the tab's scratch folder.
 export function forgetGone(trackers, openTabs) {
   const gone = [];
   for (const [tab, entry] of trackers) {
     if (openTabs.has(tab)) { entry.closing = false; continue; }
     if (entry.closing) continue;
-    const ended = entry.edge("resting").ended;
-    if (ended) entry.closing = true;
-    else { trackers.delete(tab); entry.watch?.cancel(); }
-    gone.push({ tab, entry, ended });
+    entry.closing = true;
+    gone.push({ tab, entry, ended: entry.edge("resting").ended });
   }
   return gone;
 }
