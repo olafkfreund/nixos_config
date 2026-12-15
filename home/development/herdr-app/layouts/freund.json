@@ -238,6 +238,30 @@
                       "content": {
                         "mod": "agent-plans"
                       }
+                    },
+                    {
+                      "id": "explorer",
+                      "type": "block",
+                      "content": {
+                        "mod": "file-explorer"
+                      }
+                    },
+                    {
+                      "id": "git",
+                      "type": "block",
+                      "content": {
+                        "mod": "git-panel"
+                      }
+                    },
+                    {
+                      "id": "ci",
+                      "type": "block",
+                      "content": {
+                        "mod": "ci-dash",
+                        "props": {
+                          "panel": true
+                        }
+                      }
                     }
                   ],
                   "active": "files"

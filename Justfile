@@ -158,6 +158,12 @@ boot-space-clean HOST="$(hostname)":
 boot-space-all:
     @for h in p620 razer p510; do ./scripts/check-boot-space.sh "$h" || true; done
 
+# List merged, clean worktrees. Pass apply to remove them and their local branches.
+[group('maintenance')]
+[positional-arguments]
+worktrees-prune *args:
+    @bash ./scripts/worktrees-prune.sh "$@"
+
 # The p510 activation guard: blocks, opens on an explicit approval, leaves reads
 # alone. Fast and offline -- it extracts the shell out of the module and runs it.
 #
@@ -173,6 +179,7 @@ test-guards:
     @bash ./scripts/test-sync-remote-checkout.sh
     @bash ./scripts/test-nhs-checkout-sync.sh
     @bash ./scripts/test-validation.sh
+    @bash ./scripts/worktrees-prune-test.sh
     @bash ./scripts/test-quick-deploy.sh
     @bash ./modules/programs/claude-coder-guard.test.sh
     @bash ./modules/programs/claude-guard-prepare.test.sh

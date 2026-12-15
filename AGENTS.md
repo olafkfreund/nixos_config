@@ -227,6 +227,8 @@ PreToolUse hook; other agents must follow it themselves. The `Justfile`
 deploy recipes refuse a branch other than `main` (a worktree detached at
 `origin/main` counts as main) unless run with `ALLOW_BRANCH_DEPLOY=1`.
 
+After a PR merges, the manager runs `just worktrees-prune`, then `just worktrees-prune apply`.
+
 ## Infrastructure notes
 
 Facts the code no longer shows (desktop and Sunshine traps, runners, build-dir,

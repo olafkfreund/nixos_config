@@ -1,0 +1,21 @@
+--- a/ci-dash/mods/ci-dash/main.js
++++ b/ci-dash/mods/ci-dash/main.js
+@@ -2,7 +2,7 @@
+ // focused repository. Port of the ci-dash TUI plugin.
+ import { View, div, svg } from "gpui-kit";
+ import { v_flex, h_flex, InputState } from "gpui-base";
+-import { spaces, panes, focused, exec, home, theme, notify, props } from "herdr";
++import { spaces, panes, focused, exec, home, theme, notify, props, window } from "herdr";
+ import { Gh, resolveRepo, errorHint, safeName } from "./gh.js";
+ import { relTime, duration, bytes, stateOf, mapLimit, fileType, GLYPH } from "./format.js";
+ import { Dispatch } from "./dispatch.js";
+@@ -179,7 +179,8 @@
+   // ---- polling -----------------------------------------------------------
+ 
+   tick(cx) {
+-    if (!this.gh) return;
++    // No timed work while the window is hidden (nixos_config #3739).
++    if (!this.gh || window()?.visible === false) return;
+     if (this.dsp.locate) this.dsp.tryLocate(cx);
+     const d = this.detail;
+     if (d) {

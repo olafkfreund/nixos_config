@@ -627,8 +627,9 @@ yourself to show the topic. [Upstream title format](https://github.com/kryptamin
 | ctrl+shift+u | open a worktree |
 | ctrl+shift+i | issues inbox |
 | ctrl+shift+d | diff review: comment on lines, paste them to an agent in the tab |
+| ctrl+shift+r | agent-mcp runs (`herdr-runs`) in a new tab, as prefix+alt+r in the TUI (#3739) |
 | ctrl+b (layout `tui` only) | open the prefix hint for TUI commands, including resize and copy mode |
-| ctrl+shift+p / ctrl+? | command palette / key help (app defaults) |
+| ctrl+shift+p / ctrl+? | command palette / key help (app defaults); the tab bar shows the palette key |
 | ctrl+shift+l | cycle layouts |
 
 ### Diff comments
@@ -693,6 +694,8 @@ Mod JS runs on herdr-app's UI thread, so a timer that fires while nothing change
 | gitview | one 300 ms check; the separate 100 ms follow timer is patched out in `pkgs/herdr-gitview` |
 | gitlab | not in the `freund` layout (the mod stays installed) |
 | spaces | a 250 ms scan inside the herdr-app binary, to be reported upstream (#3646) |
+| actions, plan-progress, agent-plans, ci-dash | no timed work while the window is hidden (`window()?.visible`, #3739) |
+| file-explorer, git-panel | their own checks: on-screen panel or active window only |
 
 To measure the UI thread, take two samples of the main thread 10 s apart:
 
@@ -702,6 +705,17 @@ P=$(pgrep -x .herdr-app-wrap); s() { awk '/^voluntary_ctxt/{v=$2} END{printf "%s
 read -r w1 c1 < <(s); sleep 10; read -r w2 c2 < <(s)
 echo "wakeups/s $(( (w2 - w1) / 10 ))  cpu $(( (c2 - c1) * 100 / ($(getconf CLK_TCK) * 10) ))%"
 ```
+
+### Panels, trim ceiling and finished runs (#3739)
+
+- The `freund` tab bar has **Explorer** (Power Tools `file-explorer`), **Git** (`git-panel`) and **CI** (`ci-dash`,
+  GitHub Actions runs, dispatch and artifacts) beside Files (herdr-nvim) and Changes (gitview). ci-dash is pinned in
+  `herdr-app.nix` and downloads artifacts into `<repo>/.ci-dash/`, which `.gitignore` excludes.
+- `herdr-app-trim` also acts above `programs.herdrApp.trim.ceilingMB` (default 800 MB) without waiting for idle, still
+  never with a dialog open. Its journal line is `restart: ceiling rss <n> MB pid <pid>`.
+- `herdr-run` removes a run's hc terminal when the run exits 0 (`hc rm`); a failed run's terminal stays for reading.
+- `just worktrees-prune` lists task worktrees whose branch has a merged PR and that are clean;
+  `just worktrees-prune apply` removes them and their local branches. Everything else is listed under `inspect`.
 
 ### Known gaps
 

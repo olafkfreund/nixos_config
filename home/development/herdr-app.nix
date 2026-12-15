@@ -12,7 +12,8 @@ let
     name = "herdr-app-trim";
     runtimeInputs = [ pkgs.customPkgs.herdr-app pkgs.coreutils pkgs.gawk pkgs.gnugrep pkgs.iproute2 pkgs.jq pkgs.systemd ];
     # The option's threshold is the default for manual runs too; TRIM_MAX_MB still overrides it.
-    text = ": \"\${TRIM_MAX_MB:=${toString trimCfg.maxRssMB}}\"\n" + builtins.readFile ./herdr-app/trim.sh;
+    text = ": \"\${TRIM_MAX_MB:=${toString trimCfg.maxRssMB}}\"\n"
+      + ": \"\${TRIM_CEILING_MB:=${toString trimCfg.ceilingMB}}\"\n" + builtins.readFile ./herdr-app/trim.sh;
   };
 
   issues = pkgs.fetchFromGitHub {
@@ -59,7 +60,24 @@ let
     '';
 
   # Owner-requested additions (plan step 12b).
-  agentPlans = pkgs.customPkgs.herdr-agent-plans;
+  # The app's copy skips its timers while hidden (#3739); the managed hooks keep the unpatched package's plan.py.
+  agentPlans = pkgs.applyPatches {
+    name = "herdr-agent-plans-app";
+    src = pkgs.customPkgs.herdr-agent-plans;
+    patches = [ ./herdr-app/patches/agent-plans-hidden.patch ];
+  };
+  # ci-dash (#3739): GitHub Actions runs, dispatch and artifacts. Reviewed at this rev: it runs only gh, git rev-parse,
+  # test -d and xdg-open. The patch pauses its 5 s tick while the window is hidden.
+  ciDash = pkgs.applyPatches {
+    name = "herdr-ci-dash";
+    src = pkgs.fetchFromGitHub {
+      owner = "cybertron288";
+      repo = "herdr-mods";
+      rev = "34e7c3348e954fd0a1147b846898db8c3e37e526";
+      hash = "sha256-MXo1Q/m3JC0VFBSuUiKIEPwckjHT+njSBFkTFiga8i8=";
+    };
+    patches = [ ./herdr-app/patches/ci-dash-hidden.patch ];
+  };
   terminalIds = pkgs.fetchFromGitHub {
     owner = "dendenlarin";
     repo = "herdr-terminal-ids";
@@ -138,6 +156,8 @@ let
       "ctrl-shift-d" = "splits.review-toggle";
       "ctrl-shift-m" = "mod.open:on-screen";
       "ctrl-shift-h" = "mod.open:github";
+      # agent-mcp runs (herdr-runs), as prefix+alt+r opens them in the TUI (#3739).
+      "ctrl-shift-r" = open [ "herdr-runs" ] "tab";
     } // lib.genAttrs ptLayoutKeys (_: "terminal");
     "layout:herdr-powertools" = lib.getAttrs ptLayoutKeys (import ./herdr-app/powertools-keys.nix).global;
     "mod:github".escape = "github.escape";
@@ -150,7 +170,7 @@ let
     attrs);
 
   managed = {
-    mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" "github" ]
+    mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" "github" "ci-dash" ]
       ++ ptMods;
     layouts = [ "freund" "tui" "herdr-powertools" ];
     themes = [ "gruber-darker-renaissance" ];
@@ -181,6 +201,18 @@ let
 
     The herdr-nvim and herdr-gitview installers run on every sync while the `freund` layout is on screen. Their
     mods (`herdr-nvim*`, `gitview*`), keys and layout edits are theirs: do not edit them.
+
+    ## Quick reference
+
+    The few commands agents need most (#3739); `herdr-app commands` prints every command, so grep it:
+
+    - `herdr-app ls`: spaces, tabs and terminals; `herdr-app status`: what the window shows, and its errors.
+    - `herdr-app commands | grep <word>`: one command and its arguments, not the whole list.
+    - `hc ls`: live terminals; `hc read <t> --lines 200`: a terminal's recent output.
+    - `hc wait <t>`: wait for a terminal or agent instead of `sleep`.
+    - `hc run --bg --rm -- <cmd>`: a throwaway terminal that removes itself when done.
+    - `herdr-app shot`: only for questions about how the window looks.
+    - The owner opens the command palette with `ctrl-shift-p` and agent-mcp runs with `ctrl-shift-r`.
 
     ## Free to change here
 
@@ -219,6 +251,7 @@ let
       { name = "mods/agent-plans"; path = "${agentPlans}/mods/agent-plans"; }
       { name = "mods/terminal-ids"; path = "${terminalIds}/mods/terminal-ids"; }
       { name = "mods/github"; path = "${githubMod}/mods/github"; }
+      { name = "mods/ci-dash"; path = "${ciDash}/ci-dash/mods/ci-dash"; }
       { name = "mods/tui"; path = "${tuiMode}/mods/tui"; }
       { name = "mods/markdown-browser"; path = "${markdownBrowser}/mods/markdown-browser"; }
       { name = "mods/on-screen"; path = "${onScreen}/on-screen/mods/on-screen"; }
@@ -260,6 +293,11 @@ in
       default = 400;
       description = "Restart above this RSS, only while idle 15 minutes and with no dialog open.";
     };
+    ceilingMB = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 800;
+      description = "Restart above this RSS without waiting for idle, still only with no dialog open (#3739). Must exceed maxRssMB.";
+    };
     interval = lib.mkOption {
       type = lib.types.str;
       default = "5min";
@@ -292,6 +330,10 @@ in
       '';
     })
     (lib.mkIf (cfg.enable && trimCfg.enable) {
+      assertions = [{
+        assertion = trimCfg.ceilingMB > trimCfg.maxRssMB;
+        message = "programs.herdrApp.trim.ceilingMB must exceed maxRssMB";
+      }];
       home.packages = [ trim ];
       systemd.user.services.herdr-app-trim = {
         Unit.Description = "Restart herdr-app when it has grown or broken (#3606)";

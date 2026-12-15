@@ -28,6 +28,29 @@ export function createTracker() {
   };
 }
 
+// Tabs no longer open leave the tracker map and their watch stops (#3739). A gone tab is only marked `closing` and
+// returned, with `ended` when its turn was still open: the caller queues behind the entry's pending work (ending the
+// turn if `ended`), then calls settleClosed. A tab that returns meanwhile clears `closing` and keeps its entry, so two
+// trackers never share the tab's scratch folder.
+export function forgetGone(trackers, openTabs) {
+  const gone = [];
+  for (const [tab, entry] of trackers) {
+    if (openTabs.has(tab)) { entry.closing = false; continue; }
+    if (entry.closing) continue;
+    entry.closing = true;
+    gone.push({ tab, entry, ended: entry.edge("resting").ended });
+  }
+  return gone;
+}
+
+// After the queued end: drop the entry unless its tab came back.
+export function settleClosed(trackers, tab, entry) {
+  if (!entry.closing || trackers.get(tab) !== entry) return false;
+  trackers.delete(tab);
+  entry.watch?.cancel();
+  return true;
+}
+
 // The snapshot's git writes no split index (a sharedindex file under .git) and runs no hook,
 // since a hook such as post-index-change can write anywhere.
 const SNAP = [...READ, "-c", "core.splitIndex=false", "-c", "core.hooksPath=/dev/null"];

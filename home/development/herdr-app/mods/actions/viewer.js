@@ -1,7 +1,7 @@
 // RunViewer: in-app GitHub Actions run detail dialog (#3605).
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { exec, theme, closeOverlay, notify } from "herdr";
+import { exec, theme, closeOverlay, notify, window } from "herdr";
 import { runHeader, jobBlocks, logsToFetch, shouldPoll, logTail, messageOf } from "./rows.js";
 
 const FIELDS = "databaseId,number,workflowName,displayTitle,headBranch,event,status,conclusion,createdAt,startedAt,updatedAt,url,jobs";
@@ -31,7 +31,7 @@ export class RunViewer {
 
     this.load(cx);
     cx.timer.every(1000, (cx) => {
-      if (shouldPoll({ run: this.run, loading: this.loading, closed: this.closed, lastEnd: this.lastEnd, now: Date.now() })) {
+      if (window()?.visible !== false && shouldPoll({ run: this.run, loading: this.loading, closed: this.closed, lastEnd: this.lastEnd, now: Date.now() })) {
         this.load(cx);
       }
     });

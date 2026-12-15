@@ -521,6 +521,7 @@ case $1 in
     : >"$TEST_STATE/hc-killed"
     kill "$(cat "$TEST_STATE/hc-pid")" 2>/dev/null || :
     ;;
+  rm) printf '%s\n' "$2" >>"$TEST_STATE/hc-removed" ;;
   *) exit 2 ;;
 esac
 HC
@@ -557,6 +558,15 @@ run_capture true
 assert_code 0
 grep -qF 'state=done:app=herdr-run' "$TEST_STATE/hc-tty"
 ok hc-done
+
+# A run that exits 0 is removed from hc; any other code keeps its terminal for reading (#3739).
+for expected in 0 3 124; do
+  reset_state
+  run_capture bash -c 'exit "$1"' _ "$expected"
+  assert_code "$expected"
+  if [[ $expected == 0 ]]; then [[ $(cat "$TEST_STATE/hc-removed") == a1 ]]; else [[ ! -e $TEST_STATE/hc-removed ]]; fi
+done
+ok hc-rm-on-success
 
 reset_state
 "$tool" codex bash -c 'echo $$ > "$TMPDIR/state/command-pid"; exec sleep 300' >"$tmp/out" 2>"$tmp/err" &

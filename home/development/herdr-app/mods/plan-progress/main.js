@@ -1,7 +1,7 @@
 // Plan progress: the focused pane's task plan, read through `plan-status` (a store copy of the checker from main).
 import { View, div } from "gpui-kit";
 import { v_flex } from "gpui-base";
-import { focused, panes, spaces, exec, watchFolder, theme, checking, props, openOverlay, closeOverlay } from "herdr";
+import { focused, panes, spaces, exec, watchFolder, theme, checking, props, openOverlay, closeOverlay, window } from "herdr";
 import { panelRows, parseWorktrees, pickTask, scanArgs, FRONT_STATUS, statusMap, issueOf, wantsReport, tickDue, sameRows } from "./rows.js";
 
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
@@ -36,6 +36,7 @@ export default class PlanProgress extends View {
 
   // Check focus every 2.5 s and fall back to a 30 s refresh to reduce idle work (#3646).
   onTick(cx) {
+    if (window()?.visible === false) return;  // no timed work while the window is hidden (#3739)
     if (tickDue(++this.tick, locKey() !== this.loc)) this.refresh(cx);
   }
 
