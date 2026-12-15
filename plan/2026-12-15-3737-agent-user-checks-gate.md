@@ -60,4 +60,11 @@ None yet.
 
 ## Evidence
 
+- 1: b19e0acc4
+- 1: `nix build <the six agent-user-closure-* fixture checks>` → rc 0
+- O1: `nix flake check --no-build` → rc 0 on the branch, no failure left
+- O1: `nix flake check --no-build <origin/main>` → rc 1 at checks.x86_64-linux.agent-user-nixi
+- O2: `nix eval .#checks.x86_64-linux --apply <agent-user names>` → six fixtures plus agent-user, agent-user-off
+- O3: `nix eval --impure --file o3.nix # p620 forced on` → all eight; agent-user-nixi.drvPath evaluates
+
 ## Review triage
