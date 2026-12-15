@@ -68,4 +68,5 @@ None yet.
 - O3: `nix eval --impure --file o3.nix # p620 forced on` → all eight; agent-user-nixi.drvPath evaluates
 
 ## Review triage
+
 - codex-diff r1: 0 findings
