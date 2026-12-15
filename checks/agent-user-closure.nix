@@ -124,26 +124,30 @@ let
     (throw "no Nixi plugin in the owner's xdg.configFile")
     (builtins.attrNames ownerFiles)}.source;
 in
-{
-  # The installed card pins nixi-claude, and its adapter uses nixi-claude and bundles no claude (#3677).
-  agent-user-nixi = pkgs.runCommand "agent-user-nixi" { } ''
-    node=${nixiPlugin}/bridge/nixi-node
-    acp=$(grep -o '/nix/store/[^"]*/bin/claude-agent-acp' "$node" | head -1)
-    [ -n "$acp" ] || { echo "nixi-node pins no Claude adapter"; exit 1; }
-    grep -q 'CLAUDE_CODE_EXECUTABLE.*${nixos.pkgs.nixi-claude}/bin/claude' "$acp" \
-      || { echo "$acp does not set nixi-claude"; exit 1; }
-    grep -q "^export CLAUDE_CODE_EXECUTABLE='${nixos.pkgs.nixi-claude}/bin/claude'" "$acp" \
-      || { echo "$acp does not force nixi-claude over the bridge's value"; exit 1; }
-    found=$(find "''${acp%/bin/claude-agent-acp}" -type f -name claude)
-    [ -z "$found" ] || { echo "the adapter bundles: $found"; exit 1; }
-    touch $out
-  '';
+# The two p620 checks need the agent user on; the owner turned it off (#3714), so they wait for it (#3737).
+lib.optionalAttrs p620.features.agentUser.enable
+  {
+    # The installed card pins nixi-claude, and its adapter uses nixi-claude and bundles no claude (#3677).
+    agent-user-nixi = pkgs.runCommand "agent-user-nixi" { } ''
+      node=${nixiPlugin}/bridge/nixi-node
+      acp=$(grep -o '/nix/store/[^"]*/bin/claude-agent-acp' "$node" | head -1)
+      [ -n "$acp" ] || { echo "nixi-node pins no Claude adapter"; exit 1; }
+      grep -q 'CLAUDE_CODE_EXECUTABLE.*${nixos.pkgs.nixi-claude}/bin/claude' "$acp" \
+        || { echo "$acp does not set nixi-claude"; exit 1; }
+      grep -q "^export CLAUDE_CODE_EXECUTABLE='${nixos.pkgs.nixi-claude}/bin/claude'" "$acp" \
+        || { echo "$acp does not force nixi-claude over the bridge's value"; exit 1; }
+      found=$(find "''${acp%/bin/claude-agent-acp}" -type f -name claude)
+      [ -z "$found" ] || { echo "the adapter bundles: $found"; exit 1; }
+      touch $out
+    '';
 
-  agent-user-closure = run "p620" {
-    roots = [ p620.system.build.toplevel p620.home-manager.users.olafkfreund.home.activationPackage ];
-    allowed = p620.features.agentUser.launch.allowed;
-    guardedPkgs = with nixos.pkgs; [ claude-code-native codex customPkgs.antigravity-cli ];
-  };
+    agent-user-closure = run "p620" {
+      roots = [ p620.system.build.toplevel p620.home-manager.users.olafkfreund.home.activationPackage ];
+      allowed = p620.features.agentUser.launch.allowed;
+      guardedPkgs = with nixos.pkgs; [ claude-code-native codex customPkgs.antigravity-cli ];
+    };
+  }
+  // {
   agent-user-closure-profile-ok = fixture {
     roots = [ (pkgs.buildEnv { name = "guarded-env"; paths = gs; }) agyWrapper ];
     extra = [ agyWrapper ];
