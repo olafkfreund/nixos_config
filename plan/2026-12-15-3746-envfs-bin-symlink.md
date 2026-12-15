@@ -168,21 +168,21 @@ Two different things:
 
 ## Evidence
 
-- 1 red: `nix eval .#nixosConfigurations.{p620,razer}…toplevel.drvPath` (39b5f66) → both: `"/bin".fsType` has no value
-- 1: `nix eval` p620, razer toplevel drvPath on 39b5f66 with the edit → past /bin; stops at `github.copilot` (step 2)
-- 1: `nix eval` p620, razer toplevel drvPath on a349d4b → both evaluate
+- 1 red: `nix eval p620, razer toplevel drvPath on 39b5f66` → both: `"/bin".fsType` has no value
+- 1: `nix eval p620, razer toplevel drvPath on 39b5f66 with the edit` → past /bin; stops at `github.copilot` (step 2)
+- 1: `nix eval p620, razer toplevel drvPath on a349d4b` → both evaluate
 - 1: 1c17074e6
-- 1: `deadnix --fail` the module → exit 0
-- 1: `nix fmt -- --check` the module, vscode.nix and gnome/default.nix → 0 / 3 would have been reformatted
-- 1: `statix check` the module → only `repeated_keys` on `environment`, as on origin/main's file
-- O2: `nix eval --apply` fileSystems and ExecStart on 39b5f66 → no "/bin"; "/usr/bin" has suid,dev; remounts /usr/bin
-- O2: `nix eval --apply` unit drvPath, "/bin", "/usr/bin" on a349d4b, HEAD vs edit → equal for p620 and razer
+- 1: `deadnix --fail the module` → exit 0
+- 1: `nix fmt -- --check the module, vscode.nix, gnome/default.nix` → 0 / 3 would have been reformatted
+- 1: `statix check the module` → only `repeated_keys` on `environment`, as on origin/main's file
+- O2: `nix eval --apply fileSystems, ExecStart on 39b5f66` → no "/bin"; "/usr/bin" has suid,dev; remounts /usr/bin
+- O2: `nix eval --apply unit drvPath, /bin, /usr/bin on a349d4b, HEAD vs edit` → equal for p620 and razer
 - 2: e972137fc
-- 2: `nix eval` p620, razer toplevel drvPath on 39b5f66 and a349d4b → all four evaluate
-- 1: `nix build --no-link .#nixosConfigurations.razer.config.system.build.toplevel` (39b5f66, db2ece4d) → exit 0
-- 2: `nix build --no-link .#nixosConfigurations.razer.config.system.build.toplevel` (39b5f66, db2ece4d) → exit 0
-- 1: `nix build --no-link` p620 toplevel (39b5f66) → exit 1: parakeet model hash mismatch (not this change)
-- 1: `nix build --no-link` p620 toplevel, local meetingai hash fix → exit 1: omabroadcast vs Qt 6.12.1
+- 2: `nix eval p620, razer toplevel drvPath on 39b5f66 and a349d4b` → all four evaluate
+- 1: `nix build --no-link razer toplevel (39b5f66, db2ece4d)` → exit 0
+- 2: `nix build --no-link razer toplevel (39b5f66, db2ece4d)` → exit 0
+- 1: `nix build --no-link p620 toplevel (39b5f66)` → exit 1: parakeet model hash mismatch (not this change)
+- 1: `nix build --no-link p620 toplevel, local meetingai hash fix` → exit 1: omabroadcast vs Qt 6.12.1
 
 ## Review triage
 
