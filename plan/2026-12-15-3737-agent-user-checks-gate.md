@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3737
 spec: spec/2026-12-15-3737-agent-user-checks-gate.md
 tiers:
