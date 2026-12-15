@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3736
 intent: intent/2026-12-15-3736-razer-dbus-power-cleanup.md
 ---
