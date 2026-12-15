@@ -54,7 +54,7 @@ import { tokenize, languageOf } from "./highlight.js";
 import { ask } from "./ask.js";
 import { palette } from "./palette.js";
 import { Dialog } from "./dialog.js";
-import { Turns, createTracker, forgetGone, workState, READ, alternates, turnFor } from "./turns.js";
+import { Turns, createTracker, forgetGone, settleClosed, workState, READ, alternates, turnFor } from "./turns.js";
 import { commentState } from "./stale.js";
 
 const SESSION = `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
@@ -229,8 +229,8 @@ export default class Changes extends View {
       }
       for (const { tab, entry, ended } of forgetGone(this.trackers, byTab)) if (ended) {
         this.queueTurn(entry, cx, async () => {
-          // A tab that came back meanwhile has a fresh entry; leave its published turn alone.
-          if (entry.turns) { await entry.turns.end(); if (!this.trackers.has(tab)) this.publishTurn(tab, entry); }
+          try { if (entry.turns) { await entry.turns.end(); this.publishTurn(tab, entry); } }
+          finally { settleClosed(this.trackers, tab, entry); }
         });
       }
     });

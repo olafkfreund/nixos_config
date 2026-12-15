@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
-import { Turns, READ, alternates, turnFor, createTracker, forgetGone, workState } from "../mods/reviewer/turns.js";
+import { Turns, READ, alternates, turnFor, createTracker, forgetGone, settleClosed, workState } from "../mods/reviewer/turns.js";
 import { commentState } from "../mods/reviewer/stale.js";
 import { confirmed } from "../mods/reviewer/paste.js";
 
@@ -18,7 +18,7 @@ const exec = (cmd, args, { cwd }) => new Promise((resolve) => execFile(cmd, args
 
 function panel(root, store, session) {
   const context = {
-    View: class {}, Turns, READ, alternates, turnFor, createTracker, forgetGone, workState, commentState,
+    View: class {}, Turns, READ, alternates, turnFor, createTracker, forgetGone, settleClosed, workState, commentState,
     tokenize: (text) => ({ spans: [{ text, cls: "" }], state: null }), languageOf: () => null,
     spaces: () => [{ active: true, folder: root }], panes: () => [], focused: () => ({ tab: "tab" }),
     exec, readTextFile: async (path) => readFileSync(path, "utf8"), watchFolder: () => {},
