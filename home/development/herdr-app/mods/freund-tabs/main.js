@@ -161,7 +161,7 @@ export default class Tabs extends View {
     // GitLab only where the layout has its block (#3646: freund dropped it).
     const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), ...(find(body, "gitlab") ? ["gitlab"] : []), "markdown"];
     // Issues and Plans have their own buttons (not in `enabled`), but a space must still restore them.
-    this.syncPanel(space, panel, body, [...enabled, "issues", "plans", "review", "actions"]);
+    this.syncPanel(space, panel, body, [...enabled, "issues", "plans", "review", "actions", "explorer", "git", "ci"]);
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
       return h_flex().id(`panel-${id}`).h(26).px(8).gap(5).flex_none().items_center().rounded(6)
@@ -179,10 +179,18 @@ export default class Tabs extends View {
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
+      // Where the command palette is, at the point of use (#3739).
+      .child(h_flex().id("palette-hint").h(26).px(8).flex_none().items_center().rounded(6).text_size(11).text_color(t.dim)
+        .hover(s => s.bg(t.hover).text_color(t.foreground)).on_mouse_down("left", stop).on_click(() => run("app.palette"))
+        .child("⌘ Ctrl+Shift+P"))
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
+      // Power Tools' explorer and git panel, beside nvim Files and gitview Changes (#3739).
+      .when(!!find(body, "explorer"), el => el.child(panelButton("explorer", "Explorer", "mods/file-explorer/icons/folder.svg")))
+      .when(!!find(body, "git"), el => el.child(panelButton("git", "Git", "mods/git-panel/commit.svg")))
       .when(enabled.includes("gitlab"), el => el.child(panelButton("gitlab", "GitLab", "mods/gitlab/icons/gitlab.svg")))
       .child(panelButton("actions", "Actions", "mods/gitlab/icons/pipeline.svg"))
+      .when(!!find(body, "ci"), el => el.child(panelButton("ci", "CI", "mods/ci-dash/ci.svg")))
       .when(enabled.includes("markdown"), el => el.child(panelButton("markdown", "Markdown", "mods/markdown-browser/markdown.svg")))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/freund-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/freund-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))

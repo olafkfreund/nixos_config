@@ -358,4 +358,6 @@ report idle
 sleep_for 3
 release_pane
 close_pane
+# The output is relayed already; a failed run's terminal stays for reading (#3739).
+if [[ $backend == hc && $code == 0 ]]; then hc rm "$pane" >/dev/null 2>&1 || echo "herdr-run: hc rm $pane failed" >&2; fi
 exit "$code"

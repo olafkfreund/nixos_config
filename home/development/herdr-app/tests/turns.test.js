@@ -4,7 +4,7 @@ import { execFile, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Turns, alternates, createTracker, workState, turnFor } from "../mods/reviewer/turns.js";
+import { Turns, alternates, createTracker, forgetGone, settleClosed, workState, turnFor } from "../mods/reviewer/turns.js";
 
 const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
 const exec = (cmd, args, { cwd }) => new Promise(resolve => execFile(cmd, args, { cwd, env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } }, (err, stdout, stderr) => resolve({ code: err?.code ?? 0, stdout, stderr })));
@@ -49,4 +49,36 @@ test("snapshot is private, frozen at turn end, and selected by tab and repo", as
     if (turns?.scratch) rmSync(turns.scratch, { recursive: true, force: true });
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a closed tab is forgotten; an open turn ends first, and a returning tab keeps its entry (#3739)", () => {
+  const entry = (state) => {
+    const edge = createTracker();
+    edge("idle");
+    if (state) edge(state);
+    return { edge, watch: { cancelled: false, cancel() { this.cancelled = true; } } };
+  };
+  const resting = entry(null), working = entry("working"), back = entry("working"), open = entry("working");
+  const trackers = new Map([["resting", resting], ["working", working], ["back", back], ["open", open]]);
+
+  // Every gone tab is only marked closing, so its pending work (and the end of an open turn) can run first.
+  const gone = forgetGone(trackers, new Set(["open"]));
+  assert.deepEqual(gone.map((g) => [g.tab, g.ended]).sort(), [["back", true], ["resting", false], ["working", true]]);
+  assert.ok(trackers.get("resting") === resting && resting.closing && !resting.watch.cancelled);
+  assert.ok(trackers.get("working") === working && working.closing && !working.watch.cancelled);
+  // A second tick while the end is pending does not touch a closing entry again.
+  assert.deepEqual(forgetGone(trackers, new Set(["open"])), []);
+
+  // "back" returns before its end finished: it keeps the same entry (no second tracker on its scratch folder).
+  forgetGone(trackers, new Set(["open", "back"]));
+  assert.ok(trackers.get("back") === back && !back.closing);
+
+  // The queued work finishes: the closed tabs go, the returned one stays.
+  assert.equal(settleClosed(trackers, "resting", resting), true);
+  assert.ok(resting.watch.cancelled && !trackers.has("resting"));
+  assert.equal(settleClosed(trackers, "working", working), true);
+  assert.ok(working.watch.cancelled && !trackers.has("working"));
+  assert.equal(settleClosed(trackers, "back", back), false);
+  assert.ok(trackers.get("back") === back && !back.watch.cancelled);
+  assert.ok(!open.closing && !open.watch.cancelled);
 });

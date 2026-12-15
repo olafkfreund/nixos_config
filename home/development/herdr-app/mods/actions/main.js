@@ -1,7 +1,7 @@
 // Actions: GitHub Actions runs for the focused pane's repository, read through `gh` (read-only, #3601).
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { focused, panes, spaces, exec, theme, checking, props, openOverlay, notify, layout } from "herdr";
+import { focused, panes, spaces, exec, theme, checking, props, openOverlay, notify, layout, window } from "herdr";
 import { ghTarget, runRows, active, intervalOf, finished, messageOf, dialogOf } from "./rows.js";
 import { RunViewer } from "./viewer.js";
 
@@ -42,6 +42,7 @@ export default class Actions extends View {
   // once; every second tick (5 s) the branch is read and a change refreshes; otherwise the interval decides (10 s with a run going, 60 s idle). Hidden, only the 300 s
   // interval runs (for notifications), and opening the panel refreshes at once.
   onTick(cx) {
+    if (window()?.visible === false) return;  // no timed work while the window is hidden (#3739)
     const hidden = !visible(), opened = this.hidden && !hidden;
     this.hidden = hidden;
     if (!hidden && (opened || locKey() !== this.loc)) return this.refresh(cx);
