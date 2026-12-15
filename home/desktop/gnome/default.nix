@@ -85,7 +85,6 @@ in
       # back the dconf gtk-theme override that theme.nix no longer sets.
 
       # Additional utilities
-      gnome-screenshot
       gnome-system-monitor
       gnome-calculator
       gnome-calendar

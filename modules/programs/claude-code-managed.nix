@@ -21,6 +21,9 @@
 }:
 let
   cfg = config.modules.programs.claude-code-managed;
+  # Only nixpkgs' newer envfs module (>= 39b5f66) has a tmpfiles rule for /bin (#3746).
+  binIsLink = (config.systemd.tmpfiles.settings."50-envfs" or { }) ? "/bin";
+  suidMount = if binIsLink then "/usr/bin" else "/bin";
   team = import ./agent-team.nix;
 
   # PARR Protocol Reminder Hook. The text lives in parr-protocol.txt, which
@@ -1310,19 +1313,19 @@ in
 
     # agy's sandbox remounts /bin read-only without repeating envfs's FUSE
     # nosuid,nodev, which a user namespace locks -> EPERM (#2298). Harmless on
-    # envfs: it serves symlinks, so suid/dev follow the target's mount. envfs
-    # ignores its own options and binds /bin itself at boot, so the option
-    # covers switches and the oneshot covers boot.
-    fileSystems."/bin".options = lib.mkIf config.services.envfs.enable [ "suid" "dev" ];
+    # envfs: it serves symlinks, so suid/dev follow the target's mount. The
+    # option covers switches, the oneshot covers boot. nixpkgs >= 39b5f66 makes
+    # /bin a tmpfiles symlink to usr/bin, so the mount agy binds is /usr/bin (#3746).
+    fileSystems.${suidMount}.options = lib.mkIf config.services.envfs.enable [ "suid" "dev" ];
     systemd.services.envfs-bin-suid = lib.mkIf config.services.envfs.enable {
-      description = "Remount envfs /bin without nosuid,nodev for agy's sandbox (#2298)";
+      description = "Remount envfs ${suidMount} without nosuid,nodev for agy's sandbox (#2298)";
       after = [ "usr-bin.mount" ];
       wantedBy = [ "multi-user.target" ];
-      unitConfig.ConditionPathIsMountPoint = "/bin";
+      unitConfig.ConditionPathIsMountPoint = suidMount;
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
-        ExecStart = "${pkgs.util-linux}/bin/mount -o remount,bind,ro,suid,dev /bin";
+        ExecStart = "${pkgs.util-linux}/bin/mount -o remount,bind,ro,suid,dev ${suidMount}";
       };
     };
   };

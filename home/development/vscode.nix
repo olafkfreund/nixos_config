@@ -113,8 +113,6 @@ in
           arrterian.nix-env-selector
 
           # Essential development tools
-          github.copilot
-          github.copilot-chat
           eamodio.gitlens
           rust-lang.rust-analyzer
           # ms-python.python  # Temporarily disabled due to pygls compatibility issue
