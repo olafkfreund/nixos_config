@@ -5,9 +5,12 @@ spec: spec/2026-12-15-3746-envfs-bin-symlink.md
 tiers:
   1: "heavy — a setuid/device mount option on a system path and a deploy-blocking evaluation; red/green eval checks"
   2: "light — three deleted list entries in two files, checked by evaluating both hosts"
+coders:
+  2: "codex — the owner asked for codex and agy on this task (2026-12-15); step 2 is independent of step 1's checks"
 reviewers:
   - "codex (plan) — agent-team plan review (step 1 is heavy)"
   - "codex (diff) — agent-team diff review by a fresh run, given only the plan, the diff and the reviewer contract"
+  - "agy (diff) — the owner asked for agy on this task; a second provider's read of the same diff"
 files:
   - modules/programs/claude-code-managed.nix
   - home/development/vscode.nix  # step 2: github.copilot and github.copilot-chat, removed in nixpkgs 39b5f66
