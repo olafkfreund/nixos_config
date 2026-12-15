@@ -10,7 +10,7 @@ in
 
     package = mkOption {
       type = types.package;
-      default = pkgs.citrix_workspace;
+      default = pkgs.citrix-workspace;
       description = "Citrix Workspace package to use";
     };
 
@@ -27,19 +27,10 @@ in
   };
 
   config = mkIf cfg.enable {
-    # Allow broken and insecure packages for Citrix Workspace
-    nixpkgs.config = {
-      allowUnfree = true;
-      allowBroken = true;
-      permittedInsecurePackages = [
-        "libsoup-2.74.3"
-        # Note: webkit2gtk-4.0 is now bundled directly in Citrix Workspace 2508.10+
-        # to resolve Ubuntu 24.04+ compatibility issues. The permission below may
-        # no longer be needed but is kept for compatibility with older nixpkgs versions.
-        # See: https://docs.citrix.com/en-us/citrix-workspace-app-for-linux/system-requirements.html
-        "webkitgtk-2.42.4"
-      ];
-    };
+    nixpkgs.config.allowUnfree = true;
+
+    # The requireFile tarball joins the system closure: GC keeps it, and deploy-via-p620 copies it to razer (#3744).
+    system.extraDependencies = [ cfg.package.src ];
 
     # Environment configuration
     environment = {
@@ -47,8 +38,8 @@ in
       systemPackages = with pkgs; [
         cfg.package
 
-        # Required system libraries per Citrix documentation
-        gtk2
+        # Required system libraries per Citrix documentation (no gtk2: the client links gtk3, and gtk2 is now marked
+        # broken ahead of its removal; allowBroken used to hide it)
         gtk3
         libva
         json_c # JSON-C library for configuration parsing
@@ -76,7 +67,7 @@ in
 
       # Required libraries for Citrix Workspace
       variables = {
-        ICAROOT = "${cfg.package}/opt/Citrix/ICAClient";
+        ICAROOT = "${cfg.package}/opt/citrix-icaclient";
       };
     };
 
@@ -103,18 +94,6 @@ in
     security.pki.certificateFiles = mkIf cfg.acceptLicense [
       # Add custom Citrix certificates here if required
     ];
-
-    # Firewall rules for Citrix
-    networking.firewall = {
-      allowedTCPPorts = [
-        1494 # Citrix ICA
-        2598 # Citrix Session Reliability
-      ];
-      allowedUDPPorts = [
-        1604 # Citrix ICA Browser
-        16500 # Citrix Receiver Audio
-      ];
-    };
 
     # Desktop integration
     xdg.mime.enable = true;

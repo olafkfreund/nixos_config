@@ -1,76 +1,51 @@
 # Citrix Workspace Setup Guide
 
-> **Status**:  Fully Operational on NixOS 25.11
-> **Version**: 25.08.10.111
-> **Last Updated**: 2025-01-12
+> **Status**: enabled on p620 and razer (`hosts/common/nixos/dev-workstation.nix`)
+> **Version**: 26.11.0.53 (technical preview)
+> **Last Updated**: 2026-12-15 (#3744)
 > **Implementation**: Native client with custom overlay
 
-## **Success! Native Client Working on NixOS 25.11**
+## **Native Client on NixOS**
 
-This implementation successfully overcomes the "broken" nixpkgs Citrix package using a custom overlay with
-comprehensive webkit2gtk dependency resolution. This provides **full native client functionality** including USB
-passthrough and optimal performance.
+The overlay builds the native Citrix Workspace client from Citrix's own tarball, with USB passthrough. Since 26.11
+the client links nixpkgs' webkitgtk 4.1 instead of a bundled webkit2gtk-4.0, so no extra webkit libraries are
+needed.
 
 ## **Quick Start** (30 minutes)
 
 ### **Step 1: Download Citrix Workspace Tarball**
 
-1. Navigate to: <https://www.citrix.com/downloads/workspace-app/linux/workspace-app-for-linux-latest.html>
-2. Accept the EULA
-3. Download **Debian Packages (Full)**: `linuxx64-25.08.10.111.tar.gz`
-   - **Do NOT** download separate USB support (it's included in main tarball)
-4. Place tarball in: `/home/olafkfreund/.config/nixos/pkgs/citrix-workspace/`
+1. Open the technical-preview page: <https://www.citrix.com/downloads/workspace-app/betas-and-tech-previews/workspace-app-tp-for-linux.html>
+2. Download **Citrix Workspace app for Linux (x86_64)**, `linuxx64-26.11.0.53.tar.gz`, and accept the EULA.
+3. Compare its SHA-256 with the checksum on the page.
+4. Put it in `~/.config/nixos/pkgs/citrix-workspace/`. Git ignores tarballs there; never commit one (Citrix does
+   not allow redistribution).
 
 ```bash
-# Create directory if it doesn't exist
-mkdir -p /home/olafkfreund/.config/nixos/pkgs/citrix-workspace/
-
-# Move downloaded tarball
-mv ~/Downloads/linuxx64-25.08.10.111.tar.gz /home/olafkfreund/.config/nixos/pkgs/citrix-workspace/
+mv ~/Downloads/linuxx64-26.11.0.53.tar.gz ~/.config/nixos/pkgs/citrix-workspace/
 ```
 
-### **Step 2: Add Tarball to Nix Store**
+### **Step 2: Add Tarball to Nix Store (p620 only)**
 
 ```bash
-cd /home/olafkfreund/.config/nixos/pkgs/citrix-workspace/
-nix-store --add-fixed sha256 linuxx64-25.08.10.111.tar.gz
-
-# This will output a path like:
-# /nix/store/xxxxx-linuxx64-25.08.10.111.tar.gz
+nix-store --add-fixed sha256 ~/.config/nixos/pkgs/citrix-workspace/linuxx64-26.11.0.53.tar.gz
 ```
 
- **IMPORTANT FOR MULTI-HOST DEPLOYMENTS:**
+Only p620, the build host, needs this. The module adds the tarball to the system closure
+(`system.extraDependencies`), which means:
 
-If deploying to multiple hosts (e.g., p620, razer), you must add the tarball to the Nix store on EACH host
-individually. The Nix store is host-specific and the tarball is not automatically shared between hosts.
+- `just deploy-via-p620 razer` copies it into razer's store, so razer's nightly upgrade finds it there;
+- garbage collection keeps it while a system generation uses it.
 
-```bash
-# For each additional host, SSH in and run:
-ssh HOST "cd ~/.config/nixos/pkgs/citrix-workspace && nix-store --add-fixed sha256 linuxx64-25.08.10.111.tar.gz"
-
-# Example for razer:
-ssh razer "cd ~/.config/nixos/pkgs/citrix-workspace && nix-store --add-fixed sha256 linuxx64-25.08.10.111.tar.gz"
-```
-
-**Why is this needed?**
-
-- The tarball is manually downloaded (EULA requirement)
-- NixOS uses `requireFile` which checks the local Nix store
-- Each host has its own `/nix/store/` directory
-- The tarball must exist in each host's store before building
-
-**When does this apply?**
-
-- Initial deployment to a new host
-- After rebuilding a host from scratch
-- When the Nix store is cleared or corrupted
+If a build ever fails with "Citrix Workspace 26.11.0.53 tarball not found", repeat steps 1 and 2 on the host that
+builds. The error message lists the same steps.
 
 ### **Step 3: Enable on Your Host**
 
-Citrix Workspace is already enabled on p620 and razer. To enable on additional hosts:
+Citrix Workspace is enabled on p620 and razer in `hosts/common/nixos/dev-workstation.nix`. To enable it on
+another host, add to that host's configuration:
 
 ```nix
-# In hosts/HOST/configuration.nix
 services.citrix-workspace = {
   enable = true;
   acceptLicense = true;  # Accept Citrix EULA
@@ -80,12 +55,8 @@ services.citrix-workspace = {
 ### **Step 4: Deploy**
 
 ```bash
-# Deploy to specific host
-just quick-deploy p620
-just quick-deploy razer
-
-# Or manually
-sudo nixos-rebuild switch --flake .#HOST
+just p620
+just deploy-via-p620 razer   # builds on p620 and copies the tarball with the closure
 ```
 
 ### **Step 5: Verify Installation**
@@ -102,49 +73,17 @@ storebrowse --help
 
 ### **Custom Overlay Implementation**
 
-Located: `overlays/citrix-workspace.nix`
+Located: `overlays/citrix-workspace.nix`. It overrides nixpkgs' `citrix-workspace` with:
 
-This overlay solves the broken nixpkgs package by:
+1. **Manual Tarball Installation**: `requireFile` for the EULA-restricted download, with restore steps in its
+   error message.
+2. **OpenCV soname links**: 26.11 ships the OpenCV libraries for background blur (`lib/third_party`) without their
+   `.so.500` links; `postInstall` adds them so auto-patchelf resolves `libbgblur.so`.
+3. **Auto-patchelf**: only `libfuse3.so.3` (filesystem redirection, optional) is allowed to be missing.
 
-1. **Manual Tarball Installation**: Uses `requireFile` for EULA-restricted download
-2. **Webkit2gtk Extraction**: Extracts bundled webkit2gtk-4.0 libraries during build
-3. **Comprehensive Dependencies**: Resolves all runtime library requirements
-4. **Auto-patchelf Configuration**: Handles optional dependencies appropriately
-
-### **Resolved Runtime Dependencies**
-
-The overlay provides these specific library versions required by bundled webkit2gtk:
-
-| Library                | Package        | Reason                         |
-| ---------------------- | -------------- | ------------------------------ |
-| `libharfbuzz-icu.so.0` | `harfbuzzFull` | ICU variant required by webkit |
-| `libjpeg.so.8`         | `libjpeg8`     | Version 8 (nixpkgs has v62)    |
-| `libmanette-0.2.so.0`  | `libmanette`   | Gamepad/input support          |
-| `libnotify.so`         | `libnotify`    | Desktop notifications          |
-| `libxslt.so`           | `libxslt`      | XSLT transformations           |
-| `lcms2.so`             | `lcms2`        | Color management               |
-| `libwoff2common.so`    | `woff2`        | Web font support               |
-| `libenchant-2.so`      | `enchant_2`    | Spell checking                 |
-| `libhyphen.so`         | `hyphen`       | Text hyphenation               |
-| `libseccomp.so`        | `libseccomp`   | Sandboxing                     |
-
-### **Bundled Webkit2gtk Extraction**
-
-```nix
-postInstall = ''
-  # Extract bundled webkit2gtk-4.0 tarball
-  if [ -f "$out/opt/citrix-icaclient/Webkit2gtk4.0/webkit2gtk-4.0.tar.gz" ]; then
-    mkdir -p "$out/opt/citrix-icaclient/Webkit2gtk4.0/extracted"
-    tar -xzf "$out/opt/citrix-icaclient/Webkit2gtk4.0/webkit2gtk-4.0.tar.gz" \
-      -C "$out/opt/citrix-icaclient/Webkit2gtk4.0/extracted"
-
-    WEBKIT_LIB_PATH="$out/opt/citrix-icaclient/Webkit2gtk4.0/extracted/webkit2gtk-4.0-package/usr/lib/x86_64-linux-gnu"
-    if [ -d "$WEBKIT_LIB_PATH" ]; then
-      cp -r "$WEBKIT_LIB_PATH"/* "$out/opt/citrix-icaclient/lib/"
-    fi
-  fi
-'';
-```
+The `selfservice` browser view links `libwebkit2gtk-4.1.so.0` from nixpkgs' `webkitgtk`. If it ever fails to
+start with a missing library, check `ldd` on `opt/citrix-icaclient/.selfservice-wrapped` (the `selfservice` in
+`bin/` is a wrapper).
 
 ### **Service Module Configuration**
 
@@ -153,7 +92,7 @@ Located: `modules/services/citrix-workspace.nix`
 Provides:
 
 - **System Integration**: DBus, UDisks2, XDG MIME handlers
-- **Firewall Rules**: Ports 1494, 2598 (TCP), 1604, 16500 (UDP)
+- **Closure**: the tarball is a system dependency, so GC keeps it and deploys copy it
 - **Desktop Integration**: Application menu entries, file associations
 - **Certificate Management**: Custom CA certificates if needed
 - **Wayland Warnings**: Alerts for unsupported desktop environments
@@ -237,10 +176,8 @@ Launch from GUI or command line as preferred.
 ### **Files and Modules**
 
 1. **Custom Overlay**: `overlays/citrix-workspace.nix`
-   - Overrides broken nixpkgs package
-   - Handles manual tarball with requireFile
-   - Resolves all webkit dependencies
-   - Extracts bundled webkit2gtk
+   - Overrides nixpkgs' `citrix-workspace` with the preview tarball (requireFile)
+   - Adds the OpenCV soname links for background blur
 
 2. **Service Module**: `modules/services/citrix-workspace.nix`
    - System integration and services
@@ -254,17 +191,13 @@ Launch from GUI or command line as preferred.
 
 ### **Network Ports**
 
-| Port  | Protocol | Purpose             |
-| ----- | -------- | ------------------- |
-| 1494  | TCP      | Citrix ICA Protocol |
-| 2598  | TCP      | Session Reliability |
-| 1604  | UDP      | ICA Browser Service |
-| 16500 | UDP      | Receiver Audio      |
+None are opened. Workspace is a client: it connects out to the store and the session hosts (ICA and session
+reliability), which the firewall allows by default. The module opened the ICA ports inbound until #3744.
 
 ### **Environment Variables**
 
 ```bash
-ICAROOT=/nix/store/.../opt/Citrix/ICAClient
+ICAROOT=/nix/store/...-citrix-workspace-26.11.0.53/opt/citrix-icaclient
 ```
 
 ## **Troubleshooting**
@@ -306,7 +239,7 @@ If encountering `cannot open shared object file` errors:
 5. **Rebuild**:
 
    ```bash
-   just quick-deploy HOST
+   just test-host HOST
    ```
 
 ### **Connection Issues**
@@ -318,19 +251,13 @@ If encountering `cannot open shared object file` errors:
    curl -I https://citrix.example.com
    ```
 
-2. **Check firewall**:
-
-   ```bash
-   sudo iptables -L -n | grep -E "1494|2598|1604|16500"
-   ```
-
-3. **Enable verbose logging**:
+2. **Enable verbose logging**:
 
    ```bash
    WFICA_OPTS="-log 7" storebrowse --launch "App" https://citrix.example.com
    ```
 
-4. **Check ICA logs**:
+3. **Check ICA logs**:
 
    ```bash
    tail -f ~/.ICAClient/logs/wfica.log
@@ -361,7 +288,7 @@ AudioBandwidthLimit=1
 # Desktop composition (0=off, 1=on)
 DesktopComposite=0
 
-# Session reliability (auto-enabled on port 2598)
+# Session reliability (auto-enabled)
 EnableSessionReliability=True
 ```
 
@@ -375,16 +302,10 @@ services.citrix-workspace.acceptLicense = true;
 
  **Warning**: This explicitly accepts the Citrix End User License Agreement. Review the EULA before enabling.
 
-### **Allowed Insecure Packages**
+### **No Broken or Insecure Package Exceptions**
 
-The service module permits these insecure packages for compatibility:
-
-```nix
-permittedInsecurePackages = [
-  "libsoup-2.74.3"    # Required by older webkit
-  "webkitgtk-2.42.4"  # Bundled webkit (no longer used from nixpkgs)
-];
-```
+The module sets only `allowUnfree`. Since 26.11 it no longer allows broken packages or permits `libsoup-2.74.3`
+and `webkitgtk-2.42.4`: the client builds without them (it links nixpkgs' webkitgtk 4.1).
 
 ### **Credential Storage**
 
@@ -428,50 +349,24 @@ Consider using XWayland or a pure X11 session for Citrix.
 
 ## **Version Information**
 
-### **Current Version**: 25.08.10.111
+### **Current Version**: 26.11.0.53
 
-- **Released**: August 2025
-- **Key Features**:
-  - Bundled webkit2gtk-4.0 for Ubuntu 24.04+ compatibility
-  - USB support included in main tarball
-  - Enhanced security features
-  - Session reliability improvements
+- **Released**: November 25, 2026, as a technical preview
+- **Note**: OpenCV for background blur ships without its `.so.500` links; the overlay adds them.
 
 ### **Download Location**
 
-- **Primary**: <https://www.citrix.com/downloads/workspace-app/linux/workspace-app-for-linux-latest.html>
-- **Archive**: <https://www.citrix.com/downloads/workspace-app/>
+- **Technical preview**: <https://www.citrix.com/downloads/workspace-app/betas-and-tech-previews/workspace-app-tp-for-linux.html>
+- **Releases**: <https://www.citrix.com/downloads/workspace-app/>
 
 ### **Updating to Newer Versions**
 
-1. Download new tarball from Citrix
-2. Update version in `overlays/citrix-workspace.nix`:
-
-   ```nix
-   version = "NEW.VERSION.HERE";
-   ```
-
-3. Place tarball in `pkgs/citrix-workspace/`
-4. Add to Nix store:
-
-   ```bash
-   nix-store --add-fixed sha256 pkgs/citrix-workspace/linuxx64-NEW.VERSION.tar.gz
-   ```
-
-5. Compute new SHA256:
-
-   ```bash
-   cd pkgs/citrix-workspace
-   nix-prefetch-url "file://$PWD/linuxx64-NEW.VERSION.tar.gz"
-   nix hash convert --to-sri sha256:OUTPUT_FROM_ABOVE
-   ```
-
-6. Update sha256 in overlay
-7. Rebuild and test:
-
-   ```bash
-   just quick-deploy HOST
-   ```
+1. Change `version = "…"` in `overlays/citrix-workspace.nix` and `VERSION` in
+   `pkgs/citrix-workspace/fetch-citrix.sh`.
+2. Download the new tarball into `pkgs/citrix-workspace/`, then run `./pkgs/citrix-workspace/update-hashes.sh`.
+   It reads the version from the overlay and writes the new `sha256` into it.
+3. Add the tarball to p620's store (Step 2), then build: `just test-host p620` and `just test-host razer`.
+4. Deploy: `just p620`, then `just deploy-via-p620 razer`.
 
 ## **References**
 
@@ -509,7 +404,7 @@ Consider using XWayland or a pure X11 session for Citrix.
 - [x] ~~Tarball downloaded from Citrix~~
 - [x] ~~Tarball added to nix store~~
 - [x] ~~Custom overlay created with dependency resolution~~
-- [x] ~~All webkit2gtk runtime dependencies resolved~~
+- [x] ~~All runtime libraries resolved (`ldd` finds none missing)~~
 - [x] ~~Command-line tools functional (selfservice, storebrowse)~~
 - [x] ~~P620 deployed successfully~~
 - [x] ~~Razer deployment ready~~
@@ -525,11 +420,8 @@ contrary to the widespread belief that it's "broken" and requires browser-based 
 **Key Success Factors**:
 
 1. Manual tarball installation with explicit EULA handling
-2. Comprehensive webkit2gtk dependency resolution
-3. Extracting and utilizing bundled webkit2gtk-4.0
-4. Systematic library discovery using `nix-locate`
-5. Declarative configuration following NixOS best practices
-6. Zero anti-patterns in implementation
+2. Systematic library discovery using `nix-locate` and `ldd`
+3. Declarative configuration following NixOS best practices
 
 **Result**: Full native client functionality including:
 
