@@ -30,7 +30,7 @@
     };
   };
 
-  # No governor set: intel_pstate defaults to powersave and PPD sets the EPP.
+  # Boot governor powersave comes from the laptop template (cpufreq.service); PPD sets the EPP at runtime.
   powerManagement.enable = true;
 
   # Disable USB autosuspend to prevent keyboard/mouse from turning off

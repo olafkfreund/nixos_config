@@ -248,8 +248,8 @@ next reboot. Nothing is stateful.
     `"powersave"`.
   - `cpufreq.service` therefore stays, and now sets a valid governor and succeeds,
     instead of being removed.
-  - The O3 post-merge check becomes "`systemctl is-failed cpufreq.service` prints
-    `active`" (a oneshot with RemainAfterExit) rather than "not found".
+  - The O3 post-merge check becomes "`systemctl is-active cpufreq.service` prints
+    `active` and exits 0" (a oneshot with RemainAfterExit) rather than "not found".
   - Runtime is unchanged: `powersave`, as before.
 - Step 3 / `just validate`: `nix flake check` fails before and after this change.
   The `agent-user-nixi` check (`checks/agent-user-closure.nix:133`) references a
@@ -259,21 +259,28 @@ next reboot. Nothing is stateful.
 
 ## Evidence
 
-- 1: `nix eval '.#nixosConfigurations.{razer,p620}.config.systemd.services.{"user@",dbus-broker}.serviceConfig.LogFilterPatterns'` → all four print `~^Ignoring duplicate name`
-- 1: `grep -Hx 'LogFilterPatterns=~^Ignoring duplicate name' 'user@.service.d/overrides.conf' dbus-broker.service.d/overrides.conf` (built razer toplevel) → matches in both; `grep -c '^ExecStart=' user@.service dbus-broker.service` → 1 and 1
-- 2: built razer `etc/dbus-1/session.conf` service dirs → `Name=org.gnome.keyring.SystemPrompter` and `Name=org.gnome.keyring.PrivatePrompter` found under `gcr-3.41.2`
+- 1: `nix eval --raw '.#nixosConfigurations.razer.config.systemd.services."user@".serviceConfig.LogFilterPatterns'` → `~^Ignoring duplicate name`
+- 1: `nix eval --raw '.#nixosConfigurations.razer.config.systemd.services.dbus-broker.serviceConfig.LogFilterPatterns'` → `~^Ignoring duplicate name`
+- 1: `nix eval --raw '.#nixosConfigurations.p620.config.systemd.services."user@".serviceConfig.LogFilterPatterns'` → `~^Ignoring duplicate name`
+- 1: `nix eval --raw '.#nixosConfigurations.p620.config.systemd.services.dbus-broker.serviceConfig.LogFilterPatterns'` → `~^Ignoring duplicate name`
+- 1: `grep -Hx 'LogFilterPatterns=~^Ignoring duplicate name' 'user@.service.d/overrides.conf' dbus-broker.service.d/overrides.conf` → matches in both (built razer toplevel `etc/systemd/system`)
+- 1: `grep -c '^ExecStart=' user@.service dbus-broker.service` → 1 and 1 (built razer toplevel `etc/systemd/system`)
+- 2: `grep -ohE '<servicedir>[^<]+' etc/dbus-1/session.conf | sed 's/<servicedir>//' | xargs -I{} grep -lx 'Name=org.gnome.keyring.SystemPrompter' {}/org.gnome.keyring.SystemPrompter.service` → `gcr-3.41.2/share/dbus-1/services/org.gnome.keyring.SystemPrompter.service` (built razer toplevel; same for PrivatePrompter)
 - 3: `python3 -I scripts/nix-query.py value powerManagement.powertop.enable --host razer` → `{"powerManagement.powertop.enable":false}`
 - 3: `grep -niE 'tlp|auto-cpufreq|cpufreqgovernor|powertop' hosts/razer/nixos/cpu.nix hosts/razer/nixos/power.nix` → no matches
-- 3: `just check-syntax` → All Nix files have valid syntax; `just test-host razer` → built nixos-system-razer-27.05.20261209.a349d4b
+- 3: `just check-syntax` → All Nix files have valid syntax
+- 3: `just test-host razer` → built nixos-system-razer-27.05.20261209.a349d4b
 - 3: `just validate` → fails only on pre-existing `checks.agent-user-nixi` (`attribute 'nixi-claude' missing`, same on origin/main 40cd15c89, #3737)
-- 3: `nix eval --raw .#nixosConfigurations.{p620,p510}.config.system.build.toplevel.drvPath` → both evaluate (`nixos-system-p620-…drv`, `nixos-system-p510-…drv`); eval only, nothing built for p510
-- O2: `python3 -I scripts/nix-query.py where powerManagement.cpuFreqGovernor --host razer` → defs only `hosts/razer/configuration.nix` (the laptop template's mkDefault, see Deviations); `value` → `"powersave"`; built `cpufreq.service` runs `cpupower frequency-set --governor powersave`
+- 3: `nix eval --raw .#nixosConfigurations.p620.config.system.build.toplevel.drvPath` → `nixos-system-p620-27.05.20261209.a349d4b.drv`
+- 3: `nix eval --raw .#nixosConfigurations.p510.config.system.build.toplevel.drvPath` → `nixos-system-p510-27.05.20261209.a349d4b.drv` (eval only, nothing built for p510)
+- O2: `python3 -I scripts/nix-query.py where powerManagement.cpuFreqGovernor --host razer` → defs only `hosts/razer/configuration.nix` (the laptop template's mkDefault, see Deviations); `value` → `"powersave"`
+- O2: `grep -h ExecStart etc/systemd/system/cpufreq.service` → `cpupower frequency-set --governor powersave` (built razer toplevel)
 
 ## Review triage
 
 - codex r1: 5 findings
-- codex r1 F1 [blocker] Lingering keeps user@1000 across re-login, daemon-reload does not reload the brokers, and a whole-boot query sees pre-switch lines => fixed (reboot, invocation-ID check, cursor plus explicit broker reloads in Post-merge 2-3 and spec Verification O1)
-- codex r1 F2 [blocker] The unquoted installable splits `user@.service`, and the `.unit` fragment does not prove the assembled overrides.conf => fixed (quoted installable; step 1 now checks the built overrides.conf and base ExecStart)
-- codex r1 F3 Counting gcr in the package list does not prove SystemPrompter is registered; `busctl status` does not activate; the PPD check needs a real switch and a restore => fixed (step 2 checks the built session.conf service dirs for Name=; Post-merge 4 uses StartServiceByName and switches to another profile and back; spec O3 updated)
-- codex r1 F4 Step 3 omits the approved `where` check, `value` prints a JSON object, and `just validate` is missing => fixed (step 3 adds `where`, exact JSON values and `just validate`, with the p510 evaluation note)
-- codex r1 F5 power.nix:25 still says "Replaces TLP", the grep is case-sensitive, and the debug one-liner was prose => fixed (step 3 rewrites the comment and uses `grep -i`; Tests has a runnable command)
+- codex r1 F1 [blocker] Lingering keeps user@1000 across re-login, daemon-reload does not reload the brokers, and a whole-boot query sees pre-switch lines => fixed (68f258eae)
+- codex r1 F2 [blocker] The unquoted installable splits `user@.service`, and the `.unit` fragment does not prove the assembled overrides.conf => fixed (68f258eae)
+- codex r1 F3 Counting gcr in the package list does not prove SystemPrompter is registered; `busctl status` does not activate; the PPD check needs a real switch and a restore => fixed (68f258eae)
+- codex r1 F4 Step 3 omits the approved `where` check, `value` prints a JSON object, and `just validate` is missing => fixed (68f258eae)
+- codex r1 F5 power.nix:25 still says "Replaces TLP", the grep is case-sensitive, and the debug one-liner was prose => fixed (68f258eae)
