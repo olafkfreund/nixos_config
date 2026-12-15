@@ -160,22 +160,44 @@ Two different things:
   afterwards), both hosts evaluate. The owner chose to fix them in this PR. This changed plan is re-approved before
   the code is committed.
 
+- p620's toplevel does not build on 39b5f66, for two reasons outside this change, both in other flake inputs:
+  the re-uploaded Parakeet model no longer matches nixarchy-meetingai's pinned hash
+  (`nix/parakeet-model.nix:17`), and omabroadcast (nixarchy-omabroadcast, p620 only) does not compile against
+  Qt 6.12.1 (`production.cpp:179`, ambiguous `QList::append`). razer builds. O1's p620 half waits for those
+  fixes; this PR does not bump nixpkgs, so it changes nothing on the current lock beyond step 2's removals.
+
 ## Evidence
 
-- 1 red: `nix eval` p620, razer toplevels on 39b5f66 → both: `fileSystems."/bin".fsType' … has no value defined`
-- 1: with the edit, the same evaluations pass the /bin error (next stop: `github.copilot`, step 2)
-- 1: on a349d4b, p620 and razer toplevels evaluate with the edit
-- O2: on 39b5f66, `fileSystems ? "/bin"` false, `/usr/bin` has `suid`,`dev`, the oneshot remounts `/usr/bin`
-- O2: a349d4b: the envfs-bin-suid unit drvPath and the /bin and /usr/bin entries equal main's module, p620 and razer
-- 1: deadnix → 0; statix → only `repeated_keys` on `environment`, also on origin/main's file
-- 2: codex run 5535a0b0 (light); diff is the three planned deletions, two files
-- 2: p620 and razer toplevels evaluate on 39b5f66 and on a349d4b
+- 1 red: `nix eval .#nixosConfigurations.{p620,razer}…toplevel.drvPath` (39b5f66) → both: `"/bin".fsType` has no value
+- 1: `nix eval` p620, razer toplevel drvPath on 39b5f66 with the edit → past /bin; stops at `github.copilot` (step 2)
+- 1: `nix eval` p620, razer toplevel drvPath on a349d4b → both evaluate
+- 1: 1c17074e6
+- 1: `deadnix --fail` the module → exit 0
+- 1: `nix fmt -- --check` the module, vscode.nix and gnome/default.nix → 0 / 3 would have been reformatted
+- 1: `statix check` the module → only `repeated_keys` on `environment`, as on origin/main's file
+- O2: `nix eval --apply` fileSystems and ExecStart on 39b5f66 → no "/bin"; "/usr/bin" has suid,dev; remounts /usr/bin
+- O2: `nix eval --apply` unit drvPath, "/bin", "/usr/bin" on a349d4b, HEAD vs edit → equal for p620 and razer
+- 2: e972137fc
+- 2: `nix eval` p620, razer toplevel drvPath on 39b5f66 and a349d4b → all four evaluate
+- 1: `nix build --no-link .#nixosConfigurations.razer.config.system.build.toplevel` (39b5f66, db2ece4d) → exit 0
+- 2: `nix build --no-link .#nixosConfigurations.razer.config.system.build.toplevel` (39b5f66, db2ece4d) → exit 0
+- 1: `nix build --no-link` p620 toplevel (39b5f66) → exit 1: parakeet model hash mismatch (not this change)
+- 1: `nix build --no-link` p620 toplevel, local meetingai hash fix → exit 1: omabroadcast vs Qt 6.12.1
 
 ## Review triage
 
 - codex-plan r1: 5 findings
-- codex-plan r1 F1 [blocker] old-layout comparison could not hold => fixed (description via suidMount; unit compared)
-- codex-plan r1 F2 O3 could pass on the old /bin mount or a bypass retry => fixed (needs the symlink; agy log read)
-- codex-plan r1 F3 rollback left bin.mount ungenerated => fixed (Rollback: daemon-reload, bin.mount, /bin/sh)
-- codex-plan r1 F4 an active unit does not show which path it remounted => fixed (exact /usr/bin flags checked)
-- codex-plan r1 F5 staging is unnecessary for a tracked file => fixed (trap rewritten)
+- codex-plan r1 F1 [blocker] old-layout comparison could not hold => fixed (2d278bed0)
+- codex-plan r1 F2 O3 could pass on the old /bin mount or a bypass retry => fixed (2d278bed0)
+- codex-plan r1 F3 rollback left bin.mount ungenerated => fixed (2d278bed0)
+- codex-plan r1 F4 an active unit does not show which path it remounted => fixed (2d278bed0)
+- codex-plan r1 F5 staging is unnecessary for a tracked file => fixed (2d278bed0)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 the p620 and razer builds on 39b5f66 are not recorded => fixed (`nix build --no-link` razer toplevel on 39b5f66 → exit 0)
+- codex-diff r1 F2 `check_plan_evidence.py` rejects the prose evidence and fixed items => fixed (`check_plan_evidence.py` → covered)
+- agy-diff r1: not obtained (agent-mcp run 555d0f49 failed: `denied_actions`, read-only mode refused `git`)
+- agy-diff r2: not obtained (agent-mcp run d65af1b9 failed: `denied_actions`, read-only mode refused `read_file`)
+- agy-diff r3: 3 findings
+- agy-diff r3 F1 [blocker] the p620 and razer builds on 39b5f66 are not recorded => fixed (`nix build --no-link` razer toplevel on 39b5f66 → exit 0)
+- agy-diff r3 F2 `nix fmt` and the pre-commit hooks are not recorded => fixed (`nix fmt -- --check` on the three files → 0 / 3 would have been reformatted)
+- agy-diff r3 F3 the summary still says "one edit" => rejected: approved content; Deviations records step 2
