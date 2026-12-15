@@ -193,11 +193,11 @@ Two different things:
 - codex-plan r1 F4 an active unit does not show which path it remounted => fixed (2d278bed0)
 - codex-plan r1 F5 staging is unnecessary for a tracked file => fixed (2d278bed0)
 - codex-diff r1: 2 findings
-- codex-diff r1 F1 the p620 and razer builds on 39b5f66 are not recorded => fixed (`nix build --no-link` razer toplevel on 39b5f66 → exit 0)
-- codex-diff r1 F2 `check_plan_evidence.py` rejects the prose evidence and fixed items => fixed (`check_plan_evidence.py` → covered)
+- codex-diff r1 F1 the p620 and razer builds on 39b5f66 are not recorded => fixed (a5d820f9d)
+- codex-diff r1 F2 `check_plan_evidence.py` rejects the prose evidence and fixed items => fixed (a5d820f9d)
 - agy-diff r1: not obtained (agent-mcp run 555d0f49 failed: `denied_actions`, read-only mode refused `git`)
 - agy-diff r2: not obtained (agent-mcp run d65af1b9 failed: `denied_actions`, read-only mode refused `read_file`)
 - agy-diff r3: 3 findings
-- agy-diff r3 F1 [blocker] the p620 and razer builds on 39b5f66 are not recorded => fixed (`nix build --no-link` razer toplevel on 39b5f66 → exit 0)
-- agy-diff r3 F2 `nix fmt` and the pre-commit hooks are not recorded => fixed (`nix fmt -- --check` on the three files → 0 / 3 would have been reformatted)
+- agy-diff r3 F1 [blocker] the p620 and razer builds on 39b5f66 are not recorded => fixed (a5d820f9d)
+- agy-diff r3 F2 `nix fmt` and the pre-commit hooks are not recorded => fixed (a5d820f9d)
 - agy-diff r3 F3 the summary still says "one edit" => rejected: approved content; Deviations records step 2
