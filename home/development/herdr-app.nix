@@ -12,7 +12,8 @@ let
     name = "herdr-app-trim";
     runtimeInputs = [ pkgs.customPkgs.herdr-app pkgs.coreutils pkgs.gawk pkgs.gnugrep pkgs.iproute2 pkgs.jq pkgs.systemd ];
     # The option's threshold is the default for manual runs too; TRIM_MAX_MB still overrides it.
-    text = ": \"\${TRIM_MAX_MB:=${toString trimCfg.maxRssMB}}\"\n" + builtins.readFile ./herdr-app/trim.sh;
+    text = ": \"\${TRIM_MAX_MB:=${toString trimCfg.maxRssMB}}\"\n"
+      + ": \"\${TRIM_CEILING_MB:=${toString trimCfg.ceilingMB}}\"\n" + builtins.readFile ./herdr-app/trim.sh;
   };
 
   issues = pkgs.fetchFromGitHub {
@@ -260,6 +261,11 @@ in
       default = 400;
       description = "Restart above this RSS, only while idle 15 minutes and with no dialog open.";
     };
+    ceilingMB = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 800;
+      description = "Restart above this RSS without waiting for idle, still only with no dialog open (#3739). Must exceed maxRssMB.";
+    };
     interval = lib.mkOption {
       type = lib.types.str;
       default = "5min";
@@ -292,6 +298,10 @@ in
       '';
     })
     (lib.mkIf (cfg.enable && trimCfg.enable) {
+      assertions = [{
+        assertion = trimCfg.ceilingMB > trimCfg.maxRssMB;
+        message = "programs.herdrApp.trim.ceilingMB must exceed maxRssMB";
+      }];
       home.packages = [ trim ];
       systemd.user.services.herdr-app-trim = {
         Unit.Description = "Restart herdr-app when it has grown or broken (#3606)";

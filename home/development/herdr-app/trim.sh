@@ -7,6 +7,7 @@ home=${TRIM_HOME:-$HOME/.config/herdr-app}
 idle_dir=${TRIM_IDLE_DIR:-/run/guarded-upgrade-idle}
 proc=${TRIM_PROC:-/proc}
 max_mb=${TRIM_MAX_MB:-400}
+ceiling_mb=${TRIM_CEILING_MB:-800}
 uid=${TRIM_UID:-$(id -u)}
 
 app() { HERDR_APP_HOME="$home" timeout 5 herdr-app "$@"; }
@@ -59,6 +60,18 @@ rss=$(awk '/^VmRSS:/ {print int($2 / 1024)}' "$proc/$pid/status" 2>/dev/null || 
 [ -n "$rss" ] && [ "$rss" -gt "$max_mb" ] || {
   echo "skip: rss ${rss:-unknown} MB"; exit 0
 }
+# Above the ceiling the window does not wait for the owner to go idle; the overlay and pid guards still apply (#3739).
+if [ "$rss" -gt "$ceiling_mb" ]; then
+  if [ -z "$status" ] || ! printf '%s' "$status" | jq -e '.overlays == []' >/dev/null 2>&1; then
+    echo "skip: overlay open or status unknown"
+    exit 0
+  fi
+  [ "$(listener)" = "$pid" ] || {
+    echo "skip: changed before restart"; exit 0
+  }
+  restart "ceiling rss $rss MB pid $pid"
+  exit 0
+fi
 why=""
 idle || {
   echo "skip: not idle ($why)"; exit 0

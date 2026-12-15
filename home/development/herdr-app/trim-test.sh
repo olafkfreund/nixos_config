@@ -129,4 +129,22 @@ reset
 broken
 check "host task limit dry run" "would restart: host task limit pid 42" 0 --dry-run
 
+# Above the ceiling (default 800 MB) idle is not needed, but every other guard still is (#3739).
+big() {
+  reset
+  printf 'VmRSS:\t%s kB\n' $((900 * 1024)) >"$t/proc/42/status"
+  rm "$t/idle/$uid"
+}
+big
+check "ceiling, not idle" "restart: ceiling rss 900 MB pid 42" 1
+big
+echo '{"overlays": [{"id": "x"}], "errors": []}' >"$t/status"
+check "ceiling, overlay open" "skip: overlay" 0
+big
+touch "$t/status.fail"
+check "ceiling, status fails" "skip: overlay" 0
+big
+echo "${sock/pid=42/pid=43}" >"$t/ss.later"
+check "ceiling, pid changed" "skip: changed" 0
+
 [ "$fails" = 0 ] && echo ok || exit 1
