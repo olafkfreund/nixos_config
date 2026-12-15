@@ -38,8 +38,8 @@ in
       systemPackages = with pkgs; [
         cfg.package
 
-        # Required system libraries per Citrix documentation
-        gtk2
+        # Required system libraries per Citrix documentation (no gtk2: the client links gtk3, and gtk2 is now marked
+        # broken ahead of its removal; allowBroken used to hide it)
         gtk3
         libva
         json_c # JSON-C library for configuration parsing

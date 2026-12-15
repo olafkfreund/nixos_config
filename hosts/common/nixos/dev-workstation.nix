@@ -130,10 +130,9 @@
   };
 
   services = {
-    # Off. Module, overlay and package are kept, but the requireFile tarball
-    # was deleted: re-enabling needs pkgs/citrix-workspace/fetch-citrix.sh first.
+    # Tech preview tarball (requireFile): see docs/applications/CITRIX-WORKSPACE-SETUP.md (#3744).
     citrix-workspace = {
-      enable = false;
+      enable = true;
       acceptLicense = true;
     };
     rescreenshot-mcp = {

@@ -169,7 +169,10 @@ off. A full revert of the PR restores the 25.08 pin, which then needs its own ta
 
 ## Deviations
 
-None yet.
+- Step 3 (found by `just test-host p620`): with `allowBroken` gone, evaluation refused `gtk+-2.24.33`, which nixpkgs
+  now marks broken ahead of its removal. The module put `gtk2` in `systemPackages` itself; the client links gtk3
+  only (its closure has `gtk+3`, no `gtk+-2`). Step 2's module change also drops `gtk2` from that list, instead of
+  adding a `problems.handlers` exception. The global `allowBroken` was hiding this.
 
 ## Evidence
 
@@ -177,6 +180,9 @@ None yet.
 - 1: `ldd opt/citrix-icaclient/{wfica,.selfservice-wrapped,lib/libbgblur.so}` → rc 0 each, 0 not found
 - 2 red: `bash sec-eval.sh # before` → both hosts allowBroken true, tcp [1494,2598], udp [1604,16500]
 - 2: `bash sec-eval.sh` → both hosts allowBroken false, tcp [], udp [], tarball true; module permits 0
+- 3: `just test-host p620 && just test-host razer` → exit 0
+- O1: `nix path-info -r <p620 and razer toplevel> | grep citrix-workspace-26.11.0.53` → 1 each; gtk+-2 → 0 each
+- O3: `nix path-info -r <p620 and razer toplevel> | grep linuxx64-26.11.0.53.tar.gz` → 1 each
 - 4: `shellcheck pkgs/citrix-workspace/*.sh` → clean; `git check-ignore -v <tarball>` → pkgs/citrix-workspace/.gitignore:2
 - O4: `bash <tmp>/pkgs/citrix-workspace/update-hashes.sh` → copy gets the approved hash, only that line; worktree unchanged
 - O3: `grep <restrict-message builder of the src>` → TP URL, tarball name, add-fixed sha256, deploy-via-p620
