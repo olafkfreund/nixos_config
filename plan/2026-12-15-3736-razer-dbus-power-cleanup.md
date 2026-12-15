@@ -284,3 +284,9 @@ next reboot. Nothing is stateful.
 - codex r1 F3 Counting gcr in the package list does not prove SystemPrompter is registered; `busctl status` does not activate; the PPD check needs a real switch and a restore => fixed (68f258eae)
 - codex r1 F4 Step 3 omits the approved `where` check, `value` prints a JSON object, and `just validate` is missing => fixed (68f258eae)
 - codex r1 F5 power.nix:25 still says "Replaces TLP", the grep is case-sensitive, and the debug one-liner was prose => fixed (68f258eae)
+- codex-diff r1: 5 findings
+- codex-diff r1 F1 Step 2 evidence line was not in the accepted command → result form => fixed (feb33d0c6)
+- codex-diff r1 F2 Plan-review triage outcomes described the fix in prose instead of citing a commit => fixed (feb33d0c6)
+- codex-diff r1 F3 Evidence commands with quoted or unquoted brace groups could not produce the reported values => fixed (feb33d0c6)
+- codex-diff r1 F4 Deviation used `systemctl is-failed`, which inverts the success condition for cpufreq => fixed (feb33d0c6)
+- codex-diff r1 F5 power.nix comment said no governor is set although the laptop template sets powersave => fixed (feb33d0c6)
