@@ -71,4 +71,14 @@ Revert the PR and redeploy razer; nothing outside razer changes.
 
 ## Evidence
 
+- 1: 962bd51e7
+- 1: 8c2aeb33d
+- 1: `AGENT_BUS_ANNOUNCED=1 just test-host razer` → builds; result equals the evaluated toplevel of 8c2aeb33d
+- O2: `nix eval .#nixosConfigurations.razer.config.fileSystems."/mnt/media".options` → automount, soft, mount-timeout=15
+- O3: `git diff origin/main --stat` → razer config and the artifacts only; p620 device still 192.168.1.64
+
 ## Review triage
+
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 [blocker] bg gives an infinite mount timeout on first access => fixed (8c2aeb33d)
+- codex-diff r1 F2 razer build unverified => rejected: built from the dirty tree; rebuilt at 8c2aeb33d
