@@ -162,10 +162,10 @@ Two different things:
 
 ## Evidence
 
-- 1 red: `nix eval` p620/razer toplevel drvPath, nixpkgs 39b5f66, nixarchy db2ece4d → both: `fileSystems."/bin".fsType' was accessed but has no value defined`
+- 1 red: `nix eval` p620, razer toplevels on 39b5f66 → both: `fileSystems."/bin".fsType' … has no value defined`
 - 1: with the edit, the same evaluations pass the /bin error (next stop: `github.copilot`, step 2)
 - 1: on a349d4b, p620 and razer toplevels evaluate with the edit
-- O2: 39b5f66 (step 2's lines dropped for the probe): `fileSystems ? "/bin"` false; `/usr/bin` options end `suid`,`dev`; ExecStart `mount -o remount,bind,ro,suid,dev /usr/bin`
+- O2: on 39b5f66, `fileSystems ? "/bin"` false, `/usr/bin` has `suid`,`dev`, the oneshot remounts `/usr/bin`
 - O2: a349d4b: the envfs-bin-suid unit drvPath and the /bin and /usr/bin entries equal main's module, p620 and razer
 - 1: deadnix → 0; statix → only `repeated_keys` on `environment`, also on origin/main's file
 
