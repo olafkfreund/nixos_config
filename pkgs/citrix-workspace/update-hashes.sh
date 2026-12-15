@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Citrix Workspace hash helper: sets the overlay's sha256 from the tarball of the overlay's version.
+# Citrix Workspace hash helper, for a deliberate version change only: after changing the overlay's version, it sets
+# the overlay's sha256 from that version's tarball. To check a download, use fetch-citrix.sh instead.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
@@ -20,8 +21,11 @@ if [ ! -f "${TARBALL}" ]; then
 fi
 
 echo "Computing the SHA256 of ${TARBALL}..."
-SRI_HASH=$(nix hash convert --to sri --hash-algo sha256 "$(nix-prefetch-url "file://${TARBALL}" 2>/dev/null)")
-echo "SHA256: ${SRI_HASH}"
+SRI_HASH=$(nix hash file "${TARBALL}")
+OLD_HASH=$(sed -n 's/^ *sha256 = "\([^"]*\)";.*/\1/p' "${OVERLAY_FILE}" | head -1)
+echo "Old:  ${OLD_HASH}"
+echo "New:  ${SRI_HASH}"
+echo "Compare the new hash with the SHA-256 Citrix publishes on the download page before you commit it."
 
 # Replace whatever hash is there; | is the sed delimiter because SRI hashes contain /.
 sed -i "s|sha256 = \"[^\"]*\";|sha256 = \"${SRI_HASH}\";|" "${OVERLAY_FILE}"

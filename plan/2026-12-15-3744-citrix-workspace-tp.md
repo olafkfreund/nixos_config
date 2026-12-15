@@ -173,6 +173,10 @@ off. A full revert of the PR restores the 25.08 pin, which then needs its own ta
   now marks broken ahead of its removal. The module put `gtk2` in `systemPackages` itself; the client links gtk3
   only (its closure has `gtk+3`, no `gtk+-2`). Step 2's module change also drops `gtk2` from that list, instead of
   adding a `problems.handlers` exception. The global `allowBroken` was hiding this.
+- After codex-diff r1 (F3): the overlay drops the webkit2gtk-4.0 bundle extraction and its ten extra build
+  inputs and `libwoff2dec` ignore, because 26.11 links nixpkgs' webkitgtk 4.1; `ldd` still finds nothing missing.
+  F1 and F2: `fetch-citrix.sh` compares a download with the overlay's pin (`nix hash file`), and only
+  `update-hashes.sh` rewrites it. F4: `ICAROOT` points at `opt/citrix-icaclient` (`modules/services/citrix-workspace.nix`).
 
 ## Evidence
 
@@ -187,6 +191,7 @@ off. A full revert of the PR restores the 25.08 pin, which then needs its own ta
 - O4: `bash <tmp>/pkgs/citrix-workspace/update-hashes.sh` → copy gets the approved hash, only that line; worktree unchanged
 - 5: `markdownlint-cli2 docs/applications/CITRIX-WORKSPACE-SETUP.md` → 0 issues
 - O4: `grep -cE '1494|2598|16500|permittedInsecure|quick-deploy razer|25.08.10' <setup doc>` → 0; TP URL 2, deploy-via 3
+- 3: `just test-host p620 && just test-host razer # after codex-diff r1 fixes` → exit 0; ICAROOT dir exists on both
 - O3: `grep <restrict-message builder of the src>` → TP URL, tarball name, add-fixed sha256, deploy-via-p620
 
 ## Review triage
@@ -197,3 +202,8 @@ off. A full revert of the PR restores the 25.08 pin, which then needs its own ta
 - codex-plan r1 F3 [blocker] security checks: one port, disabled eval, host libsoup permits => fixed (99c25b463)
 - codex-plan r1 F4 doc and fetch helper keep stale firewall, permit and deploy instructions => fixed (99c25b463)
 - codex-plan r1 F5 ldd must target payloads, not wrappers => fixed (99c25b463)
+- codex-diff r1: 4 findings
+- codex-diff r1 F1 update-hashes after fetch-citrix could replace the trusted pin with a bad download => fixed (DIFF)
+- codex-diff r1 F2 fetch-citrix builds file://./… from a relative dirname; nix-prefetch-url rejects it => fixed (DIFF)
+- codex-diff r1 F3 26.11 has no bundled webkit2gtk-4.0; the extraction and its libraries are dead code => fixed (DIFF)
+- codex-diff r1 F4 ICAROOT points at opt/Citrix/ICAClient, which the package does not have => fixed (DIFF)

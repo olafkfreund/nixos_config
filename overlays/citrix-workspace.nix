@@ -31,49 +31,16 @@ in
       '';
     };
 
-    # Add runtime dependencies for bundled webkit2gtk
-    buildInputs = (oldAttrs.buildInputs or [ ]) ++ (with prev; [
-      libnotify
-      libxslt
-      lcms2
-      woff2
-      harfbuzzFull # Provides libharfbuzz-icu.so.0 needed by bundled webkit
-      libjpeg8 # Provides libjpeg.so.8 needed by bundled webkit (not libjpeg which is v62)
-      enchant_2
-      hyphen
-      libseccomp
-      libmanette # Provides libmanette-0.2.so.0 needed by bundled webkit
-    ]);
-
     postInstall = (oldAttrs.postInstall or "") + ''
       # 26.11 ships its OpenCV (background blur) without the soname links Citrix's installer would make.
       for f in "$out"/opt/citrix-icaclient/lib/third_party/libopencv_*.so.5.0.0; do
-        [ -e "$f" ] && ln -s "$(basename "$f")" "''${f%.5.0.0}.500"
+        if [ -e "$f" ]; then ln -s "$(basename "$f")" "''${f%.5.0.0}.500"; fi
       done
-
-      # Extract bundled webkit2gtk-4.0 tarball
-      if [ -f "$out/opt/citrix-icaclient/Webkit2gtk4.0/webkit2gtk-4.0.tar.gz" ]; then
-        echo "Extracting bundled webkit2gtk-4.0..."
-        mkdir -p "$out/opt/citrix-icaclient/Webkit2gtk4.0/extracted"
-        tar -xzf "$out/opt/citrix-icaclient/Webkit2gtk4.0/webkit2gtk-4.0.tar.gz" \
-          -C "$out/opt/citrix-icaclient/Webkit2gtk4.0/extracted"
-
-        # Add webkit2gtk libraries to library path
-        WEBKIT_LIB_PATH="$out/opt/citrix-icaclient/Webkit2gtk4.0/extracted/webkit2gtk-4.0-package/usr/lib/x86_64-linux-gnu"
-        if [ -d "$WEBKIT_LIB_PATH" ]; then
-          echo "Copying webkit2gtk libraries..."
-          cp -r "$WEBKIT_LIB_PATH"/* "$out/opt/citrix-icaclient/lib/" || true
-        fi
-      fi
     '';
 
-    # Only ignore fuse3 (optional feature) and version-specific libs
-    # fuse3 is for filesystem redirection (optional feature)
-    # version-specific libraries that differ from nixpkgs versions
-    autoPatchelfIgnoreMissingDeps = [
-      "libfuse3.so.3"
-      "libwoff2dec.so.1.0.2" # woff2 package provides different version
-    ];
+    # fuse3 is only for filesystem redirection (optional). 26.11 no longer bundles webkit2gtk-4.0: selfservice links
+    # nixpkgs' webkitgtk 4.1, so the old bundle's extraction and extra libraries are gone.
+    autoPatchelfIgnoreMissingDeps = [ "libfuse3.so.3" ];
   });
 
   # The old name, still used by anything that has not moved to citrix-workspace.

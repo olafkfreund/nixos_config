@@ -67,7 +67,7 @@ in
 
       # Required libraries for Citrix Workspace
       variables = {
-        ICAROOT = "${cfg.package}/opt/Citrix/ICAClient";
+        ICAROOT = "${cfg.package}/opt/citrix-icaclient";
       };
     };
 

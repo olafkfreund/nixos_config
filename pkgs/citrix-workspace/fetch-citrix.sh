@@ -6,7 +6,8 @@ set -euo pipefail
 
 VERSION="26.11.0.53"
 TARBALL="linuxx64-${VERSION}.tar.gz"
-DOWNLOAD_DIR="$(dirname "$0")"
+DOWNLOAD_DIR="$(cd "$(dirname "$0")" && pwd)"
+OVERLAY_FILE="${DOWNLOAD_DIR}/../../overlays/citrix-workspace.nix"
 TARBALL_PATH="${DOWNLOAD_DIR}/${TARBALL}"
 
 echo "=== Citrix Workspace Download Helper ==="
@@ -20,18 +21,20 @@ if [ -f "${TARBALL_PATH}" ]; then
   echo "✅ Package already exists:"
   echo "   - ${TARBALL_PATH}"
   echo ""
-  echo "Computing hash for nix configuration..."
-
+  # Check the download against the overlay's pin; never replace the pin from here.
+  SRI_HASH=$(nix hash file "${TARBALL_PATH}")
+  PINNED=$(sed -n 's/^ *sha256 = "\(sha256-[^"]*\)";.*/\1/p' "${OVERLAY_FILE}" | head -1)
+  echo "SHA256:  ${SRI_HASH}"
+  echo "Pinned:  ${PINNED}"
+  if [ "${SRI_HASH}" != "${PINNED}" ]; then
+    echo ""
+    echo "❌ The download does not match the overlay's hash. Download it again; run update-hashes.sh only when you"
+    echo "   are moving to a new version on purpose."
+    exit 1
+  fi
   echo ""
-  HASH=$(nix-prefetch-url "file://${TARBALL_PATH}" 2>/dev/null)
-  SRI_HASH=$(nix hash convert --to sri --hash-algo sha256 "${HASH}")
-  echo "SHA256 hash: ${SRI_HASH}"
-
-  echo ""
-  echo "✅ Ready to use in NixOS configuration"
-  echo ""
-  echo "Next step: Run the update script to automatically update configuration:"
-  echo "  ./pkgs/citrix-workspace/update-hashes.sh ${SRI_HASH}"
+  echo "✅ Matches the overlay. Add it to the build host's store (p620):"
+  echo "   nix-store --add-fixed sha256 ${TARBALL_PATH}"
   exit 0
 fi
 

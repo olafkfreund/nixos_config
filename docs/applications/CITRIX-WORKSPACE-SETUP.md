@@ -5,11 +5,11 @@
 > **Last Updated**: 2026-12-15 (#3744)
 > **Implementation**: Native client with custom overlay
 
-## **Success! Native Client Working on NixOS 25.11**
+## **Native Client on NixOS**
 
-This implementation successfully overcomes the "broken" nixpkgs Citrix package using a custom overlay with
-comprehensive webkit2gtk dependency resolution. This provides **full native client functionality** including USB
-passthrough and optimal performance.
+The overlay builds the native Citrix Workspace client from Citrix's own tarball, with USB passthrough. Since 26.11
+the client links nixpkgs' webkitgtk 4.1 instead of a bundled webkit2gtk-4.0, so no extra webkit libraries are
+needed.
 
 ## **Quick Start** (30 minutes)
 
@@ -73,49 +73,17 @@ storebrowse --help
 
 ### **Custom Overlay Implementation**
 
-Located: `overlays/citrix-workspace.nix`
+Located: `overlays/citrix-workspace.nix`. It overrides nixpkgs' `citrix-workspace` with:
 
-This overlay solves the broken nixpkgs package by:
+1. **Manual Tarball Installation**: `requireFile` for the EULA-restricted download, with restore steps in its
+   error message.
+2. **OpenCV soname links**: 26.11 ships the OpenCV libraries for background blur (`lib/third_party`) without their
+   `.so.500` links; `postInstall` adds them so auto-patchelf resolves `libbgblur.so`.
+3. **Auto-patchelf**: only `libfuse3.so.3` (filesystem redirection, optional) is allowed to be missing.
 
-1. **Manual Tarball Installation**: Uses `requireFile` for EULA-restricted download
-2. **Webkit2gtk Extraction**: Extracts bundled webkit2gtk-4.0 libraries during build
-3. **Comprehensive Dependencies**: Resolves all runtime library requirements
-4. **Auto-patchelf Configuration**: Handles optional dependencies appropriately
-
-### **Resolved Runtime Dependencies**
-
-The overlay provides these specific library versions required by bundled webkit2gtk:
-
-| Library                | Package        | Reason                         |
-| ---------------------- | -------------- | ------------------------------ |
-| `libharfbuzz-icu.so.0` | `harfbuzzFull` | ICU variant required by webkit |
-| `libjpeg.so.8`         | `libjpeg8`     | Version 8 (nixpkgs has v62)    |
-| `libmanette-0.2.so.0`  | `libmanette`   | Gamepad/input support          |
-| `libnotify.so`         | `libnotify`    | Desktop notifications          |
-| `libxslt.so`           | `libxslt`      | XSLT transformations           |
-| `lcms2.so`             | `lcms2`        | Color management               |
-| `libwoff2common.so`    | `woff2`        | Web font support               |
-| `libenchant-2.so`      | `enchant_2`    | Spell checking                 |
-| `libhyphen.so`         | `hyphen`       | Text hyphenation               |
-| `libseccomp.so`        | `libseccomp`   | Sandboxing                     |
-
-### **Bundled Webkit2gtk Extraction**
-
-```nix
-postInstall = ''
-  # Extract bundled webkit2gtk-4.0 tarball
-  if [ -f "$out/opt/citrix-icaclient/Webkit2gtk4.0/webkit2gtk-4.0.tar.gz" ]; then
-    mkdir -p "$out/opt/citrix-icaclient/Webkit2gtk4.0/extracted"
-    tar -xzf "$out/opt/citrix-icaclient/Webkit2gtk4.0/webkit2gtk-4.0.tar.gz" \
-      -C "$out/opt/citrix-icaclient/Webkit2gtk4.0/extracted"
-
-    WEBKIT_LIB_PATH="$out/opt/citrix-icaclient/Webkit2gtk4.0/extracted/webkit2gtk-4.0-package/usr/lib/x86_64-linux-gnu"
-    if [ -d "$WEBKIT_LIB_PATH" ]; then
-      cp -r "$WEBKIT_LIB_PATH"/* "$out/opt/citrix-icaclient/lib/"
-    fi
-  fi
-'';
-```
+The `selfservice` browser view links `libwebkit2gtk-4.1.so.0` from nixpkgs' `webkitgtk`. If it ever fails to
+start with a missing library, check `ldd` on `opt/citrix-icaclient/.selfservice-wrapped` (the `selfservice` in
+`bin/` is a wrapper).
 
 ### **Service Module Configuration**
 
@@ -208,10 +176,8 @@ Launch from GUI or command line as preferred.
 ### **Files and Modules**
 
 1. **Custom Overlay**: `overlays/citrix-workspace.nix`
-   - Overrides broken nixpkgs package
-   - Handles manual tarball with requireFile
-   - Resolves all webkit dependencies
-   - Extracts bundled webkit2gtk
+   - Overrides nixpkgs' `citrix-workspace` with the preview tarball (requireFile)
+   - Adds the OpenCV soname links for background blur
 
 2. **Service Module**: `modules/services/citrix-workspace.nix`
    - System integration and services
@@ -231,7 +197,7 @@ reliability), which the firewall allows by default. The module opened the ICA po
 ### **Environment Variables**
 
 ```bash
-ICAROOT=/nix/store/.../opt/Citrix/ICAClient
+ICAROOT=/nix/store/...-citrix-workspace-26.11.0.53/opt/citrix-icaclient
 ```
 
 ## **Troubleshooting**
@@ -339,7 +305,7 @@ services.citrix-workspace.acceptLicense = true;
 ### **No Broken or Insecure Package Exceptions**
 
 The module sets only `allowUnfree`. Since 26.11 it no longer allows broken packages or permits `libsoup-2.74.3`
-and `webkitgtk-2.42.4`: the client builds without them (it bundles its own webkit2gtk).
+and `webkitgtk-2.42.4`: the client builds without them (it links nixpkgs' webkitgtk 4.1).
 
 ### **Credential Storage**
 
@@ -438,7 +404,7 @@ Consider using XWayland or a pure X11 session for Citrix.
 - [x] ~~Tarball downloaded from Citrix~~
 - [x] ~~Tarball added to nix store~~
 - [x] ~~Custom overlay created with dependency resolution~~
-- [x] ~~All webkit2gtk runtime dependencies resolved~~
+- [x] ~~All runtime libraries resolved (`ldd` finds none missing)~~
 - [x] ~~Command-line tools functional (selfservice, storebrowse)~~
 - [x] ~~P620 deployed successfully~~
 - [x] ~~Razer deployment ready~~
@@ -454,11 +420,8 @@ contrary to the widespread belief that it's "broken" and requires browser-based 
 **Key Success Factors**:
 
 1. Manual tarball installation with explicit EULA handling
-2. Comprehensive webkit2gtk dependency resolution
-3. Extracting and utilizing bundled webkit2gtk-4.0
-4. Systematic library discovery using `nix-locate`
-5. Declarative configuration following NixOS best practices
-6. Zero anti-patterns in implementation
+2. Systematic library discovery using `nix-locate` and `ldd`
+3. Declarative configuration following NixOS best practices
 
 **Result**: Full native client functionality including:
 
