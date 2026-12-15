@@ -442,44 +442,13 @@ let
     exit 1
   '';
 
-  # Runs the owner's guard probe once per new agy version after a deploy (#3440).
-  autoProbe = pkgs.writeShellApplication {
-    name = "agy-guard-probe-auto";
-    runtimeInputs = [ pkgs.coreutils pkgs.gnugrep ];
-    text = builtins.readFile ./agy-guard-probe-auto.sh;
-  };
-  autoProbePath = "${config.home.profileDirectory}/bin:/run/current-system/sw/bin";
-
   bridge = {
     # Global rules (~/.gemini/AGENTS.md) come from agent-rules.nix (#1832).
     # GEMINI.md stays agent-managed.
 
     home.packages = [ agyGuardProbe ];
 
-    # Owner unit: needs the owner's agy and gh logins in $HOME (AGENTS.md rule 2 exception).
-    # With features.agentUser on it runs for `agent` instead, and is off for the owner (#3677).
-    systemd.user.services.agy-guard-probe-auto = lib.mkIf cfg.autoProbe {
-      Unit.Description = "Run agy-guard-probe once for a new agy version (#3440)";
-      Service = {
-        Type = "oneshot";
-        ExecStart = "${autoProbe}/bin/agy-guard-probe-auto run";
-        Environment = [
-          "PATH=${autoProbePath}"
-          "AGY_PROBE_DOCTOR=${if dev.enable && dev.agentMcp then "1" else "0"}"
-        ];
-        TimeoutStartSec = "30min";
-        NoNewPrivileges = true;
-        PrivateTmp = true;
-        ProtectSystem = "strict";
-        ReadWritePaths = [ "%h" "%t" ];
-      };
-    };
-
-    home.activation.agyGuardProbeAuto = lib.mkIf cfg.autoProbe (lib.hm.dag.entryAfter [ "reloadSystemd" "antigravityCoderGuardHook" ] ''
-      if [ "$(PATH=${autoProbePath}:$PATH ${autoProbe}/bin/agy-guard-probe-auto check)" = start ]; then
-        PATH=${autoProbePath}:$PATH $DRY_RUN_CMD ${autoProbe}/bin/agy-guard-probe-auto queue || true
-      fi
-    '');
+    # The automatic probe after an update is agent-mcp-reprobe, in agent-mcp.nix (agent-mcp #124).
 
     programs.bash.initExtra = agyLauncher;
     programs.zsh.initContent = agyLauncher;
@@ -591,7 +560,7 @@ in
     autoProbe = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Run agy-guard-probe once per new agy version (#3440). Off for the owner when agents run as `agent` (#3677).";
+      description = "Re-probe agent-mcp backends after a CLI version change, and daily (agent-mcp-reprobe, agent-mcp #124; was #3440). Off for the owner when agents run as `agent` (#3677).";
     };
 
     probeGh = lib.mkOption {

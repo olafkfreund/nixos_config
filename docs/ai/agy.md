@@ -60,7 +60,7 @@ option; the reference describes it under Delegation.
 agy --version
 ls /etc/antigravity/hooks           # coder-guard and host-guard
 agy-guard-probe                     # owner session only; records the probed version
-journalctl --user -u agy-guard-probe-auto   # the automatic run after an update (#3440)
+journalctl --user -u agent-mcp-reprobe     # the automatic run after an update (agent-mcp #124)
 agent-mcp doctor --probe --backend agy
 ```
 
