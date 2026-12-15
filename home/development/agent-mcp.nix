@@ -1,5 +1,5 @@
 # agent-mcp: package and config for cross-agent runs (#3316).
-{ config, lib, pkgs, antigravityGuard, ... }:
+{ config, lib, pkgs, antigravityGuard, osConfig ? null, ... }:
 let
   dev = config.features.development;
   team = import ../../modules/programs/agent-team.nix;
@@ -87,6 +87,34 @@ let
     notifications.on_finish = [ "${pkgs.libnotify}/bin/notify-send" "agent-mcp" "{backend} {kind} {state}" ];
   };
 
+  # agent-mcp #124: re-probe after a CLI version change, and daily. Replaces agy-guard-probe-auto (#3440).
+  agyConfig = config.programs.antigravityConfig;
+  host = if osConfig != null then osConfig.networking.hostName else "unknown-host";
+  secrets = if osConfig != null then osConfig.age.secrets or { } else { };
+  # The owner's bus identity, as in claude-code-mcp.nix; no bus line where the tokens are not deployed.
+  # The agent account cannot read the owner's tokens (agent-user.nix): no bus line there, the issue still is.
+  busPost = lib.optionalString
+    (config.home.username != "agent" && secrets ? "matrix-registration-token" && secrets ? "agent-bus-matrix-token")
+    (
+      toString (pkgs.writeShellScript "agent-mcp-reprobe-bus" ''
+        export MATRIX_HOMESERVER=https://matrix.freundcloud.org.uk MATRIX_SERVER_NAME=freundcloud.org.uk
+        export MATRIX_REGISTRATION_TOKEN_FILE=${secrets."matrix-registration-token".path}
+        export MATRIX_ADMIN_TOKEN_FILE=${secrets."agent-bus-matrix-token".path}
+        export AGENT_BUS_NAME=agent-mcp-reprobe-${host}
+        export PYTHONPATH=${pkgs.customPkgs.agent-bus-mcp}/share/agent-bus-mcp
+        exec ${pkgs.python3.withPackages (ps: [ ps.mcp ps.httpx ])}/bin/python -c \
+          'import sys; from agent_bus_mcp import post; post(text=sys.argv[1])' "$1"
+      ''));
+  reprobe = pkgs.writeShellApplication {
+    name = "agent-mcp-reprobe";
+    runtimeInputs = [ pkgs.coreutils pkgs.gnugrep pkgs.jq ];
+    # No errexit: the script reads each doctor's exit status itself.
+    bashOptions = [ "nounset" "pipefail" ];
+    text = builtins.readFile ./agent-mcp-reprobe.sh;
+  };
+  reprobePath = "${config.home.profileDirectory}/bin:/run/current-system/sw/bin";
+  reprobeOn = agyConfig.autoProbe;
+
   raw = (pkgs.formats.json { }).generate "agent-mcp-config-unchecked.json" settings;
 
   # A config agent-mcp rejects fails the build.
@@ -101,5 +129,36 @@ in
   config = lib.mkIf (dev.enable && dev.agentMcp) {
     home.packages = [ pkgs.agent-mcp ];
     xdg.configFile."agent-mcp/config.json".source = configFile;
+
+    # Owner unit: it needs the owner's CLI and gh logins in $HOME (AGENTS.md rule 2 exception).
+    systemd.user.services.agent-mcp-reprobe = lib.mkIf reprobeOn {
+      Unit.Description = "Re-probe agent-mcp backends after a CLI version change (agent-mcp #124)";
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${reprobe}/bin/agent-mcp-reprobe run";
+        Environment = [
+          "PATH=${reprobePath}"
+          "REPROBE_HOST=${host}"
+          "REPROBE_GH=${agyConfig.probeGh}"
+          "REPROBE_BUS=${busPost}"
+          "REPROBE_AGY=${if team.agyTarget && agyConfig.enable then "1" else "0"}"
+        ];
+        TimeoutStartSec = "45min";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ReadWritePaths = [ "%h" "%t" ];
+      };
+    };
+    systemd.user.timers.agent-mcp-reprobe = lib.mkIf reprobeOn {
+      Unit.Description = "Daily agent-mcp re-probe and failure retry (agent-mcp #124)";
+      Timer = { OnCalendar = "daily"; Persistent = true; RandomizedDelaySec = "1h"; };
+      Install.WantedBy = [ "timers.target" ];
+    };
+    home.activation.agentMcpReprobe = lib.mkIf reprobeOn (lib.hm.dag.entryAfter [ "reloadSystemd" "antigravityCoderGuardHook" ] ''
+      if [ "$(PATH=${reprobePath}:$PATH ${reprobe}/bin/agent-mcp-reprobe check)" = start ]; then
+        PATH=${reprobePath}:$PATH $DRY_RUN_CMD ${reprobe}/bin/agent-mcp-reprobe queue || true
+      fi
+    '');
   };
 }
