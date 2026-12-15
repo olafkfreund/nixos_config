@@ -238,9 +238,36 @@ next reboot. Nothing is stateful.
 
 ## Deviations
 
-None yet.
+- Step 3 / O2 (owner decision, 2026-12-15): razer also inherits
+  `powerManagement.cpuFreqGovernor = lib.mkDefault "powersave"` from the laptop
+  branch of `hosts/templates/desktop.nix:63`, which the old `mkForce "ondemand"`
+  hid. The owner chose to keep it.
+  - The O2 check becomes: no definition under `hosts/razer/nixos/`;
+    `nix-query.py where` points only at the template (reported as
+    `hosts/razer/configuration.nix`, which imports it); and `value` is
+    `"powersave"`.
+  - `cpufreq.service` therefore stays, and now sets a valid governor and succeeds,
+    instead of being removed.
+  - The O3 post-merge check becomes "`systemctl is-failed cpufreq.service` prints
+    `active`" (a oneshot with RemainAfterExit) rather than "not found".
+  - Runtime is unchanged: `powersave`, as before.
+- Step 3 / `just validate`: `nix flake check` fails before and after this change.
+  The `agent-user-nixi` check (`checks/agent-user-closure.nix:133`) references a
+  missing `pkgs.nixi-claude`, and it fails the same way on origin/main 40cd15c89.
+  That is unrelated to this task and is filed as #3737. Every other gate here
+  passed.
 
 ## Evidence
+
+- 1: `nix eval '.#nixosConfigurations.{razer,p620}.config.systemd.services.{"user@",dbus-broker}.serviceConfig.LogFilterPatterns'` → all four print `~^Ignoring duplicate name`
+- 1: `grep -Hx 'LogFilterPatterns=~^Ignoring duplicate name' 'user@.service.d/overrides.conf' dbus-broker.service.d/overrides.conf` (built razer toplevel) → matches in both; `grep -c '^ExecStart=' user@.service dbus-broker.service` → 1 and 1
+- 2: built razer `etc/dbus-1/session.conf` service dirs → `Name=org.gnome.keyring.SystemPrompter` and `Name=org.gnome.keyring.PrivatePrompter` found under `gcr-3.41.2`
+- 3: `python3 -I scripts/nix-query.py value powerManagement.powertop.enable --host razer` → `{"powerManagement.powertop.enable":false}`
+- 3: `grep -niE 'tlp|auto-cpufreq|cpufreqgovernor|powertop' hosts/razer/nixos/cpu.nix hosts/razer/nixos/power.nix` → no matches
+- 3: `just check-syntax` → All Nix files have valid syntax; `just test-host razer` → built nixos-system-razer-27.05.20261209.a349d4b
+- 3: `just validate` → fails only on pre-existing `checks.agent-user-nixi` (`attribute 'nixi-claude' missing`, same on origin/main 40cd15c89, #3737)
+- 3: `nix eval --raw .#nixosConfigurations.{p620,p510}.config.system.build.toplevel.drvPath` → both evaluate (`nixos-system-p620-…drv`, `nixos-system-p510-…drv`); eval only, nothing built for p510
+- O2: `python3 -I scripts/nix-query.py where powerManagement.cpuFreqGovernor --host razer` → defs only `hosts/razer/configuration.nix` (the laptop template's mkDefault, see Deviations); `value` → `"powersave"`; built `cpufreq.service` runs `cpupower frequency-set --governor powersave`
 
 ## Review triage
 
