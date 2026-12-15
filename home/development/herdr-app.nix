@@ -66,6 +66,18 @@ let
     src = pkgs.customPkgs.herdr-agent-plans;
     patches = [ ./herdr-app/patches/agent-plans-hidden.patch ];
   };
+  # ci-dash (#3739): GitHub Actions runs, dispatch and artifacts. Reviewed at this rev: it runs only gh, git rev-parse,
+  # test -d and xdg-open. The patch pauses its 5 s tick while the window is hidden.
+  ciDash = pkgs.applyPatches {
+    name = "herdr-ci-dash";
+    src = pkgs.fetchFromGitHub {
+      owner = "cybertron288";
+      repo = "herdr-mods";
+      rev = "34e7c3348e954fd0a1147b846898db8c3e37e526";
+      hash = "sha256-MXo1Q/m3JC0VFBSuUiKIEPwckjHT+njSBFkTFiga8i8=";
+    };
+    patches = [ ./herdr-app/patches/ci-dash-hidden.patch ];
+  };
   terminalIds = pkgs.fetchFromGitHub {
     owner = "dendenlarin";
     repo = "herdr-terminal-ids";
@@ -156,7 +168,7 @@ let
     attrs);
 
   managed = {
-    mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" "github" ]
+    mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" "github" "ci-dash" ]
       ++ ptMods;
     layouts = [ "freund" "tui" "herdr-powertools" ];
     themes = [ "gruber-darker-renaissance" ];
@@ -225,6 +237,7 @@ let
       { name = "mods/agent-plans"; path = "${agentPlans}/mods/agent-plans"; }
       { name = "mods/terminal-ids"; path = "${terminalIds}/mods/terminal-ids"; }
       { name = "mods/github"; path = "${githubMod}/mods/github"; }
+      { name = "mods/ci-dash"; path = "${ciDash}/ci-dash/mods/ci-dash"; }
       { name = "mods/tui"; path = "${tuiMode}/mods/tui"; }
       { name = "mods/markdown-browser"; path = "${markdownBrowser}/mods/markdown-browser"; }
       { name = "mods/on-screen"; path = "${onScreen}/on-screen/mods/on-screen"; }
