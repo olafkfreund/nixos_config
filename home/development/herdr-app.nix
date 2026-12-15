@@ -156,6 +156,8 @@ let
       "ctrl-shift-d" = "splits.review-toggle";
       "ctrl-shift-m" = "mod.open:on-screen";
       "ctrl-shift-h" = "mod.open:github";
+      # agent-mcp runs (herdr-runs), as prefix+alt+r opens them in the TUI (#3739).
+      "ctrl-shift-r" = open [ "herdr-runs" ] "tab";
     } // lib.genAttrs ptLayoutKeys (_: "terminal");
     "layout:herdr-powertools" = lib.getAttrs ptLayoutKeys (import ./herdr-app/powertools-keys.nix).global;
     "mod:github".escape = "github.escape";
@@ -199,6 +201,18 @@ let
 
     The herdr-nvim and herdr-gitview installers run on every sync while the `freund` layout is on screen. Their
     mods (`herdr-nvim*`, `gitview*`), keys and layout edits are theirs: do not edit them.
+
+    ## Quick reference
+
+    The few commands agents need most (#3739); `herdr-app commands` prints every command, so grep it:
+
+    - `herdr-app ls`: spaces, tabs and terminals; `herdr-app status`: what the window shows, and its errors.
+    - `herdr-app commands | grep <word>`: one command and its arguments, not the whole list.
+    - `hc ls`: live terminals; `hc read <t> --lines 200`: a terminal's recent output.
+    - `hc wait <t>`: wait for a terminal or agent instead of `sleep`.
+    - `hc run --bg --rm -- <cmd>`: a throwaway terminal that removes itself when done.
+    - `herdr-app shot`: only for questions about how the window looks.
+    - The owner opens the command palette with `ctrl-shift-p` and agent-mcp runs with `ctrl-shift-r`.
 
     ## Free to change here
 
