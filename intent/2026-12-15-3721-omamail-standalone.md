@@ -1,64 +1,59 @@
 ---
-status: approved
+status: draft
 issue: 3721
 author: olafkfreund
 ---
 
-# Intent: run the standalone Omamail app on p620 and razer
+# Intent: remove Omamail from p620 and razer
 
 ## Problem
 
-Omamail 0.13 and later is no longer an Omarchy shell panel with a separate
-Rust backend. It is a standalone native app (NSH: GTK 4.14+, WebKitGTK 6.0,
-glibc 2.39+). Upstream installs it per user into `~/.local` with `install.sh`,
-and it then updates itself. The Omarchy plugin is now only a bar icon
-that opens the app, or offers to install it when it is missing.
+Omamail 0.13 and later replaced its Omarchy mail panel with a standalone
+GTK4/WebKitGTK app. An earlier version of this intent, approved on
+2026-12-15, planned to run that app through nix-ld. The owner has since
+decided to drop Omamail entirely and read Google mail in the Gmail PWA.
 
-On 2026-12-15 the owner had the plugins updated on p620 and razer. Both now
-carry plugin 0.15.1. The old panel and backend files are gone from the
-checkout, so neither host has a mail UI, and the bar entry offers an install.
+On 2026-12-15 the owner's user state was removed by hand on both hosts: the
+plugin, the app, `~/.config/omamail`, `~/.local/share/omamail`, the cache,
+the desktop entries and the two `service=omamail` keyring entries. The flake
+still refers to Omamail:
 
-The prebuilt Linux release cannot run on these hosts as they are: it is a
-dynamically linked FHS binary, and `programs.nix-ld` provides neither GTK 4
-nor WebKitGTK 6.0. The owner chose to make it run through nix-ld and to use
-upstream's own installer and self-updater. Pinning the old Qt plugin and
-writing a Nix package were both rejected.
+- `hosts/common/nixos/omarchy-omamail.nix` declares the
+  `omamail-no-restore` user unit, which edits a file that no longer exists.
+  p620 and razer import it from `hosts/*/nixos/nixarchy.nix`.
+- `programs.gogDashboard.mailNotify = false` on p620 and razer, because
+  Omamail already showed a notification for each new mail.
+- Comments in `Users/olafkfreund/profile.nix` and
+  `home/shell/gogcli/default.nix` name Omamail as the reason for a package or
+  option.
 
 ## Proposed outcome
 
-- **O1.** On p620, `omamail-app` (installed by upstream's installer into
-  `~/.local`) starts and shows its window with no missing-library error.
-- **O2.** On razer, the same holds.
-- **O3.** The Omamail bar entry on both hosts opens the app instead of
-  offering to install it.
-- **O4.** The p620 account (signed in today) is visible in the new app
-  without signing in again, or, if upstream requires a new sign-in, that is
-  recorded and the owner has done it.
-- **O5.** The existing `omamail-no-restore` login unit
-  (`hosts/common/nixos/omarchy-omamail.nix`) either still does its job with
-  the new app or is removed or updated to match.
+- **O1.** No file in the repo outside `intent/`, `spec/` and `plan/` names
+  Omamail (`git grep -i omamail`).
+- **O2.** p620 and razer build, and after the switch no `omamail-no-restore`
+  user unit exists on either host.
+- **O3.** New Gmail mail on p620 and razer raises a notification just once
+  (from gog or the PWA, as the owner decides), never twice and never not at
+  all.
 
 ## Affected users and systems
 
-- Hosts: p620 and razer (both import `hosts/common/nixos/omarchy-omamail.nix`).
-  Not p510.
-- Modules: the nix-ld library set, `hosts/common/nixos/omarchy-omamail.nix`.
-- User state outside the flake: `~/.local/share/omamail`, `~/.local/bin`,
-  `~/.config/omamail` and the keyring token.
+- Hosts: p620 and razer. p510 does not import Omamail.
+- Files: `hosts/common/nixos/omarchy-omamail.nix` (deleted),
+  `hosts/p620/nixos/nixarchy.nix`, `hosts/razer/nixos/nixarchy.nix`,
+  `Users/olafkfreund/p620_home.nix`, `Users/olafkfreund/razer_home.nix`,
+  `Users/olafkfreund/profile.nix` (comment only),
+  `home/shell/gogcli/default.nix` (description only).
 
 ## Constraints
 
-- No secrets in the store. The account token stays in the keyring.
-- Library additions go into the shared nix-ld list. Adding them must not
-  break other nix-ld users, or pull large uncached rebuilds onto razer (build
-  razer with `just deploy-via-p620 razer`).
-- The installer is upstream's script. It verifies `SHA256SUMS` and writes
-  only under `~/.local`. Running a downloaded installer is acceptable to the
-  owner for this app.
-- Deploys follow the bus rule, and p510 is untouched.
+- `libsecret` stays installed: other tools use `secret-tool` too. Only its
+  comment changes.
+- Deploys follow the bus rule. razer builds on p620. p510 is untouched.
 
 ## Open questions
 
-- Should the app be installed by hand once per host (and then update itself),
-  or by a declared user unit that runs the installer when the app is missing?
-  The spec proposes one.
+- With Omamail gone, should `gogDashboard.mailNotify` go back on, so gog
+  notifies for new mail? Or does the Gmail PWA's own notification take
+  that job, so it stays off? The proposal is to turn it back on.
