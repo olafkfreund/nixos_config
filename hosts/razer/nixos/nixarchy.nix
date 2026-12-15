@@ -43,7 +43,6 @@
     ../../common/nixos/rusty-teams.nix
     ../../common/nixos/omarchy-omaoutlook.nix
     ../../common/nixos/omarchy-govee.nix
-    ../../common/nixos/omarchy-omamail.nix
     ../../common/nixos/omarchy-pixelbuds.nix
     ../../common/nixos/omarchy-meeting-mode.nix
     ../../common/nixos/llm-index.nix
