@@ -176,8 +176,8 @@ None yet.
 ## Review triage
 
 - codex-plan r1: 5 findings
-- codex-plan r1 F1 [blocker] update-hashes exits on the 25.08 filename; its ROOT_DIR dry run is invalid => fixed (PLAN)
-- codex-plan r1 F2 [blocker] O3 lost the missing-tarball recovery criterion => fixed (PLAN)
-- codex-plan r1 F3 [blocker] security checks: one port, disabled eval, host libsoup permits => fixed (PLAN)
-- codex-plan r1 F4 doc and fetch helper keep stale firewall, permit and deploy instructions => fixed (PLAN)
-- codex-plan r1 F5 ldd must target payloads, not wrappers => fixed (PLAN)
+- codex-plan r1 F1 [blocker] update-hashes exits on the 25.08 filename; its ROOT_DIR dry run is invalid => fixed (99c25b463)
+- codex-plan r1 F2 [blocker] O3 lost the missing-tarball recovery criterion => fixed (99c25b463)
+- codex-plan r1 F3 [blocker] security checks: one port, disabled eval, host libsoup permits => fixed (99c25b463)
+- codex-plan r1 F4 doc and fetch helper keep stale firewall, permit and deploy instructions => fixed (99c25b463)
+- codex-plan r1 F5 ldd must target payloads, not wrappers => fixed (99c25b463)
