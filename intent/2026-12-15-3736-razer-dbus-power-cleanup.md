@@ -41,11 +41,10 @@ A reader cannot tell from the files what actually controls CPU power on razer.
 - **O2.** Razer's config holds one statement of who controls CPU power:
   power-profiles-daemon. It has no `cpuFreqGovernor`, no `powertop` setting, and
   no disabled `tlp` or `auto-cpufreq` blocks.
-- **O3.** Runtime behaviour is unchanged:
-  - the governor is still `powersave`;
-  - power-profiles-daemon is active and switches profiles;
-  - D-Bus services still activate: gnome-keyring secrets, portals, ibus, upower;
-  - USB input devices are not suspended, since powertop stays off.
+- **O3.** Runtime behaviour is unchanged: the governor is still `powersave`;
+  power-profiles-daemon is active and switches profiles; D-Bus services still
+  activate (gnome-keyring secrets, portals, ibus, upower); and USB input devices
+  are not suspended, since powertop stays off.
 
 ## Affected users and systems
 
