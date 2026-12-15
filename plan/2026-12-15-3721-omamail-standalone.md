@@ -82,4 +82,11 @@ None yet.
 
 ## Evidence
 
+- 1: b97d3de97
+- 1: `just test-host p620` → nixos-system-p620 built, exit 0
+- 1: `just test-host razer` → nixos-system-razer built, exit 0
+- 2: b97d3de97
+- 2: `nix eval home-manager systemd.user (p620, razer)` → omamail-no-restore absent, gog-mail-watch timer present
+- O1: `git grep -i omamail -- ':!intent' ':!spec' ':!plan'` → no output, exit 1
+
 ## Review triage
