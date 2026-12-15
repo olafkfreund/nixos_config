@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3721
 intent: intent/2026-12-15-3721-omamail-standalone.md
 ---
