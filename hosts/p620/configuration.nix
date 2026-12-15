@@ -531,7 +531,7 @@ in
   fileSystems."/mnt/media" = {
     # LAN IP, not p510.lan: the router change dropped the .lan search domain,
     # so the name no longer resolves and the automount hangs. Keep a DHCP
-    # reservation for 192.168.1.65 on the router to stop this drifting again.
+    # reservation for 192.168.1.64 on the router to stop this drifting again.
     device = "${fleet.p510.lan}:/mnt/media";
     fsType = "nfs";
     options = [
