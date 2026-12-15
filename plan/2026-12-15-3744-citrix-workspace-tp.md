@@ -177,6 +177,8 @@ None yet.
 - 1: `ldd opt/citrix-icaclient/{wfica,.selfservice-wrapped,lib/libbgblur.so}` → rc 0 each, 0 not found
 - 2 red: `bash sec-eval.sh # before` → both hosts allowBroken true, tcp [1494,2598], udp [1604,16500]
 - 2: `bash sec-eval.sh` → both hosts allowBroken false, tcp [], udp [], tarball true; module permits 0
+- 4: `shellcheck pkgs/citrix-workspace/*.sh` → clean; `git check-ignore -v <tarball>` → pkgs/citrix-workspace/.gitignore:2
+- O4: `bash <tmp>/pkgs/citrix-workspace/update-hashes.sh` → copy gets the approved hash, only that line; worktree unchanged
 - O3: `grep <restrict-message builder of the src>` → TP URL, tarball name, add-fixed sha256, deploy-via-p620
 
 ## Review triage

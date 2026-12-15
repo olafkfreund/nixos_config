@@ -1,99 +1,29 @@
-# Citrix Workspace Package Directory
+# Citrix Workspace tarball
 
-This directory contains the Citrix Workspace package management system with USB support.
+`overlays/citrix-workspace.nix` builds Citrix Workspace app for Linux from a tarball that Citrix only hands out
+behind its EULA, so Nix cannot download it (`requireFile`). It is never committed: `.gitignore` here ignores
+`*.tar.gz`.
 
-## Quick Setup (After Downloading Files)
+Current version: **26.11.0.53** (technical preview), `linuxx64-26.11.0.53.tar.gz`.
 
-### 1. Download Required Files
+## Add the tarball (p620 only)
 
-Visit: <https://www.citrix.com/downloads/workspace-app/linux/workspace-app-for-linux-latest.html>
+1. Download "Citrix Workspace app for Linux (x86_64)" from
+   <https://www.citrix.com/downloads/workspace-app/betas-and-tech-previews/workspace-app-tp-for-linux.html>
+   and accept the EULA. Check its SHA-256 against the one on the page.
+2. Move it here: `mv ~/Downloads/linuxx64-26.11.0.53.tar.gz ~/.config/nixos/pkgs/citrix-workspace/`
+3. Add it to p620's store: `nix-store --add-fixed sha256 ~/.config/nixos/pkgs/citrix-workspace/linuxx64-26.11.0.53.tar.gz`
 
-Download the **main package** for version **2508.10**:
+razer needs nothing: the module puts the tarball in the system closure, so `just deploy-via-p620 razer` copies it,
+and razer's nightly upgrade then finds it in its own store.
 
-- `linuxx64-2508.10.tar.gz` (Full package including USB support)
+`./fetch-citrix.sh` prints these steps and checks the hash of a downloaded file.
 
-**Note**: USB support is included in the main tar.gz. Do NOT download the separate .deb USB package.
+## Move to another build
 
-### 2. Place File Here
+1. Change `version = "…"` in `overlays/citrix-workspace.nix` and `VERSION` in `fetch-citrix.sh`.
+2. Download the new tarball here, then run `./update-hashes.sh`: it reads the version from the overlay and writes the
+   new `sha256` into it.
+3. Add the tarball to p620's store (above), then build: `just test-host p620` and `just test-host razer`.
 
-```bash
-mv ~/Downloads/linuxx64-2508.10.tar.gz /home/olafkfreund/.config/nixos/pkgs/citrix-workspace/
-```
-
-### 3. Verify Files
-
-```bash
-cd /home/olafkfreund/.config/nixos
-./pkgs/citrix-workspace/fetch-citrix.sh
-```
-
-This will show you the computed hashes.
-
-### 4. Update Configuration (AUTOMATED)
-
-```bash
-./pkgs/citrix-workspace/update-hashes.sh
-```
-
-This automatically updates both configuration files with the correct hashes!
-
-### 5. Enable and Deploy
-
-**Enable on P620:**
-
-```bash
-nano hosts/p620/configuration.nix
-# Change: enable = false; to enable = true;
-```
-
-**Enable on Razer:**
-
-```bash
-nano hosts/razer/configuration.nix
-# Change: enable = false; to enable = true;
-```
-
-**Deploy:**
-
-```bash
-just quick-deploy p620
-just quick-deploy razer
-```
-
-## Files in This Directory
-
-- `fetch-citrix.sh` - Download helper and hash calculator
-- `update-hashes.sh` - Automatic hash updater for configuration files
-- `.gitignore` - Excludes binary tarballs from git
-- `linuxx64-2508.10.tar.gz` - Main package (you download - includes USB support)
-- `README.md` - This file
-
-## What You Get
-
-✅ **Full Citrix Workspace** (version 2508.10)
-✅ **USB Device Redirection** (included in main package)
-✅ **Automatic Integration** (seamless NixOS integration)
-✅ **Easy Updates** (automated hash management)
-✅ **All Dependencies** (gtk, multimedia, audio codecs)
-
-## Troubleshooting
-
-**Q: What if version 2508.10 isn't available?**
-
-A: Download the latest version and update these files:
-
-- `fetch-citrix.sh` - Change `VERSION="2508.10"`
-- `../../overlays/citrix-workspace.nix` - Change `version = "2508.10";`
-
-**Q: Do I need the separate USB .deb package?**
-
-A: **No!** USB support is already included in the main tar.gz package since version 2508.10.
-Do NOT download the separate .deb USB package.
-
-**Q: Can I use the system without Citrix?**
-
-A: Yes! Citrix is disabled by default. Only enable on hosts where you need it.
-
-## More Information
-
-See: `/home/olafkfreund/.config/nixos/docs/CITRIX-WORKSPACE-SETUP.md`
+Details: `docs/applications/CITRIX-WORKSPACE-SETUP.md`.
