@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3736
 intent: intent/2026-12-15-3736-razer-dbus-power-cleanup.md
 ---
@@ -148,10 +148,18 @@ D-Bus noise at the source for every host. The power cleanup stays razer-only.
   - Pre-merge: `nix eval` shows `LogFilterPatterns` on
     `systemd.services.dbus-broker` and `systemd.services."user@"` for razer and
     p620. `just test-host razer` builds.
-  - Post-merge on razer, after `just deploy-via-p620 razer` and the next reboot
-    or re-login, with one Home Manager activation or `systemctl --user
-    daemon-reload` after it: `journalctl -b -u dbus-broker -g 'Ignoring duplicate'`
-    and the `--user` form return no entries.
+  - Post-merge on razer, after `just deploy-via-p620 razer` and a **reboot**.
+    Razer lingers the owner (`hosts/razer/configuration.nix:311`), so a re-login
+    does not restart `user@1000.service`. Then:
+    - capture a journal cursor;
+    - run `sudo systemctl reload dbus-broker.service` and
+      `systemctl --user reload dbus-broker.service`; both must succeed (the user
+      broker is `Type=notify-reload`);
+    - `journalctl --after-cursor=<c> -u dbus-broker -g 'Ignoring duplicate'` and
+      the `--user` form return no entries.
+
+    Control: on the same reload, without the filter, the duplicates are logged
+    today.
 - O2:
   - Pre-merge: `python3 -I scripts/nix-query.py where powerManagement.cpuFreqGovernor --host razer`
     reports no definition in `hosts/razer/`, and `nix-query.py value` gives
@@ -160,10 +168,13 @@ D-Bus noise at the source for every host. The power cleanup stays razer-only.
     finds only the power-profiles-daemon note.
 - O3, post-merge on razer:
   - `scaling_governor` is `powersave`;
-  - `systemctl is-active power-profiles-daemon` reports `active`, and
-    `powerprofilesctl set balanced` then `get` reports `balanced` (restore after);
+  - `systemctl is-active power-profiles-daemon` reports `active`. Then
+    `powerprofilesctl set` a supported profile other than the current one, and
+    `get` reports it. Restore the original profile afterwards;
   - `systemctl status cpufreq.service` reports "could not be found" (the unit is
     gone, so no boot error);
-  - `busctl --user status org.freedesktop.secrets`, `org.freedesktop.portal.Desktop`
-    and `org.freedesktop.IBus` activate, and `upower -e` lists the battery;
+  - `org.freedesktop.DBus.StartServiceByName` on the user bus succeeds for
+    `org.freedesktop.secrets`, `org.freedesktop.portal.Desktop` and
+    `org.freedesktop.IBus`. A reply of 1 means it started now, 2 that it was
+    already running; either is a pass. `upower -e` lists the battery;
   - `systemctl is-active powertop` reports `inactive`.
