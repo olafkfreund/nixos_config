@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3746
 intent: intent/2026-12-15-3746-envfs-bin-symlink.md
 ---
