@@ -60,9 +60,9 @@ checks the hook registration and owner stamp before dispatch.
 ### After an update
 
 The deploy runs the checks by itself, for every agent-mcp backend, not only agy (agent-mcp #124; it replaces the
-#3440 `agy-guard-probe-auto` unit). When an activation finds that the `claude`, `codex` or `agy` on `PATH` resolves to
-a new store path, it queues the `agent-mcp-reprobe` user unit without waiting for it. A daily timer runs it too. The
-unit runs:
+`agy-guard-probe-auto` unit of #3440). When an activation finds that the `claude`, `codex` or `agy` on `PATH` resolves
+to a new store path, it queues the `agent-mcp-reprobe` user unit without waiting for it. A daily timer runs it too.
+The unit runs:
 
 1. `agy-guard-probe`, when agy is enabled and the stamp does not name the installed version. It runs at most once per
    version per day (`~/.local/state/agent-mcp-reprobe/guard-tried`). If it fails, agy is reported and not given to
