@@ -1,5 +1,4 @@
 { pkgs
-, lib
 , ...
 }: {
   # System76 power daemon disabled: it conflicts with power-profiles-daemon
@@ -22,44 +21,17 @@
 
     # Power profiles management — provides powerprofilesctl + the 3 switchable
     # profiles the Omarchy bar/power plugins use. intel_pstate is in active mode,
-    # so PPD drives profiles via EPP. Replaces TLP (cpu.nix) + system76-power.
+    # so PPD drives profiles via EPP. PPD is the only CPU power owner on razer.
     power-profiles-daemon = {
       enable = true;
       # Set default profile (options: power-saver, balanced, performance)
       # The following line is commented out as the default is 'balanced'
       # extraConfig.defaults.default-profile = "balanced";
     };
-
-    # Advanced CPU frequency management (disabled but configured)
-    auto-cpufreq = {
-      enable = false;
-      settings = {
-        battery = {
-          governor = "powersave";
-          turbo = "auto";
-          energy_performance_preference = "power";
-          cpu_energy_performance_policy = "power";
-        };
-        charger = {
-          governor = "performance";
-          turbo = "auto";
-          energy_performance_preference = "performance";
-          cpu_energy_performance_policy = "performance";
-        };
-      };
-    };
   };
 
-  # Power-related packages moved to main configuration.nix for consolidation
-
-  # Kernel parameters for better power efficiency (removed - moved below)
-
-  # Set CPU governor on boot
-  powerManagement = {
-    enable = true;
-    cpuFreqGovernor = lib.mkForce "ondemand"; # Changed from "powersave" to prevent input device issues
-    powertop.enable = lib.mkForce false; # Disabled - was causing USB device suspensions
-  };
+  # Boot governor powersave comes from the laptop template (cpufreq.service); PPD sets the EPP at runtime.
+  powerManagement.enable = true;
 
   # Disable USB autosuspend to prevent keyboard/mouse from turning off
   boot.kernelParams = [

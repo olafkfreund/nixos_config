@@ -28,6 +28,13 @@ in
         MaxUse = lib.mkDefault "1G";
         KeepFree = lib.mkDefault "10G";
       };
+
+      # NixOS registers each D-Bus package twice (its own dir and system-path), so dbus-broker logs
+      # every name at err on each reload (#3736). User units take the filter from user@, not their own unit.
+      systemd.services = {
+        dbus-broker.serviceConfig.LogFilterPatterns = "~^Ignoring duplicate name";
+        "user@".serviceConfig.LogFilterPatterns = "~^Ignoring duplicate name";
+      };
     }
 
     (mkIf cfg.enableFiltering {
