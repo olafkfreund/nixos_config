@@ -64,7 +64,10 @@ Revert the PR and redeploy razer; nothing outside razer changes.
 
 ## Deviations
 
-None yet.
+- Step 1: `bg` replaced by `x-systemd.mount-timeout=15`. systemd.mount(5)
+  turns `bg` into `x-systemd.mount-timeout=infinity,retry=10000`, so first
+  access would wait forever while p510 is unreachable, breaking O2. Found by
+  the Codex diff review (r1 F1). p620 keeps `bg`; not in scope here.
 
 ## Evidence
 
