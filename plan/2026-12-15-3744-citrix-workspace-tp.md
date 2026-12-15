@@ -203,7 +203,7 @@ off. A full revert of the PR restores the 25.08 pin, which then needs its own ta
 - codex-plan r1 F4 doc and fetch helper keep stale firewall, permit and deploy instructions => fixed (99c25b463)
 - codex-plan r1 F5 ldd must target payloads, not wrappers => fixed (99c25b463)
 - codex-diff r1: 4 findings
-- codex-diff r1 F1 update-hashes after fetch-citrix could replace the trusted pin with a bad download => fixed (DIFF)
-- codex-diff r1 F2 fetch-citrix builds file://./… from a relative dirname; nix-prefetch-url rejects it => fixed (DIFF)
-- codex-diff r1 F3 26.11 has no bundled webkit2gtk-4.0; the extraction and its libraries are dead code => fixed (DIFF)
-- codex-diff r1 F4 ICAROOT points at opt/Citrix/ICAClient, which the package does not have => fixed (DIFF)
+- codex-diff r1 F1 update-hashes after fetch-citrix could replace the trusted pin with a bad download => fixed (86e7222e6)
+- codex-diff r1 F2 fetch-citrix builds file://./… from a relative dirname; nix-prefetch-url rejects it => fixed (86e7222e6)
+- codex-diff r1 F3 26.11 has no bundled webkit2gtk-4.0; the extraction and its libraries are dead code => fixed (86e7222e6)
+- codex-diff r1 F4 ICAROOT points at opt/Citrix/ICAClient, which the package does not have => fixed (86e7222e6)
