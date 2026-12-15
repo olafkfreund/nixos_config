@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3729
 spec: spec/2026-12-15-3729-razer-media-mount.md
 tiers:
