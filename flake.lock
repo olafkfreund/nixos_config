@@ -2729,17 +2729,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1797203754,
-        "narHash": "sha256-k4mgMIHrstcO3p9260kID26NQuOKkhaj2yWy9aIuoo8=",
+        "lastModified": 1797316896,
+        "narHash": "sha256-/UZBfo1+YnRyDXu7CKYMZnJq9SKFEjHHSx8sJn4QG40=",
         "owner": "olafkfreund",
         "repo": "nixarchy-llm-index",
-        "rev": "0e28880d869213d3a3da580d44f0124203711a80",
+        "rev": "a958b9fee8aea4760b968a4a805f1a2551cf3471",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
         "repo": "nixarchy-llm-index",
-        "rev": "0e28880d869213d3a3da580d44f0124203711a80",
+        "rev": "a958b9fee8aea4760b968a4a805f1a2551cf3471",
         "type": "github"
       }
     },
