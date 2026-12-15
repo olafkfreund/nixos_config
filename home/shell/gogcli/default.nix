@@ -116,7 +116,7 @@ in
     mailNotify = mkOption {
       type = types.bool;
       default = true;
-      description = "Pop up a notification for new unread Gmail. Turn off where a mail client (Omamail) already notifies, or every mail shows twice.";
+      description = "Pop up a notification for new unread Gmail. Turn off where a mail client already notifies, or every mail shows twice.";
     };
 
     maxItems = mkOption {
