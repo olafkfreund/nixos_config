@@ -18,7 +18,6 @@ files:
   - pkgs/citrix-workspace/fetch-citrix.sh
   - pkgs/citrix-workspace/update-hashes.sh
   - pkgs/citrix-workspace/README.md
-  - .gitignore
   - docs/applications/CITRIX-WORKSPACE-SETUP.md
   - plan/2026-12-15-3744-citrix-workspace-tp.md
 dependencies:
@@ -46,7 +45,8 @@ approved spec's decisions:
 - **Helpers:**
   - `fetch-citrix.sh` moves to the preview.
   - `update-hashes.sh` replaces whatever hash is there, not only an all-zero one.
-  - `.gitignore` ignores `pkgs/citrix-workspace/*.tar.gz`.
+  - The spec's `.gitignore` entry already exists: `pkgs/citrix-workspace/.gitignore` has `*.tar.gz`
+    (`git check-ignore` confirms it), so no file changes for it.
 - **Docs:** the setup doc describes the preview, the one-time `nix-store --add-fixed` on p620, and why razer
   needs nothing.
 
@@ -59,8 +59,8 @@ It is never committed: Citrix does not allow redistribution.
 |---|---|---|
 | O1 Citrix Workspace 26.11.0.53 is installed on p620 and razer and `selfservice` opens | test-host for both hosts and the closure contains `citrix-workspace-26.11.0.53`; after the deploy `selfservice` opens on each | post-merge |
 | O2 an `.ica` file or store launch opens a session through `wfica` on both hosts | after the deploy, the owner opens a session on each host | post-merge |
-| O3 a rebuild of p620 or razer, including razer's nightly upgrade, does not fail for a missing tarball | both built closures contain the tarball; after the deploy `nix path-info` of the tarball succeeds on razer, and the next nightly upgrade on razer succeeds | post-merge |
-| O4 the setup doc and fetch helper describe the preview and how to add it to a store | markdownlint on the doc; shellcheck on both helpers; an `update-hashes.sh` dry run on a copy replaces the hash | pre-merge |
+| O3 a rebuild of p620 or razer, including the nightly upgrade, does not fail for a missing tarball, and if it is missing the error says how to restore it | both closures contain the tarball; the evaluated requireFile message names the preview URL, the filename and `nix-store --add-fixed sha256`; after the deploy the tarball is in razer's store and razer's next nightly upgrade succeeds | post-merge |
+| O4 the setup doc and fetch helper describe the preview and how to add it to a store | markdownlint; shellcheck on both helpers; the `update-hashes.sh` dry run on a copied tree sets the approved hash; greps find the preview URL, filename, the p620 store add and `deploy-via-p620 razer`, and no stale firewall, insecure-permit or `quick-deploy razer` text | pre-merge |
 
 ## Steps
 
@@ -75,8 +75,14 @@ It is never committed: Citrix does not allow redistribution.
    done
    ```
 
-   → verify: `nix build` of `pkgs.citrix-workspace` with this overlay and only `allowUnfree` gives
-   `citrix-workspace-26.11.0.53`; `ldd` on `wfica`, `selfservice` and `lib/libbgblur.so` shows no `not found`.
+   → verify:
+   - `nix build` of `pkgs.citrix-workspace` with this overlay and only `allowUnfree` gives
+     `citrix-workspace-26.11.0.53`.
+   - In that output, `ldd` on `opt/citrix-icaclient/wfica`, `opt/citrix-icaclient/.selfservice-wrapped` and
+     `opt/citrix-icaclient/lib/libbgblur.so` each exits 0 with no `not found`. `bin/selfservice` and
+     `opt/citrix-icaclient/selfservice` are wrappers, not payloads.
+   - `nix eval` of the `requireFile` source (`pkgs.citrix-workspace.src`) shows a message with the preview URL,
+     `linuxx64-26.11.0.53.tar.gz` and `nix-store --add-fixed sha256` (for O3).
    Deps: none
    Traps: nixpkgs' rename warning; an overlay on a deep package poisons the cache (it does not apply here, because
    only this leaf package changes).
@@ -86,10 +92,15 @@ It is never committed: Citrix does not allow redistribution.
    `nixpkgs.config` block's `allowBroken` and `permittedInsecurePackages` (lines 30-42, keeping `allowUnfree`). Delete
    the `networking.firewall` block (lines 107-117). Add `system.extraDependencies = [ cfg.package.src ];` with a
    one-line why.
-   → verify, red before the change with the module enabled in an eval and green after:
-   - `nix eval .#nixosConfigurations.p620.config.networking.firewall.allowedTCPPorts` no longer contains 1494.
-   - `config.nixpkgs.config.allowBroken` is not true.
-   - `config.system.extraDependencies` contains the tarball path.
+   → verify on p620 and razer, red before the change and green after. Evaluate with Citrix forced on, because the
+   toggle stays off until step 3: `nixosConfigurations.<host>.extendModules` with
+   `services.citrix-workspace.enable = lib.mkForce true`.
+   - `allowedTCPPorts` contains neither 1494 nor 2598, and `allowedUDPPorts` contains neither 1604 nor 16500.
+   - `nixpkgs.config.allowBroken or false` is false.
+   - `system.extraDependencies` contains the tarball path.
+   - `grep -c permittedInsecurePackages modules/services/citrix-workspace.nix` → 0. Both hosts permit
+     `libsoup-2.74.3` themselves (`hosts/p620/configuration.nix:620`, `hosts/razer/configuration.nix:430`), so the
+     eval cannot show the module's own share.
    Deps: 1
    Traps: `nixpkgs.config` set in a module only takes effect where the host's pkgs are built from it; check the
    eval, not the file. Rule 2 (service hardening) does not apply, because this is not a service.
@@ -103,23 +114,34 @@ It is never committed: Citrix does not allow redistribution.
    Skills: none
 
 4. Helpers:
-   - `pkgs/citrix-workspace/fetch-citrix.sh`: `VERSION="26.11.0.53"` and the tech-preview URL.
-   - `update-hashes.sh:44`: replace any `sha256 = "…";` in the overlay.
+   - `pkgs/citrix-workspace/fetch-citrix.sh`:
+     - `VERSION="26.11.0.53"` and the tech-preview URL.
+     - When the file is missing, print the `nix-store --add-fixed sha256 <path>` step for p620, and that razer gets
+       the tarball with `just deploy-via-p620 razer`.
+   - `update-hashes.sh`:
+     - Take the version from the overlay's `version = "…"` line instead of the hard-coded 25.08 filename
+       (`update-hashes.sh:14`).
+     - Replace any `sha256 = "…";` in the overlay (`:44`), not only an all-zero one.
    - `pkgs/citrix-workspace/README.md`: the version and URL.
-   - `.gitignore`: `pkgs/citrix-workspace/*.tar.gz`.
    → verify:
    - `bash -n` and shellcheck on both scripts.
-   - `update-hashes.sh` run on a copy of the overlay with a dummy hash replaces it (check the diff).
-   - `git check-ignore pkgs/citrix-workspace/linuxx64-26.11.0.53.tar.gz` prints the path.
+   - Dry run in a temp tree: `<t>/pkgs/citrix-workspace/update-hashes.sh`, a `linuxx64-26.11.0.53.tar.gz` link to
+     the p620 store path, and `<t>/overlays/citrix-workspace.nix` (a copy with a dummy hash). The script derives
+     `ROOT_DIR` from its own location, so it edits only the copy, which ends with the approved hash; the
+     worktree's overlay is unchanged.
+   - `git check-ignore -v pkgs/citrix-workspace/linuxx64-26.11.0.53.tar.gz` → `pkgs/citrix-workspace/.gitignore`.
    Deps: 1
-   Traps: the script edits the overlay in place, so the dry run must use a copy (`ROOT_DIR` pointed at a temp
-   folder).
+   Traps: never run the script in the worktree itself; it edits the overlay in place.
    Skills: none
 
-5. `docs/applications/CITRIX-WORKSPACE-SETUP.md`: replace the 25.08 version, download page and the per-host
-   `nix-store --add-fixed` steps (lines 4-52, 431-460) with the preview, the one-time add on p620, and a note that
-   razer gets the tarball with the deploy.
-   → verify: `npx --no-install markdownlint-cli2 docs/applications/CITRIX-WORKSPACE-SETUP.md` → 0 issues.
+5. `docs/applications/CITRIX-WORKSPACE-SETUP.md`: the preview version, URL and filename; the one-time
+   `nix-store --add-fixed` on p620; razer receiving the tarball with `just deploy-via-p620 razer` (lines 4-52,
+   84-85, 309 and 431-473). Remove the firewall-rule lines and troubleshooting (156, 259, 321-324) and the
+   insecure-package guidance (about 378-390), which no longer apply.
+   → verify:
+   - `npx --no-install markdownlint-cli2 docs/applications/CITRIX-WORKSPACE-SETUP.md` → 0 issues.
+   - `grep -c` finds `26.11.0.53`, `workspace-app-tp-for-linux`, `nix-store --add-fixed` and `deploy-via-p620 razer`.
+   - `grep -cE '1494|2598|16500|permittedInsecurePackages|quick-deploy razer|25\.08\.10'` → 0.
    Deps: 3
    Traps: docs nav is unchanged, so `mkdocs.yml` and `mkdocs-full.yml` stay as they are.
    Skills: none
@@ -136,8 +158,8 @@ It is never committed: Citrix does not allow redistribution.
 - Step 1: the overlay build and `ldd`.
 - Step 2: the red/green evals.
 - Step 3: `just test-host p620`, `just test-host razer`, and the closure greps.
-- Step 4: shellcheck, the `update-hashes.sh` dry run, `git check-ignore`.
-- Step 5: markdownlint.
+- Step 4: shellcheck, the `update-hashes.sh` dry run on a temp tree, `git check-ignore`.
+- Step 5: markdownlint and the content greps.
 - `python3 -I scripts/check_plan_evidence.py --base origin/main --head HEAD` passes.
 
 ## Rollback
@@ -152,3 +174,10 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 5 findings
+- codex-plan r1 F1 [blocker] update-hashes exits on the 25.08 filename; its ROOT_DIR dry run is invalid => fixed (PLAN)
+- codex-plan r1 F2 [blocker] O3 lost the missing-tarball recovery criterion => fixed (PLAN)
+- codex-plan r1 F3 [blocker] security checks: one port, disabled eval, host libsoup permits => fixed (PLAN)
+- codex-plan r1 F4 doc and fetch helper keep stale firewall, permit and deploy instructions => fixed (PLAN)
+- codex-plan r1 F5 ldd must target payloads, not wrappers => fixed (PLAN)
