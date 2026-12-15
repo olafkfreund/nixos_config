@@ -1,8 +1,8 @@
 diff --git a/src/cli.ts b/src/cli.ts
-index 1fd1ce0..3dd6b75 100644
+index 548db0a..8095e44 100644
 --- a/src/cli.ts
 +++ b/src/cli.ts
-@@ -27,6 +27,7 @@ Commands:
+@@ -28,6 +28,7 @@ Commands:
    runs    [list [--state S] [--limit N]] | show <id>
    runs    --active [--short] | result <id> | news --project <dir>
    runs    --follow [<id>]
@@ -11,10 +11,10 @@ index 1fd1ce0..3dd6b75 100644
    runs    prune [--dry-run]
    runs    why <id> | --last [n]
 diff --git a/src/commands.ts b/src/commands.ts
-index b724b96..7e3936f 100644
+index fae57a1..f0a4046 100644
 --- a/src/commands.ts
 +++ b/src/commands.ts
-@@ -11,7 +11,7 @@ import { doctor } from "./doctor.ts";
+@@ -11,7 +11,7 @@ import { doctor, type Probed } from "./doctor.ts";
  import { displayText, inspectProject } from "./project.ts";
  import { clients, install, type Client } from "./install.ts";
  import { PolicyError } from "./policy.ts";
@@ -23,7 +23,7 @@ index b724b96..7e3936f 100644
  import type { RouteOutcome } from "./routing.ts";
  import { backendAdapters } from "./server.ts";
  import { BACKENDS, FINAL_STATES, KINDS, UNFINISHED, validId } from "./states.ts";
-@@ -342,6 +342,18 @@ async function runsWhy(args: string[]): Promise<number> {
+@@ -347,6 +347,18 @@ async function runsWhy(args: string[]): Promise<number> {
  
  async function runsCommand(args: string[]): Promise<number> {
    const [action = "list", ...rest] = args[0]?.startsWith("-") ? ["list", ...args] : args;
@@ -97,10 +97,10 @@ index 909104e..7a03713 100644
 +  } catch { return; }
 +}
 diff --git a/src/run-schemas.ts b/src/run-schemas.ts
-index a1e3c94..aa90ed1 100644
+index 75c5903..3fa690c 100644
 --- a/src/run-schemas.ts
 +++ b/src/run-schemas.ts
-@@ -5,6 +5,7 @@ import { schemaCheck, type capFor, type ProcessOwner, type SkillRecord, type ver
+@@ -6,6 +6,7 @@ import { schemaCheck, type capFor, type ProcessOwner, type SkillRecord, type ver
  import type { Progress } from "./report.ts";
  import type { resultWire } from "./runs.ts";
  import { FINAL_STATES, validId, type WaitingOn } from "./states.ts";
@@ -108,7 +108,7 @@ index a1e3c94..aa90ed1 100644
  
  export type { WaitingOn } from "./states.ts";
  
-@@ -199,6 +200,7 @@ export type Meta = RunLabels & Refusal & {
+@@ -202,6 +203,7 @@ export type Meta = RunLabels & Refusal & {
    created_at: number;
    started_at?: number;
    finished_at?: number;
@@ -117,14 +117,15 @@ index a1e3c94..aa90ed1 100644
    server_id: string;
    pgid?: number;
 diff --git a/src/runs.ts b/src/runs.ts
-index 1419fb6..c8558b9 100644
+index c527272..d969fd6 100644
 --- a/src/runs.ts
 +++ b/src/runs.ts
-@@ -1,11 +1,13 @@
+@@ -1,12 +1,14 @@
  import { randomUUID } from "node:crypto";
--import { appendFile, chmod, lstat, mkdir, readFile, readdir, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
 +import { constants } from "node:fs";
 +import { open, appendFile, chmod, lstat, mkdir, readFile, readdir, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+ import { MAX_DENIALS, type Denial } from "./denials.ts";
+-import { appendFile, chmod, lstat, mkdir, readFile, readdir, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
  import { join } from "node:path";
  import { setTimeout as sleep } from "node:timers/promises";
 -import type { z } from "zod";
@@ -136,7 +137,7 @@ index 1419fb6..c8558b9 100644
  import { reviewPrompt, roleContract } from "./roles.ts";
  import type { Config } from "./config.ts";
  import {
-@@ -127,6 +129,79 @@ const STATES = new Set<unknown>(RUN_STATES);
+@@ -133,6 +135,79 @@ const STATES = new Set<unknown>(RUN_STATES);
  const VERSION_TTL_MS = 30_000;
  /** How long after a batch's admission deadline a reader still treats a pending member as being admitted (#36). */
  const BATCH_GRACE_MS = 5_000;
@@ -216,7 +217,7 @@ index 1419fb6..c8558b9 100644
  
  function emptyOutcome(status: BackendOutcome["status"], error?: string): BackendOutcome {
    return { status, error, final_text: "", exit_code: null, signal: null, denied_actions: [] };
-@@ -265,14 +340,14 @@ export class RunManager {
+@@ -284,14 +359,14 @@ export class RunManager {
      return within(task, at, fallback, this.now);
    }
  
@@ -233,7 +234,7 @@ index 1419fb6..c8558b9 100644
        expired = true;
        return undefined;
      });
-@@ -430,7 +505,7 @@ export class RunManager {
+@@ -449,7 +524,7 @@ export class RunManager {
    }
  
    private async prepareRun(
@@ -242,7 +243,7 @@ index 1419fb6..c8558b9 100644
      link?: {
        review_of: string; exclude: string[]; policy?: ProjectPolicy; project?: Run["project"]; project_policy?: Meta["project_policy"];
        /** A chained review's labels, inherited from its parent: never an automatic pick (#118). */
-@@ -641,7 +716,7 @@ export class RunManager {
+@@ -673,7 +748,7 @@ export class RunManager {
          // Codex's native review takes a target or instructions, never both (ReviewTarget), so the prompt is dropped.
          ...(backend === "codex" && kind === "review" && request.review_target && { prompt_ignored: true as const }),
          ...(made && { worktree: { path: made.path, branch: made.branch } }), ...(review_of && { review_of }),
@@ -251,7 +252,7 @@ index 1419fb6..c8558b9 100644
          worktree_lock: workspace.workspace_unverified ? undefined : workspace.lock,
        };
        await mkdir(runDir, { mode: 0o700 });
-@@ -1005,7 +1080,7 @@ export class RunManager {
+@@ -1050,7 +1125,7 @@ export class RunManager {
            backend, kind: "review", role: "reviewer", prompt, cwd: run.spec.cwd, wait_s: 0, tier: run.meta.tier,
          });
          // A stop asked for meanwhile counts as expiry, so the review is never queued.
@@ -260,7 +261,7 @@ index 1419fb6..c8558b9 100644
            review_of: run.meta.run_id, exclude: run.exclude,
            policy: run.policy, project: run.project, project_policy: run.meta.project_policy,
            labels: { work_class: "review", ...(run.meta.domain && { domain: run.meta.domain }) },
-@@ -1308,13 +1383,7 @@ export class RunManager {
+@@ -1356,13 +1431,7 @@ export class RunManager {
    }
  
    private async log(id: string): Promise<string[]> {
@@ -276,7 +277,7 @@ index 1419fb6..c8558b9 100644
  
    async status(id: string, options: Deadline & { after_event?: number; wait_s?: number; until?: "event" | "terminal" }) {
 diff --git a/src/server.ts b/src/server.ts
-index 294bae8..5a7dff0 100644
+index e814491..ab40023 100644
 --- a/src/server.ts
 +++ b/src/server.ts
 @@ -1,3 +1,4 @@
@@ -284,7 +285,7 @@ index 294bae8..5a7dff0 100644
  // The MCP surface over the run manager. stdout carries protocol traffic only.
  import { randomUUID } from "node:crypto";
  import { readFileSync, statSync } from "node:fs";
-@@ -535,7 +536,9 @@ function createServer({ source, manager, version, deadlineMs, progressMs, stale,
+@@ -566,7 +567,9 @@ function createServer({ source, manager, version, deadlineMs, progressMs, stale,
  
    tool("run_start", "Start a subagent run.", startInput,
      async (input, at, ctx) => ({
@@ -296,7 +297,7 @@ index 294bae8..5a7dff0 100644
      }),
      (_input, reason) => ({ state: "failed" as const, reason, ...stale() && { stale_server: true as const } }));
 diff --git a/test/cli.test.ts b/test/cli.test.ts
-index 17c2f53..709f216 100644
+index 38c57fe..5b0990a 100644
 --- a/test/cli.test.ts
 +++ b/test/cli.test.ts
 @@ -1,5 +1,5 @@
@@ -316,9 +317,9 @@ index 17c2f53..709f216 100644
  import { pinnedBinary } from "../src/binary.ts";
  import { main } from "../src/cli.ts";
  import { configSchema } from "../src/config.ts";
-@@ -1672,3 +1675,70 @@ test("runs pick, runs next and runs report --by route read route memory and reta
-   assert.deepEqual([climbed.code, climbed.json.rung], [0, "r1"]);
-   assert.equal((await run("next", "absent")).stderr, "agent-mcp runs next: run_not_found\n");
+@@ -1853,3 +1856,70 @@ test("doctor --probe-if-changed releases the probe lock when a check throws, and
+   assert.equal(await main(["doctor", "--probe", "--probe-if-changed"]), 2);
+   err.mock.restore();
  });
 +
 +test("observe is metadata only, replays complete events and leaves an orphan untouched", async (t) => {
