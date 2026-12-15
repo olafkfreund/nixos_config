@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3729
 intent: intent/2026-12-15-3729-razer-media-mount.md
 ---
