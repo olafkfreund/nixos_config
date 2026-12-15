@@ -90,3 +90,5 @@ None yet.
 - O1: `git grep -i omamail -- ':!intent' ':!spec' ':!plan'` → no output, exit 1
 
 ## Review triage
+
+- codex-diff r1: 0 findings
