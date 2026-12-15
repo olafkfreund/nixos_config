@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3736
 author: Olaf K-Freund
 ---
