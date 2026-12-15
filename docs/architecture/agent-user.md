@@ -1,9 +1,34 @@
 # The agent user
 
-On p620, Claude Code, Codex and agy run as their own user, `agent`, without sudo (Issue #3677). Their access ends
-where the `agent` user's access ends; instructions alone no longer have to hold the boundary. The module is
-`modules/security/agent-user.nix`, switched on with `features.agentUser.enable` in the host. razer and p510 do not
-enable it.
+> **Status: off on every host** (owner decision, 2026-12-14). Claude Code, Codex, agy and agent-mcp run as the
+> owner, with the owner's logins, in the owner's checkouts. Keeping the agents away from `~/Documents` and the
+> private llm-index is left to the rules, as it was before #3677. See [Status and decision](#status-and-decision).
+
+When it is on, Claude Code, Codex and agy run as their own user, `agent`, without sudo (Issue #3677). Their access
+ends where the `agent` user's access ends; instructions alone no longer have to hold the boundary. The module is
+`modules/security/agent-user.nix`, switched on with `features.agentUser.enable` in the host. It was built for p620.
+
+## Status and decision
+
+The agent user was switched on for p620 on 2026-12-14 (#3706, #3709), and off again the same day (#3714).
+
+**What it protects.** With it on, an agent cannot read `~/Documents` or the private llm-index tier
+(`private.db`): not directly, not through `sudo`, and not through the Docker socket. That holds even if a file the
+agent reads tricks it into trying. With it off, only the rules (`~/.claude/CLAUDE.md` and the managed instructions)
+keep agents away from that data.
+
+**Why it is off.** Turning it on changed the owner's daily work:
+
+- Each CLI needed a second login as `agent`. Until then every Claude Code, Codex, agy and agent-mcp run failed
+  with `auth_required`.
+- Each repository needed its own clone under `/home/agent/src`. Without one, a run failed with
+  `agent-as: no clone named <repo>`.
+- Sessions ran in the agent's clone, where they see only pushed work, and they cannot `sudo`. They can deploy only
+  `main`, through `agent-deploy`.
+- herdr and hc team members refused to start.
+
+A redesign that would remove the manual steps (#3713) was considered and not built. The separation itself is what
+changes the workflow, so no version of it leaves today's setup unchanged. The owner chose to keep today's setup.
 
 ## The trust boundary
 
@@ -92,7 +117,32 @@ leave the owner's home.
 - Nixi's Claude, as above.
 - The owner's own sessions started with a `-owner` command.
 
-## Switching it off
+## Switching it on or off
 
-Set `features.agentUser.enable = false` in the host and deploy. The wrappers, the guard and the agent's units go
-away, and the CLIs run as the owner again. `/home/agent` stays until it is deleted by hand.
+The switch is one line in the host's `configuration.nix`, then a deploy:
+
+```nix
+features.agentUser.enable = true; # or false
+```
+
+**On.** Before the agents work again, the owner must:
+
+1. Do [the one-time setup](#the-owners-one-time-setup): log each CLI in as `agent`, and enrol the agent on the bus.
+2. Clone every repository the agents work in, as `agent`:
+
+   ```bash
+   agent-as - git clone https://github.com/olafkfreund/<repo>
+   ```
+
+3. Run `agy-guard-probe` and `agent-mcp doctor --probe` as `agent`.
+
+Until then, runs fail as described in [Status and decision](#status-and-decision). The `-owner` commands
+(`claude-owner`, `codex-owner`, `agy-owner`) run a CLI as the owner in the meantime.
+
+**Off.** The wrappers, the guard and the agent's units go away, and the CLIs run as the owner again, with the
+owner's logins. After switching off:
+
+- reconnect agent-mcp in each running session (`/mcp`), so it stops using the wrapped paths;
+- `/home/agent` stays until it is deleted by hand, and `~/Documents` keeps mode `0700`;
+- the switch may exit 4 because the agent's own user units (its rootless Docker and its Home Manager activation)
+  stop. The owner's units are not affected; check with `systemctl --failed`.
