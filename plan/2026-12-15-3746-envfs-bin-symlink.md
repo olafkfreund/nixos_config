@@ -168,6 +168,8 @@ Two different things:
 - O2: on 39b5f66, `fileSystems ? "/bin"` false, `/usr/bin` has `suid`,`dev`, the oneshot remounts `/usr/bin`
 - O2: a349d4b: the envfs-bin-suid unit drvPath and the /bin and /usr/bin entries equal main's module, p620 and razer
 - 1: deadnix → 0; statix → only `repeated_keys` on `environment`, also on origin/main's file
+- 2: codex run 5535a0b0 (light); diff is the three planned deletions, two files
+- 2: p620 and razer toplevels evaluate on 39b5f66 and on a349d4b
 
 ## Review triage
 
