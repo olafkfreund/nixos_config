@@ -1,0 +1,30 @@
+--- a/mods/agent-plans/main.js
++++ b/mods/agent-plans/main.js
+@@ -25,6 +25,15 @@
+ const dataDir = () => `${appHome().replace(/\/+$/, "")}/data/agent-plans`;
+ const clip = (s, n) => (s && s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
+ 
++// No timed work while the window is hidden or the plans panel is not on screen (nixos_config #3739).
++// A layout without the panel stack keeps the old behaviour.
++function shown() {
++  if (window()?.visible === false) return false;
++  const root = layout(), panel = find(root, "panel"), body = find(root, "panel-body");
++  if (!panel || !body || !find(body, PANEL)) return true;
++  return !panel.hidden && body.active === PANEL;
++}
++
+ function find(node, id) {
+   if (node?.id === id) return node;
+   for (const child of node?.children ?? []) {
+@@ -66,9 +75,9 @@
+     this.refresh(cx);
+     this.checkHooks(cx);
+     // Backup for watchFolder; only a few small files to read. Redraw only on changes.
+-    cx.timer.every(3000, (cx) => this.refresh(cx));
++    cx.timer.every(3000, (cx) => { if (shown()) this.refresh(cx); });
+     // Once a minute: "N min ago" and the hook check (it calls cx.notify()).
+-    cx.timer.every(60000, (cx) => this.checkHooks(cx));
++    cx.timer.every(60000, (cx) => { if (window()?.visible !== false) this.checkHooks(cx); });
+   }
+ 
+   // ---------- data ----------

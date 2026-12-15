@@ -60,7 +60,12 @@ let
     '';
 
   # Owner-requested additions (plan step 12b).
-  agentPlans = pkgs.customPkgs.herdr-agent-plans;
+  # The app's copy skips its timers while hidden (#3739); the managed hooks keep the unpatched package's plan.py.
+  agentPlans = pkgs.applyPatches {
+    name = "herdr-agent-plans-app";
+    src = pkgs.customPkgs.herdr-agent-plans;
+    patches = [ ./herdr-app/patches/agent-plans-hidden.patch ];
+  };
   terminalIds = pkgs.fetchFromGitHub {
     owner = "dendenlarin";
     repo = "herdr-terminal-ids";
