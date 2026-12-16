@@ -161,9 +161,9 @@ None yet.
 - 2: `python3 -I scripts/test-justfile-leases.py` → ok: 13 disruptive recipes each take one lease
 - 2 red: `python3 -I scripts/test-justfile-leases.py` → old Justfile: FAIL, direct lease without its recipe label
 - 2: `just --summary` → parses
-- O1: `cd scripts && python3 test_guarded_upgrade.py DeployHold` → wrapper-only kill: lock held after TTL + 3 s, second run refused with label=sh
-- O2: `cd scripts && python3 test_guarded_upgrade.py DeployHold` → lock free within 3 s of the command's exit, no .who or .beat, one end post
-- O3: `cd scripts && python3 test_guarded_upgrade.py DeployHold` → normal, group-kill, interrupt, posts, stdin and re-entry tests OK
+- O1: `python3 test_guarded_upgrade.py DeployHold` → wrapper-only kill: lock held past the TTL, second run refused (label=sh)
+- O2: `python3 test_guarded_upgrade.py DeployHold` → freed 3 s after exit, no .who or .beat, 1 end post
+- O3: `python3 test_guarded_upgrade.py DeployHold` → normal, group-kill, interrupt, stdin, re-entry OK
 - O4: `python3 -I scripts/test-justfile-leases.py` → every direct deploy-hold.sh call names its recipe
 
 ## Review triage
