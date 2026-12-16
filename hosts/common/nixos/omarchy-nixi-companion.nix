@@ -15,6 +15,8 @@ let
     when = ''${actionLauncher} && "$nixi_launcher" action --available'';
     action = ''${actionLauncher} && "$nixi_launcher" action ${id}'';
   };
+  aiMirror = config.home-manager.users.olafkfreund.programs.ai-mirror or { };
+  killSwitch = if aiMirror.enable or false then aiMirror.killSwitch else null;
 in
 {
   imports = [
@@ -183,6 +185,10 @@ in
       o.bind("SUPER + CTRL + ALT + SHIFT + code:19", "Nixi companion: normal card text", "nixi-companion text reset")
       -- Start him with the session: activation only restarts a running one, so a fresh host never got him.
       o.exec_on_start("nixi-companion show")
+    '' + lib.optionalString (killSwitch != null) ''
+      -- One key stops everything (nixoarchy-snowflake#192): beside ai-mirror's own bind on the same key,
+      -- so control comes back and his turn ends. A plain hl.bind: o.rebind would drop ai-mirror's.
+      hl.bind(${builtins.toJSON killSwitch}, hl.dsp.exec_cmd("nixi-companion cancel"), { locked = true })
     '';
   };
 }
