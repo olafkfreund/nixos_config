@@ -359,6 +359,11 @@ issue moved below the gate.
 - Step 6: `just --fmt --check --unstable` already fails on `main` (spacing in
   `{{HOST}}`, unrelated to this task), so it cannot verify the step. The check
   is `just --summary` (the Justfile parses) plus `test-justfile-leases.py`.
+- Step 7: `modules/programs/ctx-guard-adapter.test.sh` asserted that the bus hook
+  denies a `just` recipe inside a context-mode batch, which the approved design
+  now allows. Its case 3 tests the same thing (an escape in one batch command
+  does not clear another) with a raw service restart under a held test lease.
+  The file was missing from `files:`.
 
 ## Evidence
 
@@ -373,6 +378,17 @@ issue moved below the gate.
 - 6: `python3 -I scripts/test-justfile-leases.py` → ok: 13 disruptive recipes each take one lease
 - 6 red: `python3 -I scripts/test-justfile-leases.py` on the old Justfile → FAIL, 7 lines (gc, cleanup, …)
 - 6: `just --summary` → parses
+- 7: `python3 scripts/test-bus-guard.py` → ALL PASS (128 cases, lease held and free; 14 posts, labels only)
+- 7 red: `python3 scripts/test-bus-guard.py` against the old hook → 390 FAIL, prose among them
+- 7: `just test-guards` → rc 0, all suites pass
+- 8: `markdownlint-cli2 AGENTS.md` → 0 errors; `just check-syntax` → all Nix files valid
+- O1: `python3 -I scripts/test_check_plan_evidence.py Single` → 5 tests OK
+- O2: `python3 -I scripts/test_check_plan_evidence.py Single` → heavy plan needs intent and spec
+- O3: `python3 -I scripts/test_check_plan_evidence.py` → 41 tests OK (approval, undeclared, pre-3767)
+- O4: `python3 -I scripts/test-rule-text.py` → ok: rule text agrees in 4 files
+- O5: `cd scripts && python3 test_guarded_upgrade.py` → 103 OK; `test-justfile-leases.py` → ok
+- O6: `python3 scripts/test-bus-guard.py` → ALL PASS
+- O7: `just test-guards` → rc 0 (media-server and coder guard suites unchanged and passing)
 
 ## Review triage
 
