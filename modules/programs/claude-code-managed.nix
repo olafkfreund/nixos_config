@@ -668,6 +668,24 @@ let
     exit 2
   '';
 
+  # A best-effort post for scripts: deploy-hold.sh announces its lease, and the
+  # bus hook announces a raw disruptive command (#3767). Same identity setup as
+  # the Stop hook above; exit 1 when it could not post, and the caller carries on.
+  busPostScript = pkgs.writeShellScriptBin "agent-bus-post" ''
+    export MATRIX_HOMESERVER=https://matrix.freundcloud.org.uk
+    export MATRIX_SERVER_NAME=freundcloud.org.uk
+    if [ "$(${pkgs.coreutils}/bin/id -un)" = agent ]; then
+      [ -r /run/agenix/agent-bus ] || exit 1
+      set -a
+      . /run/agenix/agent-bus
+      set +a
+    else
+      export MATRIX_REGISTRATION_TOKEN_FILE=${config.age.secrets."matrix-registration-token".path}
+      export MATRIX_ADMIN_TOKEN_FILE=${config.age.secrets."agent-bus-matrix-token".path}
+    fi
+    exec ${pkgs.customPkgs.agent-bus-mcp}/bin/agent-bus-mcp --post "$@"
+  '';
+
   busPeekHooks = lib.optionalAttrs cfg.busPeekWake.enable {
     Stop = [{
       hooks = [{
@@ -1204,7 +1222,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = lib.optional cfg.agentTeam.enable agentTeamScript;
+    environment.systemPackages =
+      lib.optional cfg.agentTeam.enable agentTeamScript
+      # The same secrets as the Stop hook, so the same switch (#3767).
+      ++ lib.optional cfg.busPeekWake.enable busPostScript;
 
     environment.etc."claude-code/managed-settings.json" = {
       source = managedJson;

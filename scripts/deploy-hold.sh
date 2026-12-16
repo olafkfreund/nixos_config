@@ -15,6 +15,12 @@
 # everything under it are stopped. Each run names its own unit, so flock alone
 # decides who holds the lock. Refused while HOST's runner drain journal or
 # closed marker exists (nixarchy#1967).
+#
+# #3767: the hold writes <unit>.who (user, agent, label, since; no arguments)
+# next to its beat, so a refused run can say who holds the lock. A run nested in
+# a live hold on the same host (DEPLOY_HOLD_UNIT/DEPLOY_HOLD_HOST, set for the
+# child) runs at once instead of refusing itself. Start and end are posted to
+# the bus with agent-bus-post, best-effort. DEPLOY_HOLD_LABEL names the run.
 set -euo pipefail
 
 host=${1:?usage: deploy-hold.sh HOST -- COMMAND...}
@@ -30,8 +36,12 @@ lock=${DEPLOY_HOLD_LOCK:-/run/lock/nixos-deploy.lock}
 ttl=${DEPLOY_HOLD_TTL:-300}
 tick=$((ttl / 20 > 0 ? ttl / 20 : 1))
 unit=deploy-hold-$(date +%s)-$$-$RANDOM
-beat=$(dirname "$lock")/$unit.beat
+lockdir=$(dirname "$lock")
+beat=$lockdir/$unit.beat
 qb=$(printf %q "$beat")
+safe() { printf %s "$1" | tr -cd 'A-Za-z0-9._@:-' | cut -c1-64; }
+label=$(safe "${DEPLOY_HOLD_LABEL:-$(basename "$1")}")
+agent=$(safe "${AGENT_BUS_NAME:-${USER:-unknown}@$(hostname)}")
 bin=/run/current-system/sw/bin # a transient unit's PATH does not have sleep in it
 on_host() {
   if [ "$(hostname)" = "$host" ]; then
@@ -53,15 +63,37 @@ hold_state() {
 }
 holding() { hold_state; }
 
+# Already inside a live hold on this host: run COMMAND under it. A unit name
+# that is not ours in shape, or a hold that is gone, falls through and refuses.
+if [ -n "${DEPLOY_HOLD_UNIT:-}" ] && [ "${DEPLOY_HOLD_HOST:-}" = "$host" ] \
+  && [[ $DEPLOY_HOLD_UNIT =~ ^deploy-hold-[0-9]+-[0-9]+-[0-9]+$ ]]; then
+  mine=$unit
+  unit=$DEPLOY_HOLD_UNIT qb=$(printf %q "$lockdir/$DEPLOY_HOLD_UNIT.beat")
+  if hold_state; then
+    exec "$@"
+  fi
+  unit=$mine qb=$(printf %q "$beat")
+fi
+
+# Best-effort: never fails the run and never waits on it.
+bus_post() {
+  command -v agent-bus-post >/dev/null 2>&1 || return 0
+  { timeout 5 agent-bus-post "#agents" "$1" >/dev/null 2>&1 \
+    || echo "deploy-hold: bus post failed" >&2; } &
+}
+
 # The hold itself, run on HOST under flock: exits once BEAT is gone or has not
 # changed for TTL seconds. Counting unchanged ticks, rather than comparing
 # timestamps, keeps a clock step on HOST from ending a healthy hold.
 # shellcheck disable=SC2329 # run on HOST through declare -f
 hold_loop() {
-  local beat=$1 ttl=$2 tick=$3 seen now missed=0
+  local beat=$1 ttl=$2 tick=$3 who=$4 seen now missed=0
   touch "$beat"
-  # shellcheck disable=SC2064 # the path is fixed now, on purpose
-  trap "rm -f $(printf %q "$beat")" EXIT
+  # The holder's metadata lives and dies with the hold, so no kill of the caller
+  # can leave it behind (#3767). Mode 0644: it names a label, never arguments.
+  (umask 022 && printf 'user=%s\nagent=%s\nlabel=%s\nsince=%s\n' "$5" "$6" "$7" "$(date -Is)" >"$who")
+  # shellcheck disable=SC2064 # the paths are fixed now, on purpose
+  trap "rm -f $(printf %q "$beat") $(printf %q "$who")" EXIT
   trap 'exit 0' TERM
   seen=$(stat -c %y "$beat")
   while sleep "$tick"; do
@@ -76,7 +108,8 @@ hold_loop() {
   done
 }
 
-holder=$(printf '%q ' "$bin/bash" -c "$(declare -f hold_loop); hold_loop $qb $ttl $tick")
+qw=$(printf %q "$lockdir/$unit.who")
+holder=$(printf '%q ' "$bin/bash" -c "$(declare -f hold_loop); hold_loop $qb $ttl $tick $qw $(printf '%q ' "$(safe "${USER:-unknown}")" "$agent" "$label")")
 on_host "sudo systemd-run --quiet --unit=$unit --collect --expand-environment=no -p Type=exec -p RuntimeMaxSec=12h -p Environment=PATH=$bin $bin/flock -n $(printf %q "$lock") $holder" || {
   echo "deploy-hold: could not start a hold on $host" >&2
   exit 1
@@ -86,6 +119,13 @@ on_host "sudo systemd-run --quiet --unit=$unit --collect --expand-environment=no
 sleep 2
 if ! holding; then
   echo "deploy-hold: $host's deploy lock is held by its guarded upgrade or another deploy." >&2
+  # The .who of a hold whose unit still runs; none means a holder that writes none.
+  who=$(on_host "for f in $(printf %q "$lockdir")/deploy-hold-*.who; do [ -e \"\$f\" ] || continue; systemctl is-active --quiet \"\$(basename \"\$f\" .who)\" && tr '\\n' ' ' <\"\$f\" && echo; done" 2>/dev/null || true)
+  if [ -n "$who" ]; then
+    printf '  held by: %s\n' "$who" >&2
+  else
+    echo "  held without a holder file (guarded upgrade or agent-deploy)" >&2
+  fi
   echo "  see: ssh $host systemctl list-units 'deploy-hold-*' nixos-upgrade.service" >&2
   echo "  a hold whose deploy has gone ends by itself within $(((ttl + 59) / 60)) minutes." >&2
   exit 1
@@ -157,8 +197,12 @@ if ! hold_state; then
 fi
 
 # COMMAND runs in the background so the beat can be touched while it runs. The
-# 1 s waits let an INT/TERM/HUP trap run at once.
-"$@" &
+# 1 s waits let an INT/TERM/HUP trap run at once. Bash gives a background job
+# /dev/null as stdin, so hand it ours explicitly (#3767).
+bus_post "start: $label on $host"
+export DEPLOY_HOLD_UNIT=$unit DEPLOY_HOLD_HOST=$host
+exec 3<&0
+"$@" <&3 &
 child=$!
 ok=$(now) last=$ok
 while kill -0 "$child" 2>/dev/null; do
@@ -181,4 +225,5 @@ done
 rc=0
 wait "$child" || rc=$?
 child=
+bus_post "end: $label on $host, exit $rc"
 exit "$rc"

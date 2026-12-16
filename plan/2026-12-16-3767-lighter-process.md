@@ -351,7 +351,11 @@ issue moved below the gate.
 
 ## Deviations
 
-None yet.
+- Step 5: `agent-bus-mcp` is not on PATH and needs the Matrix credentials the
+  Stop hook sets up. A small `agent-bus-post` wrapper (same identity setup as
+  `busPeekScript`) is added in `modules/programs/claude-code-managed.nix` and
+  installed when `busPeekWake.enable` is on. deploy-hold and the bus hook call
+  `agent-bus-post`, and skip quietly when it is missing.
 
 ## Evidence
 
@@ -361,6 +365,8 @@ None yet.
 - 3: `python3 -I scripts/test-rule-text.py` → ok: rule text agrees in 4 files
 - 3: scripts/test-rule-text.py
 - 4: `AGENT_BUS_MODULE=… <agent-bus-mcp python env> pkgs/agent-bus-mcp/test_agent_bus_mcp.py` → agent-bus-mcp self-check passed
+- 5: `cd scripts && python3 test_guarded_upgrade.py` → Ran 103 tests, OK (DeployHold: 6 new cases)
+- 5 red: `python3 test_guarded_upgrade.py DeployHold` (holder, stdin) on the old script → 2 FAIL
 
 ## Review triage
 
