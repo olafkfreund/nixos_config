@@ -145,7 +145,7 @@ None yet.
 
 ## Evidence
 
-- 1: `check-3754.sh .` (branch) → PASS: result equals input plus the grant, rerun silent, live checksum unchanged
+- 1: `check-3754.sh .` → PASS on the branch: result equals input plus the grant, rerun silent, live checksum unchanged
 - 1 red: `check-3754.sh <origin/main worktree>` → FAIL: result lacks `read_file(/nix/store)`
 - 1: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → exit 0 (p4awg06i…)
 - 1: `nix build .#nixosConfigurations.razer.config.system.build.toplevel` → exit 0 (44x76m2p…)
