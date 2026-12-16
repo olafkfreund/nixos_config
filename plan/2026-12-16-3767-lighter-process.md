@@ -387,6 +387,7 @@ issue moved below the gate.
 - 6: `python3 -I scripts/test-justfile-leases.py` → ok; a garbage line before the re-exec FAILs it
 - 5: `python3 test_guarded_upgrade.py DeployHold` → OK; interrupted-run end post FAILs on the old script
 - 1: `python3 -I scripts/test_check_plan_evidence.py` → Ran 43 tests, OK; rename and two-plan cases FAIL on the old checker
+- 7: `python3 scripts/test-bus-guard.py` → ALL PASS (20 posts); the backgrounded-git case FAILs on the previous hook
 - O1: `python3 -I scripts/test_check_plan_evidence.py Single` → 5 tests OK
 - O2: `python3 -I scripts/test_check_plan_evidence.py Single` → heavy plan needs intent and spec
 - O3: `python3 -I scripts/test_check_plan_evidence.py` → 41 tests OK (approval, undeclared, pre-3767)
@@ -417,3 +418,5 @@ issue moved below the gate.
 - codex-diff r1 F8 an interrupted run posts no end => fixed (30e57d757)
 - codex-diff r1 F9 fix-agenix-remote no longer fails fast => fixed (30e57d757)
 - codex-diff r1 F10 the lease test accepts a line before the re-exec => fixed (30e57d757)
+- codex-diff r2: 1 findings (GitHub PR review)
+- codex-diff r2 F1 [blocker] a single & before a disruptive command is dropped with a git segment => fixed (61fc07f82)
