@@ -11,6 +11,11 @@ Docs live in `docs/` and are published to <https://nixos.freundcloud.com/>.
 Nav is hand-synced across `mkdocs.yml` (Backstage TechDocs) and
 `mkdocs-full.yml` (the published site) — a nav change must land in **both**.
 
+## Artifact workflow
+
+Routine work: one single-file plan and one approval. Heavy work (a heavy tier): intent, spec and plan, each approved.
+The procedure is in the `artifact-workflow` skill and `docs/ai/working-with-agents.md`.
+
 ## Hosts
 
 Three active. `lib/hostTypes.nix` defines two types (`workstation`, `laptop`); each host

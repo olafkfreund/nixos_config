@@ -175,6 +175,7 @@ worktrees-prune *args:
 test-guards:
     @python3 ./scripts/test-p510-deploy-guard.py
     @python3 ./scripts/test-bus-guard.py
+    @python3 -I ./scripts/test-rule-text.py
     @bash ./scripts/test-nixos-issue-audit.sh
     @bash ./scripts/test-sync-remote-checkout.sh
     @bash ./scripts/test-nhs-checkout-sync.sh
