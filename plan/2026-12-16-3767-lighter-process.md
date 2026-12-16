@@ -355,6 +355,9 @@ None yet.
 
 ## Evidence
 
+- 1: `python3 -I scripts/test_check_plan_evidence.py` → Ran 41 tests, OK (Single: 5 new cases)
+- 1 red: `python3 -I scripts/test_check_plan_evidence.py Single.test_undeclared_file_fails` against the old checker → AssertionError: 2 != 1
+
 ## Review triage
 
 - codex-plan r1: 8 findings

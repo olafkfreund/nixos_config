@@ -531,6 +531,73 @@ class Locked(GateCase):
                 )
 
 
+class Single(GateCase):
+    """Routine plans from 3767 stand alone: no intent or spec, one approval (#3767)."""
+
+    slug = "2026-12-16-3767-example"
+    path = f"plan/{slug}.md"
+    subject = f"docs(plan): approve {slug} (#3767)"
+
+    def setUp(self):
+        super().setUp()
+        self.plan = (
+            self.plan.replace("issue: 3360", "issue: 3767\nfiles:\n  - code")
+            .replace("heavy — a gate", "standard — a gate")
+            .replace(
+                "## Steps",
+                "## Why\n\nA problem.\n\n## Proposed outcome\n\n- **O1.** a\n- **O2.** b\n\n"
+                f"## Design\n\nA design.\n\n## Done when\n\n{DONE}\n\n## Steps",
+            )
+            .replace("- 3: code", "- 3: code\n- O1: code")
+        )
+        self.record(
+            self.plan.replace("status: approved", "status: draft"),
+            code=False,
+            path=self.path,
+        )
+
+    def approve(self, plan=None):
+        self.write(self.path, plan or self.plan)
+        self.commit(self.subject)
+
+    def test_single_file_passes(self):
+        self.approve()
+        self.record(path=self.path)
+        self.check(0)
+        block = self.cli(0, "--pr-body", self.path)
+        self.assertIn(
+            f"[Plan](https://github.com/owner/project/blob/{BRANCH}/plan/", block
+        )
+        self.assertNotIn("[Intent]", block)
+
+    def test_single_file_needs_approval(self):
+        self.record(path=self.path)
+        self.assertIn(
+            f"approved without an approval commit: {self.path}", self.check(1)
+        )
+
+    def test_undeclared_file_fails(self):
+        self.approve()
+        self.record(path=self.path)
+        self.write("other", "not in files:")
+        self.commit()
+        self.assertIn(f"not declared in files: other ({self.path})", self.check(1))
+
+    def test_heavy_needs_intent_and_spec(self):
+        plan = self.plan.replace("standard — a gate", "heavy — a gate")
+        self.approve(plan)
+        self.record(plan, path=self.path)
+        self.assertIn("heavy plan needs intent and spec", self.check(1))
+
+    def test_missing_sections(self):
+        for heading in ("## Why", "## Design"):
+            with self.subTest(heading=heading):
+                plan = self.plan.replace(heading, "## Other")
+                self.approve(plan)
+                self.record(plan, path=self.path)
+                self.assertIn("single-file plan needs", self.check(1))
+
+
 class StatusJson(GateCase):
     def setUp(self):
         super().setUp()
