@@ -33,6 +33,7 @@ files:
   - modules/programs/claude-code-managed.nix
   - scripts/test-bus-guard.py
   - AGENTS.md
+  - modules/programs/ctx-guard-adapter.test.sh  # step 7: its bus case asserted the old recipe block (owner, 2026-12-16)
 dependencies: []
 ---
 
