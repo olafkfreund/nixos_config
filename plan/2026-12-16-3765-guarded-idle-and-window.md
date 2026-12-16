@@ -192,8 +192,8 @@ the gate work against each other's files.
 - codex-plan r1 F2 O2 check can pass without exercising the beat; O1 should confirm stay-awake and freshness after a reporter restart => fixed (Post-merge 2 and 3 rewritten, pre-merge stub run added)
 - codex-plan r1 F3 O3 marked pre-merge but proven only post-merge; wait tests do not show main() uses it => fixed (main("p620") test added to step 1)
 - codex-plan r1 F4 the last retry can start staging outside the window => fixed (window rechecked after each sleep, test case 3 extended)
+- codex-plan r1 F5 06:00 is not guaranteed ordering; persistent catch-up undocumented => fixed (step 3 documents both, canary named as the guarantee)
 - codex-diff r1: 3 findings
 - codex-diff r1 F1 [blocker] the beat publishes on a two-object status stream because `jq -e` uses the last result => fixed (`jq -se` with `length == 1`; stub stream case added, recorded under Deviations)
 - codex-diff r1 F2 the new main() test passes False, the plan says main("p620", True) => fixed (test now passes True; 96 tests OK)
 - codex-diff r1 F3 docs apply "still needs the canary" to both timers and blur staging and activation => fixed (catch-up sentence split by host)
-- codex-plan r1 F5 06:00 is not guaranteed ordering; persistent catch-up undocumented => fixed (step 3 documents both, canary named as the guarantee)
