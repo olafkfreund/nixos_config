@@ -42,7 +42,7 @@ CI_WORKFLOWS = tuple(
     if item
 )
 # Local hours, "start-end", end excluded.
-WINDOW = env("GUARDED_WINDOW", "4-5")
+WINDOW = env("GUARDED_WINDOW", "4-7")
 BUS_ROOM = env("GUARDED_BUS_ROOM", "#agents:freundcloud.org.uk")
 
 RUNNER_STATE = Path("/var/lib/github-runner")
@@ -258,6 +258,29 @@ def runner_gate():
                 raise RuntimeError(f"{workflow} {job} is running")
     if Path("/run/lock/nixarchy-vm-maintenance.lock").exists():
         raise RuntimeError("manual VM maintenance lock exists")
+
+
+def in_window():
+    start, end = map(int, WINDOW.split("-"))
+    return start <= datetime.now().hour < end
+
+
+def wait_for_runners():
+    """nixarchy's nightly CI holds the runners into the window: wait for them, not a night."""
+    said = None
+    while True:
+        try:
+            return runner_gate()
+        except RuntimeError as error:
+            if not in_window():
+                raise
+            if str(error) != said:
+                said = str(error)
+                log(f"waiting: {error}")
+            time.sleep(60)
+            # A retry must never start staging after the window has closed.
+            if not in_window():
+                raise
 
 
 def failed_units():
@@ -1042,7 +1065,7 @@ def main(host, auto_activate, recover_only=False):
                 baseline = {"sha": sha, "failed": sorted(failed_units())}
                 save("baseline", baseline)
             # Staging builds two whole systems; not while CI's VM jobs share the box.
-            runner_gate()
+            wait_for_runners()
             candidate = build_candidate(sha, "p620")
             build_candidate(sha, "razer")
             if resolve_main() != sha:

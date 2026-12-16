@@ -10,11 +10,30 @@ fresh idle report in `/run/guarded-upgrade-idle/<uid>` (nixarchy#1946).
   15-minute listener. On idle it starts `guarded-idle-beat`; on resume it stops it.
 - `guarded-idle-beat` rewrites the report every 60 s. The gate refuses a report older than 120 s, so a beat
   that dies reads as not idle.
-- The beat reports nothing unless its own `hypridle` owns `org.freedesktop.ScreenSaver` (only the owner
-  receives inhibitors such as a video or a call), and the newest `Inhibit locks:` line in that run's journal
-  is 0. hypridle 0.1.8 runs no `on-resume` when an inhibitor arrives after the timeout, so its log is the only
-  place the count shows. A run with no `found N rules` startup line in the journal reports nothing.
+- App inhibitors (a video, a call) reach whoever owns `org.freedesktop.ScreenSaver`. That is the Omarchy
+  shell's helper, `shell/plugins/services/idle/screensaver.py`. Our `hypridle` sets `ignore_dbus_inhibit`, so
+  it never races the shell for the name; when it did and lost, for example after a switch restarted only our
+  unit, the beat went silent until the next login (#3765). Its 15-minute timer still honours Wayland
+  inhibitors.
+- The beat reports idle only when the name's owner runs the helper from a `nixarchy-omarchy-tree` store path,
+  and `omarchy-shell idle status` succeeds with an empty `appInhibitors` list. Any other owner, a failed
+  query or unreadable output removes the report. A nixarchy update that renames the helper or drops the
+  `idle status` IPC therefore defers upgrades rather than allowing them.
+- The shell's stay-awake switch does not block the upgrade (owner decision, #3765).
 - The gate reads only the file of the single live session's user, and only when that user owns it.
+
+## The window
+
+- Both hosts activate only between 04:00 and 07:00 local time.
+- p620 starts at 04:00 (plus up to 45 minutes). nixarchy's nightly CI holds its runners until about 05:00, so
+  p620 retries the runner check every minute until they are free, and gives up when the window closes. It never
+  holds the deploy lock while it waits.
+- razer starts at 06:00 (plus up to 15 minutes), so that it usually comes after p620 has staged and verified.
+  That time is a chance, not a guarantee: the matching-SHA canary check decides, and razer defers when p620
+  has not verified the same commit.
+- Both timers are persistent: a run missed while the machine was off or asleep starts at the next boot or
+  wake. Outside the window neither host activates, though p620 may still stage both closures when its runners
+  are free. A razer catch-up inside the window still needs p620's canary for the same commit.
 
 ## Hardening exceptions
 
