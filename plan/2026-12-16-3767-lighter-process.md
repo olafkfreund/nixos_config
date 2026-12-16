@@ -356,6 +356,9 @@ issue moved below the gate.
   `busPeekScript`) is added in `modules/programs/claude-code-managed.nix` and
   installed when `busPeekWake.enable` is on. deploy-hold and the bus hook call
   `agent-bus-post`, and skip quietly when it is missing.
+- Step 6: `just --fmt --check --unstable` already fails on `main` (spacing in
+  `{{HOST}}`, unrelated to this task), so it cannot verify the step. The check
+  is `just --summary` (the Justfile parses) plus `test-justfile-leases.py`.
 
 ## Evidence
 
@@ -364,9 +367,12 @@ issue moved below the gate.
 - 2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
 - 3: `python3 -I scripts/test-rule-text.py` → ok: rule text agrees in 4 files
 - 3: scripts/test-rule-text.py
-- 4: `AGENT_BUS_MODULE=… <agent-bus-mcp python env> pkgs/agent-bus-mcp/test_agent_bus_mcp.py` → agent-bus-mcp self-check passed
+- 4: `AGENT_BUS_MODULE=… <env>/bin/python pkgs/agent-bus-mcp/test_agent_bus_mcp.py` → self-check passed
 - 5: `cd scripts && python3 test_guarded_upgrade.py` → Ran 103 tests, OK (DeployHold: 6 new cases)
 - 5 red: `python3 test_guarded_upgrade.py DeployHold` (holder, stdin) on the old script → 2 FAIL
+- 6: `python3 -I scripts/test-justfile-leases.py` → ok: 13 disruptive recipes each take one lease
+- 6 red: `python3 -I scripts/test-justfile-leases.py` on the old Justfile → FAIL, 7 lines (gc, cleanup, …)
+- 6: `just --summary` → parses
 
 ## Review triage
 
