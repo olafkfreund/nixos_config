@@ -383,6 +383,10 @@ issue moved below the gate.
 - 7 red: `python3 scripts/test-bus-guard.py` → against the old hook: 390 FAIL, prose among them
 - 7: `just test-guards` → rc 0, all suites pass
 - 8: `markdownlint-cli2 AGENTS.md` → 0 errors; `just check-syntax` → all Nix files valid
+- 7: `python3 scripts/test-bus-guard.py` → ALL PASS with argument and substitution cases (18 posts, fixed labels)
+- 6: `python3 -I scripts/test-justfile-leases.py` → ok; a garbage line before the re-exec FAILs it
+- 5: `python3 test_guarded_upgrade.py DeployHold` → OK; interrupted-run end post FAILs on the old script
+- 1: `python3 -I scripts/test_check_plan_evidence.py` → Ran 43 tests, OK; rename and two-plan cases FAIL on the old checker
 - O1: `python3 -I scripts/test_check_plan_evidence.py Single` → 5 tests OK
 - O2: `python3 -I scripts/test_check_plan_evidence.py Single` → heavy plan needs intent and spec
 - O3: `python3 -I scripts/test_check_plan_evidence.py` → 41 tests OK (approval, undeclared, pre-3767)
@@ -402,3 +406,14 @@ issue moved below the gate.
 - codex-plan r1 F6 quoted prose still matches; free-lock tests cannot tell allowed from matched => fixed (492afabec)
 - codex-plan r1 F7 full command in bus posts and .who can disclose arguments => fixed (492afabec)
 - codex-plan r1 F8 O4 names four files but three were edited; tiers of steps 1 and 3 too low => fixed (492afabec)
+- codex-diff r1: 10 findings
+- codex-diff r1 F1 [blocker] a recipe skips its lease on any nonempty DEPLOY_HOLD_UNIT => fixed (30e57d757)
+- codex-diff r1 F2 [blocker] a live unit name of another holder re-enters => rejected: a same-user lease, not a wall
+- codex-diff r1 F3 [blocker] a bus label can carry part of an argument => fixed (30e57d757)
+- codex-diff r1 F4 [blocker] a git or gh segment drops its command substitution => fixed (30e57d757)
+- codex-diff r1 F5 [blocker] ctx-guard-adapter.test.sh is not in files: => fixed (118385f29)
+- codex-diff r1 F6 the files gate misses the source of a rename => fixed (30e57d757)
+- codex-diff r1 F7 two plans in one PR are checked against each other's scope => fixed (30e57d757)
+- codex-diff r1 F8 an interrupted run posts no end => fixed (30e57d757)
+- codex-diff r1 F9 fix-agenix-remote no longer fails fast => fixed (30e57d757)
+- codex-diff r1 F10 the lease test accepts a line before the re-exec => fixed (30e57d757)
