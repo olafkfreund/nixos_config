@@ -151,7 +151,12 @@ lock, the unit and the posts stay the same.
 
 ## Deviations
 
-None yet.
+- Step 1 (codex-diff r1): the runner traps INT, TERM and HUP, and it alone posts
+  the end, "stopped" included; `release()` no longer posts. A SIGKILL aimed at the
+  internal runner alone is out of scope: nothing targets that subshell, and the
+  case this issue fixes is the visible wrapper being killed. The new group-HUP
+  test also passes on the previous commit, so it guards a regression rather than
+  proving a fix.
 
 ## Evidence
 
@@ -161,6 +166,7 @@ None yet.
 - 2: `python3 -I scripts/test-justfile-leases.py` → ok: 13 disruptive recipes each take one lease
 - 2 red: `python3 -I scripts/test-justfile-leases.py` → old Justfile: FAIL, direct lease without its recipe label
 - 2: `just --summary` → parses
+- 1: `python3 test_guarded_upgrade.py DeployHold` → Ran 20 tests, OK (group-HUP case added)
 - O1: `python3 test_guarded_upgrade.py DeployHold` → wrapper-only kill: lock held past the TTL, second run refused (label=sh)
 - O2: `python3 test_guarded_upgrade.py DeployHold` → freed 3 s after exit, no .who or .beat, 1 end post
 - O3: `python3 test_guarded_upgrade.py DeployHold` → normal, group-kill, interrupt, stdin, re-entry OK
@@ -174,3 +180,7 @@ None yet.
 - codex-plan r1 F3 watcher cancellation can abort release() under set -eu => fixed (spec/2026-12-16-3768-deploy-hold-orphan.md)
 - codex-plan r1 F4 the test races its own command and checks the wrong deadline => fixed (spec/2026-12-16-3768-deploy-hold-orphan.md)
 - codex-plan r1 F5 O1 overstates the guarantee: RuntimeMaxSec and unreachable hosts => fixed (spec/2026-12-16-3768-deploy-hold-orphan.md)
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 [blocker] runner killed or hung up alone leaves the command => fixed (395a154b3)
+- codex-diff r1 F2 wrapper and runner can both post an end => fixed (395a154b3)
+- codex-diff r1 F3 the test checks files right after the lock frees => fixed (395a154b3)
