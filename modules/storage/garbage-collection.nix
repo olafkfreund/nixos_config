@@ -32,6 +32,7 @@ in
       services = {
         # Enhanced garbage collection with logging
         nix-gc = {
+          path = [ config.nix.package ];
           serviceConfig = {
             # Add logging for garbage collection
             StandardOutput = "journal+console";
@@ -68,43 +69,21 @@ in
           # and the count-based cleanup that was supposed to catch it was
           # never started. Bind it to the GC timer's target.
           wantedBy = [ "nix-gc.service" ];
+          path = [ config.nix.package ];
           serviceConfig = {
             Type = "oneshot";
             User = "root";
+            # PROFILE and LOG_DIR are set only by the test (#3772); the unit sets neither.
             ExecStart = pkgs.writeShellScript "nix-generation-cleanup" ''
-              #!/bin/bash
-
-              LOG_FILE="/var/log/nix-gc/generation-cleanup.log"
+              set -euo pipefail
+              PROFILE=''${PROFILE:-/nix/var/nix/profiles/system}
+              LOG_FILE=''${LOG_DIR:-/var/log/nix-gc}/generation-cleanup.log
               mkdir -p "$(dirname "$LOG_FILE")"
-              exec 1> >(tee -a "$LOG_FILE")
-              exec 2>&1
+              exec > >(tee -a "$LOG_FILE") 2>&1
 
-              echo "[$(date)] Starting generation cleanup..."
-              echo "[$(date)] Keeping last ${toString cfg.keepGenerations} generations"
-
-              # Get current generation
-              CURRENT=$(nix-env --list-generations --profile /nix/var/nix/profiles/system | grep current | awk '{print $1}')
-
-              # List all generations
-              GENERATIONS=$(nix-env --list-generations --profile /nix/var/nix/profiles/system | awk '{print $1}' | grep -v current | sort -rn)
-
-              # Keep only the last N generations
-              KEEP_COUNT=0
-              for gen in $GENERATIONS; do
-                if [ "$gen" = "$CURRENT" ]; then
-                  continue
-                fi
-
-                KEEP_COUNT=$((KEEP_COUNT + 1))
-
-                if [ $KEEP_COUNT -gt ${toString cfg.keepGenerations} ]; then
-                  echo "[$(date)] Deleting generation $gen"
-                  nix-env --delete-generations $gen --profile /nix/var/nix/profiles/system || true
-                else
-                  echo "[$(date)] Keeping generation $gen"
-                fi
-              done
-
+              echo "[$(date)] Keeping the last ${toString cfg.keepGenerations} generations up to the current one"
+              # +N also keeps generations newer than the current one (after a rollback).
+              nix-env --profile "$PROFILE" --delete-generations +${toString cfg.keepGenerations}
               echo "[$(date)] Generation cleanup completed"
             '';
           };
