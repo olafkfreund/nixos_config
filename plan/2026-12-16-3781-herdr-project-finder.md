@@ -106,5 +106,5 @@ if it is still there (herdr-app-sync is not shown to remove mods it stops listin
 ## Review triage
 
 - codex-diff r1: 2 findings
-- codex-diff r1 F1 the razer toplevel build is not in the evidence => fixed (razer build recorded under O1)
-- codex-diff r1 F2 the mod also runs find, stat and awk => fixed (comment and Deviations)
+- codex-diff r1 F1 the razer toplevel build is not in the evidence => fixed (99136cb82)
+- codex-diff r1 F2 the mod also runs find, stat and awk => fixed (99136cb82)
