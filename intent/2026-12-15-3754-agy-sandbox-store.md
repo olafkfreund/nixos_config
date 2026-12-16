@@ -60,4 +60,6 @@ is fixed.
 
 1. Should the spec first measure whether `read_file(/nix/store)` really changes what `sbox` binds on 1.5.30? If it
    doesn't, the spec moves to another fix, such as a nix-ld-free wrapper with a statically linked loader.
+   **Answer (owner, 2026-12-16):** yes, measure first.
 2. Should the grant apply only to hosts where `agy` is installed, or wherever `programs.antigravityConfig` is on?
+   **Answer (owner, 2026-12-16):** wherever `programs.antigravityConfig` is on, beside the existing allow-list.
