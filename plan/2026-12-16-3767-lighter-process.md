@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3767
 spec: spec/2026-12-16-3767-lighter-process.md
 tiers:
