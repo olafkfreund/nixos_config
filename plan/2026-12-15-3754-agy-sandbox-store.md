@@ -75,8 +75,14 @@ The approved spec's decisions:
    `just deploy-via-p620 razer`. p510 is not deployed without the owner's OK.
 2. O1 on p620:
    - Back up `settings.json` and add only `command(touch)` to `permissions.allow`.
-   - In a scratch git repo, run
-     `agy -p "Run exactly this shell command with your run_command tool, in the sandbox (do not bypass the sandbox): touch <scratch>/ok. Then print RESULT: followed by the exit status or error text." </dev/null`.
+   - In a scratch git repo, run:
+
+     ```bash
+     agy -p "Run exactly this shell command with your run_command tool, in the sandbox \
+     (do not bypass the sandbox): touch <scratch>/ok. Then print RESULT: followed by \
+     the exit status or error text." </dev/null
+     ```
+
    - Expected: `RESULT: 0` and the file exists.
    - Restore the backup, then `cmp` it against the live file.
 3. O2 on p620, with the same setup: run a sandboxed `touch /nix/store/agy-write-test-3754`. Expected: `Read-only file
