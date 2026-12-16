@@ -3,7 +3,7 @@ status: draft
 issue: 3768
 spec: spec/2026-12-16-3768-deploy-hold-orphan.md
 tiers:
-  1: "heavy — deploy lock and concurrency (deploy-hold.sh watcher)"
+  1: "heavy — deploy lock and concurrency (deploy-hold.sh runner)"
   2: "light — Justfile labels and one check in test-justfile-leases.py"
 reviewers:
   - "codex (plan) — agent-team plan review (step 1 is heavy)"
@@ -19,82 +19,108 @@ dependencies: []
 
 # Plan: a deploy keeps its lease while it runs
 
-**Watcher.** After the wrapped command starts, `scripts/deploy-hold.sh`
-starts a background watcher.
+**Runner.** `scripts/deploy-hold.sh` runs the command and the heartbeat loop in a
+background runner, `run_held`, which is the command's parent. The runner:
 
-- While the wrapper (`$$`) lives, the watcher does nothing.
-- Once the wrapper is gone but the command lives, it refreshes the hold with
-  `hold_state` each tick.
-- When the command ends, it stops the hold unit (which removes `.who` and the
-  beat) and posts `end: <label> on <host>, wrapper gone`.
-- `release()` kills the watcher first. A killed process group takes the watcher
-  with it, and the TTL frees the lock as today.
-- A lost hold ends the watcher; it never kills the command.
+- keeps the hold for as long as the command runs;
+- releases the unit itself when the command ends;
+- posts the end.
 
-**Labels.** Each `Justfile` line that calls `./scripts/deploy-hold.sh` directly
-sets `DEPLOY_HOLD_LABEL=<recipe>`, and the lease test checks this.
+The wrapper only waits for the runner, and its interrupt trap tears the runner's
+tree down as today.
 
-Rejected (spec): pdeathsig and a systemd scope, because both kill a running
-switch; a longer TTL, because it only moves the window.
+Killing the wrapper alone leaves the runner, and the lease with it. Killing the
+process group behaves as before. The runner never probes the wrapper's PID.
+
+The lease is kept within the hold's existing limits: `RuntimeMaxSec=12h`, and a
+reachable target.
+
+**Labels.** Each direct `./scripts/deploy-hold.sh` line in the `Justfile` sets
+`DEPLOY_HOLD_LABEL=<recipe>`, which covers both the posts and the holder file.
+
+Rejected (spec):
+
+- a separate watcher: it has a start race and relies on PID identity;
+- pdeathsig and a systemd scope: both kill a running switch;
+- a longer TTL: it only moves the window.
 
 ## Done when
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 wrapper-only kill keeps the lease while the command runs; a competing run refuses | new DeployHold test: SIGKILL the wrapper PID, lock held after TTL + 3 s, second run exits 1 | pre-merge |
-| O2 the orphan's end releases the lease and its files | the same test: lock free within 2 ticks of the command ending, no `.who` or `.beat` | pre-merge |
+| O1 wrapper-only kill keeps the lease while the command runs; a competing run refuses | new DeployHold test: SIGKILL the wrapper PID; after TTL + 3 s the lock is held and a second run exits 1 naming the first run's label | pre-merge |
+| O2 the orphan's end releases the lease and its files | the same test: lock free within 3 s of the command's exit, no `.who` or `.beat`, exactly one end post | pre-merge |
 | O3 normal, group-killed and interrupted runs behave as before | `cd scripts && python3 test_guarded_upgrade.py` (all DeployHold tests) | pre-merge |
-| O4 every recipe's posts name the recipe | `python3 -I scripts/test-justfile-leases.py` fails without a label, passes on the Justfile | pre-merge |
+| O4 every recipe's posts and holder file name the recipe | `python3 -I scripts/test-justfile-leases.py` fails without a label, passes on the Justfile | pre-merge |
 
 ## Steps
 
-1. `scripts/deploy-hold.sh`, after `child=$!` (about line 205):
-   - Start `watch_orphan &`, with `watcher=$!`. The new function:
+1. `scripts/deploy-hold.sh`, from `exec 3<&0` to the end (about lines 205 to
+   235). Move the command start, the beat loop, `wait`, the end post and the
+   exit into a function `run_held`. The wrapper then runs:
 
-     ```bash
-     wrapper=$$
-     while kill -0 "$child"; do
-       sleep "$tick"
-       kill -0 "$wrapper" && continue
-       hold_state || [ $? = 2 ] || exit 0
-     done
-     kill -0 "$wrapper" || {
-       on_host "sudo systemctl stop $unit"
-       bus_post "end: $label on $host, wrapper gone"
-     }
-     ```
+   ```bash
+   bus_post "start: $label on $host"
+   started=1
+   export DEPLOY_HOLD_UNIT=$unit DEPLOY_HOLD_HOST=$host
+   exec 3<&0
+   run_held "$@" &
+   child=$!
+   rc=0
+   wait "$child" || rc=$?
+   child=
+   started=
+   exit "$rc"
+   ```
 
-     Inside the subshell, `$$` is still the wrapper's PID; take it before
-     forking anyway, as `wrapper=$$` in the parent.
-   - In `release()` and after the normal `wait`, run
-     `kill "$watcher" 2>/dev/null` before anything else.
-   - In `scripts/test_guarded_upgrade.py` DeployHold, add
-     `test_wrapper_only_kill_keeps_the_lease`:
-     1. Start a command that runs `sleep 9` (TTL 4).
-     2. `os.kill(proc.pid, SIGKILL)` on the wrapper only.
-     3. After 7 s, the lock is still held, and `self.start("true")` exits 1
-        with "held by".
-     4. After the command ends, the lock is free within 3 s, and there is no
-        `.who` and no `.beat`.
+   Inside `run_held`:
+   - `local child`, and `trap 'stop_child; exit 143' TERM`. A background
+     function's subshell starts with the traps reset, so it does not inherit
+     the wrapper's EXIT trap.
+   - Start `"$@" <&3 &`, then run today's loop unchanged.
+   - On a lost lease: `stop_child`, post `end: $label on $host, stopped`,
+     `exit 1`.
+   - After `wait "$child"`:
+     - `on_host "sudo systemctl stop $unit 2>/dev/null || ! systemctl
+       is-active --quiet $unit"`, keeping the "could not release" message;
+     - post `end: $label on $host, exit $rc`;
+     - `exit "$rc"`.
+   - The wrapper's `release()` is unchanged. On a normal end the unit has
+     already stopped, which its `||` already tolerates, and `started` is clear,
+     so it posts nothing. On INT, TERM or HUP its `stop_child` TERMs the
+     runner's tree, and it posts "stopped" once.
 
-   Check: `cd scripts && python3 test_guarded_upgrade.py DeployHold`, all OK.
-   Red: the new test fails on the current script, where the lock frees after
-   the TTL.
+   In `scripts/test_guarded_upgrade.py` DeployHold, add
+   `test_wrapper_only_kill_keeps_the_lease`:
+   1. The command writes `$M` and then waits for a finish file.
+   2. `os.kill(proc.pid, SIGKILL)` on the wrapper only.
+   3. Sleep TTL + 3 s (7 s). The lock is held; `self.start("true")` exits 1,
+      and its stderr has `held by:` and `label=sh`.
+   4. Create the finish file, wait for the command's PID to exit, then check:
+      - the lock is free within 3 s;
+      - no `.who` and no `.beat` remain;
+      - the fake bus log has exactly one line starting `end: sh on testhost,
+        exit 0`.
+
+   Check: `cd scripts && python3 test_guarded_upgrade.py DeployHold`, all OK
+   (the normal, interrupt, group-kill, posts, stdin and re-entry tests
+   included). Red: the new test fails on the current script, where the lock
+   frees after the TTL. Also `shellcheck scripts/deploy-hold.sh`.
 
    Deps: none.
 
    Traps:
-   - The tests import from `scripts/`, so run them from there.
-   - The bus guard matches prose, so write commit bodies to files.
-   - Keep `shellcheck` clean.
+   - Run the tests from `scripts/`.
+   - Write commit bodies to files (the bus guard matches prose).
+   - `set -euo pipefail` applies inside the runner too: keep `|| rc=$?`
+     forms.
 
    Skills: none.
 2. `Justfile`: on every line containing `./scripts/deploy-hold.sh` that is not
-   a re-exec line, prefix `DEPLOY_HOLD_LABEL=<recipe>`. Use `env` when the line
-   starts with `if` or `then`, or put the assignment directly before the
-   command.
+   a re-exec line, put `DEPLOY_HOLD_LABEL=<recipe>` directly before
+   `./scripts/deploy-hold.sh`.
    - `scripts/test-justfile-leases.py`: for each such direct line, require
-     `DEPLOY_HOLD_LABEL=<recipe name>` on it.
+     `DEPLOY_HOLD_LABEL=<recipe name>`.
    - Check: `python3 -I scripts/test-justfile-leases.py` → ok, and
      `just --summary` parses.
    - Red: the new check fails on the current `Justfile`.
@@ -108,8 +134,8 @@ switch; a longer TTL, because it only moves the window.
 
 ## Post-merge
 
-1. Announce on the bus, then deploy p620 (`just p620`), razer
-   (`just deploy-via-p620 razer`) and p510 (owner OK given 2026-12-16).
+1. Deploy p620 (`just p620`), razer (`just deploy-via-p620 razer`) and p510
+   (owner OK given 2026-12-16), each through its lease.
 
 ## Tests
 
@@ -120,8 +146,8 @@ switch; a longer TTL, because it only moves the window.
 
 ## Rollback
 
-Revert the PR. The watcher only adds behaviour after a wrapper-only kill, and the
-labels only change post text.
+Revert the PR. The runner changes only who runs the command and the loop; the
+lock, the unit and the posts stay the same.
 
 ## Deviations
 
@@ -130,3 +156,10 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 5 findings
+- codex-plan r1 F1 [blocker] the watcher starts after the command, a window with no beat => fixed (spec/2026-12-16-3768-deploy-hold-orphan.md)
+- codex-plan r1 F2 [blocker] kill -0 on wrapper or command PIDs is fooled by zombies and reuse => fixed (spec/2026-12-16-3768-deploy-hold-orphan.md)
+- codex-plan r1 F3 watcher cancellation can abort release() under set -eu => fixed (spec/2026-12-16-3768-deploy-hold-orphan.md)
+- codex-plan r1 F4 the test races its own command and checks the wrong deadline => fixed (spec/2026-12-16-3768-deploy-hold-orphan.md)
+- codex-plan r1 F5 O1 overstates the guarantee: RuntimeMaxSec and unreachable hosts => fixed (spec/2026-12-16-3768-deploy-hold-orphan.md)
