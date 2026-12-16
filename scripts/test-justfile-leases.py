@@ -56,15 +56,19 @@ def main():
     errors = []
     for name in sorted(DISRUPTIVE):
         lines = [
-            l
-            for l in body.get(name, [])
-            if l.strip() and not l.lstrip().startswith("#")
+            line
+            for line in body.get(name, [])
+            if line.strip() and not line.lstrip().startswith("#")
         ]
         if not lines:
             errors.append(f"{name}: recipe not found")
             continue
-        reexec = [m for l in lines if (m := REEXEC.match(l))]
-        direct = [l for l in lines if "deploy-hold.sh" in l and not REEXEC.match(l)]
+        reexec = [m for line in lines if (m := REEXEC.match(line))]
+        direct = [
+            line
+            for line in lines
+            if "deploy-hold.sh" in line and not REEXEC.match(line)
+        ]
         if reexec:
             label, again = reexec[0][1], reexec[0][2]
             if label != name or again != name:

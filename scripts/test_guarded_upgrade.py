@@ -1662,9 +1662,9 @@ class DeployHold(unittest.TestCase):
     def test_refusal_names_the_holder(self):
         self.start("sh", "-c", 'echo $$ > "$M"; exec sleep 20', DEPLOY_HOLD_LABEL="gc")
         self.started_pid()
-        whos = list(self.tmp.glob("deploy-hold-*.who"))
-        self.assertEqual(len(whos), 1)
-        self.assertIn("label=gc", whos[0].read_text())
+        holders = list(self.tmp.glob("deploy-hold-*.who"))
+        self.assertEqual(len(holders), 1)
+        self.assertIn("label=gc", holders[0].read_text())
         second = self.start("true")
         _, err = second.communicate(timeout=20)
         self.assertEqual(second.returncode, 1, err)
