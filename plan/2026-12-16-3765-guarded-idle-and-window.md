@@ -43,8 +43,8 @@ Two faults stop the guarded upgrade (issue 3765):
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 with the owner logged in, idle 15 min, no app inhibit and stay-awake on, a fresh idle report exists, also after `guarded-idle-report` restarts | on razer after deploy: restart `guarded-idle-report`, idle 15 min, then `/run/guarded-upgrade-idle/1000` has a fresh `at` | post-merge |
-| O2 no idle report while an app inhibits, while another process owns ScreenSaver, or when `omarchy-shell idle status` fails | on razer after deploy: browser video playing, idle 15 min, no report file | post-merge |
-| O3 p620 waits for busy runners inside its window and stages in the same run | `wait_for_runners` unit tests in `scripts/test_guarded_upgrade.py`; p620 journal shows `waiting: runners busy` then staging | pre-merge |
+| O2 no idle report while an app inhibits, while another process owns ScreenSaver, or when `omarchy-shell idle status` fails | pre-merge: the step 2 stub run of the beat predicate (a failing producer that prints valid JSON removes the report); on razer after deploy, with the beat active and a fresh report: start a browser video and see the report removed within 2 minutes | post-merge |
+| O3 p620 waits for busy runners inside its window and stages in the same run | `wait_for_runners` unit tests and a `main("p620", ...)` test (busy then free: both closures built in the same call) in `scripts/test_guarded_upgrade.py`; the live p620 journal is extra post-merge evidence | pre-merge |
 | O4 razer runs after p620's chance to stage, and both hosts reach the new closure on an idle night while logged in | razer timer eval shows 06:00 and 15min pre-merge; both hosts on the staged closures the next idle night | post-merge |
 
 ## Steps
@@ -56,6 +56,9 @@ Two faults stop the guarded upgrade (issue 3765):
      - `except RuntimeError as error`: compute `start, end = map(int, WINDOW.split("-"))`. If
        `not start <= clock().hour < end`, re-raise.
      - Otherwise, when `str(error)` differs from the previous one, `log(f"waiting: {error}")`, then `sleep(60)`.
+     - After the sleep, if the clock has left the window, re-raise the last error before retrying, so a
+       retry never starts staging outside the window. The first `runner_gate()` call keeps today's behaviour
+       when it passes, inside or outside the window.
      - The one-line docstring says why: nightly CI holds the runners into the window.
    - `main()` line 1045: replace the bare `runner_gate()` with `wait_for_runners()`. Leave the `runner_gate()`
      inside `gate()` (line 369) alone.
@@ -63,9 +66,11 @@ Two faults stop the guarded upgrade (issue 3765):
      and `gu.log`, and use a fake clock and sleep, to cover three cases:
      1. busy twice, then free, at 04:30: returns, with 2 sleeps and 1 log line;
      2. busy at 07:00: raises with no sleep;
-     3. busy at 06:59, then the clock reads 07:00: raises after 1 sleep.
+     3. busy at 06:59, then the clock reads 07:00: raises after 1 sleep and never calls `runner_gate()` again.
+   - Add one `main("p620", True)` test, using the existing main-test fixtures: `runner_gate` is busy once and
+     then free. Both `build_candidate` calls run in the same call, after the wait.
 
-   Verify by `cd scripts && python3 -m unittest test_guarded_upgrade` (95 tests, OK).
+   Verify by `cd scripts && python3 -m unittest test_guarded_upgrade` (96 tests, OK).
    Deps: none.
    Traps: never hold `deploy_lock()` while waiting; GitHub API errors (`URLError`) must still propagate; the
    minimal-comments rule.
@@ -77,8 +82,12 @@ Two faults stop the guarded upgrade (issue 3765):
      - `path` becomes `[ pkgs.systemd pkgs.coreutils pkgs.gnused pkgs.gnugrep pkgs.jq ]`.
      - The loop body becomes:
        - `pid` from `busctl --user status org.freedesktop.ScreenSaver`, as today.
-       - `status=$(PATH=/etc/profiles/per-user/$(id -un)/bin:/run/current-system/sw/bin omarchy-shell idle status 2>/dev/null || true)`.
-       - Write the report when `[ -n "$pid" ] && grep -qszE '<regex>' "/proc/$pid/cmdline" && jq -e '.appInhibitors == []' >/dev/null 2>&1 <<< "$status"`.
+       - Write the report only when all of these hold, in one `if`:
+         - `[ -n "$pid" ]`;
+         - `grep -qszE '<regex>' "/proc/$pid/cmdline"`;
+         - `status=$(PATH=/etc/profiles/per-user/$(id -un)/bin:/run/current-system/sw/bin omarchy-shell idle status 2>/dev/null)`,
+           so a failed query fails the `if` even when it printed JSON;
+         - `jq -e 'type == "object" and .appInhibitors == []' >/dev/null 2>&1 <<< "$status"`.
        - Otherwise `rm -f "$f"`.
      - Drop the `inv`/`lines`/`locks` journal parsing.
      - Comments shrink to the two whys: the shell owns ScreenSaver, and an unreadable state reports nothing.
@@ -94,6 +103,8 @@ Two faults stop the guarded upgrade (issue 3765):
    - `nix eval --raw .#nixosConfigurations.razer.config.systemd.user.services.guarded-idle-beat.script`
      containing `appInhibitors` and `screensaver`;
    - `bash -n` on the generated script;
+   - a scratch stub run of the same predicate, with a producer that prints `{"appInhibitors":[]}` and exits 1,
+     against an existing report file: the report is removed;
    - `nix eval --raw` of the p620 and razer `system.build.toplevel.drvPath`.
 
    Deps: none.
@@ -107,7 +118,12 @@ Two faults stop the guarded upgrade (issue 3765):
 3. `docs/applications/guarded-upgrade.md`:
    - Lines 3–17: rewrite "The idle report" bullets for the new source (shell status, the helper path check,
      fail closed, stay-awake ignored, nixarchy dependency).
-   - Add a short "Window" section: 04:00–07:00, p620 waits for runners, razer at 06:00 after p620's canary.
+   - Add a short "Window" section:
+     - the window is 04:00–07:00, and p620 waits for its runners;
+     - razer's 06:00 start is a chance, not a guarantee, to come after p620;
+     - the matching-SHA canary check is the real ordering guarantee;
+     - with `persistent = true`, a missed run catches up at the next boot or wake, defers outside the window,
+       and inside it still needs the canary.
 
    Verify by `markdownlint-cli2 docs/applications/guarded-upgrade.md` (0 errors).
    Deps: 1, 2.
@@ -119,14 +135,25 @@ Two faults stop the guarded upgrade (issue 3765):
 
 1. Deploy p620 (`just p620`) and razer (`just deploy-via-p620 razer`), each after the agent bus announcement.
    p510 is not touched.
-2. On razer: `systemctl --user restart guarded-idle-report`, leave the machine idle for 15 minutes, check for
-   the report (O1). Then play a video, idle for 15 minutes, check that there is no report (O2).
-3. The next morning: check p620's and razer's `nixos-upgrade` journals and `readlink /run/current-system`
-   (O3, O4). Tick O3 of issue 3744 if razer's switch built the Citrix closure.
+2. On razer (O1):
+   - confirm `omarchy-shell idle status` shows `stayAwake: true`;
+   - restart `guarded-idle-report` (`systemctl --user`);
+   - leave the machine idle for 15 minutes;
+   - check that `/run/guarded-upgrade-idle/1000` exists with a fresh `at`, and again 2 minutes later.
+3. On razer (O2), with the beat active and a fresh report:
+   - start a browser video and see the report removed within 2 minutes;
+   - stop the video and see it come back.
+4. The next morning (O3, O4), record:
+   - the target SHA;
+   - p620's `waiting:` and staging lines;
+   - both staged closure paths and p620's `verified` record;
+   - `readlink /run/current-system` on both hosts.
+
+   Tick O3 of issue 3744 if razer's switch built the Citrix closure.
 
 ## Tests
 
-- `cd scripts && python3 -m unittest test_guarded_upgrade` → OK, 95 tests.
+- `cd scripts && python3 -m unittest test_guarded_upgrade` → OK, 96 tests.
 - `just check-syntax` → passes.
 - The `nix eval` commands of step 2 → the expected values, and both toplevel drvPaths evaluate.
 
@@ -142,3 +169,10 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 5 findings
+- codex-plan r1 F1 [blocker] the beat can publish after a failed status query (`|| true` discards the exit status) => fixed (status assignment moved into the `if`, object type required, stub check added to step 2)
+- codex-plan r1 F2 O2 check can pass without exercising the beat; O1 should confirm stay-awake and freshness after a reporter restart => fixed (Post-merge 2 and 3 rewritten, pre-merge stub run added)
+- codex-plan r1 F3 O3 marked pre-merge but proven only post-merge; wait tests do not show main() uses it => fixed (main("p620") test added to step 1)
+- codex-plan r1 F4 the last retry can start staging outside the window => fixed (window rechecked after each sleep, test case 3 extended)
+- codex-plan r1 F5 06:00 is not guaranteed ordering; persistent catch-up undocumented => fixed (step 3 documents both, canary named as the guarantee)
