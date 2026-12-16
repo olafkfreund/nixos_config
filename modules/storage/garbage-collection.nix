@@ -14,7 +14,8 @@ in
     enable = mkEnableOption "Enable automatic Nix garbage collection";
 
     keepGenerations = mkOption {
-      type = types.int;
+      # nix-env --delete-generations +0 is refused, so 0 must fail at evaluation.
+      type = types.ints.positive;
       default = 5;
       description = "Number of system generations to keep";
     };
