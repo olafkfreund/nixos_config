@@ -159,3 +159,4 @@ None yet.
 - codex-plan r1 F3 [blocker] backup/restore of synced settings could lose concurrent edits => fixed (4b14ce652)
 - codex-plan r1 F4 allow-list diff neither proves O3 nor gives red/green => fixed (4b14ce652)
 - codex-plan r1 F5 deploy step lacked runner/queue gates and the upgrade recheck => fixed (4b14ce652)
+- codex-diff r1: 0 findings
