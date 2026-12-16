@@ -32,7 +32,8 @@ fresh idle report in `/run/guarded-upgrade-idle/<uid>` (nixarchy#1946).
   That time is a chance, not a guarantee: the matching-SHA canary check decides, and razer defers when p620
   has not verified the same commit.
 - Both timers are persistent: a run missed while the machine was off or asleep starts at the next boot or
-  wake. Outside the window it defers. Inside the window it still needs the canary.
+  wake. Outside the window neither host activates, though p620 may still stage both closures when its runners
+  are free. A razer catch-up inside the window still needs p620's canary for the same commit.
 
 ## Hardening exceptions
 

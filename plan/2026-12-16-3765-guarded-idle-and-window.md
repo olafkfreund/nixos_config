@@ -169,6 +169,9 @@ the gate work against each other's files.
   new `in_window()` helper), and the tests patch those module attributes. The existing default-window
   assertion in `Overrides.test_environment_overrides_and_defaults` moves from `"4-5"` to `"4-7"`, and there
   are 96 tests, not 95.
+- Step 2: the beat's `jq` check is `jq -se 'length == 1 and (.[0] | type == "object" and .appInhibitors == [])'`
+  instead of the plan's `jq -e 'type == "object" and .appInhibitors == []'`. `jq -e` decides on the last value
+  of a stream, so a response of two objects ending in an empty list would have published (codex diff r1 F1).
 
 ## Evidence
 
@@ -176,7 +179,7 @@ the gate work against each other's files.
 - 1 red: `python3 -m unittest test_guarded_upgrade.RunnerWait` (new tests against origin/main's guarded_upgrade.py) → FAILED (errors=4)
 - 2: `nix eval .#nixosConfigurations.razer.config.systemd.timers.nixos-upgrade.timerConfig --json` → {"OnCalendar":["06:00"],"Persistent":true,"RandomizedDelaySec":"15min"}
 - 2: `bash -n` on the evaluated guarded-idle-beat script → ok; `nix eval --raw` toplevel drvPath for p620 and razer → both evaluate; `just check-syntax` → All Nix files have valid syntax
-- 2: `beat-stub.sh beat.sh <owner> <shell>` (one beat iteration, stubbed busctl and omarchy-shell, existing report) → helper/ok: report written; helper/inhibited, helper/fail-json (prints valid JSON, exits 1), helper/garbage and other-owner/ok: no report
+- 2: `beat-stub.sh beat.sh <owner> <shell>` (one beat iteration, stubbed busctl and omarchy-shell, existing report) → helper/ok: report written; helper/inhibited, helper/fail-json (prints valid JSON, exits 1), helper/garbage, helper/stream (two objects, last one empty) and other-owner/ok: no report
 - 2 red: `beat-stub.sh beat-old.sh helper ok` (main's beat, shell owns ScreenSaver, no inhibits) → no report
 - 3: `markdownlint-cli2 docs/applications/guarded-upgrade.md` → Summary: 0 error(s)
 - O2: `beat-stub.sh` fail-closed cases above → no report in every inhibited, failed or foreign-owner case (pre-merge part; live check stays post-merge)
@@ -189,4 +192,8 @@ the gate work against each other's files.
 - codex-plan r1 F2 O2 check can pass without exercising the beat; O1 should confirm stay-awake and freshness after a reporter restart => fixed (Post-merge 2 and 3 rewritten, pre-merge stub run added)
 - codex-plan r1 F3 O3 marked pre-merge but proven only post-merge; wait tests do not show main() uses it => fixed (main("p620") test added to step 1)
 - codex-plan r1 F4 the last retry can start staging outside the window => fixed (window rechecked after each sleep, test case 3 extended)
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 [blocker] the beat publishes on a two-object status stream because `jq -e` uses the last result => fixed (`jq -se` with `length == 1`; stub stream case added, recorded under Deviations)
+- codex-diff r1 F2 the new main() test passes False, the plan says main("p620", True) => fixed (test now passes True; 96 tests OK)
+- codex-diff r1 F3 docs apply "still needs the canary" to both timers and blur staging and activation => fixed (catch-up sentence split by host)
 - codex-plan r1 F5 06:00 is not guaranteed ordering; persistent catch-up undocumented => fixed (step 3 documents both, canary named as the guarantee)

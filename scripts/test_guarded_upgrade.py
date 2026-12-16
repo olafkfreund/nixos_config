@@ -1808,7 +1808,7 @@ class RunnerWait(DrainCase):
             build_candidate=lambda sha, host: built.append(host) or NEW,
             verify_local=lambda host, failed, runners=True: None,
         )
-        self.assertEqual(gu.main("p620", False), 0)
+        self.assertEqual(gu.main("p620", True), 0)
         self.assertEqual((len(calls), naps, built), (2, [60], ["p620", "razer"]))
 
 

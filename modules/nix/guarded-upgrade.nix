@@ -127,7 +127,7 @@ in
             if [ -n "$pid" ] \
               && grep -qszE '^/nix/store/[^/]+-nixarchy-omarchy-tree/shell/plugins/services/idle/screensaver\.py$' "/proc/$pid/cmdline" \
               && status=$(PATH=/etc/profiles/per-user/$(id -un)/bin:/run/current-system/sw/bin omarchy-shell idle status 2>/dev/null) \
-              && jq -e 'type == "object" and .appInhibitors == []' >/dev/null 2>&1 <<< "$status"; then
+              && jq -se 'length == 1 and (.[0] | type == "object" and .appInhibitors == [])' >/dev/null 2>&1 <<< "$status"; then
               printf '{"session": "%s", "reported_session": "%s", "status": "idle", "at": %s}\n' "$sid" "$sid" "$(date +%s)" > "$f.tmp"
               mv -f "$f.tmp" "$f"
             else
