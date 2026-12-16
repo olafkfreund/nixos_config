@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3765
 spec: spec/2026-12-16-3765-guarded-idle-and-window.md
 tiers:
