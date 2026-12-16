@@ -358,11 +358,11 @@ None yet.
 ## Review triage
 
 - codex-plan r1: 8 findings
-- codex-plan r1 F1 [blocker] Wrapping both quick-deploy and the host recipe it calls (and the media-server deploy plus its session clearing) makes the run refuse its own lease; cleanup and fix-agenix-remote need one lease over all their commands => fixed (plan/2026-12-16-3767-lighter-process.md)
-- codex-plan r1 F2 [blocker] deploy-hold backgrounds the child with stdin from /dev/null, so a prefixed ssh heredoc would silently do nothing => fixed (plan/2026-12-16-3767-lighter-process.md)
-- codex-plan r1 F3 [blocker] O3 says CI catches undeclared files, but files: is only reported, never enforced, and no step adds enforcement => fixed (plan/2026-12-16-3767-lighter-process.md)
-- codex-plan r1 F4 The .who file cleaned by the caller's trap survives a SIGKILL (its other half, a wrapper-only kill letting the lease expire while the child runs, already existed and is tracked in #3768) => fixed (plan/2026-12-16-3767-lighter-process.md)
-- codex-plan r1 F5 A probe of the local lock cannot exclude two raw switches running at once => rejected: the approved spec chose announce-not-exclude for raw commands; probe errors are now told apart from contention
-- codex-plan r1 F6 guard_prepare keeps quoted text, so prose still matches and a free-lock test cannot tell allowed from matched => fixed (plan/2026-12-16-3767-lighter-process.md)
-- codex-plan r1 F7 Posting the full command to a shared room, and storing it in .who, can disclose arguments => fixed (plan/2026-12-16-3767-lighter-process.md)
-- codex-plan r1 F8 O4 names four rule files but the steps edit three, a phrase count cannot catch contradictions, and step 1 and step 3 tiers are too low => fixed (plan/2026-12-16-3767-lighter-process.md)
+- codex-plan r1 F1 [blocker] nested recipes refuse their own lease; one lease per path => fixed (492afabec)
+- codex-plan r1 F2 [blocker] backgrounded child gets /dev/null stdin; an ssh heredoc would do nothing => fixed (492afabec)
+- codex-plan r1 F3 [blocker] files: is only reported, never enforced, so O3 had no step => fixed (492afabec)
+- codex-plan r1 F4 .who removed by the caller survives SIGKILL (wrapper-only kill gap: #3768) => fixed (492afabec)
+- codex-plan r1 F5 a local lock probe cannot exclude two raw switches => rejected: spec chose announce, not exclude
+- codex-plan r1 F6 quoted prose still matches; free-lock tests cannot tell allowed from matched => fixed (492afabec)
+- codex-plan r1 F7 full command in bus posts and .who can disclose arguments => fixed (492afabec)
+- codex-plan r1 F8 O4 names four files but three were edited; tiers of steps 1 and 3 too low => fixed (492afabec)
