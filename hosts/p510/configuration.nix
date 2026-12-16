@@ -326,6 +326,9 @@ in
     keepGenerations = 5;
     aggressiveCleanup = false;
   };
+  # Deployed several times a day, so 14-day age GC alone let / fill (#3772).
+  nix.gc.dates = lib.mkForce "daily";
+  services.journald.settings.Journal.SystemMaxUse = "1G";
 
   # Enable Recyclarr synchronization
   features.recyclarr.enable = true;
