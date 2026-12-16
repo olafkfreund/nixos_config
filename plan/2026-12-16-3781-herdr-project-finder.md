@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3781
 tiers:
   1: "light — one pinned source, one managed-mod entry and one key in one file, checked by herdr-app check and a build"
