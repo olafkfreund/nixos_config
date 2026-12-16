@@ -97,4 +97,8 @@ None yet.
 
 ## Evidence
 
+- 1: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → rc 0
+- 1: `herdr-app check <writable copy of project-finder/mods/project-finder at 8944edd7>` → Check passed
+- O1: `grep -n "project-finder\|ctrl-shift-j" <AGENTS.local.md in p620's closure>` → 64: project-finder, 122: ctrl-shift-j
+
 ## Review triage
