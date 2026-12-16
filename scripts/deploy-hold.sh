@@ -168,8 +168,6 @@ stop_child() {
 release() {
   trap - EXIT INT TERM HUP
   stop_child
-  # A run that posted a start and did not reach its own end post (#3767).
-  [ -z "${started:-}" ] || bus_post "end: $label on $host, stopped"
   # A hold that has already ended needs no release.
   on_host "sudo systemctl stop $unit 2>/dev/null || ! systemctl is-active --quiet $unit" \
     || echo "deploy-hold: could not release $unit on $host; run: ssh $host sudo systemctl stop $unit" >&2
@@ -207,7 +205,9 @@ fi
 # ours on fd 3 (#3767). A background function starts with the traps reset.
 run_held() {
   local child ok last state rc=0
-  trap 'stop_child; exit 143' TERM
+  # The runner alone posts the end, stopped or not, so one run posts one end.
+  # INT and HUP reach it too when its group is signalled.
+  trap 'stop_child; bus_post "end: $label on $host, stopped"; exit 143' INT TERM HUP
   "$@" <&3 &
   child=$!
   ok=$(now) last=$ok
@@ -238,7 +238,6 @@ run_held() {
 }
 
 bus_post "start: $label on $host"
-started=1
 export DEPLOY_HOLD_UNIT=$unit DEPLOY_HOLD_HOST=$host
 exec 3<&0
 run_held "$@" &
@@ -246,5 +245,4 @@ child=$!
 rc=0
 wait "$child" || rc=$?
 child=
-started=
 exit "$rc"

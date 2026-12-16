@@ -1679,9 +1679,13 @@ class DeployHold(unittest.TestCase):
         self.assertIn("label=sh", err)
         finish.touch()
         self.wait_for(lambda: not self.alive(command), 5, "the command ends")
-        self.wait_for(lambda: not self.locked(), 3, "the lease ends with it")
-        self.assertEqual(list(self.tmp.glob("*.beat")), [])
-        self.assertEqual(list(self.tmp.glob("*.who")), [])
+        self.wait_for(
+            lambda: not self.locked()
+            and not list(self.tmp.glob("*.beat"))
+            and not list(self.tmp.glob("*.who")),
+            3,
+            "the lease and its files end with it",
+        )
         bus = self.tmp / "bus"
         self.wait_for(
             lambda: bus.exists() and "end: sh" in bus.read_text(), 5, "the end post"
@@ -1689,6 +1693,22 @@ class DeployHold(unittest.TestCase):
         time.sleep(0.5)
         ends = [x for x in bus.read_text().splitlines() if x.startswith("end: sh")]
         self.assertEqual(ends, ["end: sh on testhost, exit 0"])
+
+    def test_group_hangup_stops_a_hup_ignoring_command(self):
+        # #3768 review: the runner must not die on HUP and leave its command.
+        proc = self.start("sh", "-c", 'trap "" HUP; echo $$ > "$M"; sleep 30')
+        command = self.started_pid()
+        os.killpg(proc.pid, signal.SIGHUP)  # a closed terminal
+        proc.wait(timeout=40)
+        self.wait_for(lambda: not self.alive(command), 40, "the command stops")
+        self.wait_for(lambda: not self.locked(), 5, "the lease ends")
+        bus = self.tmp / "bus"
+        self.wait_for(
+            lambda: bus.exists() and "end: sh" in bus.read_text(), 5, "the end post"
+        )
+        time.sleep(0.5)
+        ends = [x for x in bus.read_text().splitlines() if x.startswith("end: sh")]
+        self.assertEqual(ends, ["end: sh on testhost, stopped"])
 
     # #3767: who holds it, re-entry, stdin and the bus.
 
