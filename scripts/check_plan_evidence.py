@@ -19,6 +19,7 @@ COMMAND = re.compile(r"`([^\n]+)` → (.+)")
 MARKER = re.compile(r"<!-- plan-gate:(start|end) (\S+) -->")
 DONE_WHEN_FROM = 3517  # plans from this issue on carry a checked Done when table
 LOCKED_FROM = 3522
+SINGLE_FROM = 3767  # routine plans may stand alone (no intent/spec); files: is enforced
 CHECK = re.compile(r"`cmd(?:@([A-Za-z0-9][A-Za-z0-9._-]*))?: ([^`]+)`")
 POST_MERGE_TIMEOUT = 300  # seconds per row
 
@@ -345,13 +346,29 @@ def frontmatter_field(source, name):
     raise ValueError(f"missing {name}: field")
 
 
-def intent_ids(fields, head):
-    """The ids of the intent's Proposed outcome bullets, which must all have one."""
+def outcome_ids(lines):
+    """The O1..On ids of Proposed outcome bullets, which must all have one."""
+    ids = []
+    for line in lines:
+        if re.match(r" {0,3}[-*+]\s", line):
+            match = re.match(r"- \*\*O(\d+)\.\*\*\s+\S", line)
+            if not match:
+                raise ValueError("intent outcome without an id")
+            ids.append(f"O{match[1]}")
+    if ids != [f"O{n}" for n in range(1, len(ids) + 1)] or not ids:
+        raise ValueError("intent outcome ids are not O1..On")
+    return ids
+
+
+def intent_ids(fields, head, sections=None):
+    """The intent's outcome ids; a single-file plan (no spec:) carries its own."""
     spec = scalar(fields.get("spec", ""))
     if not spec:
-        raise ValueError("missing spec: field")
+        if sections is None:
+            raise ValueError("missing spec: field")
+        return outcome_ids(sections["Proposed outcome"])
     intent = frontmatter_field(git("show", f"{head}:{spec}").stdout.decode(), "intent")
-    ids, section, fence = [], "", ""
+    lines, section, fence = [], "", ""
     for line in git("show", f"{head}:{intent}").stdout.decode().splitlines():
         if fence:
             if line.strip().startswith(fence):
@@ -360,14 +377,9 @@ def intent_ids(fields, head):
             fence = match[1]
         elif line.startswith("## "):
             section = line[3:].strip()
-        elif section == "Proposed outcome" and re.match(r" {0,3}[-*+]\s", line):
-            match = re.match(r"- \*\*O(\d+)\.\*\*\s+\S", line)
-            if not match:
-                raise ValueError("intent outcome without an id")
-            ids.append(f"O{match[1]}")
-    if ids != [f"O{n}" for n in range(1, len(ids) + 1)] or not ids:
-        raise ValueError("intent outcome ids are not O1..On")
-    return ids
+        elif section == "Proposed outcome":
+            lines.append(line)
+    return outcome_ids(lines)
 
 
 def plan_status(path, loose=False):
@@ -450,6 +462,14 @@ def declared_files(source):
     return entries
 
 
+def changed_files(base, head="HEAD"):
+    """Paths changed on the branch since its merge base with base."""
+    out = git(
+        "diff", "--name-only", "--no-renames", "-z", f"{base}...{head}"
+    ).stdout.decode()
+    return [f for f in out.split("\0") if f]
+
+
 def report(path, base):
     """A Markdown report of the plan against the diff since base, ending in a gap count."""
     data = plan_status(path)
@@ -483,13 +503,7 @@ def report(path, base):
                 state = "proven" if o["evidence"] else "open"
                 open_outcomes += not o["evidence"]
             lines.append(f"| {o['id']} {o['text']} | {state} |")
-    changed = [
-        f
-        for f in git("diff", "--name-only", "-z", f"{base}...HEAD")
-        .stdout.decode()
-        .split("\0")
-        if f
-    ]
+    changed = changed_files(base)
     declared = declared_files(Path(path).read_text())
     own = {
         f"{d}/{Path(path).name}" for d in ("intent", "spec", "plan")
@@ -594,13 +608,12 @@ def triage(lines, reviewers, head, errors):
             errors.append(f"invalid findings for {key[0]} r{key[1]}")
 
 
-def render(path, repo, branch, steps, items, lines, rows=()):
+def render(
+    path, repo, branch, steps, items, lines, rows=(), kinds=("intent", "spec", "plan")
+):
     slug = Path(path).stem
     base = f"https://github.com/{repo}/blob/{branch}"
-    links = " · ".join(
-        f"[{kind.title()}]({base}/{kind}/{slug}.md)"
-        for kind in ("intent", "spec", "plan")
-    )
+    links = " · ".join(f"[{kind.title()}]({base}/{kind}/{slug}.md)" for kind in kinds)
     summary = [f"<!-- plan-gate:start {slug} -->", links, "Steps:"]
     for n, step in enumerate(steps, 1):
         summary.append(
@@ -761,6 +774,7 @@ def main():
             print("body check skipped (no --body-file)")
     blocks = {}
     malformed = False
+    scope, scoped = [], []  # files: of every plan the PR carries (#3767)
     for path in paths:
         try:
             if not (match := NAME.fullmatch(path)):
@@ -798,13 +812,27 @@ def main():
                         )
             if "tiers" not in fields:
                 errors.append("missing tiers")
+            single = int(match[1]) >= SINGLE_FROM and not scalar(fields.get("spec", ""))
+            if single:
+                if "heavy" in tiers.values():
+                    errors.append("heavy plan needs intent and spec")
+                if not {"Why", "Proposed outcome", "Design"} <= set(sections):
+                    errors.append(
+                        "single-file plan needs ## Why, ## Proposed outcome and ## Design"
+                    )
             rows = []
             if int(match[1]) >= DONE_WHEN_FROM:
                 if "Done when" not in sections:
                     errors.append("missing Done when")
                 rows = done_when(sections)
-                if [o for o, _, _ in rows] != intent_ids(fields, head):
+                if [o for o, _, _ in rows] != intent_ids(
+                    fields, head, sections if single else None
+                ):
                     errors.append("Done when ids do not match the intent")
+            if implementing and not args.pr_body and int(match[1]) >= SINGLE_FROM:
+                scope += [f"{d}/{Path(path).name}" for d in ("intent", "spec", "plan")]
+                scope += declared_files(source)
+                scoped.append(path)
             outcomes = [o for o, _, _ in rows]
             if implementing:
                 if status == "draft":
@@ -826,6 +854,7 @@ def main():
                         items,
                         lines,
                         rows,
+                        ("plan",) if single else ("intent", "spec", "plan"),
                     )
                     blocks[Path(path).stem] = "\n".join(
                         line.rstrip() for line in block.split("\n")
@@ -835,6 +864,10 @@ def main():
         except ValueError as exc:
             errors.append(f"{path}: {exc}")
             malformed = True
+    if scoped:
+        for f in changed_files(revision(base), head):
+            if not any(fnmatch.fnmatchcase(f, d) for d in scope):
+                errors.append(f"not declared in files: {f} ({', '.join(scoped)})")
     if implementing and body is not None and not args.pr_body:
         check_body(body, blocks, errors)
     for error in errors:

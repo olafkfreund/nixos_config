@@ -529,27 +529,28 @@ let
     sys.exit(0)
   '';
 
-  # Announce-before-you-disrupt, enforced rather than remembered.
+  # Announce-before-you-disrupt, coordinated through the host lease (#3767).
   #
-  # Several agents work these machines at once, and tonight three of them
+  # Several agents work these machines at once, and one night three of them
   # collided: a deploy restarted logind and took a desktop session with it, a
   # garbage collection ran against a disk a CI VM test was building on, and a
   # daemon restart landed mid-build. Each was individually reasonable and each
   # broke work someone else had in flight.
   #
-  # The convention "say what you are about to do, and look whether anyone
-  # objects" is the fix, and the p510 guard below is the proof that a
-  # convention needs a mechanism: it held only as long as the model remembered
-  # it. So this is the same shape -- PreToolUse can veto, exit 2 denies and
-  # hands the reason back to the model, which then has the bus tools to do the
-  # announcing with.
+  # The `just` recipes now take the host lease themselves (scripts/deploy-hold.sh:
+  # /run/lock/nixos-deploy.lock, the lock the guarded upgrade takes too), name
+  # their holder and post start and end to the bus. So this hook no longer
+  # matches recipe names, nhs or update-commit-deploy.sh, and no longer guesses
+  # from text: until #3767 it blocked about a third of all failed tool calls,
+  # prose in commit messages included.
   #
-  # It is a prompt, not a wall. AGENT_BUS_ANNOUNCED=1 in the command clears it,
-  # which an agent sets *after* posting. That is deliberate: these are our own
-  # agents, so the goal is a reliable interruption at the right moment rather
-  # than a control someone has to defeat. Anyone who sets the variable without
-  # posting has decided to, which is different from forgetting.
+  # What is left is a raw disruptive command run outside `just`. It is checked
+  # against the local lease: held means blocked, with the holder; free means it
+  # is posted to the bus in the background and allowed. A raw command is
+  # announced, not excluded. Segments whose command word is git or gh are
+  # skipped: they carry prose (commit, issue and PR bodies), never a switch.
   #
+  # AGENT_BUS_ANNOUNCED=1 still clears it, for older prompts and other agents.
   # Read-only inspection stays frictionless -- `nix build`, `systemctl status`,
   # plain ssh -- and the user's own shell is untouched.
   busAnnounceScript = pkgs.writeShellScript "claude-bus-announce-guard.sh" ''
@@ -557,49 +558,68 @@ let
     cmd="$(${pkgs.jq}/bin/jq -r '.tool_input.command // empty' <<<"$payload" 2>/dev/null)"
     [ -n "$cmd" ] || exit 0
 
-    # The agent's own escape hatch, set after it has posted.
     case "$cmd" in *AGENT_BUS_ANNOUNCED=1*) exit 0 ;; esac
-    PATH=${lib.makeBinPath [ pkgs.gnused pkgs.gawk pkgs.coreutils ]}:$PATH
+    PATH=${lib.makeBinPath [ pkgs.gnused pkgs.gawk pkgs.coreutils pkgs.util-linux ]}:$PATH
     . ${./claude-guard-prepare.sh}
     checked="$(printf '%s' "$cmd" | guard_prepare)" || { echo "BLOCKED: guard could not check this command (guard_prepare failed)." >&2; exit 2; }
+    # Drop git and gh segments (after any NAME=value words): prose, not commands.
+    # A single & ends a command too, so it splits segments as well.
+    # A command substitution still runs, and guard_prepare drops its $( marker,
+    # so with one anywhere in the raw command nothing is dropped.
+    subst=0
+    case "$cmd" in *'$('* | *'`'*) subst=1 ;; esac
+    checked="$(printf '%s\n' "$checked" | sed -E 's/[[:space:]]*(&&|\|\||;|\||&)[[:space:]]*/\n/g' |
+      awk -v subst="$subst" '{ i = 1; while ($i ~ /^[A-Za-z_][A-Za-z0-9_]*=/) i++; if (subst || ($i != "git" && $i != "gh")) print }')"
 
     # Activating a generation, reclaiming disk, restarting shared services, or
     # taking a machine down. Note `nix build` and `systemctl status` are absent
     # on purpose.
     disruptive='nixos-rebuild[[:space:]]+[^|;]*(switch|boot|test)'
     disruptive="$disruptive"'|nh[[:space:]]+os[[:space:]]+(switch|boot|test)'
-    disruptive="$disruptive"'|(^|[[:space:]])nhs([[:space:]]|$)'
-    # `just deploy-*` and also `just <host>`: the deploy recipes here are
-    # named after the machine (`just p510`), so a deploy-only pattern misses
-    # the most common way anyone actually deploys.
-    # Any word before the recipe is skipped, including options (#3083).
-    just='(^|[^[:alnum:]_-])just([[:space:]]+[^[:space:];|&]+)*[[:space:]]+([^[:space:];|&]*(::|/))?'
-    end='([[:space:];|&)]|$)'
-    disruptive="$disruptive|$just"'[a-z-]*deploy'
-    disruptive="$disruptive|$just"'(p510|p620|razer)'"$end"
-    disruptive="$disruptive"'|(^|[[:space:]/])update-commit-deploy\.sh([[:space:]]|$)'
-    # Recipes that GC, prune boot entries, touch agenix, end sessions or
-    # switch under other names (#2951). Keep in sync with the Justfile.
-    disruptive="$disruptive|$just"'(gc|cleanup|boot-space-clean|fix-agenix-remote|p510-clear-sessions|update)'"$end"
     disruptive="$disruptive"'|nix-collect-garbage|nix[[:space:]]+store[[:space:]]+optimise'
     disruptive="$disruptive"'|systemctl[[:space:]]+[^|;]*(restart|stop)'
     # The agent user's one root action, a switch of origin/main (#3677).
     disruptive="$disruptive"'|systemctl[[:space:]]+[^|;]*start[^|;]*agent-deploy'
     disruptive="$disruptive"'|(^|[[:space:]])(reboot|poweroff|shutdown)([[:space:]]|$)'
 
-    if printf '%s' "$checked" | ${pkgs.gnugrep}/bin/grep -qE "($disruptive)"; then
-      echo "BLOCKED: this would disrupt a host other agents may be working on." >&2
-      echo "" >&2
-      echo "Before running it:" >&2
-      echo "  1. read_new(\"#agents:freundcloud.org.uk\") -- check whether anyone has" >&2
-      echo "     claimed this host or has a long job in flight." >&2
-      echo "  2. post(...) what you are about to do, on which host, and roughly" >&2
-      echo "     how long it will take." >&2
-      echo "  3. rerun with AGENT_BUS_ANNOUNCED=1 prefixed." >&2
-      echo "" >&2
-      echo "If the bus says someone else is mid-flight, wait or ask the user" >&2
-      echo "rather than proceeding -- that is the whole point of checking." >&2
+    match="$(printf '%s' "$checked" | ${pkgs.gnugrep}/bin/grep -oE "($disruptive)" | head -n1)" || true
+    [ -n "$match" ] || exit 0
+    # A fixed label, never text from the command line: arguments can carry anything.
+    case "$match" in
+      nixos-rebuild*) verb="nixos-rebuild" ;;
+      nh*) verb="nh os" ;;
+      nix-collect-garbage*) verb="nix-collect-garbage" ;;
+      nix*) verb="nix store optimise" ;;
+      *agent-deploy*) verb="systemctl start agent-deploy" ;;
+      systemctl*) verb="systemctl restart or stop" ;;
+      *reboot*) verb="reboot" ;;
+      *poweroff*) verb="poweroff" ;;
+      *) verb="shutdown" ;;
+    esac
+    host="$(hostname)"
+
+    lock="''${BUS_GUARD_LOCK:-/run/lock/nixos-deploy.lock}"
+    rc=0
+    [ ! -e "$lock" ] || flock -n -E 75 "$lock" true 2>/dev/null || rc=$?
+    if [ "$rc" = 75 ]; then
+      echo "BLOCKED: $host's deploy lease is held, and this would disrupt it ($verb)." >&2
+      held=
+      for f in "$(dirname "$lock")"/deploy-hold-*.who; do
+        [ -e "$f" ] || continue
+        systemctl is-active --quiet "$(basename "$f" .who)" 2>/dev/null && held="$held $(tr '\n' ' ' <"$f")"
+      done
+      if [ -n "$held" ]; then
+        echo "  held by:$held" >&2
+      else
+        echo "  held without a holder file (guarded upgrade or agent-deploy)" >&2
+      fi
+      echo "Wait for it to finish, or ask the user. Recipes in the Justfile take the" >&2
+      echo "lease themselves and say who holds it." >&2
       exit 2
+    fi
+    [ "$rc" = 0 ] && note="raw" || note="raw (lease unknown)"
+    if command -v agent-bus-post >/dev/null 2>&1; then
+      (timeout 5 agent-bus-post "#agents" "$note: $verb on $host" </dev/null >/dev/null 2>&1 &)
     fi
     exit 0
   '';
@@ -666,6 +686,24 @@ let
     echo "silence is indistinguishable from nobody having read it, which is the" >&2
     echo "failure this hook exists to fix." >&2
     exit 2
+  '';
+
+  # A best-effort post for scripts: deploy-hold.sh announces its lease, and the
+  # bus hook announces a raw disruptive command (#3767). Same identity setup as
+  # the Stop hook above; exit 1 when it could not post, and the caller carries on.
+  busPostScript = pkgs.writeShellScriptBin "agent-bus-post" ''
+    export MATRIX_HOMESERVER=https://matrix.freundcloud.org.uk
+    export MATRIX_SERVER_NAME=freundcloud.org.uk
+    if [ "$(${pkgs.coreutils}/bin/id -un)" = agent ]; then
+      [ -r /run/agenix/agent-bus ] || exit 1
+      set -a
+      . /run/agenix/agent-bus
+      set +a
+    else
+      export MATRIX_REGISTRATION_TOKEN_FILE=${config.age.secrets."matrix-registration-token".path}
+      export MATRIX_ADMIN_TOKEN_FILE=${config.age.secrets."agent-bus-matrix-token".path}
+    fi
+    exec ${pkgs.customPkgs.agent-bus-mcp}/bin/agent-bus-mcp --post "$@"
   '';
 
   busPeekHooks = lib.optionalAttrs cfg.busPeekWake.enable {
@@ -1073,14 +1111,13 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Require an agent to announce on the agent bus before running a command
-        that disrupts a shared host -- deploys, garbage collection, store
-        optimise, service restarts, reboots.
-
-        Denies the call with instructions rather than silently allowing it, so
-        the rule holds whether or not the model remembers it. The agent posts
-        its intent with the bus MCP tools, then reruns with
-        AGENT_BUS_ANNOUNCED=1.
+        Check a raw disruptive command (a switch, garbage collection, store
+        optimise, service restart or reboot run outside `just`) against the
+        host's deploy lease. Held: the call is denied and names the holder.
+        Free: it is posted to the agent bus in the background and allowed.
+        The `just` recipes take the lease and announce themselves, so they are
+        not matched, and neither is prose in git and gh commands (#3767).
+        AGENT_BUS_ANNOUNCED=1 still clears it.
 
         Read-only work is unaffected: `nix build`, `systemctl status` and plain
         ssh never match, and the user's own interactive shell is untouched.
@@ -1204,7 +1241,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = lib.optional cfg.agentTeam.enable agentTeamScript;
+    environment.systemPackages =
+      lib.optional cfg.agentTeam.enable agentTeamScript
+      # The same secrets as the Stop hook, so the same switch (#3767).
+      ++ lib.optional cfg.busPeekWake.enable busPostScript;
 
     environment.etc."claude-code/managed-settings.json" = {
       source = managedJson;

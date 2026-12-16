@@ -11,6 +11,11 @@ Docs live in `docs/` and are published to <https://nixos.freundcloud.com/>.
 Nav is hand-synced across `mkdocs.yml` (Backstage TechDocs) and
 `mkdocs-full.yml` (the published site) — a nav change must land in **both**.
 
+## Artifact workflow
+
+Routine work: one single-file plan and one approval. Heavy work (a heavy tier): intent, spec and plan, each approved.
+The procedure is in the `artifact-workflow` skill and `docs/ai/working-with-agents.md`.
+
 ## Hosts
 
 Three active. `lib/hostTypes.nix` defines two types (`workstation`, `laptop`); each host
@@ -48,17 +53,18 @@ Per-host user files in `Users/<user>/` compose the Home Manager config. Home Man
    `builtins.readFile` a secret; that puts it in the Nix store.
 4. **No `mkIf cond true`** — assign the boolean directly.
 5. **Explicit imports only** — no `readDir` auto-discovery.
-6. **Announce before you disrupt a shared host.** Several agents work these
-   machines at once. Before a deploy, a garbage collection, a store optimise, a
-   service restart or a reboot: `read_new("#agents:freundcloud.org.uk")` to see
-   whether anyone has a job in flight, `post` what you are about to do and
-   roughly how long it will take, then rerun with `AGENT_BUS_ANNOUNCED=1`.
-   Claude Code enforces this with a PreToolUse hook
-   (`modules/programs/claude-code-managed.nix`); other agents must do it themselves.
-   The hook matches command text, including the Justfile recipes that act under
-   other names (`gc`, `cleanup`, `boot-space-clean`, `fix-agenix-remote`,
-   `p510-clear-sessions`, `update`); `just test-guards` tests it (#2951).
-   If the bus says someone else is mid-flight, wait or ask rather than proceeding.
+6. **Disrupt a shared host only under its lease.** Several agents work these
+   machines at once. Run deploys, garbage collection, store optimise and the
+   other disruptive work through the `just` recipes: each takes the host's lease
+   (`scripts/deploy-hold.sh`, the lock the guarded upgrade also takes), refuses
+   and names the holder while someone else has it, and posts its start and end
+   to `#agents:freundcloud.org.uk` itself (#3767). A raw `nixos-rebuild switch`,
+   `systemctl restart` or `reboot` outside `just` is checked against the local
+   lease and announced: Claude Code's PreToolUse hook
+   (`modules/programs/claude-code-managed.nix`) does both; other agents check
+   `flock -n /run/lock/nixos-deploy.lock true` and `post` it themselves.
+   `just test-guards` tests the hook and the recipes. If the lease is held, wait
+   or ask rather than proceeding.
 
 ## Delegating to other models
 

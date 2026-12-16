@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Check the bus-announce hook: disruptive commands need the announcement, reads stay free (#2951).
+"""Check the bus-announce hook against the host lease (#2951, #3767).
+
+Every case runs twice: with the deploy lease free and with it held. Recipes and
+prose are always allowed and never posted; a raw disruptive command is blocked
+while the lease is held, and allowed and posted (a label, no arguments) when free.
 
 Command strings are base64 so this harness does not itself trip the live hook it tests.
 """
@@ -8,9 +12,11 @@ import base64
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 NIX = "modules/programs/claude-code-managed.nix"
 PREPARE = os.path.abspath("modules/programs/claude-guard-prepare.sh")
@@ -26,7 +32,11 @@ body = (
     m.group(1)
     .replace("${pkgs.jq}/bin/jq", "jq")
     .replace("${pkgs.gnugrep}/bin/grep", "grep")
-    .replace("${lib.makeBinPath [ pkgs.gnused pkgs.gawk pkgs.coreutils ]}:", "")
+    .replace(
+        "${lib.makeBinPath [ pkgs.gnused pkgs.gawk pkgs.coreutils pkgs.util-linux ]}:",
+        "",
+    )
+    .replace("''${", "${")
     .replace("${./claude-guard-prepare.sh}", PREPARE)
 )
 
@@ -354,33 +364,170 @@ CASES += [
         0,
         "#3677: agent-deploy status is read-only",
     ),
+    (
+        "Z2l0IGNvbW1pdCAtbSAiZGVwbG95OiByZWJvb3QgYWZ0ZXIganVzdCBwNjIwIGFuZCBuaXhvcy1yZWJ1aWxkIHN3aXRjaCI=",
+        0,
+        "#3767 prose: git commit -m",
+    ),
+    (
+        "Z2ggaXNzdWUgY3JlYXRlIC0tdGl0bGUgdCAtLWJvZHkgInJ1biBuaXhvcy1yZWJ1aWxkIHN3aXRjaCB0aGVuIHJlYm9vdDsganVzdCBnYyI=",
+        0,
+        "#3767 prose: gh issue body",
+    ),
+    (
+        "Z2ggcHIgY3JlYXRlIC0tYm9keSAic3lzdGVtY3RsIHJlc3RhcnQgZm9vICYmIG5ocyI=",
+        0,
+        "#3767 prose: gh pr body",
+    ),
+    (
+        "Z2l0IGNvbW1pdCAtRiBtc2cudHh0ICYmIGp1c3QgcDYyMA==",
+        0,
+        "#3767 recipe after a commit",
+    ),
+    ("c3lzdGVtY3RsIHJlc3RhcnQgeHN2YyBTRU5USU5FTDQy", 2, "#3767 raw: systemctl restart"),
+    (
+        "c3NoIHJhemVyICJzdWRvIHN5c3RlbWN0bCByZXN0YXJ0IHhzdmMgU0VOVElORUw0MiI=",
+        2,
+        "#3767 raw: quoted remote restart",
+    ),
+    (
+        "Z2l0IHN0YXR1cyAmJiBzdWRvIG5peG9zLXJlYnVpbGQgc3dpdGNoIC0tZmxha2UgLiN4IFNFTlRJTkVMNDI=",
+        2,
+        "#3767 raw: switch after git",
+    ),
+    (
+        "c3lzdGVtY3RsIHJlc3RhcnQgcHJpdmF0ZS1zdG9wLnNlcnZpY2U=",
+        2,
+        "#3767 raw: verb inside an argument",
+    ),
+    (
+        "Z2l0IGNvbW1pdCAtbSAiJChzeXN0ZW1jdGwgcmVzdGFydCB4c3ZjKSI=",
+        2,
+        "#3767 raw: substitution in git",
+    ),
+    (
+        "Z2l0IHN0YXR1cyAmIHN1ZG8gc3lzdGVtY3RsIHJlc3RhcnQgeHN2Yw==",
+        2,
+        "#3767 raw: after a backgrounded git",
+    ),
 ]
 
-for g, b64, want, label in [(guard, *c) for c in CASES] + [
-    (guard_broken, *("bHMgLWxh", 2, "#3047 prepare failure denies (ls -la)"))
-]:
-    cmd = base64.b64decode(b64).decode()
-    codex = {
-        "tool_input": {"command": cmd},
-        "cwd": "/tmp",
-        "hook_event_name": "PreToolUse",
-        "tool_name": "Bash",
-    }
-    for shape, payload in (
-        ("claude", {"tool_input": {"command": cmd}}),
-        ("codex", codex),
-    ):
-        p = subprocess.run(
-            [g],
-            input=json.dumps(payload),
-            capture_output=True,
-            text=True,
+# Raw disruptive commands: blocked under a held lease, posted when it is free.
+# Everything else that used to be denied (recipes, nhs, update-commit-deploy.sh)
+# now takes the lease itself, so the hook lets it through (#3767).
+RAW = {
+    "#3047 review: ssh host then && switch",
+    "#3047 review: ssh host then && nh os switch",
+    "#3047 review 2: unspaced ; before reboot",
+    "#3677: agent-deploy start",
+    "#3767 raw: systemctl restart",
+    "#3767 raw: quoted remote restart",
+    "#3767 raw: switch after git",
+    "#3767 raw: verb inside an argument",
+    "#3767 raw: substitution in git",
+    "#3767 raw: after a backgrounded git",
+}
+missing = RAW - {label for _, _, label in CASES}
+assert not missing, missing
+
+work = tempfile.mkdtemp(prefix="bus-guard-")
+lock = os.path.join(work, "nixos-deploy.lock")
+open(lock, "w").close()
+buslog = os.path.join(work, "bus")
+stub = os.path.join(work, "agent-bus-post")
+with open(stub, "w") as f:
+    f.write('#!/usr/bin/env bash\nsleep "${BUS_SLEEP:-0}"\necho "$2" >> "$BUS_LOG"\n')
+os.chmod(stub, 0o755)
+env = {
+    **os.environ,
+    "PATH": f"{work}:{os.environ['PATH']}",
+    "BUS_GUARD_LOCK": lock,
+    "BUS_LOG": buslog,
+}
+
+
+def run(g, cmd, shape, extra=None):
+    payload = {"tool_input": {"command": cmd}}
+    if shape == "codex":
+        payload.update(cwd="/tmp", hook_event_name="PreToolUse", tool_name="Bash")
+    return subprocess.run(
+        [g],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        env={**env, **(extra or {})},
+    )
+
+
+def posts():
+    return open(buslog).read().splitlines() if os.path.exists(buslog) else []
+
+
+def settle(count):
+    deadline = time.monotonic() + 5
+    while len(posts()) < count and time.monotonic() < deadline:
+        time.sleep(0.1)
+    time.sleep(0.3)  # and nothing more arrives
+    return posts()
+
+
+for mode in ("free", "held"):
+    holder = None
+    if mode == "held":
+        holder = subprocess.Popen(
+            ["flock", lock, "sleep", "600"], start_new_session=True
         )
-        ok = p.returncode == want
-        fail += not ok
-        print(
-            f"{'ok  ' if ok else 'FAIL'} exit={p.returncode} want={want}  [{shape}] {label}"
-        )
+        while subprocess.run(["flock", "-n", lock, "true"]).returncode == 0:
+            time.sleep(0.05)
+    if os.path.exists(buslog):
+        os.unlink(buslog)
+    expected_posts = 0
+    for g, b64, want, label in [(guard, *c) for c in CASES] + [
+        (guard_broken, *("bHMgLWxh", 2, "#3047 prepare failure denies (ls -la)"))
+    ]:
+        cmd = base64.b64decode(b64).decode()
+        if label.startswith("ESCAPE") or g is guard_broken:
+            pass
+        elif label in RAW:
+            want = 2 if mode == "held" else 0
+        else:
+            want = 0
+        for shape in ("claude", "codex"):
+            p = run(g, cmd, shape)
+            expected_posts += (
+                mode == "free" and label in RAW and not label.startswith("ESCAPE")
+            )
+            ok = p.returncode == want
+            if ok and mode == "held" and label in RAW:
+                ok = "held without a holder file" in p.stderr
+            fail += not ok
+            print(
+                f"{'ok  ' if ok else 'FAIL'} exit={p.returncode} want={want}  [{mode} {shape}] {label}"
+            )
+    got = settle(expected_posts)
+    ok = len(got) == expected_posts and all(
+        line.startswith("raw: ")
+        and " on " in line
+        and "SENTINEL" not in line
+        and "private" not in line
+        for line in got
+    )
+    fail += not ok
+    print(
+        f"{'ok  ' if ok else 'FAIL'} [{mode}] {len(got)} posts, want {expected_posts}, labels only: {sorted(set(got))}"
+    )
+    if holder:
+        os.killpg(holder.pid, signal.SIGKILL)  # sleep holds the lock too
+        holder.wait()
+
+# A slow bus never slows the hook.
+raw = base64.b64encode(b"systemctl restart xsvc").decode()
+start = time.monotonic()
+p = run(guard, base64.b64decode(raw).decode(), "claude", {"BUS_SLEEP": "10"})
+elapsed = time.monotonic() - start
+ok = p.returncode == 0 and elapsed < 1
+fail += not ok
+print(f"{'ok  ' if ok else 'FAIL'} slow bus: exit={p.returncode} in {elapsed:.2f} s")
 
 for f in (guard, guard_broken, broken_prepare):
     os.unlink(f)
