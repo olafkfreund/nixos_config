@@ -93,12 +93,18 @@ if it is still there (herdr-app-sync is not shown to remove mods it stops listin
 
 ## Deviations
 
-None yet.
+- Design said the mod runs only `sh` and `test -d`. It also runs `find`, `stat` and `awk` (discover.js) on
+  the chosen machine to list repos; still no network. The code comment says so (codex-diff r1 F2).
 
 ## Evidence
 
 - 1: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → rc 0
 - 1: `herdr-app check <writable copy of project-finder/mods/project-finder at 8944edd7>` → Check passed
+- O1: `nix build .#nixosConfigurations.razer.config.system.build.toplevel` → rc 0
 - O1: `grep -n "project-finder\|ctrl-shift-j" <AGENTS.local.md in p620's closure>` → 64: project-finder, 122: ctrl-shift-j
 
 ## Review triage
+
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 the razer toplevel build is not in the evidence => fixed (razer build recorded under O1)
+- codex-diff r1 F2 the mod also runs find, stat and awk => fixed (comment and Deviations)

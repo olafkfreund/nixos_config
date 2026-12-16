@@ -84,7 +84,8 @@ let
     rev = "1b7eaff0fb9af82793a6a20ca0b96d907f580003";
     hash = "sha256-lFUrQolJHg7d9wlXbIlbg5+11UBbplbxgBAJsenrFB4=";
   };
-  # project-finder (#3781): reviewed at this rev; it runs only sh (its own home-folder script) and test -d.
+  # project-finder (#3781): reviewed at this rev; on the chosen machine it runs sh, test -d, find, stat and
+  # awk to list git repos, and makes no network calls.
   projectFinder = pkgs.fetchFromGitHub {
     owner = "mike-bronner";
     repo = "herdr-extensions";
