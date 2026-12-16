@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3769
 intent: intent/2026-12-16-3769-approval-lanes.md
 ---
