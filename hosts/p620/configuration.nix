@@ -633,4 +633,11 @@ in
   # Reach it from Setup > Remote desktop > Connect to a machine, which
   # forwards a free local port over SSH and opens no port anywhere.
   programs.nixarchy.apps.freerdp.enable = true;
+
+  # Deployed ~13 times a day, so the 14-day age GC alone kept ~220 generations (#3779).
+  storage.garbageCollection = {
+    enable = true;
+    keepGenerations = 10;
+  };
+  nix.gc.dates = lib.mkForce "daily";
 }
