@@ -19,7 +19,7 @@ from the intent and the spec, so nothing a reviewer reads today goes missing:
 
 ```markdown
 ---
-status: draft
+status: approved
 issue: <n>
 lane: single          # new; absent means the three-file lane
 tiers:
