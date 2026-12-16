@@ -48,6 +48,7 @@ assert.equal(pickTask(wts, "", now, own), null);
 // stageOf
 assert.equal(stageOf({ intent: "approved", spec: "draft", plan: null }).text, "intent ✓ · spec draft · plan —");
 assert.equal(stageOf({}).text, "intent — · spec — · plan —");
+assert.equal(stageOf({ plan: "approved" }).text, "plan ✓");
 
 // leftOf
 const status = { plan: "plan/2026-12-10-1-x.md", steps: [{ n: 1, text: "a", state: "done" },

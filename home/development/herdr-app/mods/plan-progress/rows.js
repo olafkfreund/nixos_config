@@ -82,7 +82,9 @@ export function statusMap(out) {
 
 export function stageOf(st) {
   const mark = (v) => (v == null ? "—" : v === "approved" ? "✓" : v || "?");
-  return { kind: "stage", text: ["intent", "spec", "plan"].map((k) => `${k} ${mark(st[k])}`).join(" · "), tone: "fg" };
+  // A single-file plan (#3767) has no intent or spec: show the plan alone.
+  const kinds = st.plan != null && st.intent == null && st.spec == null ? ["plan"] : ["intent", "spec", "plan"];
+  return { kind: "stage", text: kinds.map((k) => `${k} ${mark(st[k])}`).join(" · "), tone: "fg" };
 }
 
 export function leftOf(s) {
