@@ -198,36 +198,53 @@ if ! hold_state; then
   exit 1
 fi
 
-# COMMAND runs in the background so the beat can be touched while it runs. The
-# 1 s waits let an INT/TERM/HUP trap run at once. Bash gives a background job
-# /dev/null as stdin, so hand it ours explicitly (#3767).
+# The runner is COMMAND's parent and keeps the beat while COMMAND runs, so a
+# wrapper killed on its own (SIGKILL to this PID) leaves the lease held until
+# COMMAND ends, and the runner then releases it (#3768). Started before COMMAND,
+# it never has to judge another process by PID. It runs COMMAND in the
+# background so the beat can be touched meanwhile; the 1 s waits let a TERM trap
+# run at once. Bash gives a background job /dev/null as stdin, so COMMAND gets
+# ours on fd 3 (#3767). A background function starts with the traps reset.
+run_held() {
+  local child ok last state rc=0
+  trap 'stop_child; exit 143' TERM
+  "$@" <&3 &
+  child=$!
+  ok=$(now) last=$ok
+  while kill -0 "$child" 2>/dev/null; do
+    sleep 1 &
+    wait $! || true
+    [ $(($(now) - last)) -ge "$tick" ] || continue
+    last=$(now)
+    state=0
+    hold_state || state=$?
+    if [ "$state" = 0 ]; then
+      ok=$(now)
+    elif ! kill -0 "$child" 2>/dev/null; then
+      break # it finished under the lock: report its own status
+    elif [ "$state" = 1 ] || [ $(($(now) - ok)) -ge $((ttl / 2)) ]; then
+      echo "deploy-hold: the hold on $host ended or could not be refreshed; stopping the deploy" >&2
+      stop_child
+      bus_post "end: $label on $host, stopped"
+      exit 1
+    fi
+  done
+  wait "$child" || rc=$?
+  child=
+  on_host "sudo systemctl stop $unit 2>/dev/null || ! systemctl is-active --quiet $unit" \
+    || echo "deploy-hold: could not release $unit on $host; run: ssh $host sudo systemctl stop $unit" >&2
+  bus_post "end: $label on $host, exit $rc"
+  exit "$rc"
+}
+
 bus_post "start: $label on $host"
 started=1
 export DEPLOY_HOLD_UNIT=$unit DEPLOY_HOLD_HOST=$host
 exec 3<&0
-"$@" <&3 &
+run_held "$@" &
 child=$!
-ok=$(now) last=$ok
-while kill -0 "$child" 2>/dev/null; do
-  sleep 1 &
-  wait $! || true
-  [ $(($(now) - last)) -ge "$tick" ] || continue
-  last=$(now)
-  state=0
-  hold_state || state=$?
-  if [ "$state" = 0 ]; then
-    ok=$(now)
-  elif ! kill -0 "$child" 2>/dev/null; then
-    break # it finished under the lock: report its own status
-  elif [ "$state" = 1 ] || [ $(($(now) - ok)) -ge $((ttl / 2)) ]; then
-    echo "deploy-hold: the hold on $host ended or could not be refreshed; stopping the deploy" >&2
-    stop_child
-    exit 1
-  fi
-done
 rc=0
 wait "$child" || rc=$?
 child=
 started=
-bus_post "end: $label on $host, exit $rc"
 exit "$rc"

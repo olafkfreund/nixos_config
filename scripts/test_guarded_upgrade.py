@@ -1657,6 +1657,39 @@ class DeployHold(unittest.TestCase):
         self.assertEqual(list(self.tmp.glob("*.beat")), [])
         self.assertEqual(list(self.tmp.glob("*.who")), [])
 
+    def test_wrapper_only_kill_keeps_the_lease(self):
+        # #3768: a wrapper killed alone leaves its command running; the lease
+        # must stay with the command and end with it.
+        finish = self.tmp / "finish"
+        proc = self.start(
+            "sh",
+            "-c",
+            'echo $$ > "$M"; while [ ! -e "$F" ]; do sleep 0.2; done',
+            F=str(finish),
+        )
+        command = self.started_pid()
+        os.kill(proc.pid, signal.SIGKILL)  # the wrapper only, not its group
+        proc.wait(timeout=5)
+        time.sleep(4 + 3)  # past the TTL
+        self.assertTrue(self.locked(), "the lease expired under a running command")
+        second = self.start("true")
+        _, err = second.communicate(timeout=20)
+        self.assertEqual(second.returncode, 1, err)
+        self.assertIn("held by:", err)
+        self.assertIn("label=sh", err)
+        finish.touch()
+        self.wait_for(lambda: not self.alive(command), 5, "the command ends")
+        self.wait_for(lambda: not self.locked(), 3, "the lease ends with it")
+        self.assertEqual(list(self.tmp.glob("*.beat")), [])
+        self.assertEqual(list(self.tmp.glob("*.who")), [])
+        bus = self.tmp / "bus"
+        self.wait_for(
+            lambda: bus.exists() and "end: sh" in bus.read_text(), 5, "the end post"
+        )
+        time.sleep(0.5)
+        ends = [x for x in bus.read_text().splitlines() if x.startswith("end: sh")]
+        self.assertEqual(ends, ["end: sh on testhost, exit 0"])
+
     # #3767: who holds it, re-entry, stdin and the bus.
 
     def test_refusal_names_the_holder(self):

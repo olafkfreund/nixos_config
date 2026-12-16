@@ -155,6 +155,13 @@ None yet.
 
 ## Evidence
 
+- 1: `cd scripts && python3 test_guarded_upgrade.py DeployHold` → Ran 19 tests, OK
+- 1 red: `python3 test_guarded_upgrade.py DeployHold.test_wrapper_only_kill_keeps_the_lease` → on the old script: AssertionError: the lease expired under a running command
+- 1: `shellcheck scripts/deploy-hold.sh` → clean
+- O1: `cd scripts && python3 test_guarded_upgrade.py DeployHold` → wrapper-only kill: lock held after TTL + 3 s, second run refused with label=sh
+- O2: `cd scripts && python3 test_guarded_upgrade.py DeployHold` → lock free within 3 s of the command's exit, no .who or .beat, one end post
+- O3: `cd scripts && python3 test_guarded_upgrade.py DeployHold` → normal, group-kill, interrupt, posts, stdin and re-entry tests OK
+
 ## Review triage
 
 - codex-plan r1: 5 findings
