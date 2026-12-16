@@ -146,3 +146,10 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 5 findings
+- codex-plan r1 F1 [blocker] copy test could overwrite the live settings.json => fixed (4b14ce652)
+- codex-plan r1 F2 [blocker] O1/O2 need tool-call evidence; #3746 O3 has its own checks => fixed (4b14ce652)
+- codex-plan r1 F3 [blocker] backup/restore of synced settings could lose concurrent edits => fixed (4b14ce652)
+- codex-plan r1 F4 allow-list diff neither proves O3 nor gives red/green => fixed (4b14ce652)
+- codex-plan r1 F5 deploy step lacked runner/queue gates and the upgrade recheck => fixed (4b14ce652)
