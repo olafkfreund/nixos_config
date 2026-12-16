@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3768
 intent: intent/2026-12-16-3768-deploy-hold-orphan.md
 ---
