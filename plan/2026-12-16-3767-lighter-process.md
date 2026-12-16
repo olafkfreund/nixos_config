@@ -418,5 +418,5 @@ issue moved below the gate.
 - codex-diff r1 F8 an interrupted run posts no end => fixed (30e57d757)
 - codex-diff r1 F9 fix-agenix-remote no longer fails fast => fixed (30e57d757)
 - codex-diff r1 F10 the lease test accepts a line before the re-exec => fixed (30e57d757)
-- codex-diff r2: 1 findings (GitHub PR review)
+- codex-diff r2: 1 findings
 - codex-diff r2 F1 [blocker] a single & before a disruptive command is dropped with a git segment => fixed (61fc07f82)
