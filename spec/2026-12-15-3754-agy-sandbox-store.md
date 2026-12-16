@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3754
 intent: intent/2026-12-15-3754-agy-sandbox-store.md
 ---
