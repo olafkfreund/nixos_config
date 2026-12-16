@@ -312,7 +312,7 @@ p510: _require-main
     #!/usr/bin/env bash
     set -euo pipefail
     # One lease for the session clearing and the switch; the inner `just` re-enters it (#3767).
-    [ -n "${DEPLOY_HOLD_UNIT:-}" ] || exec env DEPLOY_HOLD_LABEL=p510 ./scripts/deploy-hold.sh p510 -- just p510
+    [ "${DEPLOY_HOLD_RECIPE:-}" = "p510@p510" ] || exec env DEPLOY_HOLD_LABEL=p510 DEPLOY_HOLD_RECIPE="p510@p510" ./scripts/deploy-hold.sh p510 -- just p510
     just p510-clear-sessions
     ./scripts/sync-remote-checkout.sh around p510 -- nixos-rebuild switch --flake .#p510 --target-host p510 --build-host p510 --sudo --no-reexec --keep-going
 
@@ -330,7 +330,7 @@ p510: _require-main
 p510-clear-sessions:
     #!/usr/bin/env bash
     set -uo pipefail
-    [ -n "${DEPLOY_HOLD_UNIT:-}" ] || exec env DEPLOY_HOLD_LABEL=p510-clear-sessions ./scripts/deploy-hold.sh p510 -- just p510-clear-sessions
+    [ "${DEPLOY_HOLD_RECIPE:-}" = "p510-clear-sessions@p510" ] || exec env DEPLOY_HOLD_LABEL=p510-clear-sessions DEPLOY_HOLD_RECIPE="p510-clear-sessions@p510" ./scripts/deploy-hold.sh p510 -- just p510-clear-sessions
     echo "🧹 Clearing stale olafkfreund sessions on p510..."
     ssh p510 'bash -s' <<'REMOTE'
     set -uo pipefail
@@ -372,7 +372,7 @@ diff HOST:
 cleanup GENERATIONS="7":
     #!/usr/bin/env bash
     set -euo pipefail
-    [ -n "${DEPLOY_HOLD_UNIT:-}" ] || exec env DEPLOY_HOLD_LABEL=cleanup ./scripts/deploy-hold.sh "$(hostname)" -- just cleanup {{GENERATIONS}}
+    [ "${DEPLOY_HOLD_RECIPE:-}" = "cleanup@$(hostname)" ] || exec env DEPLOY_HOLD_LABEL=cleanup DEPLOY_HOLD_RECIPE="cleanup@$(hostname)" ./scripts/deploy-hold.sh "$(hostname)" -- just cleanup {{GENERATIONS}}
     echo "🧹 Cleaning up old generations (keeping {{GENERATIONS}})..."
     sudo nix-collect-garbage --delete-older-than {{GENERATIONS}}d
     echo "🧹 Optimizing nix store..."
@@ -451,9 +451,9 @@ secrets-status-host HOST:
 [group('secrets')]
 fix-agenix-remote HOST:
     #!/usr/bin/env bash
-    set -uo pipefail
+    set -euo pipefail
     # One lease for stop, remove and start (#3767).
-    [ -n "${DEPLOY_HOLD_UNIT:-}" ] || exec env DEPLOY_HOLD_LABEL=fix-agenix-remote ./scripts/deploy-hold.sh {{HOST}} -- just fix-agenix-remote {{HOST}}
+    [ "${DEPLOY_HOLD_RECIPE:-}" = "fix-agenix-remote@{{HOST}}" ] || exec env DEPLOY_HOLD_LABEL=fix-agenix-remote DEPLOY_HOLD_RECIPE="fix-agenix-remote@{{HOST}}" ./scripts/deploy-hold.sh {{HOST}} -- just fix-agenix-remote {{HOST}}
     echo "🔧 Attempting to fix agenix issues on {{HOST}}..."
     ssh {{HOST}} "sudo systemctl stop agenix || true"
     ssh {{HOST}} "sudo rm -rf /run/agenix.d || true"

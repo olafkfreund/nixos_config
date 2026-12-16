@@ -583,6 +583,33 @@ class Single(GateCase):
         self.commit()
         self.assertIn(f"not declared in files: other ({self.path})", self.check(1))
 
+    def test_renamed_undeclared_source_fails(self):
+        self.write("seed", "a file from main, not in files:\n" * 20)
+        self.base = self.commit()
+        plan = self.plan.replace("files:\n  - code", "files:\n  - code\n  - moved")
+        self.approve(plan)
+        self.record(plan, path=self.path)
+        self.git("mv", "seed", "moved")
+        self.commit()
+        self.assertIn(f"not declared in files: seed ({self.path})", self.check(1))
+
+    def test_two_plans_share_one_scope(self):
+        other = "plan/2026-12-16-3768-other.md"
+        self.approve()
+        self.write(
+            other,
+            self.plan.replace("issue: 3767", "issue: 3768").replace(
+                "files:\n  - code", "files:\n  - extra"
+            ),
+        )
+        self.commit("docs(plan): approve 2026-12-16-3768-other (#3768)")
+        self.record(path=self.path)
+        self.write("extra", "declared by the other plan")
+        self.commit()
+        out = self.check(0)
+        self.assertIn("covered: " + other, out)
+        self.assertNotIn("not declared in files:", out)
+
     def test_heavy_needs_intent_and_spec(self):
         plan = self.plan.replace("standard — a gate", "heavy — a gate")
         self.approve(plan)

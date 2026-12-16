@@ -33,9 +33,11 @@ VERB = re.compile(
     r"|nix store optimise|check-boot-space\.sh .*--clean|update-commit-deploy\.sh(?!.*--no-deploy)"
 )
 REEXEC = re.compile(
-    r'^\[ -n "\$\{DEPLOY_HOLD_UNIT:-\}" \] \|\| exec env DEPLOY_HOLD_LABEL=(\S+) '
-    r"\./scripts/deploy-hold\.sh \S+ -- just (\S+)"
+    r'^\[ "\$\{DEPLOY_HOLD_RECIPE:-\}" = "([^"@]+)@([^"]+)" \] \|\| exec env '
+    r'DEPLOY_HOLD_LABEL=(\S+) DEPLOY_HOLD_RECIPE="\1@\2" \./scripts/deploy-hold\.sh (\S+) -- just (\S+)'
 )
+# Lines a re-exec may follow: the shebang and shell options.
+PREAMBLE = re.compile(r"^(#!|set -)")
 
 
 def recipes(text):
@@ -70,9 +72,16 @@ def main():
             if "deploy-hold.sh" in line and not REEXEC.match(line)
         ]
         if reexec:
-            label, again = reexec[0][1], reexec[0][2]
-            if label != name or again != name:
-                errors.append(f"{name}: re-exec names {label}/{again}")
+            mark, host, label, target, again = reexec[0].groups()
+            if not mark == label == again == name or host != target.strip('"'):
+                errors.append(
+                    f"{name}: re-exec names {mark}@{host}/{label}/{target}/{again}"
+                )
+            first = next(line for line in lines if not PREAMBLE.match(line.strip()))
+            if not REEXEC.match(first.strip()):
+                errors.append(
+                    f"{name}: a line runs before the lease: {first.strip()[:80]}"
+                )
             if direct:
                 errors.append(
                     f"{name}: re-executes under the lease and calls deploy-hold again"

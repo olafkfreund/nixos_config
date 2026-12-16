@@ -395,6 +395,16 @@ CASES += [
         2,
         "#3767 raw: switch after git",
     ),
+    (
+        "c3lzdGVtY3RsIHJlc3RhcnQgcHJpdmF0ZS1zdG9wLnNlcnZpY2U=",
+        2,
+        "#3767 raw: verb inside an argument",
+    ),
+    (
+        "Z2l0IGNvbW1pdCAtbSAiJChzeXN0ZW1jdGwgcmVzdGFydCB4c3ZjKSI=",
+        2,
+        "#3767 raw: substitution in git",
+    ),
 ]
 
 # Raw disruptive commands: blocked under a held lease, posted when it is free.
@@ -408,6 +418,8 @@ RAW = {
     "#3767 raw: systemctl restart",
     "#3767 raw: quoted remote restart",
     "#3767 raw: switch after git",
+    "#3767 raw: verb inside an argument",
+    "#3767 raw: substitution in git",
 }
 missing = RAW - {label for _, _, label in CASES}
 assert not missing, missing
@@ -488,7 +500,10 @@ for mode in ("free", "held"):
             )
     got = settle(expected_posts)
     ok = len(got) == expected_posts and all(
-        line.startswith("raw: ") and " on " in line and "SENTINEL" not in line
+        line.startswith("raw: ")
+        and " on " in line
+        and "SENTINEL" not in line
+        and "private" not in line
         for line in got
     )
     fail += not ok

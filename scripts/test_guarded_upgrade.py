@@ -1729,6 +1729,23 @@ class DeployHold(unittest.TestCase):
         for text in (who, bus.read_text()):
             self.assertNotIn("SENTINEL", text)
 
+    def test_an_interrupted_run_posts_its_end_once(self):
+        proc = self.start("sh", "-c", 'echo $$ > "$M"; exec sleep 30')
+        self.started_pid()
+        proc.terminate()
+        proc.communicate(timeout=20)
+        bus = self.tmp / "bus"
+        self.wait_for(
+            lambda: bus.exists() and len(bus.read_text().splitlines()) == 2,
+            5,
+            "two posts",
+        )
+        time.sleep(0.5)  # and no third
+        self.assertEqual(
+            sorted(bus.read_text().splitlines()),
+            ["end: sh on testhost, stopped", "start: sh on testhost"],
+        )
+
     def test_a_failed_post_keeps_the_exit_status(self):
         proc = self.start("sh", "-c", 'echo $$ > "$M"; exit 3', BUS_RC="1")
         _, err = proc.communicate(timeout=20)

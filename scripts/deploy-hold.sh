@@ -168,6 +168,8 @@ stop_child() {
 release() {
   trap - EXIT INT TERM HUP
   stop_child
+  # A run that posted a start and did not reach its own end post (#3767).
+  [ -z "${started:-}" ] || bus_post "end: $label on $host, stopped"
   # A hold that has already ended needs no release.
   on_host "sudo systemctl stop $unit 2>/dev/null || ! systemctl is-active --quiet $unit" \
     || echo "deploy-hold: could not release $unit on $host; run: ssh $host sudo systemctl stop $unit" >&2
@@ -200,6 +202,7 @@ fi
 # 1 s waits let an INT/TERM/HUP trap run at once. Bash gives a background job
 # /dev/null as stdin, so hand it ours explicitly (#3767).
 bus_post "start: $label on $host"
+started=1
 export DEPLOY_HOLD_UNIT=$unit DEPLOY_HOLD_HOST=$host
 exec 3<&0
 "$@" <&3 &
@@ -225,5 +228,6 @@ done
 rc=0
 wait "$child" || rc=$?
 child=
+started=
 bus_post "end: $label on $host, exit $rc"
 exit "$rc"

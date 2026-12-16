@@ -464,7 +464,9 @@ def declared_files(source):
 
 def changed_files(base, head="HEAD"):
     """Paths changed on the branch since its merge base with base."""
-    out = git("diff", "--name-only", "-z", f"{base}...{head}").stdout.decode()
+    out = git(
+        "diff", "--name-only", "--no-renames", "-z", f"{base}...{head}"
+    ).stdout.decode()
     return [f for f in out.split("\0") if f]
 
 
@@ -772,6 +774,7 @@ def main():
             print("body check skipped (no --body-file)")
     blocks = {}
     malformed = False
+    scope, scoped = [], []  # files: of every plan the PR carries (#3767)
     for path in paths:
         try:
             if not (match := NAME.fullmatch(path)):
@@ -827,13 +830,9 @@ def main():
                 ):
                     errors.append("Done when ids do not match the intent")
             if implementing and not args.pr_body and int(match[1]) >= SINGLE_FROM:
-                own = {f"{d}/{Path(path).name}" for d in ("intent", "spec", "plan")}
-                declared = declared_files(source)
-                for f in changed_files(revision(base), head):
-                    if f not in own and not any(
-                        fnmatch.fnmatchcase(f, d) for d in declared
-                    ):
-                        errors.append(f"not declared in files: {f} ({path})")
+                scope += [f"{d}/{Path(path).name}" for d in ("intent", "spec", "plan")]
+                scope += declared_files(source)
+                scoped.append(path)
             outcomes = [o for o, _, _ in rows]
             if implementing:
                 if status == "draft":
@@ -865,6 +864,10 @@ def main():
         except ValueError as exc:
             errors.append(f"{path}: {exc}")
             malformed = True
+    if scoped:
+        for f in changed_files(revision(base), head):
+            if not any(fnmatch.fnmatchcase(f, d) for d in scope):
+                errors.append(f"not declared in files: {f} ({', '.join(scoped)})")
     if implementing and body is not None and not args.pr_body:
         check_body(body, blocks, errors)
     for error in errors:
