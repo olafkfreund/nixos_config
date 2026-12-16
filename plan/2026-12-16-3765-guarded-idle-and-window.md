@@ -164,36 +164,44 @@ the gate work against each other's files.
 
 ## Deviations
 
-- Step 1: `wait_for_runners()` takes no `clock`/`sleep` parameters. Defaults bound at definition time would
-  escape the suite's existing `gu.time.sleep` patch, so it calls `time.sleep` and `datetime.now` (through a
-  new `in_window()` helper), and the tests patch those module attributes. The existing default-window
-  assertion in `Overrides.test_environment_overrides_and_defaults` moves from `"4-5"` to `"4-7"`, and there
-  are 96 tests, not 95.
-- Step 2: the beat's `jq` check is `jq -se 'length == 1 and (.[0] | type == "object" and .appInhibitors == [])'`
-  instead of the plan's `jq -e 'type == "object" and .appInhibitors == []'`. `jq -e` decides on the last value
-  of a stream, so a response of two objects ending in an empty list would have published (codex diff r1 F1).
+- Step 1: `wait_for_runners()` takes no `clock`/`sleep` parameters. Defaults bound at definition time
+  would escape the suite's `gu.time.sleep` patch, so it calls `time.sleep` and `datetime.now` (through a
+  new `in_window()` helper), and the tests patch those. The existing default-window assertion in
+  `Overrides.test_environment_overrides_and_defaults` moves from `"4-5"` to `"4-7"`: 96 tests, not 95.
+- Step 2: the beat's check is
+  `jq -se 'length == 1 and (.[0] | type == "object" and .appInhibitors == [])'`, not the plan's
+  `jq -e 'type == "object" and .appInhibitors == []'`. `jq -e` decides on the last value of a stream, so
+  two objects ending in an empty list would have published (codex-diff r1 F1).
 
 ## Evidence
 
 - 1: `cd scripts && python3 -m unittest test_guarded_upgrade` → Ran 96 tests, OK
-- 1 red: `python3 -m unittest test_guarded_upgrade.RunnerWait` (new tests against origin/main's guarded_upgrade.py) → FAILED (errors=4)
-- 2: `nix eval .#nixosConfigurations.razer.config.systemd.timers.nixos-upgrade.timerConfig --json` → {"OnCalendar":["06:00"],"Persistent":true,"RandomizedDelaySec":"15min"}
-- 2: `bash -n` on the evaluated guarded-idle-beat script → ok; `nix eval --raw` toplevel drvPath for p620 and razer → both evaluate; `just check-syntax` → All Nix files have valid syntax
-- 2: `beat-stub.sh beat.sh <owner> <shell>` (one beat iteration, stubbed busctl and omarchy-shell, existing report) → helper/ok: report written; helper/inhibited, helper/fail-json (prints valid JSON, exits 1), helper/garbage, helper/stream (two objects, last one empty) and other-owner/ok: no report
-- 2 red: `beat-stub.sh beat-old.sh helper ok` (main's beat, shell owns ScreenSaver, no inhibits) → no report
+- 1 red: `python3 -m unittest test_guarded_upgrade.RunnerWait` → FAILED (errors=4) on origin/main's script
+- 1: a873ad892
+- 2: `nix eval .#nixosConfigurations.razer.config.systemd.timers.nixos-upgrade.timerConfig` → 06:00, 15min
+- 2: `bash -n beat.sh` → ok (the evaluated guarded-idle-beat script)
+- 2: `nix eval --raw .#nixosConfigurations.razer.config.system.build.toplevel.drvPath` → evaluates
+- 2: `nix eval --raw .#nixosConfigurations.p620.config.system.build.toplevel.drvPath` → evaluates
+- 2: `just check-syntax` → All Nix files have valid syntax
+- 2: `beat-stub.sh beat.sh helper ok` → report written
+- 2: `beat-stub.sh beat.sh helper inhibited|fail-json|garbage|stream` → no report in each case
+- 2: `beat-stub.sh beat.sh other ok` → no report (foreign ScreenSaver owner)
+- 2 red: `beat-stub.sh beat-old.sh helper ok` → no report (main's beat, shell owns ScreenSaver)
+- 2: 574e2043b
 - 3: `markdownlint-cli2 docs/applications/guarded-upgrade.md` → Summary: 0 error(s)
-- O2: `beat-stub.sh` fail-closed cases above → no report in every inhibited, failed or foreign-owner case (pre-merge part; live check stays post-merge)
-- O3: `cd scripts && python3 -m unittest test_guarded_upgrade.RunnerWait` → Ran 4 tests, OK (includes test_p620_stages_in_the_same_run_once_the_runners_free_up)
+- 3: 9d440b952
+- O2: `beat-stub.sh beat.sh helper fail-json` → no report (pre-merge part; the live check is post-merge)
+- O3: `cd scripts && python3 -m unittest test_guarded_upgrade.RunnerWait` → Ran 4 tests, OK
 
 ## Review triage
 
 - codex-plan r1: 5 findings
-- codex-plan r1 F1 [blocker] the beat can publish after a failed status query (`|| true` discards the exit status) => fixed (status assignment moved into the `if`, object type required, stub check added to step 2)
-- codex-plan r1 F2 O2 check can pass without exercising the beat; O1 should confirm stay-awake and freshness after a reporter restart => fixed (Post-merge 2 and 3 rewritten, pre-merge stub run added)
-- codex-plan r1 F3 O3 marked pre-merge but proven only post-merge; wait tests do not show main() uses it => fixed (main("p620") test added to step 1)
-- codex-plan r1 F4 the last retry can start staging outside the window => fixed (window rechecked after each sleep, test case 3 extended)
-- codex-plan r1 F5 06:00 is not guaranteed ordering; persistent catch-up undocumented => fixed (step 3 documents both, canary named as the guarantee)
+- codex-plan r1 F1 [blocker] beat can publish after a failed status query (`|| true`) => fixed (3817ac2c9)
+- codex-plan r1 F2 O2 check can pass without exercising the beat; O1 needs stay-awake => fixed (3817ac2c9)
+- codex-plan r1 F3 O3 pre-merge but proven post-merge; main() use untested => fixed (3817ac2c9)
+- codex-plan r1 F4 the last retry can start staging outside the window => fixed (3817ac2c9)
+- codex-plan r1 F5 06:00 is not guaranteed ordering; persistent catch-up undocumented => fixed (3817ac2c9)
 - codex-diff r1: 3 findings
-- codex-diff r1 F1 [blocker] the beat publishes on a two-object status stream because `jq -e` uses the last result => fixed (`jq -se` with `length == 1`; stub stream case added, recorded under Deviations)
-- codex-diff r1 F2 the new main() test passes False, the plan says main("p620", True) => fixed (test now passes True; 96 tests OK)
-- codex-diff r1 F3 docs apply "still needs the canary" to both timers and blur staging and activation => fixed (catch-up sentence split by host)
+- codex-diff r1 F1 [blocker] two-object status stream publishes, `jq -e` uses the last value => fixed (d793b36b0)
+- codex-diff r1 F2 new main() test passes False, the plan says main("p620", True) => fixed (d793b36b0)
+- codex-diff r1 F3 docs blur staging and activation in the catch-up note => fixed (d793b36b0)
