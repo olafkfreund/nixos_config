@@ -574,9 +574,32 @@ def _peek_cli(room: str) -> int:
     return 1
 
 
+def _post_cli(room: str, text: str) -> int:
+    """Post one line for a script (deploy-hold, the bus hook): 0 posted, 1 not.
+
+    Prints only the error's type: a message could carry a URL or a header.
+    """
+    import logging
+    import sys
+
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    try:
+        post(room, text)
+    except Exception as e:  # any failure is "not posted"; the caller carries on
+        print(f"agent-bus: post failed ({type(e).__name__})", file=sys.stderr)
+        return 1
+    return 0
+
+
 if __name__ == "__main__":
     import sys
 
+    if "--post" in sys.argv:
+        argv = sys.argv[sys.argv.index("--post") + 1 :]
+        if len(argv) != 2:
+            print("usage: agent-bus-mcp --post ROOM TEXT", file=sys.stderr)
+            raise SystemExit(2)
+        raise SystemExit(_post_cli(*argv))
     if "--peek" in sys.argv:
         argv = sys.argv[sys.argv.index("--peek") + 1 :]
         raise SystemExit(_peek_cli(argv[0] if argv else DEFAULT_ROOM))

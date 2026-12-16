@@ -360,6 +360,7 @@ None yet.
 - 2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
 - 3: `python3 -I scripts/test-rule-text.py` → ok: rule text agrees in 4 files
 - 3: scripts/test-rule-text.py
+- 4: `AGENT_BUS_MODULE=… <agent-bus-mcp python env> pkgs/agent-bus-mcp/test_agent_bus_mcp.py` → agent-bus-mcp self-check passed
 
 ## Review triage
 

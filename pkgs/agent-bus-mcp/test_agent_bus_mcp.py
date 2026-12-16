@@ -245,6 +245,15 @@ with tempfile.TemporaryDirectory() as tmp:
     m._client = lambda name: (_ for _ in ()).throw(httpx.ConnectError("down"))
     assert m._peek_cli("#agents:example.org") == 0
 
+    # --post is for scripts: 1 and a type-only message on failure, never a raise.
+    sent = []
+    real_post = m.post
+    m.post = lambda room, text: sent.append((room, text))
+    assert m._post_cli("#agents", "start: gc on p620") == 0
+    assert sent == [("#agents", "start: gc on p620")], sent
+    m.post = real_post
+    assert m._post_cli("#agents", "x") == 1  # _client still raises ConnectError
+
     # --- a first read is the newest page ------------------------------------
     # With no cursor, /messages dir=f starts at the room's creation, so a fresh
     # session read six-week-old history as "recent" (#2315). The first read must
