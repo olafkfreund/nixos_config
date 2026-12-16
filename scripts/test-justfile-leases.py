@@ -94,6 +94,10 @@ def main():
                 )
         if not direct:
             errors.append(f"{name}: takes no lease")
+        # Posts and the holder file name the recipe, not the command (#3768).
+        for line in direct:
+            if f"DEPLOY_HOLD_LABEL={name} ./scripts/deploy-hold.sh" not in line:
+                errors.append(f"{name}: direct lease without its recipe label")
     for name in sorted(DELEGATING):
         for line in body.get(name, []):
             if "deploy-hold.sh" in line or (VERB.search(line) and "just " not in line):
