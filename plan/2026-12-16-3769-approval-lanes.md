@@ -29,6 +29,10 @@ files:
   - modules/programs/claude-code-managed.nix
   - modules/programs/ctx-guard-adapter.sh
   - modules/programs/ctx-guard-adapter.test.sh
+  - modules/programs/claude-coder-guard.sh  # first stderr line (step 4)
+  - modules/programs/claude-coder-guard.test.sh
+  - modules/programs/agy-guard-adapter.test.sh  # deny, timeout and error through the wrapped guard (step 5)
+  - modules/programs/agy-host-guard-adapter.test.sh
   - Justfile
 dependencies: []
 ---
@@ -62,24 +66,44 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
   `guard <name> timed out; blocked`, in `open` mode it allows with one stderr line saying the command ran unchecked.
   The log is `${XDG_STATE_HOME:-$HOME/.local/state}/claude-hooks/blocks.jsonl`, appended under `flock`, mode 0600,
   one `jq -nc` object per line: `{ts, host, hook, mode, outcome, exit, ms, program, cmd_sha256, reason, project}`.
-  `program` is the command's first word, `cmd_sha256` hashes the full command, `reason` is the guard's first stderr
-  line cut to 160 characters with token shapes replaced by `[redacted]` (`gh[pousr]_…`, `github_pat_…`, `sk-…`,
-  `xox[abp]-…`, any run of 32 or more base64 or hex characters, and `NAME=value` where the name contains `TOKEN`,
-  `SECRET`, `KEY`, `PASS` or `AUTH`), and `project` is the basename of `CLAUDE_PROJECT_DIR`. The command text and
-  the environment are never written, and a failed append never fails the command.
+  `program` is the basename of the command's first word only when it matches `^[A-Za-z0-9._+-]{1,64}$` (an
+  assignment, a quoted string or anything else is logged as `?`), `cmd_sha256` hashes the full command, `reason` is
+  the guard's first stderr line cut to 160 characters with token shapes replaced by `[redacted]` (`gh[pousr]_…`,
+  `github_pat_…`, `sk-…`, `xox[abp]-…`, any run of 32 or more base64 or hex characters, and `NAME=value` where the
+  name contains `TOKEN`, `SECRET`, `KEY`, `PASS` or `AUTH`), and `project` is the basename of
+  `CLAUDE_PROJECT_DIR`. The command text and the environment are never written, and a failed append never fails
+  the command.
+- **A guard's first stderr line is its own text.** Redaction is a second layer, not the guarantee: every guard that
+  hook-log wraps puts only guard-owned text (the rule, a fixed program name) on its first stderr line and any
+  caller-supplied text (arguments, recipe names, a nested guard's message) on later lines, which the user still
+  sees but the log never stores. Today three guards break this: the shared-checkout guard (`deny("git checkout " +
+  …)`, `claude-code-managed.nix` lines 478-528), the coder guard's `just $recipe` message
+  (`claude-coder-guard.sh` line 94) and the ctx adapter, which appends the refusing guard's stderr (line 72).
 - **Which guards fail closed** (owner decision): p510 deploy guard, shared-checkout guard, context-mode adapter and
   coder guard stay `closed`. The bus-announce guard is `open`: by its own comment, "a prompt, not a wall".
+- **Every registration of a guard is wrapped, for every provider (O4).** One wrapped script per guard,
+  `logged <name> <mode> <limit> <script>` (a `writeShellScript` that `exec`s hook-log), replaces the bare script
+  wherever a hook runs it: Claude Code's settings, the Claude coder agent's embedded hook (`coderAgent`'s `@guard@`,
+  line 446), the three coder-guard `/etc` sources (lines 1221, 1225, 1311), Codex's host-guard `/etc` sources (line
+  1226 on), and the guard paths substituted into the two agy adapters (`agyGuardScript`'s `@guard@`, line 433, and
+  `agyHostGuardScript`'s `@guards@`, line 441). agy denies with exit 0 and a JSON body (`agy-guard-adapter.sh`
+  line 31), so hook-log never wraps an adapter: it wraps the guards *inside* it, which speak exit 2, and the adapter
+  still translates their result into agy's JSON.
 - **Limits.** The three `guardOn` guards: hook `timeout` 5 → 10, wrapper limit 8. The context-mode adapter already
   has hook `timeout = 15` (`claude-code-managed.nix` line 706, not 5 as the spec assumed): wrapper limit 13, hook
   timeout unchanged. The coder guard's installers use `timeout = 10` (Codex line 1243, agy
-  `antigravity-config.nix`): wrapper limit 8.
+  `antigravity-config.nix`): wrapper limit 8. Inside the agy host adapter, which runs up to three guards in turn
+  under one 10 s hook, each wrapped guard gets limit 3.
 - **The one-week review (O5).** `hook-log report [--since 7d]` prints counts by hook, outcome and reason and the ten
-  most-blocked `cmd_sha256` with their `program`. Seven days after the deploy, the manager runs it on p620 and razer
-  and posts one row per blocking rule on #3769; the owner decides fix, remove or keep, and fixes are a follow-up.
+  most-blocked `cmd_sha256` with their `program`. Seven days after each host's own deploy, the manager runs it on
+  that host and posts one row per blocking rule on #3769; the owner decides fix, remove or keep. O5 is ticked only
+  when every row is either kept by the owner or its fix or removal has merged (linked PR), as the intent requires.
 - **The context-mode contradiction is fixed now.** context-mode tells agents to use `ctx_execute` with `file`, and
-  `ctx-guard-adapter.sh` refuses any `file`. The adapter accepts `file` when its real path lies inside the run root
-  it already resolves; `file` outside the root, and any language but shell, stay refused. The policy says so in one
-  line.
+  `ctx-guard-adapter.sh` refuses any `file`. The adapter accepts `file` when it is an absolute path whose real path
+  (symlinks resolved) lies inside the run root it already resolves. A relative path is refused with "use an
+  absolute path": the hook's working directory is not the executor's, so a relative path cannot be checked against
+  the object the executor opens. `file` outside the root, a path that fails to resolve, and any language but shell
+  stay refused. The policy says so in one line.
 
 ## Done when
 
@@ -88,7 +112,7 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
 | O1 light and standard tasks have one file and one approval; heavy tasks keep three | `python3 -I scripts/test_check_plan_evidence.py` single-lane cases (step 1); policy and skill text (step 2) | pre-merge |
 | O2 both lanes keep the cross-provider plan and diff reviews; the checker accepts the one-file form and still enforces three files for heavy | step 1 heavy-tier and `spec:` fixtures fail; step 2 eval shows the review rules unchanged | pre-merge |
 | O3 one session per batch, with a handoff note command | `bash modules/programs/session-note.test.sh` (step 3); the skill in the home build | pre-merge |
-| O4 every hook block is logged; a timed-out guard denies unless it is the bus-announce guard | `bash modules/programs/hook-log.test.sh` (step 4); step 5 eval of the wired hooks | pre-merge |
+| O4 every hook block is logged; a timed-out guard denies unless it is the bus-announce guard | `bash modules/programs/hook-log.test.sh` incl. the leak test (step 4); step 5 builds of every registration for Claude Code, Codex and agy, and the agy adapter tests | pre-merge |
 | O5 after a week of the log, wrong blocks are fixed or removed, and the context-mode rules agree | `bash modules/programs/ctx-guard-adapter.test.sh` (step 6); `hook-log report --since 7d` on p620 and razer, decided on #3769 | post-merge |
 
 ## Steps
@@ -105,11 +129,15 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
    - `approval_commit` (line 123) and the undeclared-files rule are unchanged.
    - `scripts/test_check_plan_evidence.py`: fixtures for a passing single-lane plan (own outcomes, Done when,
      evidence); a heavy tier; a `spec:` field; no `## Proposed outcome`; `lane: single` on issue 3700; `lane: other`;
-     `--pr-body` on a single-lane plan; and an existing three-file plan fixture unchanged.
+     `--pr-body` on a single-lane plan; and an existing three-file plan fixture unchanged. Each negative fixture
+     asserts its own diagnostic text (the heavy-tier message, "refuse spec:", the missing-section message, the
+     issue-number message, the unknown-lane message), not only a non-zero exit, because the old checker already
+     fails every plan without `spec:` (line 350) for a different reason.
    → verify by `python3 -I scripts/test_check_plan_evidence.py` (all pass).
    Red: `git stash` is denied here, so copy the unmodified script aside first
-   (`git show HEAD:scripts/check_plan_evidence.py > /tmp/claude-1000/cpe-old.py`) and run the new failing-case
-   fixtures against it: each of them passes there (wrongly), and the passing single-lane fixture fails there.
+   (`git show HEAD:scripts/check_plan_evidence.py > /tmp/claude-1000/cpe-old.py`) and run the fixtures against it:
+   the valid single-lane fixture fails there with "missing spec: field" (the red that matters), and each negative
+   fixture fails there without its new diagnostic, so its message assertion fails.
    Deps: none
    Traps: the approval lock reads the subject `docs(plan): approve <slug> (#<n>)`; do not change it. `git stash`
    is denied by hook. typos and markdownlint run on pre-push (MD013 ≤120, MD033 bare tags) for any `.md` fixture.
@@ -128,14 +156,19 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
    - `home/development/claude-code-skills/artifact-workflow/SKILL.md`: the Stages table and rules (lines 18-30)
      describe both lanes; a "Single-file plan template" follows the plan template (after line 197), with the
      frontmatter and section order above; the Covered-plans list gains the `lane:` rules from step 1.
-   → verify by `nix eval --raw .#nixosConfigurations.p620.config.environment.etc."claude-code/CLAUDE.md".source`
-   then `grep -c 'lane: single'` on the result (≥ 1) and `grep -c 'diff review'` (unchanged from `HEAD`); and
-   `nix eval .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.file --apply builtins.attrNames`
-   evaluates (the `agent-rules.nix` asserts run there).
+   → verify by building all three generated policies, with `c=.#nixosConfigurations.p620.config` and the dotted
+   names shell-quoted: `nix build --no-link --print-out-paths "$c"'.environment.etc."claude-code/CLAUDE.md".source'`,
+   then `"$c"'.home-manager.users.olafkfreund.home.file.".codex/AGENTS.md".source'` and `".gemini/AGENTS.md"`.
+   In each: `grep -c 'lane: single'` ≥ 1; `grep -F` finds the session-per-batch bullet and the ctx shell-only line
+   (Codex and agy files included, which proves they sit before the mechanics heading); and `grep -F` finds the
+   plan-review sentence and the diff-review sentence word for word as at `HEAD` (copied from `git show HEAD:…`
+   into the check), not a count. The build itself runs the `agent-rules.nix` asserts.
    Deps: 1 (the skill cites the checker's rules)
    Traps: the two `agent-rules.nix` markers (the mechanics heading and the "Load it" sentence) must stay exact, or
-   evaluation fails by design. The "Working style" section sits after the mechanics heading and is Claude-only, so
-   the session rule goes in Team policy. markdownlint MD013 ≤120; wrap `<slug>` and `<n>` in backticks (MD033).
+   evaluation fails by design. `agent-rules.nix` line 64 refuses a Codex `AGENTS.md` over 32 KiB: the added text
+   must fit, so state each rule in a line and leave the template in the skill. The "Working style" section sits
+   after the mechanics heading and is Claude-only, so the session rule goes in Team policy.
+   markdownlint MD013 ≤120; wrap `<slug>` and `<n>` in backticks (MD033).
    Skills: artifact-workflow
 
 3. The handoff note: `session-note` script, skill and SessionStart hook.
@@ -155,7 +188,11 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
      `session-note = { src = ./session-note; to = everyAgent; };`.
    - `modules/programs/session-note.test.sh` (new) and a line in the Justfile `test-guards` recipe (lines 175-190).
    → verify by `bash modules/programs/session-note.test.sh` in a temporary `XDG_STATE_HOME`: a note 4 days old is
-   printed, one 8 days old is not, none prints nothing with exit 0, and `path` creates a 0700 folder.
+   printed, one 8 days old is not, none prints nothing with exit 0, and `path` creates a 0700 folder. Then the
+   installed parts: `nix eval '.#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.file'
+   --apply builtins.attrNames` lists `.claude/skills/session-note/SKILL.md` and
+   `.agents/skills/session-note/SKILL.md`, and `jq` on the built `managed-settings.json` (step 5's build) finds a
+   `session-note latest` command in the `SessionStart` entry whose matcher is `startup|resume`.
    Deps: none
    Traps: the note holds private paths and is never committed. The hook must exit 0 on any error. typos spell check
    on the skill text.
@@ -170,15 +207,27 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
    - `modules/programs/claude-code-managed.nix`: `hookLog = pkgs.writeShellScriptBin "hook-log"` with `jq`,
      `coreutils` and `util-linux` (`flock`) substituted the way `ctxGuardAdapter` substitutes `@jq@`; add to
      `environment.systemPackages` so the owner can run `hook-log report`.
+   - The guards' first stderr lines (summary above): the shared-checkout guard's `deny(what)` prints a fixed rule
+     line ("BLOCKED by managed-settings shared-checkout guard: a branch change in the shared checkout") and `what`
+     on the next line; the coder guard's `just` case prints "a just recipe that deploys a host" with the recipe on
+     the next line; the ctx adapter's refusal line ends at `refused by <guard> (exit <rc>)` with the guard's own
+     stderr on the following lines.
    - `modules/programs/hook-log.test.sh` (new) with stub guards, and a line in the Justfile `test-guards` recipe:
      allow writes no line; deny writes a `deny` line and exits 2; a `sleep 20` guard with limit 2 denies in `closed`
      and allows in `open`, both writing `timeout`; a reason holding `ghp_` plus 36 characters is logged as
-     `[redacted]`; no line contains the command text; the log file is mode 0600; an unwritable log still returns the
-     guard's decision.
+     `[redacted]`; a first word of `TOKEN=x`, of a quoted string and of a 200-character word each logs `program`
+     as `?`; no line contains the command text; the log file is mode 0600; an unwritable log still returns the
+     guard's decision. Payloads come in each provider's shape: Claude Code's, Codex's and the agy adapters'
+     translated payload.
+   - A leak test over the real guards, in the same file: each closed guard is driven with a command that trips it
+     and carries a short synthetic marker (`ZQXV7` plus a digit, nothing shaped like a token, so redaction cannot
+     be what removes it) in its arguments, recipe name or nested message. The marker must appear nowhere in
+     `blocks.jsonl` nor in `hook-log report` output.
    → verify by `bash modules/programs/hook-log.test.sh`.
    Red: delete the redaction `sed` from a copy of `hook-log.sh` and point the test at it
    (`HOOK_LOG=/tmp/claude-1000/hook-log-nored.sh bash modules/programs/hook-log.test.sh`): the token case fails.
-   Then the same with `open` treated as `closed`: the open-mode case fails.
+   Then the same with `open` treated as `closed`: the open-mode case fails. Then the unmodified shared-checkout
+   guard and ctx adapter (copied aside with `git show HEAD:…`): the leak test fails, naming the marker.
    Deps: none
    Traps: the test writes payloads from a file, never as a typed command line: the bus guard matches words in
    command text. Never print the environment, even in a failing test. `writeShellScript` text: `''${` escapes only.
@@ -192,29 +241,47 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
      deployGuardScript`.
    - `ctxGuardHooks` (line 701): `command = "${hookLog}/bin/hook-log ctx-adapter closed 13 ${ctxGuardAdapter}"`,
      `timeout = 15` kept.
-   - The coder guard: the three `environment.etc."…/hooks/coder-guard".source` lines (1221, 1225, 1311) point at a
-     `writeShellScript` that `exec`s `hook-log coder closed 8 <guard>`. First confirm each installer's hook timeout
-     is at least 10 (Codex line 1243 and agy `antigravity-config.nix` show 10; read `agent-run.nix` and
-     `agent-mcp.nix` for the Claude worker and record what they use in Evidence). If any is below 10, stop and
-     record a deviation instead of wrapping it.
-   → verify by
-   `nix eval --raw .#nixosConfigurations.p620.config.environment.etc."claude-code/managed-settings.json".text`
-   piped to `jq '[.hooks.PreToolUse[].hooks[].command | select(test("hook-log"))] | length'` = 4 (three guards and
-   the ctx adapter, with every guard enabled on p620), then `just test-guards`.
-   Red: the same `nix eval` and `jq` on the unmodified tree (`git show HEAD:…` copied into a scratch worktree made
-   with `git worktree add --detach`) prints 0.
+   - `logged = name: mode: limit: script: pkgs.writeShellScript "logged-${name}" "exec ${hookLog}/bin/hook-log
+     ${name} ${mode} ${toString limit} ${script}"`, and every registration uses it (summary above): `coderAgent`'s
+     `@guard@`; the coder-guard `/etc` sources at lines 1221 and 1225 (`logged "coder" "closed" 8 …` of
+     `coderGuardScript` and `codexGuardScript`); Codex's host-guard `/etc` sources from line 1226 on; and inside
+     the agy adapters, `agyGuardScript`'s `@guard@` (limit 8) and `hostGuards`'s three paths as passed to
+     `agyHostGuardScript`'s `@guards@` (limit 3 each). Line 1311 keeps sourcing the agy adapter itself, unwrapped.
+     First confirm each installer's hook timeout is at least 10 (Codex line 1243 and agy `antigravity-config.nix`
+     show 10; read `agent-run.nix` and `agent-mcp.nix` for the Claude worker and record what they use in Evidence).
+     If any is below 10, stop and record a deviation instead of wrapping it.
+   → verify by building each effective registration, with the dotted names shell-quoted:
+     - `nix build --no-link --print-out-paths "$c"'.environment.etc."claude-code/managed-settings.json".source'`
+       (`c` as in step 2), then `jq`
+       asserting the exact set of PreToolUse commands: `hook-log bus-announce open 8 …`,
+       `hook-log shared-checkout closed 8 …`, `hook-log p510-deploy closed 8 …` (each with `timeout` 10 and
+       `onFailure` "block") and `hook-log ctx-adapter closed 13 …` (`timeout` 15), and no guard command without
+       `hook-log`. A destructive guard wired `open` fails this, which a count would not.
+     - The built `coder.md` (`etc."claude-code/.claude/agents/coder.md".source`): its hook command is a
+       `logged-coder` script. `cat` each `/etc` coder-guard and Codex host-guard source: each `exec`s hook-log
+       with the expected name, mode and limit.
+     - The built agy adapters: `grep -c 'logged-'` on `agy-coder-guard` = 1 and on `agy-host-guard` = 3.
+     - Then `just test-guards`, which drives the real agy adapters with a deny, a timeout and a guard error and
+       asserts each one's JSON decision and a logged line.
+   Red: the same builds and `jq` on the unmodified tree (`git show HEAD:…` copied into a scratch worktree made
+   with `git worktree add --detach`): the command-set assertion fails naming the unwrapped guards, and the agy
+   `grep -c` prints 0.
    Deps: 4
    Traps: a guard's own exit 2 must still deny (the wrapper passes it through); `onFailure = "block"` stays so a
-   broken wrapper blocks. Codex and agy run the same host guards through their own hook files (line 1245 on): they
-   are not rewired here.
+   broken wrapper blocks. Never wrap an agy adapter itself: it denies with exit 0 and JSON, which hook-log would
+   read as an allow and log nothing.
    Skills: nixos-standards
 
 6. `ctx-guard-adapter.sh`: accept `file` inside the run root.
    - Lines 21-30: drop `(.tool_input | has("file") | not)` from the shape check; after the run root is resolved
-     (line 52), if `.tool_input.file` is set, resolve it with `realpath -m` and deny unless it equals the root or
-     starts with `"$root/"`. `language` must still be `shell`.
-   - `modules/programs/ctx-guard-adapter.test.sh`: cases for `file` inside the root (allowed), outside it and via a
-     `..` path that leaves it (denied), and `language: python` (denied).
+     (line 52), if `.tool_input.file` is set: deny a relative path ("use an absolute path"); resolve an absolute
+     one with `realpath -e` (symlinks followed, must exist) and deny on failure; deny unless the result equals the
+     root or starts with `"$root/"`. `language` must still be `shell`.
+   - `modules/programs/ctx-guard-adapter.test.sh`, run with the test's working directory different from the run
+     root: an absolute `file` inside the root (allowed); outside it, via a `..` path that leaves it, and via a
+     symlink inside the root that points out of it (denied); a relative path (denied, even one that would resolve
+     inside the root from the hook's directory); a path that does not exist (denied); `language: python`
+     (denied).
    → verify by `bash modules/programs/ctx-guard-adapter.test.sh`.
    Red: the new inside-the-root case run against the unmodified adapter (copied aside with `git show HEAD:…`) is
    denied.
@@ -230,8 +297,9 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
    deployed without the owner's OK.
 2. On each host: `hook-log report` runs and prints nothing or real rows; a new Claude session in a repository with
    a fresh note prints its path.
-3. On 2026-12-24 (seven days after the deploy), run `hook-log report --since 7d` on p620 and razer and post one row
-   per blocking rule on #3769 for the owner to decide (O5). Tick O5 when every row is decided.
+3. Seven days after each host's own deploy (dates recorded in Evidence at deploy time), run
+   `hook-log report --since 7d` on that host and post one row per blocking rule on #3769 for the owner to decide
+   (O5). Tick O5 only when every row is kept by the owner or its fix or removal has merged, each linked.
 
 ## Tests
 
@@ -254,3 +322,26 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 8 findings
+- codex-plan r1 F1 [blocker] step 5 wraps the agy adapter, which denies with exit 0 and JSON, so its denials would
+  go unlogged => fixed (summary "Every registration of a guard is wrapped"; step 5 wraps the guards inside the agy
+  adapters and tests deny, timeout and error through them)
+- codex-plan r1 F2 [blocker] the log can keep caller text: `program` is an unfiltered first word and guard reasons
+  carry caller arguments => fixed (summary "A guard's first stderr line is its own text" and the `program` rule;
+  step 4 moves caller text off three guards' first lines and adds a leak test with a synthetic marker)
+- codex-plan r1 F3 [blocker] the coder agent's embedded hook, Codex's host guards and the agy host adapter bypass the
+  wrapper => fixed (step 5 wraps every registration and verifies each one built)
+- codex-plan r1 F4 [blocker] relative `file` paths resolve against the hook's directory, not the executor's =>
+  fixed (summary and step 6: relative paths refused, `realpath -e`, tests with a different working directory, an
+  outward symlink and a missing path)
+- codex-plan r1 F5 [blocker] step 5 queries `.text` of a `.source` file, unquoted, and a count of four passes a
+  destructive guard wired open => fixed (step 5 builds the `.source` with shell quoting and asserts the exact
+  command set with name, mode, limit, timeout and onFailure)
+- codex-plan r1 F6 the old checker already fails every negative fixture, so the stated red cannot happen => fixed
+  (step 1 asserts each diagnostic; the red is the valid single-lane fixture failing on the old checker)
+- codex-plan r1 F7 steps 2 and 3 do not check the generated Codex and agy policies or the installed skill and hook =>
+  fixed (step 2 builds all three policies and greps the exact review sentences; step 3 checks the home files and
+  the SessionStart registration)
+- codex-plan r1 F8 O5 could close on decisions before any fix, on a date fixed before deployment => fixed (summary
+  and Post-merge 3: seven days after each host's deploy; ticked only when each row is kept or its fix merged)
