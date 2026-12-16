@@ -368,18 +368,18 @@ issue moved below the gate.
 ## Evidence
 
 - 1: `python3 -I scripts/test_check_plan_evidence.py` → Ran 41 tests, OK (Single: 5 new cases)
-- 1 red: `python3 -I scripts/test_check_plan_evidence.py Single` on the old checker → AssertionError: 2 != 1
+- 1 red: `python3 -I scripts/test_check_plan_evidence.py Single` → on the old checker: AssertionError: 2 != 1
 - 2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
 - 3: `python3 -I scripts/test-rule-text.py` → ok: rule text agrees in 4 files
 - 3: scripts/test-rule-text.py
 - 4: `AGENT_BUS_MODULE=… <env>/bin/python pkgs/agent-bus-mcp/test_agent_bus_mcp.py` → self-check passed
 - 5: `cd scripts && python3 test_guarded_upgrade.py` → Ran 103 tests, OK (DeployHold: 6 new cases)
-- 5 red: `python3 test_guarded_upgrade.py DeployHold` (holder, stdin) on the old script → 2 FAIL
+- 5 red: `python3 test_guarded_upgrade.py DeployHold` → on the old script: 2 FAIL (holder, stdin)
 - 6: `python3 -I scripts/test-justfile-leases.py` → ok: 13 disruptive recipes each take one lease
-- 6 red: `python3 -I scripts/test-justfile-leases.py` on the old Justfile → FAIL, 7 lines (gc, cleanup, …)
+- 6 red: `python3 -I scripts/test-justfile-leases.py` → on the old Justfile: FAIL, 7 lines (gc, cleanup, …)
 - 6: `just --summary` → parses
 - 7: `python3 scripts/test-bus-guard.py` → ALL PASS (128 cases, lease held and free; 14 posts, labels only)
-- 7 red: `python3 scripts/test-bus-guard.py` against the old hook → 390 FAIL, prose among them
+- 7 red: `python3 scripts/test-bus-guard.py` → against the old hook: 390 FAIL, prose among them
 - 7: `just test-guards` → rc 0, all suites pass
 - 8: `markdownlint-cli2 AGENTS.md` → 0 errors; `just check-syntax` → all Nix files valid
 - O1: `python3 -I scripts/test_check_plan_evidence.py Single` → 5 tests OK
