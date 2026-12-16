@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3767
 intent: intent/2026-12-16-3767-lighter-process.md
 ---
