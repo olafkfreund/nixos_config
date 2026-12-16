@@ -292,3 +292,10 @@ written with `writeShellScript` like its neighbours) runs a guard as
     accepts `file` inside the run root, and refuses `file` outside it and a
     `python` language. Red: the "inside the run root" case fails on today's
     adapter.
+
+## Owner decisions (2026-12-16)
+
+- A timed-out bus-announce guard lets the command through and logs it; the p510,
+  shared-checkout, context-mode and coder guards stay fail-closed.
+- The manager may propose dropping a heavy task to the single lane in its
+  intent; only the owner decides it.
