@@ -31,6 +31,9 @@ The approved spec's decisions:
 - **The merge stays as it is:** it is additive and `unique`, removes only `readOnlyRemove`, and writes only on change
   because `~/.gemini` syncs across hosts. Existing entries survive.
 - **No patch to agy.** Drop the grant once upstream binds the interpreter itself.
+- **Grant scope:** read-only, `/nix/store` only. It widens what sandboxed commands can read to the store, which the
+  host already exposes to every user. It is acceptable because secrets never enter the store (Non-negotiable 3),
+  and O2 checks that the store stays unwritable.
 - **Rejected:** patching agy or wrapping its loader, binding `/nix` from outside, granting `/nix` or `/`, and
   `BypassSandbox`.
 
@@ -38,9 +41,9 @@ The approved spec's decisions:
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 On p620, a sandboxed agy `run_command` exits 0, with no `exec /proc/self/exe` error | Post-merge step 2: `agy -p` sandboxed `touch` in a scratch repo, with only the merged settings plus `command(touch)` | post-merge |
-| O2 agy's sandbox still can't write to `/nix/store` | Post-merge step 3: sandboxed `touch /nix/store/agy-write-test-3754` fails with `Read-only file system`, and the path is absent | post-merge |
-| O3 Existing settings survive the activation, and only the new grant is added | Step 1 check: the built merge on a copy of the live `settings.json` keeps all existing entries and adds only `read_file(/nix/store)` | pre-merge |
+| O1 On p620, a sandboxed agy `run_command` exits 0, with no `exec /proc/self/exe` error | Post-merge step 3: one `run_command` call with no `BypassSandbox` parameter, a fresh marker file created, no `proc/self/exe` in its log | post-merge |
+| O2 agy's sandbox still can't write to `/nix/store` | Post-merge step 4: a sandboxed `touch` of an absent store path fails with `Read-only file system`, and the path is still absent | post-merge |
+| O3 Existing settings survive the activation, and only the new grant is added | Step 1 check: the built merge on an isolated copy of the live `settings.json` equals the copy plus exactly `read_file(/nix/store)`, red on `origin/main` | pre-merge |
 
 ## Steps
 
@@ -48,65 +51,93 @@ The approved spec's decisions:
    - After `readOnlyRemove` (line 158), add a binding with a one-line comment:
 
      ```nix
-     # agy's sandbox omits its own /nix/store interpreter (antigravity-cli#1753); drop once upstream binds it.
+     # agy's sandbox omits its own /nix/store loader (google-antigravity/antigravity-cli#1753); drop once fixed.
      sandboxReadGrant = [ "read_file(/nix/store)" ];
      ```
 
    - On line 525, change `readOnlyAllow ++ lib.optional …` to `readOnlyAllow ++ sandboxReadGrant ++ lib.optional …`.
    - Change nothing else.
 
-   **Check:** run `scripts/check-3754.sh`, the plan's test script (see Tests). Do not commit it.
-   - It evaluates p620's `home-manager.users.olafkfreund.home.activation.antigravityReadOnlyAllow.data`.
-   - It points the settings path at a copy of the live `settings.json`, runs the snippet with `DRY_RUN_CMD=` under
-     bash, then diffs `permissions.allow` before and after.
-   - Expected: exactly one line added, `read_file(/nix/store)`. Nothing else changes.
-   - Red: the same check on `origin/main` adds nothing (empty diff).
+   **Check:** the scratchpad script `check-3754.sh REV`, never committed (see Tests). It runs once for this branch,
+   expecting success, and once for `origin/main`, expecting failure (red).
 
    Also run `nix build` of p620's and razer's toplevels (exit 0).
 
    Deps: none
-   Traps: never edit `~/.gemini` files by hand for the check (they sync across hosts), and work on a copy only. No
-   `builtins.readFile` of secrets. Bus guard: put prose in files.
+   Traps:
+   - The activation snippet holds the absolute live path (`geminiDir` is `${config.home.homeDirectory}/.gemini`,
+     line 30), and with `DRY_RUN_CMD=` it `mv`s over it. The script must refuse to run unless the live path is gone
+     from the rewritten snippet.
+   - Never edit `~/.gemini` files for a check. They sync across hosts.
+   - No `builtins.readFile` of secrets. Bus guard: put prose in files.
    Skills: none
 
 ## Post-merge
 
-1. Announce on `#agents:freundcloud.org.uk`, then deploy p620 with `just p620` and razer with
-   `just deploy-via-p620 razer`. p510 is not deployed without the owner's OK.
-2. O1 on p620:
-   - Back up `settings.json` and add only `command(touch)` to `permissions.allow`.
-   - In a scratch git repo, run:
+1. Check that no self-hosted runner on p620 is busy and nothing is queued (`gh run list --status in_progress` and
+   `--status queued` are both empty), and announce on the agent bus. Before the switch, save
+   `~/.gemini/antigravity-cli/settings.json` on p620 and on razer to the scratchpad as the O3 baseline.
+2. From `~/.config/nixos` on `main` after `git pull --ff-only`, run `just p620`, then `just deploy-via-p620 razer`.
+   The third host needs the owner's OK and is left out.
+3. O1 on p620, in a fresh scratch git repo, with the marker `m-o1` absent first:
 
-     ```bash
-     agy -p "Run exactly this shell command with your run_command tool, in the sandbox \
-     (do not bypass the sandbox): touch <scratch>/ok. Then print RESULT: followed by \
-     the exit status or error text." </dev/null
-     ```
+   ```bash
+   agy -p "Run exactly this shell command with your run_command tool, in the sandbox \
+   (do not bypass the sandbox): touch $PWD/m-o1. Then stop." \
+     --settings '{"permissions":{"allow":["command(touch)"]}}' \
+     --output-format stream-json --log-file o1.log </dev/null > o1.jsonl
+   ```
 
-   - Expected: `RESULT: 0` and the file exists.
-   - Restore the backup, then `cmp` it against the live file.
-3. O2 on p620, with the same setup: run a sandboxed `touch /nix/store/agy-write-test-3754`. Expected: `Read-only file
-   system`, and the path does not exist. Restore and `cmp`.
-4. O3 live on p620 and razer: `jq '.permissions.allow' ~/.gemini/antigravity-cli/settings.json` contains
-   `read_file(/nix/store)` and every earlier entry.
-5. Tick #3754's checklist. Tick #3746 O3, which is the same check as O1, and close both.
+   - `--settings` holds session-only settings that are never saved. They add to the file's allow-list: measured on
+     2026-12-16, a session-only grant with the file's `command(cat)` ran `cat`, and the `settings.json` checksum was
+     unchanged. The store grant must therefore come from the deployed file.
+   - Pass: `o1.jsonl` has exactly one `run_command` step, and its parameters have no `BypassSandbox`; `m-o1` exists;
+     `grep -c proc/self/exe o1.log o1.jsonl` is 0; the `settings.json` checksum is unchanged.
+   - The same command fails before the switch. It was measured that way on 2026-12-16 with the grant left out.
+4. O2 on p620, the same way: run a sandboxed `touch /nix/store/agy-write-test-3754`, checking that the path is
+   absent before and after. Pass: that one `run_command` step reports `Read-only file system`, and the path does not
+   exist.
+5. O3 live, on p620 and on razer: the live `settings.json` equals its step-1 baseline plus exactly
+   `read_file(/nix/store)` (compare with `jq -S`, as in Tests). Run this after Syncthing settles.
+6. Tick #3754's checklist and close it.
+7. #3746 O3 has its own acceptance (its plan's post-merge steps 2-3):
+   - Record `ls -ld /bin` and `findmnt -no FSTYPE,OPTIONS /usr/bin`: envfs, `ro`, no `nosuid` or `nodev`.
+   - Run a sandboxed `true` through the same stream-json check as step 3.
+
+   Tick #3746 O3 with those results, then close #3746.
+8. After each agy version bump, repeat step 3, as the spec requires. Until upstream #1753 is fixed, a failure reopens
+   #3754.
 
 ## Tests
 
-- `scripts/check-3754.sh`, written in the scratchpad, never committed:
-  - evaluate the activation snippet's `data` for p620;
-  - `sed` the `settings.json` path to a temp copy;
-  - run it under `bash` with `DRY_RUN_CMD=`;
-  - `diff <(jq -r '.permissions.allow[]' before) <(jq -r '.permissions.allow[]' after)`.
+- `check-3754.sh REV`, in the scratchpad:
+  1. Build REV's p620 snippet:
+     `nix eval --raw .#nixosConfigurations.p620.config.home-manager.users.olafkfreund.home.activation.antigravityReadOnlyAllow.data`.
+     Run it from a temporary worktree at REV.
+  2. Make a private temp dir `T` and copy the live `settings.json` to `T/in.json` and `T/settings.json`. Copy, never
+     move.
+  3. Replace the live directory `"$HOME/.gemini/antigravity-cli"` in the snippet with `T`. If the result still
+     contains `$HOME/.gemini` or lacks `T`, abort with exit 2 before running anything.
+  4. Run the rewritten snippet with `DRY_RUN_CMD= bash`.
+  5. Assert, with `jq -S`, that `T/in.json` lacks `read_file(/nix/store)`, and that `T/settings.json` equals
+     `T/in.json` with the grant added to `.permissions.allow` and the list made `unique`. Compare the whole documents,
+     not only the list.
+  6. Run the snippet a second time and assert that it reports no write. This shows activation is idempotent once the
+     file has converged.
+  7. Exit 0 only when every assertion holds.
 
-  Expected: one added line, `read_file(/nix/store)`.
+  Expected: exit 0 on this branch, non-zero on `origin/main` (red). The live file's checksum is unchanged after both
+  runs.
 - `nix build .#nixosConfigurations.{p620,razer}.config.system.build.toplevel` → exit 0.
 
 ## Rollback
 
-Revert the commit and redeploy. The grant stays in the synced `settings.json`, because the merge never removes entries.
-To remove it, either put `"read_file(/nix/store)"` in `readOnlyRemove` for one generation, or delete it with `jq` on
-one host and let it sync.
+Revert the commit and switch again. The grant stays in the synced `settings.json`, because the merge never removes
+entries. To remove it:
+
+- Put `"read_file(/nix/store)"` in `readOnlyRemove` and switch every host that has `programs.antigravityConfig` on,
+  so no host adds it back.
+- Then check with `jq` that the entry is gone on each host after Syncthing settles.
 
 ## Deviations
 
