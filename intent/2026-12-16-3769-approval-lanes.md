@@ -84,5 +84,7 @@ because nothing records why each block fired.
 - **Which lane is the default when a task's tier is unclear?** The
   recommendation is heavy: a task can be moved down after a look, and the
   cost of a wrong light lane is a skipped design review.
+  Decided by the owner (2026-12-16): heavy.
 - **The session cap:** one batch, or also a time limit (one day)? The
   recommendation is one batch, with a day as the outer limit.
+  Decided by the owner (2026-12-16): one batch per session, with a day as the outer limit.
