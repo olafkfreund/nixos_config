@@ -156,6 +156,8 @@ let
   ];
   # find can -delete / -exec.
   readOnlyRemove = [ "command(find)" ];
+  # agy's sandbox omits its own /nix/store loader (google-antigravity/antigravity-cli#1753); drop once fixed.
+  sandboxReadGrant = [ "read_file(/nix/store)" ];
 
   # The PreToolUse entry that wires agy's hook system to the coder guard
   # adapter installed at /etc/antigravity/hooks/coder-guard (#2087). The
@@ -522,7 +524,7 @@ let
 
       tmp=$(mktemp)
       if { cat "$settings" 2>/dev/null || echo '{}'; } | ${pkgs.jq}/bin/jq \
-          --argjson want '${builtins.toJSON (readOnlyAllow ++ lib.optional (dev.enable && dev.agentMcp) "mcp(agent-mcp/*)")}' \
+          --argjson want '${builtins.toJSON (readOnlyAllow ++ sandboxReadGrant ++ lib.optional (dev.enable && dev.agentMcp) "mcp(agent-mcp/*)")}' \
           --argjson remove '${builtins.toJSON readOnlyRemove}' \
           'if type == "object" then . else error("not an object") end
            | .permissions.allow = ((((.permissions.allow // []) + $want) - $remove) | unique)' \
