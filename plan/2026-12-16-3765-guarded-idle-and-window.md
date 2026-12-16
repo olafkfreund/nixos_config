@@ -174,6 +174,11 @@ the gate work against each other's files.
 
 - 1: `cd scripts && python3 -m unittest test_guarded_upgrade` → Ran 96 tests, OK
 - 1 red: `python3 -m unittest test_guarded_upgrade.RunnerWait` (new tests against origin/main's guarded_upgrade.py) → FAILED (errors=4)
+- 2: `nix eval .#nixosConfigurations.razer.config.systemd.timers.nixos-upgrade.timerConfig --json` → {"OnCalendar":["06:00"],"Persistent":true,"RandomizedDelaySec":"15min"}
+- 2: `bash -n` on the evaluated guarded-idle-beat script → ok; `nix eval --raw` toplevel drvPath for p620 and razer → both evaluate; `just check-syntax` → All Nix files have valid syntax
+- 2: `beat-stub.sh beat.sh <owner> <shell>` (one beat iteration, stubbed busctl and omarchy-shell, existing report) → helper/ok: report written; helper/inhibited, helper/fail-json (prints valid JSON, exits 1), helper/garbage and other-owner/ok: no report
+- 2 red: `beat-stub.sh beat-old.sh helper ok` (main's beat, shell owns ScreenSaver, no inhibits) → no report
+- O2: `beat-stub.sh` fail-closed cases above → no report in every inhibited, failed or foreign-owner case (pre-merge part; live check stays post-merge)
 - O3: `cd scripts && python3 -m unittest test_guarded_upgrade.RunnerWait` → Ran 4 tests, OK (includes test_p620_stages_in_the_same_run_once_the_runners_free_up)
 
 ## Review triage

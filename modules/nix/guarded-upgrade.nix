@@ -17,11 +17,13 @@ let
     esac
   '';
   # A second hypridle, beside the desktop's own, so its listener cannot be edited away
-  # in ~/.config/hypr. It honours idle inhibitors (a video, a call) by default.
+  # in ~/.config/hypr. It honours Wayland idle inhibitors by default.
   idleConf = pkgs.writeText "guarded-idle.conf" ''
     # Only the desktop's own hypridle handles sleep; this one must not delay it.
+    # The shell owns org.freedesktop.ScreenSaver; racing it for the name hid inhibits (#3765).
     general {
       inhibit_sleep = 0
+      ignore_dbus_inhibit = 1
     }
     listener {
       timeout = 900
@@ -109,7 +111,7 @@ in
       # so a beat that dies reads as not idle.
       systemd.user.services.guarded-idle-beat = {
         description = "Idle report heartbeat for the guarded upgrade";
-        path = [ pkgs.systemd pkgs.coreutils pkgs.gnused pkgs.gnugrep ];
+        path = [ pkgs.systemd pkgs.coreutils pkgs.gnused pkgs.gnugrep pkgs.jq ];
         serviceConfig = {
           ExecStopPost = "${pkgs.coreutils}/bin/rm -f /run/guarded-upgrade-idle/%U";
           NoNewPrivileges = true;
@@ -119,18 +121,13 @@ in
           f=/run/guarded-upgrade-idle/$uid
           sid=$(loginctl show-user "$uid" -p Display --value)
           while :; do
-            # Inhibitors (a video, a call) reach whoever owns org.freedesktop.ScreenSaver.
-            # If that is not our hypridle, its silence proves nothing: report nothing.
+            # Inhibitors (a video, a call) reach whoever owns org.freedesktop.ScreenSaver. Only the
+            # shell's helper's list is trusted; any other owner, or an unreadable list, reports nothing.
             pid=$(busctl --user status org.freedesktop.ScreenSaver 2>/dev/null | sed -n 's/^PID=//p')
-            # An inhibitor taken after the timeout only bumps hypridle's count (0.1.8 runs no
-            # on-resume for it), and the count is visible only in its log. No startup line
-            # from this run means the log is unreadable: report nothing then too.
-            inv=$(systemctl --user show -p InvocationID --value guarded-idle-report.service)
-            lines=$(journalctl --user _SYSTEMD_INVOCATION_ID="$inv" -o cat --no-pager 2>/dev/null || true)
-            locks=$(printf '%s\n' "$lines" | sed -n 's/.*Inhibit locks: \([0-9]*\).*/\1/p' | tail -n 1)
-            if [ -n "$pid" ] && grep -qsF ${idleConf} "/proc/$pid/cmdline" \
-              && [ -n "$inv" ] && grep -q 'found [0-9]* rules' <<< "$lines" \
-              && [ "''${locks:-0}" = 0 ]; then
+            if [ -n "$pid" ] \
+              && grep -qszE '^/nix/store/[^/]+-nixarchy-omarchy-tree/shell/plugins/services/idle/screensaver\.py$' "/proc/$pid/cmdline" \
+              && status=$(PATH=/etc/profiles/per-user/$(id -un)/bin:/run/current-system/sw/bin omarchy-shell idle status 2>/dev/null) \
+              && jq -e 'type == "object" and .appInhibitors == []' >/dev/null 2>&1 <<< "$status"; then
               printf '{"session": "%s", "reported_session": "%s", "status": "idle", "at": %s}\n' "$sid" "$sid" "$(date +%s)" > "$f.tmp"
               mv -f "$f.tmp" "$f"
             else
@@ -148,6 +145,9 @@ in
         owner = "root";
       };
       systemd.services.nixos-upgrade.environment.STAGE_KEY_FILE = config.age.secrets.guarded-stage-key.path;
+      # After p620 has waited out nightly CI, staged and verified; the canary check still decides.
+      system.autoUpgrade.dates = lib.mkForce "06:00";
+      system.autoUpgrade.randomizedDelaySec = lib.mkForce "15min";
       # Pinned, so the first connection does not trust whatever answers as p620.
       programs.ssh.knownHosts.p620-guarded-stage = {
         hostNames = [ "p620" ];
