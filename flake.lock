@@ -2304,11 +2304,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797332810,
-        "narHash": "sha256-3z4R2ifrZFdGh2ILS7VKvVd6gMkC1CBEG26Qkt9UZEo=",
+        "lastModified": 1797417735,
+        "narHash": "sha256-l9v3+Nz5zrklgz84pGK3woLCsoHu6h4tPm5/KZIq2Gc=",
         "owner": "olafkfreund",
         "repo": "nixarchy",
-        "rev": "db2ece4d9612cda28f148ffa88447936141a10fe",
+        "rev": "c911ee2863d5d5cfa7e9dfd5f67356970c0638f8",
         "type": "github"
       },
       "original": {
@@ -2803,17 +2803,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1792493885,
-        "narHash": "sha256-/bEX4rglR4G6+TZxtLTGslSRSLxervGvZywMlkm20Dw=",
+        "lastModified": 1797332937,
+        "narHash": "sha256-pD10CqWMveG6oPix2/pjkciMBqgqPFxiW8vFIFiCWu0=",
         "owner": "olafkfreund",
         "repo": "nixarchy-menu",
-        "rev": "cfb4fc1ee59d7397317ecab2eafbfef74ef42e1c",
+        "rev": "fd963683892f0b1c685fda055347c6f8687b598e",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
         "repo": "nixarchy-menu",
-        "rev": "cfb4fc1ee59d7397317ecab2eafbfef74ef42e1c",
+        "rev": "fd963683892f0b1c685fda055347c6f8687b598e",
         "type": "github"
       }
     },
@@ -3777,17 +3777,17 @@
     "omarchy": {
       "flake": false,
       "locked": {
-        "lastModified": 1797186649,
-        "narHash": "sha256-AEk7UTHB8HeUgTlpTYqVdl8GX67RaXwgayK1dTQfIyY=",
+        "lastModified": 1797406077,
+        "narHash": "sha256-sKHUSn43t1bf4SenKzR/m999op9L5zHk4WhuEZrhBJM=",
         "owner": "basecamp",
         "repo": "omarchy",
-        "rev": "02e76235e87652723ee6de22df2f17e2787d2ae7",
+        "rev": "58d480eb77e86707e58415b51144bfde0207b408",
         "type": "github"
       },
       "original": {
         "owner": "basecamp",
         "repo": "omarchy",
-        "rev": "02e76235e87652723ee6de22df2f17e2787d2ae7",
+        "rev": "58d480eb77e86707e58415b51144bfde0207b408",
         "type": "github"
       }
     },
