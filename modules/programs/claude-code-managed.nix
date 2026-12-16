@@ -563,11 +563,12 @@ let
     . ${./claude-guard-prepare.sh}
     checked="$(printf '%s' "$cmd" | guard_prepare)" || { echo "BLOCKED: guard could not check this command (guard_prepare failed)." >&2; exit 2; }
     # Drop git and gh segments (after any NAME=value words): prose, not commands.
+    # A single & ends a command too, so it splits segments as well.
     # A command substitution still runs, and guard_prepare drops its $( marker,
     # so with one anywhere in the raw command nothing is dropped.
     subst=0
     case "$cmd" in *'$('* | *'`'*) subst=1 ;; esac
-    checked="$(printf '%s\n' "$checked" | sed -E 's/ (&&|\|\||;|\|) /\n/g' |
+    checked="$(printf '%s\n' "$checked" | sed -E 's/[[:space:]]*(&&|\|\||;|\||&)[[:space:]]*/\n/g' |
       awk -v subst="$subst" '{ i = 1; while ($i ~ /^[A-Za-z_][A-Za-z0-9_]*=/) i++; if (subst || ($i != "git" && $i != "gh")) print }')"
 
     # Activating a generation, reclaiming disk, restarting shared services, or

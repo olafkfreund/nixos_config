@@ -405,6 +405,11 @@ CASES += [
         2,
         "#3767 raw: substitution in git",
     ),
+    (
+        "Z2l0IHN0YXR1cyAmIHN1ZG8gc3lzdGVtY3RsIHJlc3RhcnQgeHN2Yw==",
+        2,
+        "#3767 raw: after a backgrounded git",
+    ),
 ]
 
 # Raw disruptive commands: blocked under a held lease, posted when it is free.
@@ -420,6 +425,7 @@ RAW = {
     "#3767 raw: switch after git",
     "#3767 raw: verb inside an argument",
     "#3767 raw: substitution in git",
+    "#3767 raw: after a backgrounded git",
 }
 missing = RAW - {label for _, _, label in CASES}
 assert not missing, missing
