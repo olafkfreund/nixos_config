@@ -164,9 +164,17 @@ the gate work against each other's files.
 
 ## Deviations
 
-None yet.
+- Step 1: `wait_for_runners()` takes no `clock`/`sleep` parameters. Defaults bound at definition time would
+  escape the suite's existing `gu.time.sleep` patch, so it calls `time.sleep` and `datetime.now` (through a
+  new `in_window()` helper), and the tests patch those module attributes. The existing default-window
+  assertion in `Overrides.test_environment_overrides_and_defaults` moves from `"4-5"` to `"4-7"`, and there
+  are 96 tests, not 95.
 
 ## Evidence
+
+- 1: `cd scripts && python3 -m unittest test_guarded_upgrade` → Ran 96 tests, OK
+- 1 red: `python3 -m unittest test_guarded_upgrade.RunnerWait` (new tests against origin/main's guarded_upgrade.py) → FAILED (errors=4)
+- O3: `cd scripts && python3 -m unittest test_guarded_upgrade.RunnerWait` → Ran 4 tests, OK (includes test_p620_stages_in_the_same_run_once_the_runners_free_up)
 
 ## Review triage
 

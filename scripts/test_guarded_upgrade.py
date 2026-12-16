@@ -1442,7 +1442,7 @@ class Overrides(unittest.TestCase):
             default.CI_WORKFLOWS,
             (("install-check.yml", "install"), ("omarchy-edge.yml", "verify")),
         )
-        self.assertEqual(default.WINDOW, "4-5")
+        self.assertEqual(default.WINDOW, "4-7")
         self.assertEqual(default.BUS_ROOM, "#agents:freundcloud.org.uk")
         test = load(
             {
@@ -1743,6 +1743,73 @@ class DeployHold(unittest.TestCase):
         proc = self.start("touch", str(ran))
         _, err = proc.communicate(timeout=30)
         self.assertEqual((proc.returncode, ran.exists()), (0, True), err)
+
+
+class RunnerWait(DrainCase):
+    def at(self, *hours):
+        """The clock reads each hour in turn, then stays on the last."""
+        left = list(hours)
+
+        class Clock:
+            @staticmethod
+            def now():
+                return mock.Mock(hour=left.pop(0) if len(left) > 1 else left[0])
+
+        self.patch(datetime=Clock)
+
+    def busy(self, times):
+        calls = []
+
+        def runner_gate():
+            calls.append(1)
+            if len(calls) <= times:
+                raise RuntimeError("runners busy, missing or offline")
+
+        self.patch(runner_gate=runner_gate)
+        return calls
+
+    def sleeps(self):
+        naps = []
+        self.patch_object(gu.time, "sleep", naps.append)
+        return naps
+
+    def test_busy_runners_inside_the_window_are_waited_for(self):
+        self.at(4)
+        calls, naps = self.busy(2), self.sleeps()
+        gu.wait_for_runners()
+        self.assertEqual((len(calls), naps), (3, [60, 60]))
+        self.assertEqual(
+            [m for m in self.logs if m.startswith("waiting")],
+            ["waiting: runners busy, missing or offline"],
+        )
+
+    def test_busy_runners_outside_the_window_defer(self):
+        self.at(7)
+        self.busy(1)
+        naps = self.sleeps()
+        with self.assertRaisesRegex(RuntimeError, "runners busy"):
+            gu.wait_for_runners()
+        self.assertEqual(naps, [])
+
+    def test_a_retry_never_starts_after_the_window_closes(self):
+        self.at(6, 7)
+        calls, naps = self.busy(1), self.sleeps()
+        with self.assertRaisesRegex(RuntimeError, "runners busy"):
+            gu.wait_for_runners()
+        self.assertEqual((len(calls), naps), (1, [60]))
+
+    def test_p620_stages_in_the_same_run_once_the_runners_free_up(self):
+        self.at(4)
+        calls, naps = self.busy(1), self.sleeps()
+        built = []
+        self.host.current = NEW
+        self.patch(
+            failed_units=set,
+            build_candidate=lambda sha, host: built.append(host) or NEW,
+            verify_local=lambda host, failed, runners=True: None,
+        )
+        self.assertEqual(gu.main("p620", False), 0)
+        self.assertEqual((len(calls), naps, built), (2, [60], ["p620", "razer"]))
 
 
 if __name__ == "__main__":
