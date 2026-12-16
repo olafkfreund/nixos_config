@@ -52,8 +52,9 @@ control = "pipe"         # no DevTools TCP port: only this user's socket can dri
 stop_when_idle = true    # stop Chrome when the last pane using it closes
 ```
 
-`pkgs.chromium` is already in both hosts' system closure, so the store path adds
-nothing. `deny_unknown_fields` means a key that upstream drops fails loudly.
+`pkgs.chromium` (159.0.8154.58) is what the hosts' installed `chromium-flags`
+wrapper runs, so it adds nothing to the closure; the browser gets upstream's
+flags, not the owner's desktop ones. `deny_unknown_fields` means a key that upstream drops fails loudly.
 
 ### 3. herdr-app: mods, + menu and key, through herdr-app-sync
 
@@ -69,8 +70,8 @@ In `home/development/herdr-app.nix`:
   keeps the owner's other entries), a case for it in `pkgs/herdr-app-sync/test.sh`,
   and the managed `programs.json` to the sync source.
 - **Key:** upstream binds `cmd-shift-b` (a macOS key; on Linux, Windows' choice is
-  `ctrl-alt-b`). `ourKeys.global."ctrl-alt-b" = "mod.open:herdr-web-browser"`, if
-  it is free at plan time; otherwise the plan names a free one.
+  `ctrl-alt-b`). `ourKeys.global."ctrl-alt-b" = "mod.open:herdr-web-browser"`, free
+  in the live `keys.json` on 2026-12-16.
 - AGENTS.local.md lists them automatically (it is built from `managed` and `keys`).
 
 ### 4. Agents: the skill for Claude Code, the note for Codex
