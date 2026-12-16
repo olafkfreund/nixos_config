@@ -38,7 +38,8 @@ so it has its own issue (#3782).
 `home/development/herdr-app.nix`, the same way as the other pinned community mods
 (`issues`, `gitlab`, `terminal-ids`):
 
-- `projectFinder = pkgs.fetchFromGitHub { owner = "mike-bronner"; repo = "herdr-extensions"; rev = "8944edd77c3ec02df010602b819dfdee5d7998db"; hash = …; }`
+- `projectFinder = pkgs.fetchFromGitHub`: owner `mike-bronner`, repo `herdr-extensions`,
+  rev `8944edd77c3ec02df010602b819dfdee5d7998db`.
 - `managed.mods` gains `"project-finder"`; the sync source gains
   `{ name = "mods/project-finder"; path = "${projectFinder}/project-finder/mods/project-finder"; }`.
 - Only the app mod is used. The folder's Rust TUI plugin is for the herdr terminal
