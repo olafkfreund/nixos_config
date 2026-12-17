@@ -100,4 +100,4 @@ None yet.
 
 ## Review triage
 - codex-diff r1: 1 finding
-- codex-diff r1 F1 the herdr.space check is a regex on the value only => fixed (test: literal value after --label)
+- codex-diff r1 F1 the herdr.space check is a regex on the value only => fixed (ff427f3f7)
