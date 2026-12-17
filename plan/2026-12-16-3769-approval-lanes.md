@@ -305,7 +305,7 @@ Revert the merge commit and deploy. The log and notes are local state files and 
 - 1: `bash modules/programs/session-note.test.sh` → session-note: all checks passed (relative non-git case added)
 - 4 red: `bash modules/programs/ctx-guard-adapter.test.sh` on today's adapter → FAIL 20: wanted allow, got rc=2
 - O1: `python3 -I scripts/test_check_plan_evidence.py` → OK
-- O2: `grep -cE 'The plan draft|The diff, after the last step' /nix/store/y2xvyk1b3a7c3bmb2axli734nrsxkx5y-claude-code-managed-CLAUDE.md` → 2 (p620 build)
+- O2: `grep -cE 'The plan draft|The diff, after the last' "$(readlink -f result/etc/claude-code/CLAUDE.md)"` → 2 (p620)
 - O3: `bash modules/programs/session-note.test.sh` → session-note: all checks passed
 - O4: `bash modules/programs/hook-log.test.sh` → hook-log: 35 cases passed
 - O4: `bash modules/programs/agy-host-guard-adapter.test.sh` → ALL PASSED
