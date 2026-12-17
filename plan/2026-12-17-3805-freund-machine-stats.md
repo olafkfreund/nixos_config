@@ -84,7 +84,7 @@ None yet.
 
 ## Evidence
 
-- 1: `jq -e "spaces-sidebar plus headless block count == 2" freund.json` (Step 1 filter) → true
+- 1: `jq -e "spaces-sidebar plus headless block count == 2" freund.json` → true (the Step 1 filter)
 - O1: `just test-host p620` → exit 0
 
 ## Review triage
