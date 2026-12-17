@@ -83,6 +83,8 @@ Revert the PR; restore the memory files from Syncthing's versioned copies.
 ## Evidence
 
 - 1: `markdownlint-cli2 AGENTS.md` → Summary: 0 error(s)
+- 2: `jq .env` of the built p620 managed-settings.json → CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP=1, CLAUDE_CODE_WEB_SEARCH_MODEL=haiku
+- O2: `jq .env` of the built p620 managed-settings.json → both keys present
 - O1: `grep -c 'Standing rules' AGENTS.md` → 1
 
 ## Review triage
