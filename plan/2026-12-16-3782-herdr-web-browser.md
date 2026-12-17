@@ -189,24 +189,24 @@ sync keeps destination-only entries); the browser profile is under
 ## Evidence
 
 - 1: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-web-browser` → rc 0, 96 tests pass, NOTE matches
-- 1 red: `redgreen3782.sh` unpatched `import-logins --list` on a fake profile → lists made-up-3782.example, rc 0
-- 1: `redgreen3782.sh` patched, strace of import-logins and 7 self-install commands → rc 1 each, 0 Chrome opens
-- 1: `sed -n 518,532p src/main.rs` of the patched source → the refusal match precedes Config::load() and the dispatch
+- 1 red: `redgreen3782.sh, unpatched import-logins --list on a fake profile` → lists made-up-3782.example, rc 0
+- 1: `redgreen3782.sh patched, strace of import-logins and 7 self-install commands` → rc 1 each, 0 Chrome opens
+- 1: `sed -n 518,532p src/main.rs of the patched source` → the refusal match precedes Config::load() and the dispatch
 - 2 red: `bash pkgs/herdr-app-sync/test.sh <main herdr-app-sync>` → rc 1 (programs.json not merged)
-- 2: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-app-sync` (its check runs test.sh) → rc 0
-- 3: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` and razer → rc 0 each
-- 3: `herdr-app check` on writable copies of the five built mods → 5 ok
-- 3: `jq` on the built source → programs.json Browser runs the store binary with menu-open; keys ctrl-alt-b
-- 3: `cat` of the built herdr-web-browser config.toml → store chromium 159, install_agents false, pipe, idle stop
-- 4: `python3` on the built p620 home → owner .codex/AGENTS.md holds the whole note, 27414 bytes; .gemini lacks it
-- 4: `nix build --impure` of the agent account Codex file, agentUser forced on → 24426 bytes, 0 herdr-web-browser
+- 2: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-app-sync (its check runs test.sh)` → rc 0
+- 3: `nix build .#nixosConfigurations.p620.config.system.build.toplevel and razer` → rc 0 each
+- 3: `herdr-app check on writable copies of the five built mods` → 5 ok
+- 3: `jq on the built source` → programs.json Browser runs the store binary with menu-open; keys ctrl-alt-b
+- 3: `cat of the built herdr-web-browser config.toml` → store chromium 159, install_agents false, pipe, idle stop
+- 4: `python3 on the built p620 home` → owner .codex/AGENTS.md holds the whole note, 27414 bytes; .gemini lacks it
+- 4: `nix build --impure of the agent account Codex file, agentUser forced on` → 24426 bytes, 0 herdr-web-browser
 - 1: 18b5054bb
-- 1 red: `cold3782.sh` on the previous build (the binary a pane runs) → extension not loaded, 1 executable in home
-- 1: `cold3782.sh` on the new build, no HERDR_PLUGIN_ROOT → page text, 0 extension errors, console 1, 0 executables
-- O2: `redgreen3782.sh` on the new build → import-logins and 7 self-install commands refused, 0 Chrome opens
+- 1 red: `cold3782.sh on the previous build (the binary a pane runs)` → extension not loaded, 1 executable in home
+- 1: `cold3782.sh on the new build, no HERDR_PLUGIN_ROOT` → page text, 0 extension errors, console 1, 0 executables
+- O2: `redgreen3782.sh on the new build` → import-logins and 7 self-install commands refused, 0 Chrome opens
 - O2: `cold3782.sh` → native host manifest points into the store; nothing in .local/bin, no Chrome download
-- O3: `ls` of the built p620 home → .claude/skills/herdr-web-browser/SKILL.md, 1481 bytes, from the pinned source
-- O3: `python3` on the built p620 home → owner .codex/AGENTS.md has the note; the agent account file does not
+- O3: `ls of the built p620 home` → .claude/skills/herdr-web-browser/SKILL.md, 1481 bytes, from the pinned source
+- O3: `python3 on the built p620 home` → owner .codex/AGENTS.md has the note; the agent account file does not
 
 ## Review triage
 
