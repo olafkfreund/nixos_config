@@ -93,4 +93,9 @@ None yet.
 
 ## Evidence
 
+- 1: `nix eval .#nixosConfigurations.razer.config.storage.garbageCollection.keepGenerations` → 10
+- 1: `just test-host razer` → rc 0
+- O1: `grep -o "delete-generations +[0-9]*" <razer nix-generation-cleanup ExecStart>` → delete-generations +10
+- O2: `nix eval --json .#nixosConfigurations.razer.config.systemd.timers.nix-gc.timerConfig.OnCalendar` → ["daily"]
+
 ## Review triage
