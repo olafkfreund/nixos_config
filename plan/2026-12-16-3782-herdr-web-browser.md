@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3782
 spec: spec/2026-12-16-3782-herdr-web-browser.md
 tiers:
