@@ -79,12 +79,18 @@ Revert the PR; restore the memory files from Syncthing's versioned copies.
 ## Deviations
 
 - Step 1 moves eleven rules, not the ten that O1 states: the pipefail rule (`feedback_pipefail_nix_build`) was listed in step 1 as well.
+- O3 deletes these eleven files: the moved feedback_untrusted_repo_review_cwd, feedback_no_backticks_in_commit_m, feedback_check_nhs_before_touching_checkout, feedback_verify_push_landed, feedback_deploy_feature_branch_merge_main, feedback_pipefail_nix_build, feedback_check_existing_pr_before_issue, feedback_reviewer_comparison_table, feedback_codex_pr_review, feedback_line_initial_issue_ref and feedback_p510_ssh_concurrency, plus the stale feedback_return_checkout_to_main (twelve in all; O3's eleven counted ten moved plus the stale one).
 
 ## Evidence
 
 - 1: `markdownlint-cli2 AGENTS.md` → Summary: 0 error(s)
-- 2: `jq .env` of the built p620 managed-settings.json → CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP=1, CLAUDE_CODE_WEB_SEARCH_MODEL=haiku
-- O2: `jq .env` of the built p620 managed-settings.json → both keys present
+- 2: `jq -c .env "$(nix build --no-link --print-out-paths .#nixosConfigurations.p620.config.environment.etc.\"claude-code/managed-settings.json\".source)"` → CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP "1" and CLAUDE_CODE_WEB_SEARCH_MODEL "haiku" present
+- O2: `jq -c .env "$(nix build --no-link --print-out-paths .#nixosConfigurations.p620.config.environment.etc.\"claude-code/managed-settings.json\".source)"` → both keys present
 - O1: `grep -c 'Standing rules' AGENTS.md` → 1
 
 ## Review triage
+
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 [blocker] Claude Code does not load AGENTS.md, so the rules are lost after the memory cleanup => rejected: Claude Code loads ~/.config/nixos/AGENTS.md as project instructions; this session's context shows it
+- codex-diff r1 F2 [blocker] evidence for step 2 and O2 fails check_plan_evidence.py => fixed (Evidence lines rewritten in command form)
+- codex-diff r1 F3 O3 cleanup list not explicit after the extra rule => fixed (Deviations lists every file)
