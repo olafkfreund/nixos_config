@@ -99,5 +99,6 @@ None yet.
 - 2: `markdownlint-cli2 docs/applications/herdr.md` → Summary: 0 error(s)
 
 ## Review triage
+
 - codex-diff r1: 1 finding
 - codex-diff r1 F1 the herdr.space check is a regex on the value only => fixed (ff427f3f7)
