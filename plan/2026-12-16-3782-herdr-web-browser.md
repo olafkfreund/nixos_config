@@ -13,7 +13,7 @@ reviewers:
 files:
   - plan/2026-12-16-3782-herdr-web-browser.md
   - pkgs/herdr-web-browser/default.nix
-  - pkgs/herdr-web-browser/no-login-import.patch
+  - pkgs/herdr-web-browser/nixos-managed.patch
   - pkgs/herdr-web-browser/settings-no-logins.patch
   - pkgs/default.nix
   - pkgs/herdr-app-sync/herdr-app-sync.sh
@@ -182,7 +182,9 @@ sync keeps destination-only entries); the browser profile is under
 
 ## Deviations
 
-None yet.
+- Step 1: the CLI patch is `nixos-managed.patch`, not `no-login-import.patch`. After codex-diff r1 it also
+  compiles the share folder into the binary and points the native messaging host at a launcher in the package,
+  so there is no `wrapProgram`.
 
 ## Evidence
 
