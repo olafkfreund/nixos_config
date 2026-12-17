@@ -19,6 +19,10 @@ let
   steerRule = lib.optional (llmIndex != [ ] && osConfig != null && (osConfig.local.llmIndex.steer.enable or false))
     "llm-index indexes the code under ${osConfig.local.llmIndex.sourcePath}. For an exact identifier there, use the llm-index search tool with mode \"words\" (about 10 ms) before Grep; Grep still works for regex.";
 
+  # Codex only, where herdr-web-browser is installed (#3782). `or false`: the p620 agent profile lacks the option.
+  webBrowserRule = lib.optional (config.programs.herdrSkill.enable or false)
+    (builtins.readFile ./agent-rules/herdr-web-browser.md);
+
   team = import ../../modules/programs/agent-team.nix;
 
   # Everything from the Claude Code mechanics heading on is Claude's alone; the
@@ -69,7 +73,7 @@ in
     (builtins.readFile ./agent-rules/codex-standards.md)
     "## PARR protocol\n"
     (builtins.readFile ../../modules/programs/parr-protocol.txt)
-  ] ++ llmIndex ++ steerRule ++ contextModeRule);
+  ] ++ llmIndex ++ steerRule ++ contextModeRule ++ webBrowserRule);
   home.file.".gemini/AGENTS.md".source = agentsMd ([
     (builtins.readFile ./agent-rules/agy-standards.md)
     "## PARR protocol\n"

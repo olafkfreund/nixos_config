@@ -143,6 +143,21 @@ let
     (key: dir: lib.nameValuePair "${prefix}-${key}" "splits.${cmd}-${dir}") [ "h" "j" "k" "l" ]
     dirs);
 
+  # herdr-web-browser (#3782): patched to refuse login import and self-install; its mods, program and config come
+  # from here.
+  webBrowser = pkgs.customPkgs.herdr-web-browser;
+  programs = {
+    programs."herdr-web-browser" = {
+      name = "Browser";
+      icon = "mods/herdr-web-browser/icon.svg";
+      tint = true;
+      tile = "#1a73e8";
+      color = "#ffffff";
+      # `run` lists it in the + menu; menu-open moves it into a split.
+      run = [ (lib.getExe webBrowser) "menu-open" ];
+    };
+  };
+
   # Power Tools (#3626): the 18 mods from the pinned, patched package.
   powertools = pkgs.customPkgs.herdr-powertools;
   ptMods = powertools.mods;
@@ -166,6 +181,8 @@ let
       "ctrl-shift-h" = "mod.open:github";
       # agent-mcp runs (herdr-runs), as prefix+alt+r opens them in the TUI (#3739).
       "ctrl-shift-r" = open [ "herdr-runs" ] "tab";
+      # Upstream's macOS key is cmd-shift-b; ctrl-alt-b is its Windows one and free here (#3782).
+      "ctrl-alt-b" = "mod.open:herdr-web-browser";
       # Upstream's cmd-shift-o is a macOS key; ctrl-shift-o splits panes (#3781).
       "ctrl-shift-j" = "mod.open:project-finder";
     } // lib.genAttrs ptLayoutKeys (_: "terminal");
@@ -181,7 +198,7 @@ let
 
   managed = {
     mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" "github" "ci-dash" "project-finder" ]
-      ++ ptMods;
+      ++ ptMods ++ webBrowser.mods;
     layouts = [ "freund" "tui" "herdr-powertools" ];
     themes = [ "gruber-darker-renaissance" ];
     first_layout = "freund";
@@ -204,7 +221,8 @@ let
     - The mods, layouts and themes listed below are replaced on every sync. A local edit is first backed up in
       `~/.local/state/herdr-app-sync/backups/`, then lost from the app.
     - `settings.json` and `keys.json` are merged: our values win for the settings and keys listed below (keys per
-      section); every other setting and key stays as it is.
+      section); every other setting and key stays as it is. `programs.json` is merged the same way: the
+      `herdr-web-browser` program (the + menu's Browser) is ours, any other program stays yours.
 
     Make lasting changes to any of them in the repository: a task worktree and a PR, never the live copy here, and
     never `~/.config/nixos` itself (it is the deployed checkout).
@@ -255,6 +273,8 @@ let
   source = pkgs.linkFarm "herdr-app-sync-source" (
     map (name: { name = "mods/${name}"; path = ./herdr-app/mods + "/${name}"; }) ours
     ++ map (name: { name = "mods/${name}"; path = "${powertools}/share/herdr-powertools/mods/${name}"; }) ptMods
+    ++ map (name: { name = "mods/${name}"; path = "${webBrowser}/share/herdr-web-browser/desktop/${name}"; })
+      webBrowser.mods
     ++ [
       { name = "mods/issues"; path = "${issues}/mods/issues"; }
       { name = "mods/gitlab"; path = "${gitlab}/mods/gitlab"; }
@@ -281,6 +301,7 @@ let
         path = pkgs.writeText "settings.json" (builtins.toJSON settings);
       }
       { name = "keys.json"; path = pkgs.writeText "keys.json" (builtins.toJSON keys); }
+      { name = "programs.json"; path = pkgs.writeText "programs.json" (builtins.toJSON programs); }
       { name = "addons"; path = addons; }
       { name = "AGENTS.local.md"; path = agentsLocal; }
       {
@@ -333,7 +354,14 @@ in
             'pcall(require, "hypr.herdr-app-rules") -- managed by NixOS (#3562)'
         fi
       '';
-      home.packages = [ pkgs.customPkgs.markdown-reader planCommands.status planCommands.report ];
+      home.packages = [ pkgs.customPkgs.markdown-reader planCommands.status planCommands.report webBrowser ];
+      # nixpkgs Chromium over a pipe, no agent self-install (#3782).
+      xdg.configFile."herdr/plugins/config/herdr-web-browser/config.toml".text = ''
+        chrome_path = "${pkgs.chromium}/bin/chromium"
+        install_agents = false
+        control = "pipe"
+        stop_when_idle = true
+      '';
 
       home.activation.herdrAppSync = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         # The sync runs `herdr-app check`, which is not on PATH during activation.
