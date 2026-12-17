@@ -36,8 +36,14 @@ Owner decisions on the intent's open questions (2026-12-16): **no login import**
   "Sign in with your Google Chrome logins" section from the settings mod, so the
   owner isn't offered a button that only fails. The CLI refusal is the safeguard;
   the UI patch is for looks only.
-- `doCheck`: run the unit tests that need neither Chrome nor herdr; skip the rest
-  by name, with a comment saying why.
+- `doCheck` stays on. A trial build on 2026-12-17 (scratch, not the repository)
+  ran all 96 unit tests in the sandbox: 96 passed (2 more are `#[ignore]`d upstream).
+  `cargoHash = "sha256-vDHJsQSu7qYr4FHy2qX1EXRF2zPgJL6ov7e6eVwAmYY="`, source hash
+  `sha256-yjo8FEdmNOcBjYEnVmmCUskGTVorYRj+iaGXOpMP7/A=`.
+- The same trial showed the unpatched `import-logins --list` reads the owner's
+  Chrome cookie database (it copies it to `<state>/chrome-cookies.sqlite` and lists
+  sites). The patch must stop it before `snapshot()`, and the pre-merge check runs
+  only against the patched binary.
 
 ### 2. Runtime config: no downloads, no TCP port
 
@@ -111,9 +117,12 @@ p620 and razer. Not p510.
 - **Wayland and the live view on Linux:** upstream says live view in herdr desktop
   is sharp, but needs `scale` set where it isn't detected (HiDPI). Seen only after
   the deploy; `scale` can go in `config.toml`.
-- **Chromium version:** upstream tests against Chrome for Testing. nixpkgs Chromium
-  is close to current stable, so CDP should match, but an old Chromium could break
-  a command. The post-merge check exercises open, screenshot and console.
+- **Chromium version:** upstream tests against Chrome for Testing. The 2026-12-17
+  trial drove nixpkgs Chromium 159.0.8154.58 headless with `control = "pipe"` (a
+  unix socket, no TCP port): `start`, `open`, `text`, `screenshot` (a PNG) and
+  `stop` worked, and nothing was written to `~/.local/bin`. `console` showed no
+  error logged before it attached, so the post-merge check logs one after `open`.
+  A future Chromium could still break a command; the post-merge check covers it.
 - **Agents act in the browser** (click, type, eval) on any page they open. With no
   imported logins it is signed in nowhere, unless the owner signs in inside it.
   The skill already says page content is untrusted.
