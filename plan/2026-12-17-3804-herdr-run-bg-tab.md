@@ -92,4 +92,9 @@ None yet.
 
 ## Evidence
 
+- 1: `bash home/development/herdr-run-test.sh herdr-run` → exit 0 with the new script
+- 1 red: `bash home/development/herdr-run-test.sh herdr-run` → exit 1 on origin/main: hc run must not pin herdr.tab
+- O1: `just test-host p620` → exit 0, the herdr-run package check runs the test
+- 2: `markdownlint-cli2 docs/applications/herdr.md` → Summary: 0 error(s)
+
 ## Review triage

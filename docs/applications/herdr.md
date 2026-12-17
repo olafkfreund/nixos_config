@@ -300,7 +300,9 @@ then its background tab closes. The tab streams the run's live progress.
 
 In the Herdr app, the run is an hc terminal named `codex-<suffix>`, `agy-<suffix>` or `claude-<suffix>` whose
 parent is the calling agent's terminal, so the Agents panel nests it under that agent while it runs. It does not
-type an `<hc>` note into the caller when it ends (`--no-notify`).
+type an `<hc>` note into the caller when it ends (`--no-notify`). It opens in its own tab in the caller's space
+(only the `herdr.space` label, no `herdr.tab`), not as a split of the caller's tab, and the caller's tab stays
+selected.
 
 The rows come from `herdr-run <codex|agy|claude> <command…>`, which the
 fallback commands of the `second-opinion` skill put in front of themselves.
