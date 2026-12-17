@@ -1,0 +1,49 @@
+--- a/desktop/herdr-web-browser-settings/main.js	2026-12-17 04:33:02.112922041 +0000
++++ b/desktop/herdr-web-browser-settings/main.js	2026-12-17 04:33:30.851989072 +0000
+@@ -51,15 +51,10 @@
+       this.act(`Page size ${spec}`, [...this.owner, "viewport", spec, ...mobile], cx);
+     });
+     // Like herdr's own dialogs: focus now, and again once the overlay has settled.
+-    this.search.focus();
+-    cx.timer.after(600, () => this.search.focus());
++    this.size.focus();
++    cx.timer.after(600, () => this.size.focus());
+     // The dialog only gets keys when its root tracks a focus handle (as herdr's own dialogs do).
+     this.handle = cx.focus_handle();
+-    cx.spawn(async (cx) => {
+-      const r = await this.run(["--json", "import-logins", "--profiles"]);
+-      if (r.code === 0) this.profiles = JSON.parse(r.stdout);
+-      this.load(this.profiles[0]?.dir ?? null, cx);
+-    });
+   }
+ 
+   run(args) {
+@@ -164,27 +159,10 @@
+         .child(p.name)));
+     return v_flex().id("hb-settings").track_focus(this.handle).size_full().bg(t.popover).p(14).gap(10).text_size(13).text_color(t.foreground)
+       .child(div().text_size(15).child("Browser settings"))
+-      .child(h_flex().gap(10).items_center()
+-        .child(div().flex_1().text_color(t.muted).child("Teach Claude Code, Codex, OpenCode and Pi to open web pages here."))
+-        .child(this.button(t, "agents", "Set up agents", (cx) => this.act("Setting up agents", ["install-agents"], cx), !this.busy)))
+-      .child(div().h(1).bg(t.border))
+       .child(div().child("Page size"))
+       .child(h_flex().gap(6).flex_wrap().items_center()
+         .children(SIZES.map(([id, label, spec]) => this.button(t, `size-${id}`, label, (cx) => this.act(label, [...this.owner, "viewport", spec], cx), !this.busy)))
+         .child(div().flex_1().min_w(220).child(Input.new(this.size).h(30).px(10).items_center().rounded(6).border(1)
+-          .border_color(t.input).bg(t.background).text_color(t.foreground))))
+-      .child(div().h(1).bg(t.border))
+-      .child(div().child("Sign in with your Google Chrome logins"))
+-      .child(div().text_color(t.muted).child("Tick the sites to copy from Chrome. Every agent using this browser can then use them as you, so pick only what you're happy to share."))
+-      .when(this.profiles.length > 1, (el) => el.child(profiles))
+-      .child(Input.new(this.search).h(30).px(10).items_center().rounded(6).border(1).border_color(this.searchFocused ? t.accent : t.input).bg(t.background).text_color(t.foreground))
+-      .child(h_flex().gap(10).items_center().text_color(t.muted)
+-        .child(this.button(t, "all", allShown ? "Untick shown" : "Tick shown", (cx) => this.toggleShown(cx), shown.length > 0))
+-        .child(div().flex_1().child(this.sites ? `${n} of ${this.sites.length} sites ticked` : "")))
+-      .child(list)
+-      .child(h_flex().gap(10).items_center()
+-        .child(div().flex_1().text_color(this.confirming ? t.foreground : t.dim).child(
+-          this.busy ? `${this.busy}…` : this.confirming ? `Agents will be able to act as you on ${n} site${n === 1 ? "" : "s"}. Click again to import.` : "macOS asks once to let it read Chrome's cookie key."))
+-        .child(this.button(t, "import", this.confirming ? "Import" : `Import ${n} site${n === 1 ? "" : "s"}`, (cx) => this.importPicked(cx), n > 0 && !this.busy, true)));
++          .border_color(t.input).bg(t.background).text_color(t.foreground))));
+   }
+ }

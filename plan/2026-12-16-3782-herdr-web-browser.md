@@ -186,6 +186,11 @@ None yet.
 
 ## Evidence
 
+- 1: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-web-browser` → rc 0, 96 tests pass, NOTE matches
+- 1 red: `redgreen3782.sh` unpatched `import-logins --list` on a fake profile → lists made-up-3782.example, rc 0
+- 1: `redgreen3782.sh` patched, strace of import-logins and 7 self-install commands → rc 1 each, 0 Chrome opens
+- 1: `sed -n 518,532p src/main.rs` of the patched source → the refusal match precedes Config::load() and the dispatch
+
 ## Review triage
 
 - codex-plan r1: 7 findings
