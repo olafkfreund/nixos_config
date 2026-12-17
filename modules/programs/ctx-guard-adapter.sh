@@ -4,8 +4,9 @@
 # Exit 2 denies with the reason on stderr; anything the adapter cannot judge is denied.
 # shortcut: matching words in code text is a tripwire, as it is for Bash; enforcement is #3677.
 
-deny() {
+deny() { # $1 is the adapter's own text (hook-log logs it, #3769); a guard's stderr goes in $2, on later lines
   echo "BLOCKED by the ctx guard adapter (#3683): $1" >&2
+  [ -z "${2-}" ] || printf '%s\n' "$2" >&2
   exit 2
 }
 
@@ -70,7 +71,7 @@ for ((i = 0; i < count; i++)); do
     rc=0
     err="$(printf '%s' "$bash_payload" | "$g" 2>&1 >/dev/null)" || rc=$?
     if [ "$rc" -ne 0 ]; then
-      deny "unit $((i + 1)) of $count refused by $(basename "$g") (exit $rc): $err"
+      deny "unit $((i + 1)) of $count refused by $(basename "$g") (exit $rc)" "$err"
     fi
   done
 done

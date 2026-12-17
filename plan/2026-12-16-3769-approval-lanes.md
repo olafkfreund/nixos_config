@@ -279,6 +279,13 @@ Revert the merge commit and deploy. The log and notes are local state files and 
 - 1: `jq` on p620's built managed-settings.json → one `session-note latest` hook under `startup|resume`
 - 1: `nix eval` of p620's home files → `.claude/skills/session-note` and `.agents/skills/session-note`
 - 1: `grep -c session-note` on p620's built CLAUDE.md, .codex/AGENTS.md, .gemini/AGENTS.md → 1 each
+- 2: `bash modules/programs/hook-log.test.sh` → hook-log: 30 cases passed (real guards prebuilt via HOOK_LOG_*)
+- 2 red: `HOOK_LOG=<no redaction> bash modules/programs/hook-log.test.sh` → FAIL 7: reason kept a secret
+- 2 red: `HOOK_LOG=<open as closed> bash modules/programs/hook-log.test.sh` → FAIL 4: wanted rc 0, got 2
+- 2 red: `HOOK_LOG=<unbounded lock> timeout 60 bash modules/programs/hook-log.test.sh` → exit 124, held lock hangs
+- 2 red: `HOOK_LOG=<stdin errors ignored> bash modules/programs/hook-log.test.sh` → FAIL 18: returned 0
+- 2 red: `HOOK_LOG=<saved hook-log.sh> bash modules/programs/hook-log.test.sh` → FAIL 11: token logged as program
+- 2 red: `HOOK_LOG_CTX=<main adapter> HOOK_LOG_SHARED=<main guard> bash hook-log.test.sh` → FAIL 27: caller text logged
 
 ## Review triage
 

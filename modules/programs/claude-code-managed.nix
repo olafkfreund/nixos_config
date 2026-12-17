@@ -478,7 +478,9 @@ let
         ).returncode == 0
 
     def deny(what):
-        print("BLOCKED by managed-settings shared-checkout guard: " + what, file=sys.stderr)
+        # First line is the guard's own text: hook-log (#3769) logs it, and `what` holds caller arguments.
+        print("BLOCKED by managed-settings shared-checkout guard: a branch change in the shared checkout", file=sys.stderr)
+        print("  " + what, file=sys.stderr)
         print("~/.config/nixos is /etc/nixos: every deploy builds whatever branch it has", file=sys.stderr)
         print("checked out, so it stays on main (#2052). Do branch work in a worktree:", file=sys.stderr)
         print("  git worktree add ../nixos-<issue> -b <branch> origin/main", file=sys.stderr)
@@ -717,6 +719,13 @@ let
       }];
     }];
   };
+
+  # Every hook guard runs under hook-log (#3769): its own time limit, closed or open on a timeout, and one line per
+  # block in ~/.local/state/claude-hooks/blocks.jsonl. `hook-log report` reads it.
+  hookLog = pkgs.writeShellScriptBin "hook-log"
+    (builtins.replaceStrings [ "@jq@" "@coreutils@" "@sed@" "@flock@" ]
+      [ "${pkgs.jq}/bin/jq" "${pkgs.coreutils}" "${pkgs.gnused}/bin/sed" "${pkgs.util-linux}/bin/flock" ]
+      (builtins.readFile ./hook-log.sh));
 
   # A guard that crashes or times out blocks the call instead of letting it
   # through (onFailure, 2.1.329). No PreSkillShellCommand: Claude Code before
@@ -1250,7 +1259,7 @@ in
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages =
-      [ sessionNoteScript ]
+      [ sessionNoteScript hookLog ]
       ++ lib.optional cfg.agentTeam.enable agentTeamScript
       # The same secrets as the Stop hook, so the same switch (#3767).
       ++ lib.optional cfg.busPeekWake.enable busPostScript;
