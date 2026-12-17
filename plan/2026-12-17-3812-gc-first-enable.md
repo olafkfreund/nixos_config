@@ -164,6 +164,8 @@ None yet.
 
 ## Evidence
 
+- 1 red: `nix build .#checks.x86_64-linux.gc-lease` → on today's module: AssertionError, nix-gc ExecStopPost is nix-gc-post-stop
+
 ## Review triage
 
 - codex-plan r1: 6 findings
