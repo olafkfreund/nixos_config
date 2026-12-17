@@ -84,7 +84,7 @@ None yet.
 
 ## Evidence
 
-- 1: `jq -e '[.. | objects | select(.content?.mod? == "spaces-sidebar" or .content?.props?.headless)] | length == 2'` → true
+- 1: `jq -e "spaces-sidebar plus headless block count == 2" freund.json` (Step 1 filter) → true
 - O1: `just test-host p620` → exit 0
 
 ## Review triage
