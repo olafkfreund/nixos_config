@@ -84,6 +84,14 @@ let
     rev = "1b7eaff0fb9af82793a6a20ca0b96d907f580003";
     hash = "sha256-lFUrQolJHg7d9wlXbIlbg5+11UBbplbxgBAJsenrFB4=";
   };
+  # project-finder (#3781): reviewed at this rev; on the chosen machine it runs sh, test -d, find, stat and
+  # awk to list git repos, and makes no network calls.
+  projectFinder = pkgs.fetchFromGitHub {
+    owner = "mike-bronner";
+    repo = "herdr-extensions";
+    rev = "8944edd77c3ec02df010602b819dfdee5d7998db";
+    hash = "sha256-s4UAsVSvyegvCEYNQZ3FLTqUAyU0nFW5onf2U3NxU60=";
+  };
   tuiMode = pkgs.fetchFromGitHub {
     owner = "kryptamine";
     repo = "herdr-tui-mode";
@@ -158,6 +166,8 @@ let
       "ctrl-shift-h" = "mod.open:github";
       # agent-mcp runs (herdr-runs), as prefix+alt+r opens them in the TUI (#3739).
       "ctrl-shift-r" = open [ "herdr-runs" ] "tab";
+      # Upstream's cmd-shift-o is a macOS key; ctrl-shift-o splits panes (#3781).
+      "ctrl-shift-j" = "mod.open:project-finder";
     } // lib.genAttrs ptLayoutKeys (_: "terminal");
     "layout:herdr-powertools" = lib.getAttrs ptLayoutKeys (import ./herdr-app/powertools-keys.nix).global;
     "mod:github".escape = "github.escape";
@@ -170,7 +180,7 @@ let
     attrs);
 
   managed = {
-    mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" "github" "ci-dash" ]
+    mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" "github" "ci-dash" "project-finder" ]
       ++ ptMods;
     layouts = [ "freund" "tui" "herdr-powertools" ];
     themes = [ "gruber-darker-renaissance" ];
@@ -253,6 +263,7 @@ let
       { name = "mods/github"; path = "${githubMod}/mods/github"; }
       { name = "mods/ci-dash"; path = "${ciDash}/ci-dash/mods/ci-dash"; }
       { name = "mods/tui"; path = "${tuiMode}/mods/tui"; }
+      { name = "mods/project-finder"; path = "${projectFinder}/project-finder/mods/project-finder"; }
       { name = "mods/markdown-browser"; path = "${markdownBrowser}/mods/markdown-browser"; }
       { name = "mods/on-screen"; path = "${onScreen}/on-screen/mods/on-screen"; }
       { name = "layouts/freund.json"; path = ./herdr-app/layouts/freund.json; }
