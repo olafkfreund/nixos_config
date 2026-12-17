@@ -22,6 +22,7 @@ files:
   - modules/programs/claude-code-managed.nix
   - modules/programs/ctx-guard-adapter.sh
   - modules/programs/ctx-guard-adapter.test.sh
+  - modules/programs/claude-code-coder-agent.md  # hook timeout and onFailure (step 3)
   - modules/programs/claude-coder-guard.sh  # first stderr line (step 2)
   - modules/programs/claude-coder-guard.test.sh
   - modules/programs/agy-guard-adapter.test.sh  # deny, timeout and error through the wrapped guard (step 3)
@@ -73,25 +74,41 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
   guard's stderr.
 - **Which guards fail closed.** p510 deploy guard, shared-checkout guard, context-mode adapter and coder guard:
   `closed` (owner decision, 2026-12-16).
-- **Proposed change to an owner decision — the owner decides by approving or editing this line:** the owner chose
-  `open` for the bus-announce guard because it was "a prompt, not a wall". Since #3770 the same script
-  (`busAnnounceScript`, lines 532 on) is a wall: it denies a raw disruptive command while another agent holds the
-  host lease. This plan wires it `closed`, named `host-lease`: a lease guard that lets a command through on a
-  timeout would let a deploy run into another agent's. Its work is one `flock -n` and a background post, so a
-  timeout is rare, and every one is logged for the week's review.
+- **Host-lease guard: closed** (spec revision 2026-12-17, superseding the first owner decision). Since #3770 the
+  bus-announce script (`busAnnounceScript`, lines 532 on) denies a raw disruptive command while another agent
+  holds the host lease, so it is wired `closed` under the name `host-lease`.
+- **The wrapper's own time is bounded.** hook-log waits at most 0.3 s for the log lock and then skips the line,
+  runs the guard under `timeout -k 0.5 <limit>`, and so returns within limit + 1 s. If it cannot read the payload
+  from stdin it does not run the guard: `closed` denies, `open` allows with a warning, and it logs `error`.
+- **`program` comes from a fixed vocabulary** in hook-log.sh (git, gh, nix, nixos-rebuild, just, systemctl,
+  ssh, sudo, rm, reboot and the like); any other first word is logged as `?`.
+- **The session boundary is in the always-loaded policy**: Working style in
+  `modules/programs/claude-code-managed-claude.md` says a session covers one batch, and when it is done or a day has
+  passed, the agent writes a `session-note` and the owner starts a fresh session from it.
 - **Every registration of a guard is wrapped, for every provider (O4)**, through one wrapped script per guard,
   `logged <name> <mode> <limit> <script>` (a `writeShellScript` that `exec`s hook-log), wherever a hook runs it:
   Claude Code's settings (`guardOn`), the Claude coder agent's embedded hook (`coderAgent`'s `@guard@`, line 446),
   Codex's coder-guard and host-guard `/etc` sources (lines 1267-1276), and the guard paths substituted into the two
   agy adapters (`agyGuardScript`'s `@guard@`, line 433, and `agyHostGuardScript`'s `@guards@`, line 441). agy
   denies with exit 0 and a JSON body, so hook-log never wraps an adapter, only the guards inside it.
-- **One registration stays unwrapped:** `/etc/claude-code/hooks/coder-guard` (line 1263), which herdr-team members
-  run with a 5 s hook timeout, below hook-log's 8 s limit. Wrapping it would let Claude Code's own timeout fire
-  first and lose the log line. It keeps today's behaviour.
-- **Limits.** The three `guardOn` guards: hook `timeout` 5 → 10, wrapper limit 8. The context-mode adapter keeps
-  hook `timeout = 15` (line 744): wrapper limit 13. Codex and agy installers use `timeout = 10`: wrapper limit 8 for
-  the coder guard; inside the agy host adapter, which runs up to three guards in turn under one 10 s hook, each
-  wrapped guard gets limit 3.
+- **`/etc/claude-code/hooks/coder-guard` is wrapped too** (line 1263). herdr-team members
+  (`home/development/herdr-team.sh` line 98) and agent-mcp Claude workers (agent-mcp `backends/claude.ts`, the
+  `required_guards` entry from `home/development/agent-mcp.nix` line 58) run it with `timeout: 5` and
+  `onFailure: block`, so its guard limit is 3. The Claude coder agent's embedded hook
+  (`modules/programs/claude-code-coder-agent.md` lines 13-18) has no `timeout` or `onFailure` today; it gains
+  `timeout: 10` and `onFailure: block`.
+- **Limits, each with its worst case (limit + 1 s) under the caller's deadline.**
+
+  | Registration | Deadline | Limit | Worst case |
+  |---|---|---|---|
+  | `guardOn` guards (Claude Code) | 10 (from 5) | 8 | 9 s |
+  | ctx adapter | 15 | 13 | 14 s |
+  | Codex coder and host guards | 10 | 8 | 9 s |
+  | agy coder guard | 10 | 8 | 9 s |
+  | agy host adapter, three guards in turn | 10 | 2 each | 9 s |
+  | `/etc/claude-code` coder guard (herdr-team, agent-mcp) | 5 | 3 | 4 s |
+  | coder agent's embedded hook | 10 (new) | 8 | 9 s |
+
 - **The one-week review (O5).** `hook-log report [--since 7d]` prints counts by hook, outcome and reason and the ten
   most-blocked `cmd_sha256` with their `program`. Seven days after each host's own deploy, the manager runs it on
   that host and posts one row per blocking rule on #3769; the owner decides fix, remove or keep. O5 is ticked only
@@ -106,8 +123,8 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 light and standard tasks have one file and one approval; heavy tasks keep three | delivered by #3770 (`b22297a33`) | pre-merge |
-| O2 both lanes keep the cross-provider plan and diff reviews | delivered by #3770 (`b22297a33`) | pre-merge |
+| O1 light and standard tasks have one file and one approval; heavy tasks keep three | delivered by #3770: its fixtures, `python3 -I scripts/test_check_plan_evidence.py`, pass on this branch | pre-merge |
+| O2 both lanes keep the cross-provider plan and diff reviews | `nix eval` of p620's `claude-code/CLAUDE.md` shows the plan- and diff-review rules for both lanes | pre-merge |
 | O3 one session per batch, with a handoff note command | `bash modules/programs/session-note.test.sh` (step 1); the skill in the home build | pre-merge |
 | O4 every hook block is logged; a timed-out guard denies (all wired guards are closed) | `bash modules/programs/hook-log.test.sh` incl. the leak test (step 2); step 3 builds of every registration, and the agy adapter tests | pre-merge |
 | O5 after a week of the log, wrong blocks are fixed or removed, and the context-mode rules agree | `bash modules/programs/ctx-guard-adapter.test.sh` (step 4); `hook-log report --since 7d` on p620 and razer, decided on #3769 | post-merge |
@@ -127,6 +144,8 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
      timeout = 5; }`.
    - `home/development/claude-code-skills/default.nix` after line 85:
      `session-note = { src = ./session-note; to = everyAgent; };`.
+   - `modules/programs/claude-code-managed-claude.md`, Working style: one bullet with the session boundary rule
+     from the summary.
    - `session-note.test.sh` gains a worktree case: a note written from a `git worktree add` checkout is found by
      `latest` from the main checkout, and the other way round. Add it to the Justfile `test-guards` recipe
      (lines 175-194).
@@ -134,7 +153,8 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
    nothing with exit 0, `path` makes a 0700 folder, and the worktree case passes. Red: the worktree case run against
    the patch's `--show-toplevel` version fails. Then `nix eval` of p620's home files lists
    `.claude/skills/session-note/SKILL.md`, and `jq` on the built `managed-settings.json` finds the
-   `session-note latest` command under the `startup|resume` matcher.
+   `session-note latest` command under the `startup|resume` matcher; `nix eval` of p620's `claude-code/CLAUDE.md`
+   and the Codex agent rules both contain the session-note rule.
    Deps: none
    Traps: the note holds private paths and is never committed. The hook must exit 0 on any error.
    Skills: none
@@ -146,13 +166,22 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
    - `modules/programs/claude-code-managed.nix`: `hookLog = pkgs.writeShellScriptBin "hook-log"` with `jq`,
      `coreutils`, `gnused` and `util-linux` (`flock`) substituted as `@jq@` etc.; add it to
      `environment.systemPackages`.
+   - Changes to the saved `hook-log.sh` (spec revision): `program` from a fixed vocabulary, else `?`; the log lock is
+     `flock -w 0.3`, and on failure the line is skipped and the decision kept; the guard runs under
+     `timeout -k 0.5 <limit>`; a failed stdin read skips the guard and returns the mode's decision, logged `error`.
+   - New test cases: a held log lock (the test holds it with `flock` in the background) still returns a deny within
+     limit + 1 s, measured; unreadable stdin in `closed` mode with a stub that allows empty input denies, and in
+     `open` mode allows; a first word that is a `ghp_` token, and one that is the marker below as an executable
+     basename (`/tmp/x/ZQXV71`), both log `program` as `?`.
    - The leak test: drive each closed guard with a command that trips it and carries the marker `ZQXV7` plus a digit
-     in its arguments, recipe name or nested message; the marker appears nowhere in `blocks.jsonl` nor in
-     `hook-log report`. The test includes the `host-lease` guard with a held lease (a test lock file).
+     in its arguments, recipe name, nested message and first word; the marker appears nowhere in `blocks.jsonl` nor
+     in `hook-log report`. The `host-lease` guard is driven with a held lease (deny), a free lease (allow), a timeout
+     (deny) and a guard error (deny), each logged, using a test lock file.
    → verify by `bash modules/programs/hook-log.test.sh`. Red: with the redaction `sed` removed from a copy
    (`HOOK_LOG=<copy> bash modules/programs/hook-log.test.sh`), the token case fails; with `open` treated as
    `closed`, the open-mode case fails; against the unmodified shared-checkout guard and ctx adapter, the leak test
-   fails naming the marker.
+   fails naming the marker; against the saved `hook-log.sh` (unbounded lock, any first word kept, stdin errors
+   ignored), the held-lock, token-first-word and unreadable-stdin cases fail.
    Deps: none
    Traps: test payloads come from files, never typed command lines (the lease guard reads command words). Never
    print the environment, even in a failing test. `writeShellScript` text: `''${` escapes only.
@@ -169,18 +198,28 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
    - `logged = name: mode: limit: script: …` and its uses: `coderAgent`'s `@guard@` (`logged "coder" "closed" 8`);
      `etc."codex/hooks/coder-guard"` and the three Codex host-guard sources (lines 1267-1276, limit 8);
      `agyGuardScript`'s `@guard@` (limit 8); a new `agyHostGuards` list, the three host guards each
-     `logged … 3`, passed to `agyHostGuardScript`'s `@guards@` (line 441). `hostGuards` itself stays as it is for
-     the ctx adapter (line 736), which runs the bare guards under its own wrapper. Line 1263 stays unwrapped.
-   - First confirm the Codex hook timeouts (around line 1286) and agy's (`antigravity-config.nix`) are at least 10,
-     and record them in Evidence; if any is below 10, stop and record a deviation instead of wrapping it.
+     `logged … 2`, passed to `agyHostGuardScript`'s `@guards@` (line 441), keeping each guard's
+     `lib.optional cfg.*.enable` condition. `hostGuards` itself stays as it is for the ctx adapter (line 736), which
+     runs the bare guards under its own wrapper. `etc."claude-code/hooks/coder-guard"` (line 1263):
+     `logged "coder" "closed" 3 coderGuardScript`.
+   - `modules/programs/claude-code-coder-agent.md` lines 16-18: the hook gains `timeout: 10` and `onFailure: block`.
+   - First confirm the deadlines in the summary's table on today's tree (Codex around line 1286, agy in
+     `antigravity-config.nix`, herdr-team line 98, agent-mcp `backends/claude.ts`) and record them in Evidence; if
+     any is shorter than the table says, stop and record a deviation instead of wrapping it.
    → verify by building each registration for p620 and asserting with `jq` on the built `managed-settings.json` the
    exact PreToolUse command set: `hook-log host-lease closed 8 …`, `hook-log shared-checkout closed 8 …`,
    `hook-log p510-deploy closed 8 …` (each `timeout` 10, `onFailure` "block") and `hook-log ctx-adapter closed 13 …`
-   (`timeout` 15), and no guard command without `hook-log`. The built `coder.md` hook is a `logged-coder` script;
-   each Codex `/etc` source `exec`s hook-log with the expected name, mode and limit; `grep -c 'logged-'` is 1 on
-   `agy-coder-guard` and 3 on `agy-host-guard`. Then `just test-guards`, whose agy adapter tests drive a deny, a
-   timeout and a guard error through the wrapped guards and assert each JSON decision and a logged line. Red: the
-   same assertions on today's `main` fail naming the unwrapped guards, and the agy `grep -c` prints 0.
+   (`timeout` 15), and no guard command without `hook-log`. The built `coder.md`'s hook has `timeout: 10`,
+   `onFailure: block` and a `logged-coder` script that `exec`s `hook-log coder closed 8`; the `/etc/claude-code`
+   and each Codex `/etc` source `exec`s hook-log with its expected name, mode and limit. For agy, parse the
+   substituted `guards=` argument list in the built `agy-host-guard` and assert exactly one wrapper per enabled host
+   guard, no duplicates, each `exec`ing hook-log with its name, `closed` and limit 2; and the built
+   `agy-coder-guard`'s guard path `exec`s `hook-log coder closed 8`. Then `just test-guards`, whose agy adapter
+   tests drive a deny, a timeout and a guard error through the wrapped guards, plus a host-adapter case where the
+   first two guards allow just before their 2 s limit and the third denies late, all under a 10 s outer `timeout`:
+   each returns the expected JSON decision and a logged line. The coder-guard test drives the `/etc/claude-code`
+   wrapper with a slow stub under `timeout 5`: it denies and logs before the deadline. Red: the same assertions on
+   today's `main` fail naming the unwrapped guards, and the agy argument list holds bare guard paths.
    Deps: 2
    Traps: a guard's own exit 2 must still deny; `onFailure = "block"` stays so a broken wrapper blocks. Never wrap an
    agy adapter itself. The lease guard posts to the bus in the background: wrapping must not wait for that post.
@@ -194,8 +233,10 @@ Approved decisions, carried from the intent and spec so this plan stands alone:
    - `modules/programs/claude-code-managed-claude.md`: one line saying `ctx_execute` takes an absolute `file` inside
      the project and only `shell`.
    - `ctx-guard-adapter.test.sh` (31 cases in the saved work), run with a working directory other than the run root:
-     an absolute `file` inside the root (allowed); outside it, via `..`, and via a symlink in the root pointing out
-     (denied); a relative path (denied); a missing path (denied); `language: python` (denied).
+     an absolute `file` inside the root (allowed); an absolute `file` inside the root whose shell code a stub host
+     guard refuses (denied, exit 2: the file path must not skip the host guards); outside it, via `..`, and via a
+     symlink in the root pointing out (denied); a relative path (denied); a missing path (denied);
+     `language: python` (denied).
    → verify by `bash modules/programs/ctx-guard-adapter.test.sh`. Red: the inside-the-root case against today's
    adapter (`git show origin/main:modules/programs/ctx-guard-adapter.sh` copied aside) is denied; the saved work never
    ran this red proof.
@@ -232,3 +273,16 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 11 findings
+- codex-plan r1 F1 [blocker] a token-shaped first word reaches the log as `program` => fixed (PLANSHA)
+- codex-plan r1 F2 [blocker] the log lock wait is unbounded, outside the guard limit => fixed (PLANSHA)
+- codex-plan r1 F3 [blocker] the agy host chain can exceed its 10 s deadline => fixed (PLANSHA)
+- codex-plan r1 F4 [blocker] the Claude coder agent hook has no checked timeout or failure policy => fixed (PLANSHA)
+- codex-plan r1 F5 [blocker] the bare /etc/claude-code coder guard contradicts O4 => fixed (PLANSHA)
+- codex-plan r1 F6 [blocker] the host-lease mode contradicts the approved spec => fixed (6cfdf1306)
+- codex-plan r1 F7 the session boundary is not in the always-loaded policy => fixed (PLANSHA)
+- codex-plan r1 F8 grep -c cannot count three guards on one line => fixed (PLANSHA)
+- codex-plan r1 F9 no case shows an accepted ctx file still runs the host guards => fixed (PLANSHA)
+- codex-plan r1 F10 an unreadable payload still runs the guard => fixed (PLANSHA)
+- codex-plan r1 F11 O1 and O2 cite a merge instead of a check => fixed (PLANSHA)
