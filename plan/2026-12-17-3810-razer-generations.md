@@ -99,3 +99,7 @@ None yet.
 - O2: `nix eval --json .#nixosConfigurations.razer.config.systemd.timers.nix-gc.timerConfig.OnCalendar` → ["daily"]
 
 ## Review triage
+
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 count generations at or before the current one => rejected: the post-merge check counts that way
+- codex-diff r1 F2 compare free space with a baseline taken just before the GC => rejected: the post-merge run does so
