@@ -117,10 +117,11 @@ index de6a77e..b3fe9a2 100644
    server_id: string;
    pgid?: number;
 diff --git a/src/runs.ts b/src/runs.ts
-index 3d24eb8..3f6135d 100644
+index e885510..83d885b 100644
 --- a/src/runs.ts
 +++ b/src/runs.ts
-@@ -1,12 +1,14 @@
+@@ -1,14 +1,16 @@
+ import { execFile } from "node:child_process";
  import { randomUUID } from "node:crypto";
 +import { constants } from "node:fs";
 +import { open, appendFile, chmod, lstat, mkdir, readFile, readdir, readlink, realpath, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
@@ -128,6 +129,7 @@ index 3d24eb8..3f6135d 100644
 -import { appendFile, chmod, lstat, mkdir, readFile, readdir, readlink, realpath, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
  import { basename, dirname, isAbsolute, join } from "node:path";
  import { setTimeout as sleep } from "node:timers/promises";
+ import { promisify } from "node:util";
 -import type { z } from "zod";
 +import { z } from "zod";
  import type { Adapter, BackendOutcome, Failure, RunEvent, RunHandle, RunSpec } from "./backends/types.ts";
@@ -137,7 +139,7 @@ index 3d24eb8..3f6135d 100644
  import { reviewPrompt, roleContract } from "./roles.ts";
  import type { Config } from "./config.ts";
  import {
-@@ -202,6 +204,79 @@ const STATES = new Set<unknown>(RUN_STATES);
+@@ -208,6 +210,79 @@ const STATES = new Set<unknown>(RUN_STATES);
  const VERSION_TTL_MS = 30_000;
  /** How long after a batch's admission deadline a reader still treats a pending member as being admitted (#36). */
  const BATCH_GRACE_MS = 5_000;
@@ -217,7 +219,7 @@ index 3d24eb8..3f6135d 100644
  
  function emptyOutcome(status: BackendOutcome["status"], error?: string): BackendOutcome {
    return { status, error, final_text: "", exit_code: null, signal: null, denied_actions: [] };
-@@ -355,14 +430,14 @@ export class RunManager {
+@@ -399,14 +474,14 @@ export class RunManager {
      return within(task, at, fallback, this.now);
    }
  
@@ -234,7 +236,7 @@ index 3d24eb8..3f6135d 100644
        expired = true;
        return undefined;
      });
-@@ -520,7 +595,7 @@ export class RunManager {
+@@ -564,7 +639,7 @@ export class RunManager {
    }
  
    private async prepareRun(
@@ -243,7 +245,7 @@ index 3d24eb8..3f6135d 100644
      link?: {
        review_of: string; exclude: string[]; policy?: ProjectPolicy; project?: Run["project"]; project_policy?: Meta["project_policy"];
        /** A chained review's labels, inherited from its parent: never an automatic pick (#118). */
-@@ -754,7 +829,7 @@ export class RunManager {
+@@ -803,7 +878,7 @@ export class RunManager {
          // Codex's native review takes a target or instructions, never both (ReviewTarget), so the prompt is dropped.
          ...(backend === "codex" && kind === "review" && request.review_target && { prompt_ignored: true as const }),
          ...(made && { worktree: { path: made.path, branch: made.branch } }), ...(review_of && { review_of }),
@@ -252,7 +254,7 @@ index 3d24eb8..3f6135d 100644
          worktree_lock: workspace.workspace_unverified ? undefined : workspace.lock,
        };
        await mkdir(runDir, { mode: 0o700 });
-@@ -1142,7 +1217,7 @@ export class RunManager {
+@@ -1228,7 +1303,7 @@ export class RunManager {
            backend, kind: "review", role: "reviewer", prompt, cwd: run.spec.cwd, wait_s: 0, tier: run.meta.tier,
          });
          // A stop asked for meanwhile counts as expiry, so the review is never queued.
@@ -261,7 +263,7 @@ index 3d24eb8..3f6135d 100644
            review_of: run.meta.run_id, exclude: run.exclude,
            policy: run.policy, project: run.project, project_policy: run.meta.project_policy,
            labels: { work_class: "review", ...(run.meta.domain && { domain: run.meta.domain }) },
-@@ -1448,13 +1523,7 @@ export class RunManager {
+@@ -1534,13 +1609,7 @@ export class RunManager {
    }
  
    private async log(id: string): Promise<string[]> {
