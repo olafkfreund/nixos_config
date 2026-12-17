@@ -177,6 +177,10 @@ None yet.
 - 3: `just test-guards` → rc 0
 - 3 red: `python3 -I scripts/test-justfile-leases.py` → old recipe: FAIL gc: does not run nix-gc-now
 - 2: `just test-host p620` → rc 0
+- 4: `grep -n "takes the deploy lease through its" AGENTS.md` → line 53 (rule 2)
+- 4: `python3 -I scripts/test-rule-text.py` → ok: rule text agrees in 4 files
+- O5: `grep -n "just gc" AGENTS.md` → line 160, the Commands entry
+- O5: `grep -n "never wrap this in deploy-hold.sh" Justfile` → line 402, the gc recipe comment
 
 ## Review triage
 
