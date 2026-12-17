@@ -398,12 +398,20 @@ status:
 
 # Guarded by name (#2951): bus hook (announce), coder guard (blocked). Rename it in the guards too.
 
-# Garbage collect old generations
+# Run HOST's GC now (default: this host): the generation cleanup (keepGenerations), then nix-gc.
+# Both units take the deploy lease themselves, so never wrap this in deploy-hold.sh: an outer hold
+# makes them skip (#3812). Exits 75 naming the holder when the lease is held, 1 when a unit failed.
 [group('maintenance')]
-gc:
-    @echo "🗑️ Collecting garbage (keeping current generation)..."
-    DEPLOY_HOLD_LABEL=gc ./scripts/deploy-hold.sh "$(hostname)" -- sudo nix-collect-garbage --delete-old
-    @echo "✅ Garbage collection complete!"
+gc HOST="":
+    #!/usr/bin/env bash
+    set -uo pipefail
+    host="{{ HOST }}"; [ -n "$host" ] || host=$(hostname)
+    post() { command -v agent-bus-post >/dev/null 2>&1 && timeout 5 agent-bus-post "#agents" "$1" >/dev/null 2>&1 || true; }
+    post "gc start on $host ($(whoami))"
+    rc=0
+    if [ "$host" = "$(hostname)" ]; then nix-gc-now || rc=$?; else ssh "$host" nix-gc-now || rc=$?; fi
+    post "gc end on $host: exit $rc"
+    exit "$rc"
 
 # Format all Nix files using nixpkgs-fmt (preferred over alejandra)
 [group('lint')]

@@ -173,6 +173,10 @@ None yet.
 - O1: `nix build .#checks.x86_64-linux.gc-lease` → "no log folder" subtest passes: both units exit 0, no folder made
 - O2: `nix build .#checks.x86_64-linux.gc-lease` → held-lease subtest: both exit 75, no ExecStopPost, no summary.log
 - O4: `nix build .#checks.x86_64-linux.gc-lease` → lock error: both units fail; both use flock -n -E 200
+- 3: `python3 -I scripts/test-justfile-leases.py` → ok: 12 disruptive recipes each take one lease
+- 3: `just test-guards` → rc 0
+- 3 red: `python3 -I scripts/test-justfile-leases.py` → old recipe: FAIL gc: does not run nix-gc-now
+- 2: `just test-host p620` → rc 0
 
 ## Review triage
 

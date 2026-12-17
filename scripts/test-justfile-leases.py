@@ -19,13 +19,14 @@ DISRUPTIVE = {
     "p620",
     "p510",
     "p510-clear-sessions",
-    "gc",
     "cleanup",
     "boot-space-clean",
     "fix-agenix-remote",
     "deploy-local-build",
     "deploy-via-p620",
 }
+# Recipes that start host units which take the lease themselves (#3812): an outer hold would make them skip.
+SELF_LEASED = {"gc"}
 # Recipes that only call other recipes, each of which takes its own lease.
 DELEGATING = {"quick-deploy"}
 VERB = re.compile(
@@ -98,6 +99,21 @@ def main():
         for line in direct:
             if f"DEPLOY_HOLD_LABEL={name} ./scripts/deploy-hold.sh" not in line:
                 errors.append(f"{name}: direct lease without its recipe label")
+    for name in sorted(SELF_LEASED):
+        lines = [
+            line
+            for line in body.get(name, [])
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+        if not lines:
+            errors.append(f"{name}: recipe not found")
+        elif not any("nix-gc-now" in line for line in lines):
+            errors.append(f"{name}: does not run nix-gc-now")
+        for line in lines:
+            if "deploy-hold.sh" in line or "nix-collect-garbage" in line:
+                errors.append(
+                    f"{name}: self-leased, so no deploy-hold.sh or nix-collect-garbage"
+                )
     for name in sorted(DELEGATING):
         for line in body.get(name, []):
             if "deploy-hold.sh" in line or (VERB.search(line) and "just " not in line):
@@ -108,7 +124,7 @@ def main():
                 if (
                     called != "{{"
                     and called.strip("{}; ") not in ("HOST",)
-                    and called not in DISRUPTIVE
+                    and called not in DISRUPTIVE | SELF_LEASED
                 ):
                     errors.append(
                         f"{name}: calls {called}, which is not a leased recipe"
