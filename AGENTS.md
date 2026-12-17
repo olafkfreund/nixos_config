@@ -271,7 +271,8 @@ Rules learned the hard way (#3797). Each is binding, not a hint.
 - The bus rule above is enforced for you by a PreToolUse hook
   (`modules/programs/claude-code-managed.nix`). It matches words in command
   text, so write prose (commit bodies, issue comments) to a file and pass it
-  with `--body-file`.
+  with `--body-file`. The p510 deploy guard does the same: write plans and other
+  prose with the Write/Edit tools, never through a heredoc or `echo` in Bash.
 - Consult other models (Codex, Antigravity) only when the user asks, an
   approved `plan/` names them in `reviewers:`, or Claude Code's
   agent-team mode is on (managed CLAUDE.md, Model split), through the
