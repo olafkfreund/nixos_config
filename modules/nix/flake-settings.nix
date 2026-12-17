@@ -21,10 +21,10 @@
   # Never collect under a deploy: take the deploy lease, or skip this run without failing (#3784).
   systemd.services.nix-gc = {
     script = lib.mkForce ''
-      ${pkgs.util-linux}/bin/flock -n -E 75 /run/lock/nixos-deploy.lock \
-        ${config.nix.package.out}/bin/nix-collect-garbage ${config.nix.gc.options} || rc=$?
-      if [ "''${rc:-0}" = 75 ]; then echo "deploy lease held; skipping this run"; fi
-      exit "''${rc:-0}"
+      # Lock first, then collect: only a held lease may exit 75; the collector's own 75 becomes a failure.
+      exec 9>/run/lock/nixos-deploy.lock
+      if ! ${pkgs.util-linux}/bin/flock -n 9; then echo "deploy lease held; skipping this run"; exit 75; fi
+      ${config.nix.package.out}/bin/nix-collect-garbage ${config.nix.gc.options} || { rc=$?; [ "$rc" != 75 ] || rc=1; exit "$rc"; }
     '';
     serviceConfig.SuccessExitStatus = [ 75 ];
   };

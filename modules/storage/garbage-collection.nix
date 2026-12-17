@@ -93,10 +93,10 @@ in
               echo "[$(date)] Keeping the last ${toString cfg.keepGenerations} generations up to the current one"
               # +N also keeps generations newer than the current one (after a rollback).
               # Not under a deploy: take the deploy lease, or skip this run without failing (#3784).
-              ${pkgs.util-linux}/bin/flock -n -E 75 /run/lock/nixos-deploy.lock \
-                nix-env --profile "$PROFILE" --delete-generations +${toString cfg.keepGenerations} || rc=$?
-              if [ "''${rc:-0}" = 75 ]; then echo "[$(date)] deploy lease held; skipping this run"; exit 75; fi
-              [ "''${rc:-0}" = 0 ] || exit "$rc"
+              exec 9>/run/lock/nixos-deploy.lock
+              if ! ${pkgs.util-linux}/bin/flock -n 9; then echo "[$(date)] deploy lease held; skipping this run"; exit 75; fi
+              nix-env --profile "$PROFILE" --delete-generations +${toString cfg.keepGenerations} \
+                || { rc=$?; [ "$rc" != 75 ] || rc=1; exit "$rc"; }
               echo "[$(date)] Generation cleanup completed"
             '';
           };

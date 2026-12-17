@@ -32,14 +32,16 @@ pkgs.testers.runNixOSTest {
     with subtest("lease held: both units skip, succeed and keep every generation"):
         before = fixture()
         machine.succeed(f"systemd-run --unit=hold ${pkgs.util-linux}/bin/flock {lock} ${pkgs.coreutils}/bin/sleep infinity")
-        machine.wait_for_unit("hold.service")
-        machine.succeed(f"! flock -n {lock} true")
+        machine.wait_until_fails(f"flock -n {lock} true")
+        # Unrooted: only nix-gc can remove it.
+        dead = machine.succeed("nix-store --add $(echo unrooted-3784 > /tmp/u; echo /tmp/u)").strip()
         machine.succeed("systemctl start nix-gc.service")
         for u in units:
             assert show(u, "ExecMainStatus") == "75", (u, show(u, "ExecMainStatus"))
             assert show(u, "Result") == "success", (u, show(u, "Result"))
             machine.succeed(f"journalctl -u {u} -b | grep -F 'deploy lease held; skipping this run'")
         assert gens() == before, (gens(), before)
+        machine.succeed(f"nix-store --check-validity {dead}")
         first = show("nix-gc", "InvocationID")
 
     with subtest("lease free: both units run and the cleanup keeps 10"):
@@ -50,6 +52,7 @@ pkgs.testers.runNixOSTest {
             assert show(u, "ExecMainStatus") == "0", (u, show(u, "ExecMainStatus"))
             assert show(u, "Result") == "success", (u, show(u, "Result"))
         assert gens() == 10, gens()
+        machine.fail(f"nix-store --check-validity {dead}")
         assert show("nix-gc", "InvocationID") != first
   '';
 }
