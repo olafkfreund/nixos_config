@@ -277,7 +277,7 @@ if [[ $backend == hc ]]; then
   suffix=${dir##*/}
   suffix=$(printf '%s' "${suffix,,}" | LC_ALL=C tr -cd '[:lower:][:digit:]' | tail -c 6)
   created=$(hc run --bg --keep --name "$label-${suffix:-run}" --parent "$HC_TERMINAL_ID" --no-notify \
-    --label "herdr.space=$space" --label "herdr.tab=$tab" -- bash "$dir/run" 2>/dev/null) || created=
+    --label "herdr.space=$space" -- bash "$dir/run" 2>/dev/null) || created=
   pane=$(jq -r '.address // empty' <<<"$created" 2>/dev/null) || pane=
   herdr-app 'do' tab.select --id "$tab" >/dev/null 2>&1 || :
   [[ -n $pane ]] || headless "$@"

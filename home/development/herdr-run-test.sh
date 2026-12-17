@@ -550,6 +550,10 @@ grep -qF 'state=working:app=herdr-run' "$TEST_STATE/hc-tty"
 grep -qF 'state=error:app=herdr-run' "$TEST_STATE/hc-tty"
 grep -qx -- --no-notify "$TEST_STATE/hc-argv"
 grep -A1 -x -- --parent "$TEST_STATE/hc-argv" | grep -qx lead
+grep -A1 -x -- --label "$TEST_STATE/hc-argv" | grep -qxF herdr.space=s1
+if grep -q "^herdr\.tab=" "$TEST_STATE/hc-argv"; then
+  echo "hc run must not pin herdr.tab" >&2; exit 1
+fi
 ok hc-io-status
 stream_case hc-stream
 
