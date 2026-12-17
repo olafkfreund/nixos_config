@@ -3331,11 +3331,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797496951,
-        "narHash": "sha256-X1SarFfIIVwFwm5tivnBUXNf8JSVea2yLn//m6TLc3o=",
+        "lastModified": 1797507637,
+        "narHash": "sha256-XYllUBH4sUAmvZ6mY3oAbw2iWvNbVXvcXT/u3o1ands=",
         "owner": "olafkfreund",
         "repo": "nixi-nixarchy",
-        "rev": "fc3d6f5780b07bb12e5905f7b30302f2c5373fed",
+        "rev": "aee1cd737f8d042bd022e088b40dbc3f883d9f76",
         "type": "github"
       },
       "original": {
