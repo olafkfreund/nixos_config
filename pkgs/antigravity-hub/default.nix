@@ -98,11 +98,11 @@ let
 in
 stdenv.mkDerivation {
   pname = "antigravity-hub";
-  version = "2.41.0-4809739280973824";
+  version = "2.41.1-6030960702128128";
 
   src = fetchurl {
-    url = "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.0-4809739280973824/linux-x64/Antigravity.tar.gz";
-    hash = "sha256-PdIjICywfcTsauUvsOPE9j1S5tNODeKM/L2o+G8FPVo=";
+    url = "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.1-6030960702128128/linux-x64/Antigravity.tar.gz";
+    hash = "sha256-2bpA/8ZzPGzhnOUuPcuSw1RQWowg8dp1OLENZZHKKDk=";
   };
 
   nativeBuildInputs = [
