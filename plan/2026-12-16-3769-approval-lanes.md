@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3769
 spec: spec/2026-12-16-3769-approval-lanes.md
 tiers:
