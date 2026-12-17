@@ -809,11 +809,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797372053,
-        "narHash": "sha256-SnH10KmTFiuQ/Tih/PLlodIQgxmX3IPPQ4m3S61WWPA=",
+        "lastModified": 1797414674,
+        "narHash": "sha256-thQ5ByiHf5zinfMJowaRq2KdJ9BIi/bqYUQ6l2/ZwkY=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "14c7e02fed7854dc7b5deb2c146e0baa529cbc77",
+        "rev": "e101d9a9c6366e12006d2e540d8491b6396fe568",
         "type": "github"
       },
       "original": {
@@ -2021,11 +2021,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797398692,
-        "narHash": "sha256-BrEMwI2vrvTpMm1WaH8Pns99AVCfyKi1mPxut7lyihM=",
+        "lastModified": 1797485336,
+        "narHash": "sha256-ZiyX0dekV0AFcrclFrrsc4YUZ6p32kii1j5ToLPv3Ao=",
         "owner": "olafkfreund",
         "repo": "nix-craftapps",
-        "rev": "d927648763c8b35da6ae14e12b8ac02d6730bcf9",
+        "rev": "d34f8348e2f9b1b27765e167ceb321c045dda3d0",
         "type": "github"
       },
       "original": {
@@ -3664,11 +3664,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797407016,
-        "narHash": "sha256-L+mpdfwFFzAOpVblnfAYOBivifpftbotSk8YUXM2kNs=",
+        "lastModified": 1797486794,
+        "narHash": "sha256-Mjo0xncRt/yBpdtrLNUmIYeMPj0QnvUxVZj2ZmHA0Sg=",
         "owner": "nix-community",
         "repo": "NUR",
-        "rev": "d64b74796dbbcd2236d1acca6f65327e63acd97c",
+        "rev": "f2965189871753e508709a2454c444a094a6ed4d",
         "type": "github"
       },
       "original": {
@@ -4014,11 +4014,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797370063,
-        "narHash": "sha256-eUN58efT6bJOnL0VUJiKC3oiAhCUe/hc82OCrCYX+/o=",
+        "lastModified": 1797427257,
+        "narHash": "sha256-aJDw22pKz/G37ccUC6a38gSKImWBa9qIQmrRWjXcmmI=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "e26da0b6ef2c5113ebfbfb137d1df67d9804a19b",
+        "rev": "5c68049ceaec8a437a9b51c325e2f6fd40dedd94",
         "type": "github"
       },
       "original": {
@@ -4036,11 +4036,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797380786,
-        "narHash": "sha256-IvLeSRhRjrSdKfH80bwAwBOeIaTFxqzX9jonj9K6L24=",
+        "lastModified": 1797459682,
+        "narHash": "sha256-Ur53HrT5XU7F8Vtcd2xTanL37UH2hNHJY3n1lpK9hBU=",
         "owner": "danieldaeschle",
         "repo": "rusty-teams",
-        "rev": "1433dfaff82ae7cc8805756bce0791c25c82c6b4",
+        "rev": "70533ccbd43109154446a399fc2c99c7f1f138fb",
         "type": "github"
       },
       "original": {

@@ -48,7 +48,9 @@ Per-host user files in `Users/<user>/` compose the Home Manager config. Home Man
    unit, which re-probes agent-mcp backends after a CLI update, see `docs/tooling/agy-coder-guard.md`; the
    `agent-deploy` unit, a root switch of `origin/main` that the `agent` user may start, and the
    `llm-index-public-snapshot` and `llm-index-agent-refresh` units, which run as the owner and as `agent` to copy the
-   public index between their homes, see `docs/architecture/agent-user.md`).
+   public index between their homes, see `docs/architecture/agent-user.md`; the `nix-generation-cleanup` unit, which
+   runs as root because it replaces root-owned system profile links and is hardened otherwise, under the deploy
+   lease (#3784); nixpkgs' own `nix-gc` keeps its upstream unit apart from that lease).
 3. **Secrets load at runtime only** — `passwordFile` / agenix paths. Never
    `builtins.readFile` a secret; that puts it in the Nix store.
 4. **No `mkIf cond true`** — assign the boolean directly.
