@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 3769
 intent: intent/2026-12-16-3769-approval-lanes.md
 ---
@@ -299,3 +299,36 @@ written with `writeShellScript` like its neighbours) runs a guard as
   shared-checkout, context-mode and coder guards stay fail-closed.
 - The manager may propose dropping a heavy task to the single lane in its
   intent; only the owner decides it.
+
+## Revision 2026-12-17 (after #3770)
+
+PR 3770 (`b22297a33`, from #3767) merged first. It delivered the single-file lane (O1, O2) in its own form: a
+routine plan carries `## Why`, `## Proposed outcome` and `## Design`, with no `lane:` field, and CI rejects a
+single-file plan with a heavy tier. Section 1 above is superseded by that; the plan proves O1 and O2 by running
+PR 3770's own fixtures and policy checks on the target revision. It also turned the bus-announce guard into a
+host-lease check. The sections below change this spec; everything else stands.
+
+- **Host-lease guard: closed (supersedes the first owner decision above).** The bus-announce guard was "a prompt,
+  not a wall" when the owner chose `open`. Since #3770 the same script denies a raw disruptive command while
+  another agent holds the host lease, so letting it through on a timeout would let a deploy run into another
+  agent's. It is wired `closed` under the name `host-lease`. Tests cover a held lease (deny), a free lease (allow),
+  a timeout (deny) and a guard error (deny), each logged.
+- **Every coder-guard registration is wrapped, with budgets under each caller's deadline.**
+  `/etc/claude-code/hooks/coder-guard` is run by herdr-team members and agent-mcp Claude workers, both with a
+  5 s hook timeout and `onFailure = "block"`. It is wrapped too, with a 3 s guard limit, so the wrapper decides and
+  logs before the 5 s deadline. The Claude coder agent's embedded hook (`claude-code-coder-agent.md`) gains
+  `timeout: 10` and `onFailure: block`, which it lacks today.
+- **The wrapper's own time is bounded.** hook-log waits at most 0.3 s for the log lock and then skips the line,
+  kills a guard 0.5 s after its limit, and so returns within limit + 1 s. Every limit is chosen so that this, and
+  for agy's host adapter all three guards in turn, fits inside the installer's deadline; the plan lists each.
+- **A payload that cannot be read is a failure.** If hook-log cannot read the payload from stdin, it does not run
+  the guard: it denies in `closed` mode and allows with a warning in `open` mode, and logs `error`.
+- **`program` comes from a fixed vocabulary.** The log's `program` field is the command's first word only when that
+  word is on a fixed list of known program names (git, gh, nix, nixos-rebuild, just, systemctl, ssh, sudo, rm and
+  the like, kept in hook-log.sh); anything else is `?`. A caller-chosen first word, token-shaped or not, never
+  reaches the log.
+- **The session boundary is in the always-loaded policy.** The managed policy's Working style section gains the
+  rule: a session covers one batch; when it is done, or a day has passed, write a note with `session-note` and
+  start a fresh session from it.
+- **Session notes are keyed on the common git dir**, so a note written from a worktree is found from the main
+  checkout and other worktrees.
