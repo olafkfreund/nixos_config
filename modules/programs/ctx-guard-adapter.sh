@@ -21,7 +21,8 @@ units="$(printf '%s' "$payload" | @jq@ -ce '
      and (.tool_input | type == "object")
      and .tool_input.language == "shell"
      and (.tool_input.code | type == "string")
-     and (.tool_input.file == null or (.tool_input.file | type == "string"))
+     and (.tool_input.file == null
+          or (.tool_input.file | type == "string" and length > 0 and (test("[\u0000-\u001f\u007f]") | not)))
   then [.tool_input.code]
   elif .tool_name == "mcp__plugin_context-mode_context-mode__ctx_batch"
      and (.tool_input | type == "object")
@@ -63,10 +64,15 @@ while :; do
 done
 
 # file is read into CTX_FILE by the server: only an absolute path that resolves inside the run root (#3769).
+# The shape check above refused an empty file and control characters, so $(...) loses nothing here.
 file="$(@jq@ -r '.tool_input.file // empty' <<<"$payload")" || deny "could not read the file field"
 if [ -n "$file" ]; then
   case "$file" in /*) ;; *) deny "file: use an absolute path inside the run root" ;; esac
-  real="$(realpath -e -- "$file" 2>/dev/null)" || deny "file: no such path"
+  # The x keeps a resolved name's own trailing newlines; any newline in it is refused.
+  real="$(realpath -e -- "$file" 2>/dev/null && printf x)" || deny "file: no such path"
+  real="${real%x}"
+  real="${real%$'\n'}"
+  case "$real" in *$'\n'*) deny "file: a resolved path with a newline" ;; esac
   case "$real" in "$root" | "$root"/*) ;; *) deny "file: outside the run root" ;; esac
 fi
 

@@ -39,9 +39,10 @@ report() {
        | map({n: length, k: .[0]}) | sort_by(-.n)
        | map("\(.n)\t\(.k.hook)\t\(.k.outcome)\t\(.k.reason)")[]),
       "",
-      "top commands (sha256, program):",
-      (group_by(.cmd_sha256) | map({n: length, s: .[0].cmd_sha256, p: .[0].program})
-       | sort_by(-.n) | .[:10] | map("\(.n)\t\(.s[:16])\t\(.p)")[])
+      "top blocked commands (sha256, program):",
+      (map(select(.outcome == "deny" or .mode == "closed"))
+       | group_by(.cmd_sha256) | map({n: length, s: .[0].cmd_sha256, p: .[0].program})
+       | sort_by(-.n) | .[:10] | map("\(.n)\t\(.s)\t\(.p)")[])
   ' "$log"
 }
 
@@ -60,8 +61,11 @@ append() { # hook mode outcome exit ms payload reason; a failure here never chan
       python3 | node | npm | cargo | make | hc | herdr | herdr-app | codex | claude | agy) ;;
     *) program="?" ;;
   esac
-  sha="$(printf '%s' "$cmd" | @coreutils@/bin/sha256sum)" && sha="${sha%% *}" || sha=""
-  reason="$(printf '%s\n' "$7" | @coreutils@/bin/head -n1 | @coreutils@/bin/cut -c1-160 | redact)"
+  # The exact command bytes: jq -j adds no newline and $(...) never sees them.
+  sha="$(printf '%s' "$6" | @jq@ -j '
+    .tool_input.command // .tool_input.code // (.tool_input.commands // [] | join("\n")) // ""
+  ' 2>/dev/null | @coreutils@/bin/sha256sum)" && sha="${sha%% *}" || sha=""
+  reason="$(printf '%s\n' "$7" | @coreutils@/bin/head -n1 | redact | @coreutils@/bin/cut -c1-160)"
   (
     umask 077
     line="$(@jq@ -nc --arg ts "$(@coreutils@/bin/date -u +%Y-%m-%dT%H:%M:%SZ)" --arg host "$(@coreutils@/bin/uname -n)" \
@@ -71,6 +75,7 @@ append() { # hook mode outcome exit ms payload reason; a failure here never chan
       '{ts: $ts, host: $host, hook: $hook, mode: $mode, outcome: $outcome, exit: $exit, ms: $ms,
         program: $program, cmd_sha256: $sha, reason: $reason, project: $project}')" \
       && @coreutils@/bin/mkdir -p "$log_dir" \
+      && { [ ! -e "$log" ] || [ -f "$log" ]; } \
       && exec 9>>"$log" \
       && @coreutils@/bin/chmod 600 "$log" \
       && @flock@ -w 0.3 9 \
@@ -96,19 +101,18 @@ esac
   echo "hook-log: limit is whole seconds" >&2; exit 2
 }
 
-# A payload that cannot be read is a guard failure: the guard never runs on an empty one.
-if ! payload="$(cat)"; then
-  append "$name" "$mode" error 1 0 "" "guard $name could not read the hook payload"
+unrun() { # why: the guard could not be run; the mode decides, and it is logged
+  append "$name" "$mode" error 1 0 "${payload-}" "guard $name $1"
   if [ "$mode" = open ]; then
-    echo "guard $name could not read the hook payload; the command ran unchecked" >&2
+    echo "guard $name $1; the command ran unchecked" >&2
     exit 0
   fi
-  echo "guard $name could not read the hook payload; blocked" >&2
+  echo "guard $name $1; blocked" >&2
   exit 2
-fi
-err_file="$(@coreutils@/bin/mktemp)" || {
-  echo "guard $name could not run (no temp file); blocked" >&2; exit 2
 }
+# A payload that cannot be read is a guard failure: the guard never runs on an empty one.
+payload="$(cat)" || unrun "could not read the hook payload"
+err_file="$(@coreutils@/bin/mktemp)" || unrun "could not run (no temp file)"
 trap '@coreutils@/bin/rm -f "$err_file"' EXIT
 start=$(@coreutils@/bin/date +%s%N)
 rc=0

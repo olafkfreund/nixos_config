@@ -9,7 +9,7 @@ notes_dir() { # dir
   if top=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
     top=$(dirname "$top")
   else
-    top=$dir
+    top=$(cd "$dir" 2>/dev/null && pwd) || top=$dir # ".": the folder's own name
   fi
   printf '%s/session-notes/%s' "${XDG_STATE_HOME:-$HOME/.local/state}" "$(basename "$top")"
 }

@@ -135,6 +135,11 @@ expect deny "$tmp/all" "$(withfile /etc/hostname)" "outside the run root"
 expect deny "$tmp/all" "$(withfile proj/sub/data.txt)" "use an absolute path"
 expect deny "$tmp/all" "$(withfile "$proj/sub/missing.txt")" "no such path"
 expect deny "$tmp/all" "$(withfile "$proj/sub/data.txt" python)" "shell only"
+expect deny "$tmp/all" "$(withfile "")" "shell only"
+expect deny "$tmp/all" "$(withfile "$proj/sub/data.txt"$'\n')" "shell only"
+printf 'x\n' >"$tmp/nl"$'\n'
+ln -s "$tmp/nl"$'\n' "$proj/nl-link"
+expect deny "$tmp/all" "$(withfile "$proj/nl-link")" "file:"
 cd - >/dev/null
 
 # Root parity: the root is the first directory up from CLAUDE_PROJECT_DIR that holds .git, whatever GIT_WORK_TREE says.

@@ -30,8 +30,7 @@ script leaky "cat >/dev/null; echo \"BLOCKED: saw $token and API_TOKEN=hunter2\"
 
 n=0
 fail() {
-  printf 'FAIL %d: %s\n' "$n" "$1" >&2
-  [ ! -s "$log" ] || cat "$log" >&2
+  printf 'FAIL %d: %s\n' "$n" "$1" >&2 # never the log itself: a regression could have written secrets there
   exit 1
 }
 bash_payload() { jq -nc --arg c "$1" '{tool_name: "Bash", tool_input: {command: $c}, cwd: "/"}'; }
@@ -61,8 +60,9 @@ grep -q 'second line' "$tmp/err" || fail "the guard's stderr was not passed thro
 start=$(date +%s)
 run 2 closed 2 slow "$(bash_payload 'git status')"
 [ "$(last .outcome)" = timeout ] || fail "closed timeout logged $(last .outcome)"
-run 0 open 2 slow "$(bash_payload 'git status')"
+run 0 open 2 slow "$(bash_payload 'git log --only-open')"
 [ "$(last .outcome)/$(last .mode)" = timeout/open ] || fail "open timeout logged $(last .outcome)"
+open_sha=$(last .cmd_sha256)
 grep -q 'ran unchecked' "$tmp/err" || fail "an open timeout did not warn"
 [ $(($(date +%s) - start)) -lt 12 ] || fail "the limit did not stop the guard"
 run 2 closed 8 crash "$(bash_payload 'git status')"
@@ -116,6 +116,43 @@ n=$((n + 1))
 [ "$rc" = 0 ] || fail "open with unreadable stdin returned $rc"
 [ ! -e "$tmp/ran.ran" ] || fail "the guard ran on an unreadable payload"
 
+# a token that straddles the 160-character cut is redacted whole, not cut first
+long="$(printf 'x%.0s' {1..150}) $(printf 'Q%.0s' {1..40})"
+script long-reason "cat >/dev/null; echo \"$long\" >&2; exit 2"
+run 2 closed 8 long-reason "$(bash_payload 'git status')"
+case "$(last .reason)" in *QQQQQQQQ*) fail "a cut token prefix survived: $(last .reason | cut -c150-)" ;; esac
+
+# the hash covers the exact command bytes, trailing newline included
+run 2 closed 8 deny "$(bash_payload $'git status\n')"
+[ "$(last .cmd_sha256)" = "$(printf 'git status\n' | sha256sum | cut -d' ' -f1)" ] || fail "hash dropped a newline"
+
+# a temp file that cannot be made follows the mode
+rc=0
+printf '%s' "$(bash_payload 'git status')" | TMPDIR="$tmp/none" "$tmp/hook-log" test-tmp open 8 "$tmp/allow" 2>/dev/null || rc=$?
+n=$((n + 1))
+[ "$rc" = 0 ] || fail "open with no temp file returned $rc"
+rc=0
+printf '%s' "$(bash_payload 'git status')" | TMPDIR="$tmp/none" "$tmp/hook-log" test-tmp closed 8 "$tmp/allow" 2>/dev/null || rc=$?
+n=$((n + 1))
+[ "$rc" = 2 ] || fail "closed with no temp file returned $rc"
+
+# a log path that is not a regular file (a FIFO would block the open) is skipped, the decision kept
+fifo_state="$tmp/fifo-state"
+mkdir -p "$fifo_state/claude-hooks"
+mkfifo "$fifo_state/claude-hooks/blocks.jsonl"
+rc=0
+printf '%s' "$(bash_payload 'git status')" | XDG_STATE_HOME="$fifo_state" timeout 5 "$tmp/hook-log" test-fifo closed 8 "$tmp/deny" \
+  2>/dev/null || rc=$?
+n=$((n + 1))
+[ "$rc" = 2 ] || fail "a FIFO log gave rc $rc"
+
+# the report ranks blocked commands only: an open timeout ran unchecked
+"$tmp/hook-log" report >"$tmp/report-open"
+if sed -n '/^top blocked commands/,$p' "$tmp/report-open" | grep -q "$open_sha"; then
+  fail "an open timeout is ranked as blocked"
+fi
+sed -n '/^top blocked commands/,$p' "$tmp/report-open" | grep -qE '[0-9a-f]{64}' || fail "the report cut the hash"
+
 # the real closed guards keep caller text off the logged line
 guard() { # var attr: a host guard from the env or a build
   local path=${!1:-}
@@ -168,7 +205,7 @@ printf '%s' "$(bash_payload 'systemctl restart x')" | "$tmp/hook-log" host-lease
 own=$(jq -s '[.[] | select(.hook | startswith("test-"))] | length' "$log")
 [ "$own" = 6 ] || fail "the real guards wrote $own lines"
 "$tmp/hook-log" report >"$tmp/report"
-if grep -n "$marker" "$log" "$tmp/report" >&2; then fail "caller text reached the log or the report"; fi
+if grep -q "$marker" "$log" "$tmp/report"; then fail "caller text reached the log or the report"; fi
 grep -q 'shared-checkout guard: a branch change' "$tmp/report" || fail "report: $(cat "$tmp/report")"
 "$tmp/hook-log" report --since 1d >/dev/null || fail "report --since"
 

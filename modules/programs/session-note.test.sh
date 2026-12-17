@@ -23,6 +23,7 @@ dir=$XDG_STATE_HOME/session-notes/myrepo
 [[ $path == "$dir"/????-??-??-????.md ]] || fail "path: $path"
 [ "$(stat -c %a "$dir")" = 700 ] || fail "folder mode is not 0700"
 [[ $(note path "$tmp/plain") == */session-notes/plain/*.md ]] || fail "non-git folder name"
+[[ $(cd "$tmp/plain" && note path .) == */session-notes/plain/*.md ]] || fail "a relative non-git folder is not named"
 
 touch -d '8 days ago' "$dir/2000-01-01-0000.md"
 out=$(note latest "$tmp/myrepo") || fail "latest with an old note exits non-zero"
