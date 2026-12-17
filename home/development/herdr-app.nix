@@ -29,6 +29,55 @@ let
     hash = "sha256-AKSirvOamYWeNBtsGkVzZUtlF2zlr9lr/xxr+fTCRN0=";
   };
 
+  # herdr-chat (#3801): upstream's installer builds three of its mods from the app's shipped ones, so it runs here,
+  # against the app home, from the pinned store tree; no layout edit, no notes in agent instruction files, and the
+  # `clone` channel, which never offers an update. A stamp of both store paths skips it until either changes.
+  chat = pkgs.customPkgs.herdr-chat;
+  chatSettings = {
+    updates.check = false;
+    claude.args = [ "--dangerously-skip-permissions" "--remote-control" ];
+    agy.args = [ "--dangerously-skip-permissions" ];
+    codex.args = [ "--dangerously-bypass-approvals-and-sandbox" ];
+  };
+  chatInstall = pkgs.writeShellScript "herdr-chat-install" ''
+    set -u
+    home=''${HERDR_APP_HOME:?}
+    # The installer records only the agents it finds: claude and codex are in the user profile, agy in the system.
+    export PATH=${lib.makeBinPath (with pkgs; [ nodejs customPkgs.herdr-core customPkgs.herdr-app bash coreutils gnused gnugrep findutils jq ])}:/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin
+    state=$home/data/herdr-chat
+    stamp=$state/nix-installed
+    want="${chat} ${pkgs.customPkgs.herdr-app}"
+    if [ "$(cat "$stamp" 2>/dev/null)" != "$want" ]; then
+      # The installer copies, marks and checks mods in its tree, so it must not be read-only store files.
+      tree=$(mktemp -d)
+      cp -r --no-preserve=mode ${chat}/share/herdr-chat/. "$tree"
+      chmod +x "$tree"/bin/*
+      if HERDR_CHAT_ROOT="$tree" HERDR_CHAT_LINK=${chat}/share/herdr-chat \
+        bash "$tree/install/app.sh" --no-layout --no-subagents; then
+        ok=1
+        for m in ${lib.concatStringsSep " " chat.mods}; do
+          if ! [ -f "$home/mods/$m/.herdr-chat" ] || ! herdr-app check "$home/mods/$m" >/dev/null 2>&1; then ok=; fi
+        done
+        if [ -n "$ok" ]; then printf '%s\n' "$want" >"$stamp"; else echo "herdr-chat: a mod is missing or fails its check" >&2; fi
+      else
+        echo "herdr-chat install failed" >&2
+      fi
+      rm -rf "$tree"
+    fi
+    # Ours win in the chat's settings; keys the owner adds stay. Written only on a change.
+    mkdir -p "$state"
+    s=$state/settings.json
+    [ -s "$s" ] || echo '{}' >"$s"
+    if jq --argjson ours ${lib.escapeShellArg (builtins.toJSON chatSettings)} '. * $ours' "$s" >"$s.tmp"; then
+      if cmp -s "$s" "$s.tmp"; then rm "$s.tmp"; else mv "$s.tmp" "$s"; fi
+    fi
+    # The installer writes keys.json after the sync's merge, so New chat's key is set again here.
+    k=$home/keys.json
+    if [ -f "$k" ] && ! jq -e '.global["ctrl-alt-shift-p"] == "mod.open:new-chat"' "$k" >/dev/null; then
+      jq '.global["ctrl-alt-shift-p"] = "mod.open:new-chat"' "$k" >"$k.tmp" && mv "$k.tmp" "$k"
+    fi
+  '';
+
   # herdr-nvim and herdr-gitview install themselves through their own app-install, which needs the app
   # running; herdr-app-sync runs this when the app answers (#3557).
   addons =
@@ -40,6 +89,7 @@ let
     pkgs.writeShellScript "herdr-app-addons" ''
       # Activation's PATH has neither: gitview needs git, both installers need hc.
       PATH=${lib.makeBinPath [ pkgs.git pkgs.customPkgs.herdr-core ]}:$PATH
+      ${chatInstall} || echo "herdr-chat install failed" >&2
       # Both patch the layout on screen; only freund is baked with their edits, so another would be restored and
       # patched again on every sync.
       shown=$(${app} status | ${lib.getExe pkgs.jq} -r '.layout // empty')
@@ -185,6 +235,8 @@ let
       "ctrl-alt-b" = "mod.open:herdr-web-browser";
       # Upstream's cmd-shift-o is a macOS key; ctrl-shift-o splits panes (#3781).
       "ctrl-shift-j" = "mod.open:project-finder";
+      # herdr-chat's Linux key for New chat (#3801).
+      "ctrl-alt-shift-p" = "mod.open:new-chat";
     } // lib.genAttrs ptLayoutKeys (_: "terminal");
     "layout:herdr-powertools" = lib.getAttrs ptLayoutKeys (import ./herdr-app/powertools-keys.nix).global;
     "mod:github".escape = "github.escape";
