@@ -21,6 +21,7 @@ files:
   - home/development/herdr-app.nix
   - home/development/herdr.nix
   - home/development/agent-rules.nix
+  - home/development/agent-rules/herdr-web-browser.md
 dependencies:
   - pkgs/herdr-web-browser/default.nix  # new pinned source and cargo vendor hash
 ---
@@ -35,11 +36,17 @@ Code gets the skill, Codex the instructions.
   `sha256-yjo8FEdmNOcBjYEnVmmCUskGTVorYRj+iaGXOpMP7/A=`, `cargoHash`
   `sha256-vDHJsQSu7qYr4FHy2qX1EXRF2zPgJL6ov7e6eVwAmYY=`, `doCheck` on (96 tests pass in
   the sandbox).
-- `import-logins` refuses before it reads anything; the settings mod drops its login
-  section.
+- The CLI refuses `import-logins` before it reads anything, and refuses the
+  self-install commands (`startup`, `install-cli`, `install-desktop`, `install-agents`,
+  `install-browser`, `uninstall`, `uninstall-agents`), so nothing can install into the
+  home at runtime, whatever calls it. The settings mod drops its login section and its
+  "Set up agents" button (codex-plan r1 F3).
 - The binary is wrapped with `HERDR_PLUGIN_ROOT=$out/share/herdr-web-browser`
-  (`desktop/`, `extension/`, and the extracted `agents/SKILL.md` and
-  `agents/codex-note.md`).
+  (`desktop/`, `extension/`, and the extracted `agents/SKILL.md`).
+- The Codex note lives in the repository (`home/development/agent-rules/herdr-web-browser.md`,
+  the decoded upstream `NOTE`), read at evaluation like the other rule files: no
+  import from derivation. The package build decodes upstream's `NOTE` and fails if it
+  differs from that file, so an upstream change cannot drift silently.
 - Five desktop mods, with `"__HERDR_BROWSER_BIN__"` replaced by the wrapped binary.
 - `config.toml`: `chrome_path` = `pkgs.chromium`, `install_agents = false`,
   `control = "pipe"`, `stop_when_idle = true`. No downloads, no TCP port, nothing in
@@ -47,41 +54,53 @@ Code gets the skill, Codex the instructions.
 - herdr-app-sync merges a managed `programs.json` (Browser in the + menu);
   `ctrl-alt-b` opens the browser menu.
 - Claude Code skill in `.claude/skills/herdr-web-browser/`; Codex note in
-  `.codex/AGENTS.md`. p620 and razer only (`programs.herdrSkill`).
+  `.codex/AGENTS.md`. p620 and razer only (`programs.herdrSkill.enable or false`; the
+  p620 `agent` profile imports the rules without that option).
 
 ## Done when
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 herdr-app's + menu has Browser and it shows a local page beside the agent | after the deploy on p620: `herdr-app status` clean for the five mods, `programs.json` has Browser, and `herdr-web-browser open` of a local page then `screenshot` gives a PNG; razer status clean | post-merge |
-| O2 program, mods and key come from the repository; no runtime downloads or self-install; nixpkgs Chromium | `herdr-app check` passes on the five built mods; built `config.toml` has the store Chromium, `install_agents = false`, `control = "pipe"`; the patched `import-logins` refuses on a fake profile; the herdr-app-sync test covers `programs.json` | pre-merge |
-| O3 agents' access installed from the repository | the built home has `.claude/skills/herdr-web-browser/SKILL.md`; `.codex/AGENTS.md` has the herdr-web-browser section and builds under 32 KiB | pre-merge |
+| O1 herdr-app's + menu has Browser and it shows a local page beside the agent | after the deploy, on each host whose app is running: run the + menu's Browser entry (its `programs.json` `run` argv), open a served page with a marker, and `herdr-app shot` shows the marker in a pane | post-merge |
+| O2 program, mods and key come from the repository; no runtime downloads or self-install; nixpkgs Chromium | pre-merge: `herdr-app check` on the five built mods; built `config.toml`; the patched CLI refuses `import-logins` and every self-install command without opening the fake profile (strace); the herdr-app-sync test covers `programs.json`. Post-merge: no new `~/.local/bin/herdr-web-browser` and no Chrome for Testing in the state folder after use | post-merge |
+| O3 agents' access installed from the repository | the built home has `.claude/skills/herdr-web-browser/SKILL.md`; the owner's `.codex/AGENTS.md` contains the whole note file and stays under 32 KiB; the p620 `agent` account's does not contain it | pre-merge |
 
 ## Steps
 
 1. `pkgs/herdr-web-browser/default.nix` (new), the two patches, and
    `pkgs/default.nix` (next to `herdr-gitview`, line ~142): the package as above.
-   - `no-login-import.patch` on `src/main.rs`: the first statement of the
-     `Cmd::ImportLogins { .. } =>` arm (line ~815) returns
-     `Err("import-logins is disabled in this build (#3782)".into())`, so
-     `logins::profiles`, `logins::sites`, `logins::import` and `snapshot()` never run.
+   - `no-login-import.patch` on `src/main.rs`: in `run()`, before `Config::load()` and
+     the `match cli.cmd`, refuse `Cmd::ImportLogins` with
+     `Err("import-logins is disabled in this build (#3782)".into())` and the
+     self-install commands (`Startup`, `InstallCli`, `InstallDesktop`, `InstallAgents`,
+     `InstallBrowser`, `Uninstall`, `UninstallAgents`; use the real variant names)
+     with "managed by the NixOS configuration (#3782)". `logins::*` and `snapshot()`
+     are then unreachable.
    - `settings-no-logins.patch` on `desktop/herdr-web-browser-settings/main.js`:
-     remove the "Sign in with your Google Chrome logins" section and the
-     `import-logins` calls (lines ~59, ~78, ~117-126, ~177-188), so the view still
-     loads.
+     remove the "Sign in with your Google Chrome logins" section, the
+     `import-logins` calls (lines ~59, ~78, ~117-126, ~177-188) and the "Set up
+     agents" button (line ~169), so the view still loads and offers neither.
    - `postInstall`: copy `desktop/` and `extension/` to `$out/share/herdr-web-browser`,
      replace `"__HERDR_BROWSER_BIN__"` in each mod's `main.js` with the JSON-quoted
-     wrapped binary path, and extract the `SKILL` and `NOTE` raw strings from
-     `src/agent_setup.rs` into `$out/share/herdr-web-browser/agents/`, failing the
-     build if either is empty. `wrapProgram` sets `HERDR_PLUGIN_ROOT`.
+     wrapped binary path (fail if any placeholder remains), and extract the `SKILL`
+     raw string (`r#"…"#`, line 8) from `src/agent_setup.rs` into
+     `$out/share/herdr-web-browser/agents/SKILL.md`, failing if empty. `NOTE` (lines
+     34-40) is an ordinary string with escapes: decode it (`\"` and `\n`
+     continuation) with a small script and compare it with the repository's
+     `home/development/agent-rules/herdr-web-browser.md` (passed in as an argument),
+     failing the build on any difference. `wrapProgram` sets `HERDR_PLUGIN_ROOT`.
    - `passthru.mods` lists the five mod names.
-   → verify: build the package; `herdr-web-browser --help` lists commands; red/green
-   on a **fake** profile only: a throwaway `HOME` with a fake
-   `.config/google-chrome/Local State` and `Default/Cookies` (one made-up row),
-   `XDG_STATE_HOME` and `XDG_CONFIG_HOME` in it too. The unpatched build lists the
-   made-up site (red); the patched one exits non-zero with "disabled in this build"
-   and leaves no `chrome-cookies.sqlite` in the state folder (green). Never run
-   `import-logins` against the real home.
+   → verify: build the package; read the patched `run()` and record that the refusal
+   comes before `Config::load()` and the `match` (acceptance check by review). Then
+   red/green on a **fake** profile only: a throwaway `HOME` with a fake
+   `.config/google-chrome/Local State` and `Default/Cookies` (one made-up row), and
+   `XDG_STATE_HOME`, `XDG_CONFIG_HOME`, `HERDR_PLUGIN_STATE_DIR` and
+   `HERDR_PLUGIN_CONFIG_DIR` all inside it (the plugin variables win over XDG).
+   Red: the unpatched build's `import-logins --list` lists the made-up site. Green:
+   `strace -f -e trace=openat,open` of the patched build's `import-logins --list` and
+   of each self-install command shows no open of any path under the fake
+   `.config/google-chrome`, and each exits non-zero with its message. Never run either
+   build's `import-logins` against the real home.
    Deps: none
    Traps: never `builtins.readFile` anything secret; the cookie path is runtime
    only. `cargoHash` changes if the patch touches `Cargo.lock` (it must not).
@@ -121,24 +140,30 @@ Code gets the skill, Codex the instructions.
 4. `home/development/herdr.nix` (the `home.file = lib.mkIf cfg.enable` block, line
    ~240): `".claude/skills/herdr-web-browser/SKILL.md".source =
    "${pkgs.customPkgs.herdr-web-browser}/share/herdr-web-browser/agents/SKILL.md";`.
-   `home/development/agent-rules.nix`: a `webBrowserRule` list next to `steerRule`
-   (line ~19), present only when `config.programs.herdrSkill.enable`, holding the
-   extracted `codex-note.md`, appended to the Codex list only (line ~72).
-   → verify: the built home has the skill file; the built `.codex/AGENTS.md`
-   contains "herdr-web-browser" and the 32 KiB assert passes (build succeeds);
-   `.gemini/AGENTS.md` does not contain it.
+   `home/development/agent-rules/herdr-web-browser.md` (new): the decoded upstream
+   `NOTE`. `home/development/agent-rules.nix`: a `webBrowserRule` list next to
+   `steerRule` (line ~19), `lib.optional (config.programs.herdrSkill.enable or false)
+   (builtins.readFile ./agent-rules/herdr-web-browser.md)`, appended to the Codex list
+   only (line ~72), so the existing 32 KiB assert covers it.
+   → verify: the built home has the skill file; the owner's built `.codex/AGENTS.md`
+   contains the note file's whole text (`grep -F -f` over its lines, or a Python
+   `in` check) and is under 32768 bytes; `.gemini/AGENTS.md` and the p620 `agent`
+   account's `.codex/AGENTS.md` do not contain "herdr-web-browser".
    Deps: 1
-   Traps: agy is not part of this (not asked for).
+   Traps: agy is not part of this (not asked for). Never `builtins.readFile` a package
+   output (import from derivation).
    Skills: none
 
 ## Post-merge
 
 1. Deploy p620 (`just p620`), then razer (`just deploy-via-p620 razer`).
-2. On p620: `herdr-app status` clean for the five mods; `programs.json` has Browser;
-   serve a test page on localhost, `herdr-web-browser open http://localhost:<port> --show`,
-   log a console error after it loads, then `console` shows it and `screenshot`
-   writes a PNG; `herdr-web-browser stop`. Nothing new in `~/.local/bin`, no
-   `chrome-for-testing` under the state folder. razer: `herdr-app status` clean.
+2. On each host whose app is running (announce on the bus first; it opens a pane in
+   the owner's window, closed afterwards): `herdr-app status` clean for the five mods;
+   `programs.json` has Browser; serve a page with a marker on localhost; run the + menu
+   entry's `run` argv (`herdr-web-browser menu-open`), open the page, and
+   `herdr-app shot` shows the marker in a pane; log a console error after load, then
+   `console` shows it; `herdr-web-browser stop`; close the pane. Nothing new in
+   `~/.local/bin`, no Chrome for Testing under the state folder.
 
 ## Tests
 
@@ -149,9 +174,11 @@ Code gets the skill, Codex the instructions.
 
 ## Rollback
 
-Revert the merge commit and deploy. Remove `~/.config/herdr-app/mods/herdr-web-browser*`
-and the `herdr-web-browser` entry in `~/.config/herdr-app/programs.json` by hand if
-they remain; the browser profile is under `~/.local/state/herdr/plugins/herdr-web-browser`.
+Revert the merge commit and deploy. Remove `~/.config/herdr-app/mods/herdr-web-browser*`,
+the `herdr-web-browser` entry in `~/.config/herdr-app/programs.json`, and the
+`ctrl-alt-b` key in `keys.json` if it still says `mod.open:herdr-web-browser` (the
+sync keeps destination-only entries); the browser profile is under
+`~/.local/state/herdr/plugins/herdr-web-browser`.
 
 ## Deviations
 
