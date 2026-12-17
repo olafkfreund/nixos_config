@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3805
 tiers:
   1: "light — one layout JSON edit (swap a block's mod, add one block), checked by jq, the p620 build and a live layout switch"
