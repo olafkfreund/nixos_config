@@ -83,6 +83,7 @@ let
     humanizer = { src = humanizerTree; to = everyAgent; };
     notebooklm = { src = notebooklmTree; to = everyAgent; };
     artifact-workflow = { src = ./artifact-workflow; to = everyAgent; }; # #1832
+    session-note = { src = ./session-note; to = everyAgent; }; # #3769
     dns = { src = ./dns; to = everyAgent; };
     obsidian = { src = ./obsidian; to = everyAgent; };
     "1password" = { src = ./1password; to = everyAgent; };

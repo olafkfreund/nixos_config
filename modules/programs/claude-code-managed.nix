@@ -80,6 +80,8 @@ let
   # Claude / Anthropic brand icon — bundled in repo at assets/icons/
   # so it lands in the nix store as a reproducible path the notify-send
   # `-i` flag can resolve. SVG has the Anthropic #D77655 orange baked in.
+  sessionNoteScript = pkgs.writeShellScriptBin "session-note" (builtins.readFile ./session-note.sh);
+
   claudeIcon = ../../assets/icons/claude.svg;
 
   notifyScript = pkgs.writeShellApplication {
@@ -857,7 +859,11 @@ let
       # fields only (run id, backend, kind, state) and nothing on any error.
       {
         matcher = "startup|resume";
-        hooks = [{ type = "command"; command = "agent-mcp runs news --project \"$CLAUDE_PROJECT_DIR\""; timeout = 10; }];
+        hooks = [
+          { type = "command"; command = "agent-mcp runs news --project \"$CLAUDE_PROJECT_DIR\""; timeout = 10; }
+          # #3769: the last session's handoff note, if under seven days old.
+          { type = "command"; command = "${sessionNoteScript}/bin/session-note latest \"$CLAUDE_PROJECT_DIR\""; timeout = 5; }
+        ];
       }];
   };
 
@@ -1244,7 +1250,8 @@ in
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages =
-      lib.optional cfg.agentTeam.enable agentTeamScript
+      [ sessionNoteScript ]
+      ++ lib.optional cfg.agentTeam.enable agentTeamScript
       # The same secrets as the Stop hook, so the same switch (#3767).
       ++ lib.optional cfg.busPeekWake.enable busPostScript;
 

@@ -127,6 +127,11 @@ read. Models per role:
 - This applies to committed, approved `plan/` files only. A plan that
   exists only in the conversation stays with the manager.
 
+A session covers one batch of work: the tasks the owner started together,
+until they are merged or handed back. When the batch is done, or a day has
+passed, write a handoff note with the `session-note` skill and tell the owner
+to start a fresh session from it.
+
 ## Claude Code mechanics (Claude Code only)
 
 - For legacy plans without `tiers:`, the default worker is the Sonnet

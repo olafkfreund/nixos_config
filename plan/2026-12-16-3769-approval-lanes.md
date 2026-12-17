@@ -268,9 +268,17 @@ Revert the merge commit and deploy. The log and notes are local state files and 
 
 ## Deviations
 
-None yet.
+- Step 1: the session rule sits at the end of the shared Team policy section of `claude-code-managed-claude.md`,
+  not in Working style. Working style is after the Claude-only marker that `home/development/agent-rules.nix`
+  splits on, so Codex and agy would never have seen it there.
 
 ## Evidence
+
+- 1: `bash modules/programs/session-note.test.sh` → session-note: all checks passed (worktree case included)
+- 1 red: `bash modules/programs/session-note.test.sh` → FAIL: a worktree does not find the main checkout's note
+- 1: `jq` on p620's built managed-settings.json → one `session-note latest` hook under `startup|resume`
+- 1: `nix eval` of p620's home files → `.claude/skills/session-note` and `.agents/skills/session-note`
+- 1: `grep -c session-note` on p620's built CLAUDE.md, .codex/AGENTS.md, .gemini/AGENTS.md → 1 each
 
 ## Review triage
 
