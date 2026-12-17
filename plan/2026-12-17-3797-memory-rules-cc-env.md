@@ -92,5 +92,5 @@ Revert the PR; restore the memory files from Syncthing's versioned copies.
 
 - codex-diff r1: 3 findings
 - codex-diff r1 F1 [blocker] Claude Code does not load AGENTS.md, so the rules are lost after the memory cleanup => rejected: Claude Code loads ~/.config/nixos/AGENTS.md as project instructions; this session's context shows it
-- codex-diff r1 F2 [blocker] evidence for step 2 and O2 fails check_plan_evidence.py => fixed (Evidence lines rewritten in command form)
-- codex-diff r1 F3 O3 cleanup list not explicit after the extra rule => fixed (Deviations lists every file)
+- codex-diff r1 F2 [blocker] evidence for step 2 and O2 fails check_plan_evidence.py => fixed (674b0cd46)
+- codex-diff r1 F3 O3 cleanup list not explicit after the extra rule => fixed (674b0cd46)
