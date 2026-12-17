@@ -181,6 +181,9 @@ None yet.
 - 4: `python3 -I scripts/test-rule-text.py` → ok: rule text agrees in 4 files
 - O5: `grep -n "just gc" AGENTS.md` → line 160, the Commands entry
 - O5: `grep -n "never wrap this in deploy-hold.sh" Justfile` → line 402, the gc recipe comment
+- 2: `just test-host razer` → rc 0
+- 4: `grep -n "takes the deploy lease through its script" AGENTS.md` → line 54 after the rewrap
+- 3: `just gc 'a$(id)'` → gc: not a host name, exit 2
 
 ## Review triage
 
@@ -199,3 +202,9 @@ None yet.
 - agy-plan r1 F5 the no-report subtest depends on order and omits ExecStopPost => fixed (bc0c37f49)
 - agy-plan r1 F6 set -e traps in flock -E, the journal read and the .who loop => fixed (bc0c37f49)
 - agy-plan r1 F7 just gc exit-code capture and comment filtering in the lease test => fixed (bc0c37f49)
+- codex-diff r1: 5 findings
+- codex-diff r1 F1 status reads can mix two overlapping GC runs => rejected: the lease guards the collection itself
+- codex-diff r1 F2 HOST is interpolated into bash => fixed (06954059e)
+- codex-diff r1 F3 a hold ending mid-read prints a blank holder => fixed (06954059e)
+- codex-diff r1 F4 the lease rule accepts any mention of nix-gc-now => fixed (06954059e)
+- codex-diff r1 F5 the rule-2 phrase spans two lines => fixed (06954059e)
