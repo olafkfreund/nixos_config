@@ -198,6 +198,7 @@ main() {
   done < <(jq -r '.layouts[]' "$source_dir/managed.json")
   merge_json settings.json || log "sync failed: settings.json"
   merge_json keys.json || log "sync failed: keys.json"
+  merge_json programs.json || log "sync failed: programs.json"
   copy_file AGENTS.local.md || log "sync failed: AGENTS.local.md"
 
   name=$(jq -r '.first_layout // empty' "$source_dir/managed.json")

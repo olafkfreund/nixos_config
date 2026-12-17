@@ -190,6 +190,8 @@ None yet.
 - 1 red: `redgreen3782.sh` unpatched `import-logins --list` on a fake profile → lists made-up-3782.example, rc 0
 - 1: `redgreen3782.sh` patched, strace of import-logins and 7 self-install commands → rc 1 each, 0 Chrome opens
 - 1: `sed -n 518,532p src/main.rs` of the patched source → the refusal match precedes Config::load() and the dispatch
+- 2 red: `bash pkgs/herdr-app-sync/test.sh <main herdr-app-sync>` → rc 1 (programs.json not merged)
+- 2: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-app-sync` (its check runs test.sh) → rc 0
 
 ## Review triage
 
