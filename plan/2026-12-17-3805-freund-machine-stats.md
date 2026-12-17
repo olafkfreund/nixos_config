@@ -92,4 +92,4 @@ None yet.
 ## Review triage
 
 - codex-diff r1: 1 finding
-- codex-diff r1 F1 the step 1 jq check only counts matches => fixed (stricter check in Evidence: ids unique, both blocks in place)
+- codex-diff r1 F1 the step 1 jq check only counts matches => fixed (d2ec20f22)
