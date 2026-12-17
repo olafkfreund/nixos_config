@@ -96,5 +96,6 @@ in
 
   # #2758 gate: remote build and copy with untrusted users and required signatures. Needs KVM.
   nix-untrusted-remote-build = import ./nix-untrusted-remote-build.nix { inherit pkgs; };
+  gc-lease = import ./gc-lease.nix { inherit pkgs; };
   agent-user = import ./agent-user.nix { inherit pkgs; };
 }
