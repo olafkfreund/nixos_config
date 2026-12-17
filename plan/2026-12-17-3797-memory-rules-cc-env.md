@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3797
 tiers:
   1: "light — documentation: one new AGENTS.md section, checked by grep and the docs lint"
