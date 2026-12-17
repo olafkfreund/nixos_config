@@ -445,4 +445,11 @@ in
 
   # Haiku writes summaries here; the ElevenLabs key comes from agenix.
   features.agentVoice.summary.backend = "claude";
+
+  # Deployed several times a day, so the 14-day age GC alone kept 171 generations (#3810).
+  storage.garbageCollection = {
+    enable = true;
+    keepGenerations = 10;
+  };
+  nix.gc.dates = lib.mkForce "daily";
 }
