@@ -192,6 +192,19 @@ None yet.
 - 1: `sed -n 518,532p src/main.rs` of the patched source → the refusal match precedes Config::load() and the dispatch
 - 2 red: `bash pkgs/herdr-app-sync/test.sh <main herdr-app-sync>` → rc 1 (programs.json not merged)
 - 2: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.herdr-app-sync` (its check runs test.sh) → rc 0
+- 3: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` and razer → rc 0 each
+- 3: `herdr-app check` on writable copies of the five built mods → 5 ok
+- 3: `jq` on the built source → programs.json Browser runs the store binary with menu-open; keys ctrl-alt-b
+- 3: `cat` of the built herdr-web-browser config.toml → store chromium 159, install_agents false, pipe, idle stop
+- 4: `python3` on the built p620 home → owner .codex/AGENTS.md holds the whole note, 27414 bytes; .gemini lacks it
+- 4: `nix build --impure` of the agent account Codex file, agentUser forced on → 24426 bytes, 0 herdr-web-browser
+- 1: 18b5054bb
+- 1 red: `cold3782.sh` on the previous build (the binary a pane runs) → extension not loaded, 1 executable in home
+- 1: `cold3782.sh` on the new build, no HERDR_PLUGIN_ROOT → page text, 0 extension errors, console 1, 0 executables
+- O2: `redgreen3782.sh` on the new build → import-logins and 7 self-install commands refused, 0 Chrome opens
+- O2: `cold3782.sh` → native host manifest points into the store; nothing in .local/bin, no Chrome download
+- O3: `ls` of the built p620 home → .claude/skills/herdr-web-browser/SKILL.md, 1481 bytes, from the pinned source
+- O3: `python3` on the built p620 home → owner .codex/AGENTS.md has the note; the agent account file does not
 
 ## Review triage
 
@@ -203,3 +216,8 @@ None yet.
 - codex-plan r1 F5 NOTE is an escaped ordinary string, not raw; compare the whole decoded note => fixed (59a14bb23)
 - codex-plan r1 F6 checks pass even if + menu Browser opens nothing; O2 is post-merge => fixed (59a14bb23)
 - codex-plan r1 F7 rollback omits the ctrl-alt-b key the sync keeps => fixed (59a14bb23)
+- codex-diff r1: 4 findings
+- codex-diff r1 F1 a pane runs the hidden wrapped binary, so the extension path is lost => fixed (18b5054bb)
+- codex-diff r1 F2 every launch writes an executable native-host script into the state folder => fixed (18b5054bb)
+- codex-diff r1 F3 evidence for steps 3, 4 and O3 is missing => fixed (plan/2026-12-16-3782-herdr-web-browser.md)
+- codex-diff r1 F4 the settings mod still holds the unused login-import calls => fixed (18b5054bb)
