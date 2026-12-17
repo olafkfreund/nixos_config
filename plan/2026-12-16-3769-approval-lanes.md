@@ -300,6 +300,9 @@ Revert the merge commit and deploy. The log and notes are local state files and 
 - 3 red: `jq` on main's deployed /etc/claude-code/managed-settings.json → four bare guards, no hook-log
 - 3 red: `grep '^guards='` on main's /etc/antigravity/hooks/host-guard → three bare guard paths
 - 4: `bash modules/programs/ctx-guard-adapter.test.sh` → ctx-guard-adapter: 33 cases passed (file cases included)
+- 2: `bash modules/programs/hook-log.test.sh` → hook-log: 35 cases passed after the diff-review fixes (00804ddc0)
+- 4: `bash modules/programs/ctx-guard-adapter.test.sh` → ctx-guard-adapter: 36 cases passed after the diff-review fixes
+- 1: `bash modules/programs/session-note.test.sh` → session-note: all checks passed (relative non-git case added)
 - 4 red: `bash modules/programs/ctx-guard-adapter.test.sh` on today's adapter → FAIL 20: wanted allow, got rc=2
 
 ## Review triage
@@ -316,3 +319,14 @@ Revert the merge commit and deploy. The log and notes are local state files and 
 - codex-plan r1 F9 no case shows an accepted ctx file still runs the host guards => fixed (a963a6438)
 - codex-plan r1 F10 an unreadable payload still runs the guard => fixed (a963a6438)
 - codex-plan r1 F11 O1 and O2 cite a merge instead of a check => fixed (a963a6438)
+- codex-diff r1: 10 findings
+- codex-diff r1 F1 [blocker] opening a FIFO log, stdin and stderr handling sit outside the time bound => fixed (00804ddc0)
+- codex-diff r1 F2 [blocker] a trailing newline or empty string changes the ctx file that is checked => fixed (00804ddc0)
+- codex-diff r1 F3 [blocker] symlink swap escapes the root => rejected: its shell code reads any path
+- codex-diff r1 F4 a token straddling the 160-character cut survives redaction => fixed (00804ddc0)
+- codex-diff r1 F5 a temp-file failure blocks even in open mode => fixed (00804ddc0)
+- codex-diff r1 F6 test the built coder wrapper limits => rejected: step 3 Evidence checks the built wrappers
+- codex-diff r1 F7 a failing test prints the raw log => fixed (00804ddc0)
+- codex-diff r1 F8 the report ranks open, unchecked commands and cuts the hash => fixed (00804ddc0)
+- codex-diff r1 F9 the command hash drops trailing newlines => fixed (00804ddc0)
+- codex-diff r1 F10 a relative non-git folder is named "." => fixed (00804ddc0)
