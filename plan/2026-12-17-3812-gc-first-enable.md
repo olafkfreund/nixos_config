@@ -167,17 +167,17 @@ None yet.
 ## Review triage
 
 - codex-plan r1: 6 findings
-- codex-plan r1 F1 [blocker] nix-gc-now reports success when only the cleanup failed => fixed (PLANSHA)
-- codex-plan r1 F2 [blocker] the directory case fails before flock, so it does not test -E => fixed (PLANSHA)
-- codex-plan r1 F3 [blocker] the nix-gc-now subtest starts at 10 generations => fixed (PLANSHA)
-- codex-plan r1 F4 [blocker] the holds must be proven held before nix-gc-now runs => fixed (PLANSHA)
-- codex-plan r1 F5 assert no ExecStopPost, not only the missing log file => fixed (PLANSHA)
-- codex-plan r1 F6 the recipe comment and three separate O5 greps => fixed (PLANSHA)
+- codex-plan r1 F1 [blocker] nix-gc-now reports success when only the cleanup failed => fixed (bc0c37f49)
+- codex-plan r1 F2 [blocker] the directory case fails before flock, so it does not test -E => fixed (bc0c37f49)
+- codex-plan r1 F3 [blocker] the nix-gc-now subtest starts at 10 generations => fixed (bc0c37f49)
+- codex-plan r1 F4 [blocker] the holds must be proven held before nix-gc-now runs => fixed (bc0c37f49)
+- codex-plan r1 F5 assert no ExecStopPost, not only the missing log file => fixed (bc0c37f49)
+- codex-plan r1 F6 the recipe comment and three separate O5 greps => fixed (bc0c37f49)
 - agy-plan r1: 7 findings
-- agy-plan r1 F1 [blocker] the lock-error subtest is green on main and skips -E => fixed (PLANSHA)
-- agy-plan r1 F2 [blocker] no fixture before nix-gc-now; check ExecMainStatus 0 => fixed (PLANSHA)
-- agy-plan r1 F3 [blocker] nix-gc-now exits 0 when the cleanup failed => fixed (PLANSHA)
+- agy-plan r1 F1 [blocker] the lock-error subtest is green on main and skips -E => fixed (bc0c37f49)
+- agy-plan r1 F2 [blocker] no fixture before nix-gc-now; check ExecMainStatus 0 => fixed (bc0c37f49)
+- agy-plan r1 F3 [blocker] nix-gc-now exits 0 when the cleanup failed => fixed (bc0c37f49)
 - agy-plan r1 F4 a 3772 test may read LOG_DIR => rejected: 3772's test was a manual run, nothing reads it
-- agy-plan r1 F5 the no-report subtest depends on order and omits ExecStopPost => fixed (PLANSHA)
-- agy-plan r1 F6 set -e traps in flock -E, the journal read and the .who loop => fixed (PLANSHA)
-- agy-plan r1 F7 just gc exit-code capture and comment filtering in the lease test => fixed (PLANSHA)
+- agy-plan r1 F5 the no-report subtest depends on order and omits ExecStopPost => fixed (bc0c37f49)
+- agy-plan r1 F6 set -e traps in flock -E, the journal read and the .who loop => fixed (bc0c37f49)
+- agy-plan r1 F7 just gc exit-code capture and comment filtering in the lease test => fixed (bc0c37f49)
