@@ -637,7 +637,9 @@ yourself to show the topic. [Upstream title format](https://github.com/kryptamin
 
 Issue #3801. [herdr-chat](https://github.com/ChmaraX/herdr-chat) v0.8.0 is a native chat window for Claude Code,
 Codex and agy: Markdown with tables, highlighted code and Mermaid drawn as SVG, approvals, model and mode pickers,
-`/resume`, and **Continue as chat** on a running agent terminal (right-click).
+and `/resume`. **Continue as chat** (right-click a running agent terminal) and opening chat sub-agents from the
+Agents panel need a layout that uses the `chat-menu`, `chat-agents` and `chat-side` mods; the install leaves
+`freund` as it is (`--no-layout`), so they are not wired there yet.
 
 - **Install:** `pkgs/herdr-chat` pins the release; herdr-app-sync's add-ons run upstream's installer from the
   store with `--no-layout --no-subagents`, so the layout and the agents' instruction files stay as they are. A stamp,

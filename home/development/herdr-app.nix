@@ -46,21 +46,30 @@ let
     export PATH=${lib.makeBinPath (with pkgs; [ nodejs customPkgs.herdr-core customPkgs.herdr-app bash coreutils gnused gnugrep findutils jq ])}:/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin
     state=$home/data/herdr-chat
     stamp=$state/nix-installed
+    rc=0
     want="${chat} ${pkgs.customPkgs.herdr-app}"
     if [ "$(cat "$stamp" 2>/dev/null)" != "$want" ]; then
       # The installer copies, marks and checks mods in its tree, so it must not be read-only store files.
       tree=$(mktemp -d)
       cp -r --no-preserve=mode ${chat}/share/herdr-chat/. "$tree"
       chmod +x "$tree"/bin/*
-      if HERDR_CHAT_ROOT="$tree" HERDR_CHAT_LINK=${chat}/share/herdr-chat \
-        bash "$tree/install/app.sh" --no-layout --no-subagents; then
+      if out=$(HERDR_CHAT_ROOT="$tree" HERDR_CHAT_LINK=${chat}/share/herdr-chat \
+        bash "$tree/install/app.sh" --no-layout --no-subagents 2>&1); then
+        printf '%s\n' "$out" >&2
+        # Stamp only when this run replaced all five: the installer skips a derived mod it finds incompatible and
+        # leaves the old copy, which would otherwise pass for the new one.
         ok=1
         for m in ${lib.concatStringsSep " " chat.mods}; do
-          if ! [ -f "$home/mods/$m/.herdr-chat" ] || ! herdr-app check "$home/mods/$m" >/dev/null 2>&1; then ok=; fi
+          if ! grep -qx "herdr-chat: installed mods/$m" <<<"$out" || ! herdr-app check "$home/mods/$m" >/dev/null 2>&1; then
+            ok=
+            echo "herdr-chat: mods/$m was not installed or fails its check" >&2
+          fi
         done
-        if [ -n "$ok" ]; then printf '%s\n' "$want" >"$stamp"; else echo "herdr-chat: a mod is missing or fails its check" >&2; fi
+        if [ -n "$ok" ]; then printf '%s\n' "$want" >"$stamp"; else rc=1; fi
       else
+        printf '%s\n' "$out" >&2
         echo "herdr-chat install failed" >&2
+        rc=1
       fi
       rm -rf "$tree"
     fi
@@ -70,12 +79,18 @@ let
     [ -s "$s" ] || echo '{}' >"$s"
     if jq --argjson ours ${lib.escapeShellArg (builtins.toJSON chatSettings)} '. * $ours' "$s" >"$s.tmp"; then
       if cmp -s "$s" "$s.tmp"; then rm "$s.tmp"; else mv "$s.tmp" "$s"; fi
+    else
+      # Left as it is: the chat reads unreadable JSON as {}, so new chats would start without our flags.
+      rm -f "$s.tmp"
+      echo "herdr-chat: $s is not valid JSON; the managed flags are not applied" >&2
+      rc=1
     fi
     # The installer writes keys.json after the sync's merge, so New chat's key is set again here.
     k=$home/keys.json
     if [ -f "$k" ] && ! jq -e '.global["ctrl-alt-shift-p"] == "mod.open:new-chat"' "$k" >/dev/null; then
       jq '.global["ctrl-alt-shift-p"] = "mod.open:new-chat"' "$k" >"$k.tmp" && mv "$k.tmp" "$k"
     fi
+    exit "$rc"
   '';
 
   # herdr-nvim and herdr-gitview install themselves through their own app-install, which needs the app
