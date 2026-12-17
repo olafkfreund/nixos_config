@@ -104,8 +104,9 @@ in
           found=
           for f in /run/lock/deploy-hold-*.who; do
             [ -e "$f" ] || continue
-            if systemctl is-active --quiet "$(basename "$f" .who)"; then
-              echo "  held by: $(tr '\n' ' ' <"$f")" >&2
+            # A hold can end between the two reads: name it only if its file was still there.
+            if systemctl is-active --quiet "$(basename "$f" .who)" && who=$(tr '\n' ' ' <"$f" 2>/dev/null) && [ -n "$who" ]; then
+              echo "  held by: $who" >&2
               found=1
             fi
           done

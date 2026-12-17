@@ -27,6 +27,7 @@ DISRUPTIVE = {
 }
 # Recipes that start host units which take the lease themselves (#3812): an outer hold would make them skip.
 SELF_LEASED = {"gc"}
+CALLS_GC_NOW = re.compile(r"(^|;\s*|then\s+|ssh\s+\S+\s+)nix-gc-now\s*\|\|\s*rc=\$\?")
 # Recipes that only call other recipes, each of which takes its own lease.
 DELEGATING = {"quick-deploy"}
 VERB = re.compile(
@@ -107,7 +108,8 @@ def main():
         ]
         if not lines:
             errors.append(f"{name}: recipe not found")
-        elif not any("nix-gc-now" in line for line in lines):
+        # A call whose exit code is kept, not a mention (#3812 review).
+        elif not any(CALLS_GC_NOW.search(line) for line in lines):
             errors.append(f"{name}: does not run nix-gc-now")
         for line in lines:
             if "deploy-hold.sh" in line or "nix-collect-garbage" in line:

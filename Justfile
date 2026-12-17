@@ -402,10 +402,12 @@ status:
 # Both units take the deploy lease themselves, so never wrap this in deploy-hold.sh: an outer hold
 # makes them skip (#3812). Exits 75 naming the holder when the lease is held, 1 when a unit failed.
 [group('maintenance')]
+[positional-arguments]
 gc HOST="":
     #!/usr/bin/env bash
     set -uo pipefail
-    host="{{ HOST }}"; [ -n "$host" ] || host=$(hostname)
+    host="${1:-}"; [ -n "$host" ] || host=$(hostname)
+    case "$host" in -* | *[!A-Za-z0-9._-]*) echo "gc: not a host name: $host" >&2; exit 2 ;; esac
     post() { command -v agent-bus-post >/dev/null 2>&1 && timeout 5 agent-bus-post "#agents" "$1" >/dev/null 2>&1 || true; }
     post "gc start on $host ($(whoami))"
     rc=0
