@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3812
 spec: spec/2026-12-17-3812-gc-first-enable.md
 tiers:
