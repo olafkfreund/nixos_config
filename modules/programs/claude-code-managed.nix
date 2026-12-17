@@ -941,6 +941,8 @@ let
         CLAUDE_CODE_SUBAGENT_MODEL = team.roles.worker.claude.model; # subagents with no model: (#2831)
         CLAUDE_CODE_EXPERIMENTAL_CODE_MODE = "1"; # (#3141)
         BASH_MAX_OUTPUT_LENGTH = "20000"; # middle-truncated; head and trailing error stay (#3361)
+        CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP = "1"; # -p restores a damaged ~/.claude.json (#3797)
+        CLAUDE_CODE_WEB_SEARCH_MODEL = "haiku"; # (#3797)
       } // (cfg.settings.env or { });
       enabledPlugins = (cfg.settings.enabledPlugins or { }) // disabledPlugins;
       # Per-event list concatenation (NOT shallow //) so hook sets that share
