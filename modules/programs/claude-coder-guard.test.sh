@@ -160,7 +160,7 @@ ALLOW
 # /etc/claude-code/hooks/coder-guard runs as `hook-log coder closed 3 <guard>` inside a 5 s hook (herdr-team,
 # agent-mcp; #3769): a guard that hangs is denied and logged before that deadline.
 hlx=$(mktemp -d)
-sed -e 's#@coreutils@/bin/##g' -e 's#@jq@#jq#g' -e 's#@sed@#sed#g' -e 's#@flock@#flock#g' \
+sed -e '1i #!/usr/bin/env bash' -e 's#@coreutils@/bin/##g' -e 's#@jq@#jq#g' -e 's#@sed@#sed#g' -e 's#@flock@#flock#g' \
   "$here/hook-log.sh" >"$hlx/hook-log"
 printf '%s\n' '#!/usr/bin/env bash' 'cat >/dev/null; sleep 20' >"$hlx/slow"
 chmod +x "$hlx/hook-log" "$hlx/slow"

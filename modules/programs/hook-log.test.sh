@@ -13,7 +13,7 @@ trap 'chmod -R u+w "$tmp"; rm -rf "$tmp"' EXIT
 export XDG_STATE_HOME="$tmp/state"
 log="$XDG_STATE_HOME/claude-hooks/blocks.jsonl"
 
-sed -e 's#@coreutils@/bin/##g' -e 's#@jq@#jq#g' -e 's#@sed@#sed#g' -e 's#@flock@#flock#g' \
+sed -e '1i #!/usr/bin/env bash' -e 's#@coreutils@/bin/##g' -e 's#@jq@#jq#g' -e 's#@sed@#sed#g' -e 's#@flock@#flock#g' \
   "${HOOK_LOG:-$here/hook-log.sh}" >"$tmp/hook-log"
 chmod +x "$tmp/hook-log"
 

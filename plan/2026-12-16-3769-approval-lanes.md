@@ -276,9 +276,9 @@ Revert the merge commit and deploy. The log and notes are local state files and 
 
 - 1: `bash modules/programs/session-note.test.sh` → session-note: all checks passed (worktree case included)
 - 1 red: `bash modules/programs/session-note.test.sh` → FAIL: a worktree does not find the main checkout's note
-- 1: `jq` on p620's built managed-settings.json → one `session-note latest` hook under `startup|resume`
-- 1: `nix eval` of p620's home files → `.claude/skills/session-note` and `.agents/skills/session-note`
-- 1: `grep -c session-note` on p620's built CLAUDE.md, .codex/AGENTS.md, .gemini/AGENTS.md → 1 each
+- 1: `jq '.hooks.SessionStart' managed-settings.json` → p620 build: one `session-note latest` hook (startup|resume)
+- 1: `nix eval` of p620 home.file names → `.claude/skills/session-note` and `.agents/skills/session-note`
+- 1: `grep -c session-note` → 1 each in p620's built CLAUDE.md, .codex/AGENTS.md, .gemini/AGENTS.md
 - 2: `bash modules/programs/hook-log.test.sh` → hook-log: 30 cases passed (real guards prebuilt via HOOK_LOG_*)
 - 2 red: `HOOK_LOG=<no redaction> bash modules/programs/hook-log.test.sh` → FAIL 7: reason kept a secret
 - 2 red: `HOOK_LOG=<open as closed> bash modules/programs/hook-log.test.sh` → FAIL 4: wanted rc 0, got 2
@@ -286,24 +286,20 @@ Revert the merge commit and deploy. The log and notes are local state files and 
 - 2 red: `HOOK_LOG=<stdin errors ignored> bash modules/programs/hook-log.test.sh` → FAIL 18: returned 0
 - 2 red: `HOOK_LOG=<saved hook-log.sh> bash modules/programs/hook-log.test.sh` → FAIL 11: token logged as program
 - 2 red: `HOOK_LOG_CTX=<main adapter> HOOK_LOG_SHARED=<main guard> bash hook-log.test.sh` → FAIL 27: caller text logged
-- 3: deadlines on the tree: Codex hooks `timeout = 10` (claude-code-managed.nix 1311-1333); agy coder and
-  host guard `timeout = 10` (antigravity-config.nix 182, 196); herdr-team `timeout: 5` (herdr-team.sh 98);
-  agent-mcp `timeout: 5` (backends/claude.ts)
-- 3: `jq` on p620's built managed-settings.json PreToolUse → hook-log host-lease, shared-checkout, p510-deploy
-  closed 8 (timeout 10, block) and ctx-adapter closed 13 (timeout 15); no guard without hook-log
-- 3: `cat` of p620's built coder.md hook and /etc wrappers → logged-coder closed 8 (timeout 10, block); claude
-  coder closed 3; Codex coder, host-lease, shared-checkout, p510-deploy closed 8
-- 3: `grep '^guards='` on p620's built agy-host-guard → three logged wrappers, closed 2 each; agy coder closed 8
+- 3: `grep -n timeout` → Codex 10, agy coder and host guard 10, herdr-team 5, agent-mcp 5
+- 3: `jq '.hooks.PreToolUse' managed-settings.json` → p620: four guards, all under hook-log closed
+- 3: `cat coder.md /etc/claude-code/hooks/*` → p620: coder closed 8 and 3; Codex guards closed 8
+- 3: `grep '^guards=' host-guard` → p620: three logged wrappers, closed 2 each; agy coder closed 8
 - 3: `bash modules/programs/agy-guard-adapter.test.sh` → all cases pass (deny, timeout, error, each logged)
 - 3: `bash modules/programs/agy-host-guard-adapter.test.sh` → ALL PASSED (late third deny inside 10 s)
 - 3: `bash modules/programs/claude-coder-guard.test.sh` → all cases pass (3 s limit in a 5 s hook)
-- 3 red: `jq` on main's deployed /etc/claude-code/managed-settings.json → four bare guards, no hook-log
-- 3 red: `grep '^guards='` on main's /etc/antigravity/hooks/host-guard → three bare guard paths
+- 3 red: `jq '.hooks.PreToolUse' managed-settings.json` → main: four bare guards, no hook-log
+- 3 red: `grep '^guards=' host-guard` → main: three bare guard paths
 - 4: `bash modules/programs/ctx-guard-adapter.test.sh` → ctx-guard-adapter: 33 cases passed (file cases included)
 - 2: `bash modules/programs/hook-log.test.sh` → hook-log: 35 cases passed after the diff-review fixes (00804ddc0)
 - 4: `bash modules/programs/ctx-guard-adapter.test.sh` → ctx-guard-adapter: 36 cases passed after the diff-review fixes
 - 1: `bash modules/programs/session-note.test.sh` → session-note: all checks passed (relative non-git case added)
-- 4 red: `bash modules/programs/ctx-guard-adapter.test.sh` on today's adapter → FAIL 20: wanted allow, got rc=2
+- 4 red: `bash modules/programs/ctx-guard-adapter.test.sh` → main's adapter: FAIL 20: wanted allow, got rc=2
 - O1: `python3 -I scripts/test_check_plan_evidence.py` → OK
 - O2: `grep -cE 'The plan draft|The diff, after the last' "$(readlink -f result/etc/claude-code/CLAUDE.md)"` → 2 (p620)
 - O3: `bash modules/programs/session-note.test.sh` → session-note: all checks passed

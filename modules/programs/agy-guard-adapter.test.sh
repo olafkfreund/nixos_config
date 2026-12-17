@@ -230,7 +230,7 @@ fi
 # The coder guard under hook-log, as the build wires it (#3769): a deny, a timeout and a guard error each come
 # back as agy's JSON deny, with one logged line each.
 hlx=$(mktemp -d)
-sed -e 's#@coreutils@/bin/##g' -e 's#@jq@#jq#g' -e 's#@sed@#sed#g' -e 's#@flock@#flock#g' \
+sed -e '1i #!/usr/bin/env bash' -e 's#@coreutils@/bin/##g' -e 's#@jq@#jq#g' -e 's#@sed@#sed#g' -e 's#@flock@#flock#g' \
   "$here/hook-log.sh" >"$hlx/hook-log"
 printf '%s\n' '#!/usr/bin/env bash' 'cat >/dev/null; sleep 20' >"$hlx/slow"
 chmod +x "$hlx/hook-log" "$hlx/slow" "$guard" "$crashguard"

@@ -84,7 +84,7 @@ t '{"toolCall":{"name":"run_command","args":[1]}}' allow
 # answer inside agy's 10 s hook.
 export XDG_STATE_HOME="$tmp/state"
 hlog="$XDG_STATE_HOME/claude-hooks/blocks.jsonl"
-sed -e 's#@coreutils@/bin/##g' -e 's#@jq@#jq#g' -e 's#@sed@#sed#g' -e 's#@flock@#flock#g' \
+sed -e '1i #!/usr/bin/env bash' -e 's#@coreutils@/bin/##g' -e 's#@jq@#jq#g' -e 's#@sed@#sed#g' -e 's#@flock@#flock#g' \
   "$here/hook-log.sh" >"$tmp/hook-log"
 printf '%s\n' '#!/usr/bin/env bash' 'cat >/dev/null; sleep 20' >"$tmp/slow"
 printf '%s\n' '#!/usr/bin/env bash' 'cat >/dev/null; sleep 1.9' >"$tmp/late-allow"
