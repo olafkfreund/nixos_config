@@ -10,6 +10,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+export XDG_STATE_HOME="$tmp/state" # the guards it builds run under hook-log (#3769), which logs there
 
 guard() { # name attr: a guard script path from the env or a build
   local var=$1 attr=$2 path

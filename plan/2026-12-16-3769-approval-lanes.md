@@ -286,6 +286,19 @@ Revert the merge commit and deploy. The log and notes are local state files and 
 - 2 red: `HOOK_LOG=<stdin errors ignored> bash modules/programs/hook-log.test.sh` → FAIL 18: returned 0
 - 2 red: `HOOK_LOG=<saved hook-log.sh> bash modules/programs/hook-log.test.sh` → FAIL 11: token logged as program
 - 2 red: `HOOK_LOG_CTX=<main adapter> HOOK_LOG_SHARED=<main guard> bash hook-log.test.sh` → FAIL 27: caller text logged
+- 3: deadlines on the tree: Codex hooks `timeout = 10` (claude-code-managed.nix 1311-1333); agy coder and
+  host guard `timeout = 10` (antigravity-config.nix 182, 196); herdr-team `timeout: 5` (herdr-team.sh 98);
+  agent-mcp `timeout: 5` (backends/claude.ts)
+- 3: `jq` on p620's built managed-settings.json PreToolUse → hook-log host-lease, shared-checkout, p510-deploy
+  closed 8 (timeout 10, block) and ctx-adapter closed 13 (timeout 15); no guard without hook-log
+- 3: `cat` of p620's built coder.md hook and /etc wrappers → logged-coder closed 8 (timeout 10, block); claude
+  coder closed 3; Codex coder, host-lease, shared-checkout, p510-deploy closed 8
+- 3: `grep '^guards='` on p620's built agy-host-guard → three logged wrappers, closed 2 each; agy coder closed 8
+- 3: `bash modules/programs/agy-guard-adapter.test.sh` → all cases pass (deny, timeout, error, each logged)
+- 3: `bash modules/programs/agy-host-guard-adapter.test.sh` → ALL PASSED (late third deny inside 10 s)
+- 3: `bash modules/programs/claude-coder-guard.test.sh` → all cases pass (3 s limit in a 5 s hook)
+- 3 red: `jq` on main's deployed /etc/claude-code/managed-settings.json → four bare guards, no hook-log
+- 3 red: `grep '^guards='` on main's /etc/antigravity/hooks/host-guard → three bare guard paths
 
 ## Review triage
 

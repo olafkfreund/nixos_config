@@ -227,5 +227,28 @@ if [ "$got" != "deny" ]; then
   fail=1
 fi
 
+# The coder guard under hook-log, as the build wires it (#3769): a deny, a timeout and a guard error each come
+# back as agy's JSON deny, with one logged line each.
+hlx=$(mktemp -d)
+sed -e 's#@coreutils@/bin/##g' -e 's#@jq@#jq#g' -e 's#@sed@#sed#g' -e 's#@flock@#flock#g' \
+  "$here/hook-log.sh" >"$hlx/hook-log"
+printf '%s\n' '#!/usr/bin/env bash' 'cat >/dev/null; sleep 20' >"$hlx/slow"
+chmod +x "$hlx/hook-log" "$hlx/slow" "$guard" "$crashguard"
+for g in "$guard" "$hlx/slow" "$crashguard"; do
+  printf '#!/usr/bin/env bash\nexec %s/hook-log coder closed 2 %s\n' "$hlx" "$g" >"$hlx/w"
+  chmod +x "$hlx/w"
+  sed -e "s#@jq@#jq#g" -e "s#@realpath@#realpath#g" -e "s#@stat@#stat#g" -e "s#@guard@#$hlx/w#" \
+    "${ADAPTER_SRC:-$here/agy-guard-adapter.sh}" >"$hlx/adapter"
+  before=$(cat "$hlx/state/claude-hooks/blocks.jsonl" 2>/dev/null | wc -l)
+  got="$(payload 'git commit -m x' | env AGY_CODER=1 AGY_WORKTREE=/tmp/wt XDG_STATE_HOME="$hlx/state" \
+    bash "$hlx/adapter" | jq -r .decision)"
+  after=$(wc -l <"$hlx/state/claude-hooks/blocks.jsonl")
+  if [ "$got" != deny ] || [ "$after" != $((before + 1)) ]; then
+    echo "FAIL hook-log wrapped $(basename "$g"): decision $got, log lines $before -> $after"
+    fail=1
+  fi
+done
+rm -rf "$hlx"
+
 [ "$fail" = 0 ] && echo "agy guard adapter: all cases pass"
 exit $fail

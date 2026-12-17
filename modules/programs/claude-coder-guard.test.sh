@@ -157,5 +157,22 @@ cat plan/x.md
 nix-env -iA nixpkgs.systemd
 ALLOW
 
+# /etc/claude-code/hooks/coder-guard runs as `hook-log coder closed 3 <guard>` inside a 5 s hook (herdr-team,
+# agent-mcp; #3769): a guard that hangs is denied and logged before that deadline.
+hlx=$(mktemp -d)
+sed -e 's#@coreutils@/bin/##g' -e 's#@jq@#jq#g' -e 's#@sed@#sed#g' -e 's#@flock@#flock#g' \
+  "$here/hook-log.sh" >"$hlx/hook-log"
+printf '%s\n' '#!/usr/bin/env bash' 'cat >/dev/null; sleep 20' >"$hlx/slow"
+chmod +x "$hlx/hook-log" "$hlx/slow"
+rc=0
+printf '%s' '{"tool_name":"Bash","tool_input":{"command":"git status"}}' \
+  | XDG_STATE_HOME="$hlx/state" timeout 5 "$hlx/hook-log" coder closed 3 "$hlx/slow" 2>/dev/null || rc=$?
+outcome=$(jq -r .outcome "$hlx/state/claude-hooks/blocks.jsonl" 2>/dev/null)
+if [ "$rc" != 2 ] || [ "$outcome" != timeout ]; then
+  echo "FAIL coder under hook-log in a 5 s hook: rc $rc, logged ${outcome:-nothing}"
+  fail=1
+fi
+rm -rf "$hlx"
+
 [ "$fail" = 0 ] && echo "coder guard: all cases pass"
 exit $fail
