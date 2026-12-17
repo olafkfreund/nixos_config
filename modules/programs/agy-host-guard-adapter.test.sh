@@ -79,4 +79,45 @@ t "$(jq -cn '{toolCall:{name:"run_command",args:{CommandLine:"echo hi",Cwd:"/tmp
 # Array args are not a key map: no command to check, so allow (and no jq error).
 t '{"toolCall":{"name":"run_command","args":[1]}}' allow
 
+# Host guards under hook-log, 2 s each as the build wires them (#3769): a deny, a timeout and an error each deny
+# and log, and three guards in turn -- two allowing just inside their limit, the third denying late -- still
+# answer inside agy's 10 s hook.
+export XDG_STATE_HOME="$tmp/state"
+hlog="$XDG_STATE_HOME/claude-hooks/blocks.jsonl"
+sed -e '1i #!/usr/bin/env bash' -e 's#@coreutils@/bin/##g' -e 's#@jq@#jq#g' -e 's#@sed@#sed#g' -e 's#@flock@#flock#g' \
+  "$here/hook-log.sh" >"$tmp/hook-log"
+printf '%s\n' '#!/usr/bin/env bash' 'cat >/dev/null; sleep 20' >"$tmp/slow"
+printf '%s\n' '#!/usr/bin/env bash' 'cat >/dev/null; sleep 1.9' >"$tmp/late-allow"
+printf '%s\n' '#!/usr/bin/env bash' 'cat >/dev/null; sleep 1.9; echo "late deny" >&2; exit 2' >"$tmp/late-deny"
+chmod +x "$tmp/hook-log" "$tmp/slow" "$tmp/late-allow" "$tmp/late-deny"
+wrap() { # name guard: a logged-<name> wrapper like the build's
+  printf '#!/usr/bin/env bash\nexec %s/hook-log %s closed 2 %s\n' "$tmp" "$1" "$2" >"$tmp/logged-$1"
+  chmod +x "$tmp/logged-$1"
+  printf '%s' "$tmp/logged-$1"
+}
+hl_case() { # want-outcome guards...: one run_command through an adapter wired to the given wrappers
+  local want=$1 before after start reply
+  shift
+  sed -e 's#@jq@#jq#g' -e "s#@guards@#$*#" "$here/agy-host-guard-adapter.sh" >"$tmp/hl-adapter"
+  before=$(cat "$hlog" 2>/dev/null | wc -l)
+  start=$(date +%s%N)
+  reply=$(timeout 10 bash "$tmp/hl-adapter" <<<'{"toolCall":{"name":"run_command","args":{"CommandLine":"danger"}}}') \
+    || {
+      echo "FAIL hook-log host chain: no answer inside 10 s"; exit 1
+    }
+  after=$(wc -l <"$hlog")
+  if [ "$(jq -r .decision <<<"$reply")" != deny ] || [ "$after" != $((before + 1)) ] \
+    || [ "$(tail -n1 "$hlog" | jq -r .outcome)" != "$want" ]; then
+    echo "FAIL hook-log host $want: $reply, log $before -> $after"
+    exit 1
+  fi
+  [ $((($(date +%s%N) - start) / 1000000)) -lt 9500 ] || {
+    echo "FAIL hook-log host chain too slow"; exit 1
+  }
+}
+hl_case deny "$(wrap check "$tmp/check")"
+hl_case timeout "$(wrap slow "$tmp/slow")"
+hl_case error "$(wrap crash "$tmp/crash")"
+hl_case deny "$(wrap a "$tmp/late-allow") $(wrap b "$tmp/late-allow") $(wrap c "$tmp/late-deny")"
+
 echo 'ALL PASSED'

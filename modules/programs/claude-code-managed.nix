@@ -80,6 +80,8 @@ let
   # Claude / Anthropic brand icon — bundled in repo at assets/icons/
   # so it lands in the nix store as a reproducible path the notify-send
   # `-i` flag can resolve. SVG has the Anthropic #D77655 orange baked in.
+  sessionNoteScript = pkgs.writeShellScriptBin "session-note" (builtins.readFile ./session-note.sh);
+
   claudeIcon = ../../assets/icons/claude.svg;
 
   notifyScript = pkgs.writeShellApplication {
@@ -432,20 +434,24 @@ let
   # hooks.json is carried by Syncthing, which cannot follow a store symlink.
   agyGuardScript = pkgs.writeShellScript "agy-coder-guard"
     (builtins.replaceStrings [ "@jq@" "@guard@" "@realpath@" "@stat@" ]
-      [ "${pkgs.jq}/bin/jq" "${coderGuardScript}" "${pkgs.coreutils}/bin/realpath" "${pkgs.coreutils}/bin/stat" ]
+      [ "${pkgs.jq}/bin/jq" "${logged "coder" "closed" 8 coderGuardScript}" "${pkgs.coreutils}/bin/realpath" "${pkgs.coreutils}/bin/stat" ]
       (builtins.readFile ./agy-guard-adapter.sh));
 
   hostGuards = lib.optional cfg.busAnnounceGuard.enable "${busAnnounceScript}"
     ++ lib.optional cfg.sharedCheckoutGuard.enable "${sharedCheckoutGuardScript}"
     ++ lib.optional cfg.deployGuard.enable "${deployGuardScript}";
+  # Each guard inside agy's host adapter under hook-log, 2 s each: three in turn fit agy's 10 s hook (#3769).
+  agyHostGuards = lib.optional cfg.busAnnounceGuard.enable "${logged "host-lease" "closed" 2 busAnnounceScript}"
+    ++ lib.optional cfg.sharedCheckoutGuard.enable "${logged "shared-checkout" "closed" 2 sharedCheckoutGuardScript}"
+    ++ lib.optional cfg.deployGuard.enable "${logged "p510-deploy" "closed" 2 deployGuardScript}";
   agyHostGuardScript = pkgs.writeShellScript "agy-host-guard"
     (builtins.replaceStrings [ "@jq@" "@guards@" ]
-      [ "${pkgs.jq}/bin/jq" (lib.concatStringsSep " " hostGuards) ]
+      [ "${pkgs.jq}/bin/jq" (lib.concatStringsSep " " agyHostGuards) ]
       (builtins.readFile ./agy-host-guard-adapter.sh));
 
   coderAgent = pkgs.writeText "coder.md" (builtins.replaceStrings
     [ "@guard@" "@model@" "@effort@" ]
-    [ "${coderGuardScript}" team.roles.worker.claude.model team.roles.worker.claude.effort ]
+    [ "${logged "coder" "closed" 8 coderGuardScript}" team.roles.worker.claude.model team.roles.worker.claude.effort ]
     (builtins.readFile ./claude-code-coder-agent.md));
 
   # Keep the shared checkout on main (#2052). /etc/nixos is ~/.config/nixos, so
@@ -476,7 +482,9 @@ let
         ).returncode == 0
 
     def deny(what):
-        print("BLOCKED by managed-settings shared-checkout guard: " + what, file=sys.stderr)
+        # First line is the guard's own text: hook-log (#3769) logs it, and `what` holds caller arguments.
+        print("BLOCKED by managed-settings shared-checkout guard: a branch change in the shared checkout", file=sys.stderr)
+        print("  " + what, file=sys.stderr)
         print("~/.config/nixos is /etc/nixos: every deploy builds whatever branch it has", file=sys.stderr)
         print("checked out, so it stays on main (#2052). Do branch work in a worktree:", file=sys.stderr)
         print("  git worktree add ../nixos-<issue> -b <branch> origin/main", file=sys.stderr)
@@ -716,15 +724,26 @@ let
     }];
   };
 
+  # Every hook guard runs under hook-log (#3769): its own time limit, closed or open on a timeout, and one line per
+  # block in ~/.local/state/claude-hooks/blocks.jsonl. `hook-log report` reads it.
+  hookLog = pkgs.writeShellScriptBin "hook-log"
+    (builtins.replaceStrings [ "@jq@" "@coreutils@" "@sed@" "@flock@" ]
+      [ "${pkgs.jq}/bin/jq" "${pkgs.coreutils}" "${pkgs.gnused}/bin/sed" "${pkgs.util-linux}/bin/flock" ]
+      (builtins.readFile ./hook-log.sh));
+  # A guard under hook-log as one executable, for registrations that take a single path (#3769).
+  logged = name: mode: limit: script: pkgs.writeShellScript "logged-${name}"
+    "exec ${hookLog}/bin/hook-log ${name} ${mode} ${toString limit} ${script}";
+
   # A guard that crashes or times out blocks the call instead of letting it
   # through (onFailure, 2.1.329). No PreSkillShellCommand: Claude Code before
   # 2.1.332 stops on it with a settings prompt in sessions still running.
-  guardOn = script: [{
+  # Under hook-log (#3769): the guard gets 8 s, so the wrapper decides and logs inside the 10 s hook.
+  guardOn = name: mode: script: [{
     matcher = "Bash";
     hooks = [{
       type = "command";
-      command = toString script;
-      timeout = 5;
+      command = "${hookLog}/bin/hook-log ${name} ${mode} 8 ${script}";
+      timeout = 10;
       onFailure = "block";
     }];
   }];
@@ -740,7 +759,7 @@ let
       matcher = "^mcp__plugin_context-mode_context-mode__ctx_(execute|batch)$";
       hooks = [{
         type = "command";
-        command = toString ctxGuardAdapter;
+        command = "${hookLog}/bin/hook-log ctx-adapter closed 13 ${ctxGuardAdapter}";
         timeout = 15;
         onFailure = "block";
       }];
@@ -748,15 +767,15 @@ let
   };
 
   busAnnounceHooks = lib.optionalAttrs cfg.busAnnounceGuard.enable {
-    PreToolUse = guardOn busAnnounceScript;
+    PreToolUse = guardOn "host-lease" "closed" busAnnounceScript;
   };
 
   sharedCheckoutGuardHooks = lib.optionalAttrs cfg.sharedCheckoutGuard.enable {
-    PreToolUse = guardOn sharedCheckoutGuardScript;
+    PreToolUse = guardOn "shared-checkout" "closed" sharedCheckoutGuardScript;
   };
 
   deployGuardHooks = lib.optionalAttrs cfg.deployGuard.enable {
-    PreToolUse = guardOn deployGuardScript;
+    PreToolUse = guardOn "p510-deploy" "closed" deployGuardScript;
   };
 
   # Claude Code's Task subagents run in-process with no PTY, so herdr cannot
@@ -857,7 +876,11 @@ let
       # fields only (run id, backend, kind, state) and nothing on any error.
       {
         matcher = "startup|resume";
-        hooks = [{ type = "command"; command = "agent-mcp runs news --project \"$CLAUDE_PROJECT_DIR\""; timeout = 10; }];
+        hooks = [
+          { type = "command"; command = "agent-mcp runs news --project \"$CLAUDE_PROJECT_DIR\""; timeout = 10; }
+          # #3769: the last session's handoff note, if under seven days old.
+          { type = "command"; command = "${sessionNoteScript}/bin/session-note latest \"$CLAUDE_PROJECT_DIR\""; timeout = 5; }
+        ];
       }];
   };
 
@@ -1244,7 +1267,8 @@ in
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages =
-      lib.optional cfg.agentTeam.enable agentTeamScript
+      [ sessionNoteScript hookLog ]
+      ++ lib.optional cfg.agentTeam.enable agentTeamScript
       # The same secrets as the Stop hook, so the same switch (#3767).
       ++ lib.optional cfg.busPeekWake.enable busPostScript;
 
@@ -1260,19 +1284,20 @@ in
     # Managed subagent: the Sonnet coder for approved plans (#2079).
     environment.etc."claude-code/.claude/agents/coder.md".source = coderAgent;
     # Stable path for the herdr-team claude-implement member's PreToolUse hook (#3268).
-    environment.etc."claude-code/hooks/coder-guard".source = coderGuardScript;
+    # herdr-team and agent-mcp run this with a 5 s hook: 3 s for the guard leaves the wrapper time to log (#3769).
+    environment.etc."claude-code/hooks/coder-guard".source = logged "coder" "closed" 3 coderGuardScript;
 
     # Codex reads /etc/codex/requirements.toml; managed hook commands must sit
     # under managed_dir. No matcher: the guard exits 0 without a command.
-    environment.etc."codex/hooks/coder-guard".source = codexGuardScript;
+    environment.etc."codex/hooks/coder-guard".source = logged "coder" "closed" 8 codexGuardScript;
     environment.etc."codex/hooks/bus-announce" = lib.mkIf cfg.busAnnounceGuard.enable {
-      source = busAnnounceScript;
+      source = logged "host-lease" "closed" 8 busAnnounceScript;
     };
     environment.etc."codex/hooks/shared-checkout" = lib.mkIf cfg.sharedCheckoutGuard.enable {
-      source = sharedCheckoutGuardScript;
+      source = logged "shared-checkout" "closed" 8 sharedCheckoutGuardScript;
     };
     environment.etc."codex/hooks/p510-deploy" = lib.mkIf cfg.deployGuard.enable {
-      source = deployGuardScript;
+      source = logged "p510-deploy" "closed" 8 deployGuardScript;
     };
     environment.etc."codex/requirements.toml".text = ''
       [hooks]

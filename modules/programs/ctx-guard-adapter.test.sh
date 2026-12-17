@@ -10,6 +10,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+export XDG_STATE_HOME="$tmp/state" # the guards it builds run under hook-log (#3769), which logs there
 
 guard() { # name attr: a guard script path from the env or a build
   local var=$1 attr=$2 path
@@ -29,7 +30,8 @@ cat >"$tmp/record" <<'EOF'
 #!/usr/bin/env bash
 jq -r .cwd >>"$CTX_RECORD"
 EOF
-chmod +x "$tmp/crash" "$tmp/record"
+printf '%s\n' '#!/usr/bin/env bash' 'cat >/dev/null; echo "refused by stub" >&2' 'exit 2' >"$tmp/refuse"
+chmod +x "$tmp/crash" "$tmp/record" "$tmp/refuse"
 export CTX_RECORD="$tmp/record.log"
 
 mk() { # out guards...: an adapter wired to the given guards
@@ -42,6 +44,7 @@ mk "$tmp/bus" "$bus"
 mk "$tmp/shared" "$shared"
 mk "$tmp/deploy" "$deploy"
 mk "$tmp/crashing" "$tmp/crash"
+mk "$tmp/refusing" "$tmp/refuse"
 mk "$tmp/recording" "$tmp/record"
 mk "$tmp/none"
 
@@ -98,7 +101,7 @@ BUS_GUARD_LOCK="$lease" expect allow "$tmp/bus" "$(batch "just $host")"
 expect deny "$tmp/all" "$(execute 'echo ok' just)" "shell only"
 expect deny "$tmp/all" "$(execute 'print(1)' python)" "shell only"
 expect deny "$tmp/all" "$(execute 'Get-Item .' powershell)" "shell only"
-expect deny "$tmp/all" "$(execute 'cat "$CTX_FILE"' | jq -c '.tool_input.file = "/etc/hostname"')" "shell only"
+expect deny "$tmp/all" "$(execute 'cat "$CTX_FILE"' | jq -c '.tool_input.file = 1')" "shell only"
 expect deny "$tmp/all" '{}' "shell only"
 expect deny "$tmp/all" "$(batch)" "shell only"
 expect deny "$tmp/all" '{"tool_name":"'"$B"'","tool_input":{"commands":[1],"queries":["q"]}}' "shell only"
@@ -117,6 +120,27 @@ expect deny "$tmp/crashing" "$(execute 'echo ok')" "crashed"
 # Harmless calls pass through all three.
 expect allow "$tmp/all" "$(execute 'echo ok')"
 expect allow "$tmp/all" "$(batch 'git status' 'ls')"
+
+# file (#3769): an absolute path that resolves inside the run root, judged from a working directory outside it.
+withfile() { execute 'cat "$CTX_FILE"' "${2:-shell}" | jq -c --arg f "$1" '.tool_input.file = $f'; }
+printf 'x\n' >"$proj/sub/data.txt"
+printf 'x\n' >"$tmp/outside.txt"
+ln -s /etc/hostname "$proj/link"
+cd "$tmp"
+expect allow "$tmp/all" "$(withfile "$proj/sub/data.txt")"
+expect deny "$tmp/refusing" "$(withfile "$proj/sub/data.txt")" "refused by stub"
+expect deny "$tmp/all" "$(withfile "$proj/../outside.txt")" "outside the run root"
+expect deny "$tmp/all" "$(withfile "$proj/link")" "outside the run root"
+expect deny "$tmp/all" "$(withfile /etc/hostname)" "outside the run root"
+expect deny "$tmp/all" "$(withfile proj/sub/data.txt)" "use an absolute path"
+expect deny "$tmp/all" "$(withfile "$proj/sub/missing.txt")" "no such path"
+expect deny "$tmp/all" "$(withfile "$proj/sub/data.txt" python)" "shell only"
+expect deny "$tmp/all" "$(withfile "")" "shell only"
+expect deny "$tmp/all" "$(withfile "$proj/sub/data.txt"$'\n')" "shell only"
+printf 'x\n' >"$tmp/nl"$'\n'
+ln -s "$tmp/nl"$'\n' "$proj/nl-link"
+expect deny "$tmp/all" "$(withfile "$proj/nl-link")" "file:"
+cd - >/dev/null
 
 # Root parity: the root is the first directory up from CLAUDE_PROJECT_DIR that holds .git, whatever GIT_WORK_TREE says.
 : >"$CTX_RECORD"

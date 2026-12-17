@@ -16,6 +16,8 @@ hooks:
       hooks:
         - type: command
           command: "@guard@"
+          timeout: 10
+          onFailure: block
 ---
 
 You implement one approved plan, one step at a time. The session that

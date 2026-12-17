@@ -12,8 +12,9 @@
 cmd="$(@jq@ -r '.tool_input.command // empty' 2>/dev/null)"
 [ -n "$cmd" ] || exit 0
 
-block() {
+block() { # $1 is the guard's own text (hook-log logs it, #3769); caller text goes in $2, on a later line
   echo "BLOCKED by the coder guard (#2079, #2081): $1" >&2
+  [ -z "${2-}" ] || echo "  $2" >&2
   echo "This session edits files and runs checks only. Hand this step back." >&2
   exit 2
 }
@@ -91,11 +92,11 @@ while IFS= read -r seg; do
         esac
       done
       case "$recipe" in
-        *deploy* | p620 | p510 | razer | nhs) block "just $recipe deploys a host" ;;
+        *deploy* | p620 | p510 | razer | nhs) block "a just recipe that deploys a host" "just $recipe" ;;
         # GC, boot pruning, agenix, sessions, switch, push or signing under other names (#2951).
         gc | cleanup | boot-space-clean | fix-agenix-remote | p510-clear-sessions | update | update-commit | \
           build-on-p620 | _sign-drv)
-          block "just $recipe changes a host, its history or its signing key"
+          block "a just recipe that changes a host, its history or its signing key" "just $recipe"
           ;;
       esac
       ;;
