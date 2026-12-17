@@ -1,33 +1,44 @@
 # Managed instructions
 
-## Artifact workflow: intent → spec → plan
+## Artifact workflow: plan, or intent → spec → plan
 
 Applies to any task tracked as an issue or touching more than one file.
 Exempt: typos, a flake lock bump, a one-line config change. When unsure, ask.
+
+Routine work: one single-file plan and one approval. Heavy work (a heavy tier): intent, spec and plan, each approved.
 
 The procedure and templates are in the `artifact-workflow` skill. Load it
 before writing any of these files.
 
 Layout at the repo root, one slug `YYYY-MM-DD-<issue>-<slug>` per task:
 
-- `intent/<slug>.md` — the why: problem, outcome, affected, constraints, open questions
-- `spec/<slug>.md` — the what: design, alternatives rejected, risks, verification
-- `plan/<slug>.md` — the how, self-contained: decisions, ordered steps, tests, rollback
+- `plan/<slug>.md` — the how, self-contained: decisions, ordered steps, tests, rollback.
+  A single-file plan (routine work) also carries `## Why`, `## Proposed outcome`
+  and `## Design`, and has no `spec:` field.
+- `intent/<slug>.md` — heavy work only: problem, outcome, affected, constraints, open questions
+- `spec/<slug>.md` — heavy work only: design, alternatives rejected, risks, verification
 
 Each file has frontmatter `status: draft | approved` and links its predecessor.
+A task is heavy when any step's tier is `heavy` (security, secrets, money,
+migration, concurrency or deployment, or no reliable check); CI rejects a
+single-file plan with a heavy tier.
 
 Gates — never skip one, never self-approve:
 
-1. New task: write `intent/`, commit as draft on the task branch, stop for review.
-2. Only after the user approves the intent: write `spec/`, stop for review.
-3. Only after the user approves the spec: write `plan/`, carrying every
-   approved spec decision over. Keep the spec; do not move it. Stop.
-4. No implementation edits until `plan/` is `status: approved`.
+- Routine task:
+  1. Write the single-file `plan/`, commit as draft on the task branch, stop for review.
+  2. No implementation edits until `plan/` is `status: approved`.
+- Heavy task:
+  1. Write `intent/`, commit as draft on the task branch, stop for review.
+  2. Only after the user approves the intent: write `spec/`, stop for review.
+  3. Only after the user approves the spec: write `plan/`, carrying every
+     approved spec decision over. Keep the spec; do not move it. Stop.
+  4. No implementation edits until `plan/` is `status: approved`.
 
-Record each approval as its own commit, e.g. `docs(intent): approve <slug> (#123)`.
+Record each approval as its own commit, e.g. `docs(plan): approve <slug> (#123)`.
 While implementing, name the plan step you are executing (PARR's Plan phase).
 If implementation must deviate, update `plan/` in the same commit as the code.
-The PR description links all three; review checks the diff against `plan/`.
+The PR description links the task's artifacts; review checks the diff against `plan/`.
 
 Agents that Claude Code starts (through the `handoff` and `second-opinion` skills, or as herdr team members) run
 unrestricted by owner decision (Issue #2812; `second-opinion` reviews on agent-mcp are read-only), so for them these
@@ -39,7 +50,7 @@ starts and directs follows the owner's instructions and the repository's own rul
 ## Team policy
 
 One manager per task: the session the owner drives, whichever tool it
-is. It writes intent, spec and plan, reviews, commits and deploys.
+is. It writes the plan (and, for heavy work, the intent and spec), reviews, commits and deploys.
 Workers implement the steps of an approved `plan/`; explorers only
 read. Models per role:
 

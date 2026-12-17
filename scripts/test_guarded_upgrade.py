@@ -1502,6 +1502,8 @@ for a; do
 done
 setsid "${args[@]}" </dev/null >/dev/null 2>&1 &
 echo $! > "$FAKE_UNITS/$name\"""",
+    # The bus, faked so a test never posts for real; BUS_RC makes it fail (#3767).
+    "agent-bus-post": 'echo "$2" >> "$BUS_LOG"; exit "${BUS_RC:-0}"',
     "systemctl": """f="$FAKE_UNITS/${!#}"
 case $1 in
   is-active) [ -f "$f" ] && kill -0 "$(cat "$f")" 2>/dev/null && exit 0; exit 3 ;;
@@ -1535,6 +1537,7 @@ class DeployHold(unittest.TestCase):
             "PRESENT": "none",
             "M": str(self.marker),
             "P": str(self.tmp / "pid"),
+            "BUS_LOG": str(self.tmp / "bus"),
         }
         self.started = []
         self.addCleanup(self.stop_everything)
@@ -1552,11 +1555,12 @@ class DeployHold(unittest.TestCase):
             except (ProcessLookupError, ValueError):
                 pass
 
-    def start(self, *command, **env):
+    def start(self, *command, stdin=None, **env):
         proc = subprocess.Popen(
             ["bash", str(self.SCRIPT), "testhost", "--", *command],
             env={**self.env, **env},
             text=True,
+            stdin=stdin,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             start_new_session=True,
@@ -1590,6 +1594,10 @@ class DeployHold(unittest.TestCase):
                 str(beat),
                 str(ttl),
                 str(tick),
+                str(self.tmp / "holder.who"),
+                "user",
+                "agent",
+                "label",
             ],
             start_new_session=True,
         )
@@ -1647,6 +1655,155 @@ class DeployHold(unittest.TestCase):
         proc.wait(timeout=5)
         self.wait_for(lambda: not self.locked(), 4 + 3, "the lock ends by itself")
         self.assertEqual(list(self.tmp.glob("*.beat")), [])
+        self.assertEqual(list(self.tmp.glob("*.who")), [])
+
+    def test_wrapper_only_kill_keeps_the_lease(self):
+        # #3768: a wrapper killed alone leaves its command running; the lease
+        # must stay with the command and end with it.
+        finish = self.tmp / "finish"
+        proc = self.start(
+            "sh",
+            "-c",
+            'echo $$ > "$M"; while [ ! -e "$F" ]; do sleep 0.2; done',
+            F=str(finish),
+        )
+        command = self.started_pid()
+        os.kill(proc.pid, signal.SIGKILL)  # the wrapper only, not its group
+        proc.wait(timeout=5)
+        time.sleep(4 + 3)  # past the TTL
+        self.assertTrue(self.locked(), "the lease expired under a running command")
+        second = self.start("true")
+        _, err = second.communicate(timeout=20)
+        self.assertEqual(second.returncode, 1, err)
+        self.assertIn("held by:", err)
+        self.assertIn("label=sh", err)
+        finish.touch()
+        self.wait_for(lambda: not self.alive(command), 5, "the command ends")
+        self.wait_for(
+            lambda: not self.locked()
+            and not list(self.tmp.glob("*.beat"))
+            and not list(self.tmp.glob("*.who")),
+            3,
+            "the lease and its files end with it",
+        )
+        bus = self.tmp / "bus"
+        self.wait_for(
+            lambda: bus.exists() and "end: sh" in bus.read_text(), 5, "the end post"
+        )
+        time.sleep(0.5)
+        ends = [x for x in bus.read_text().splitlines() if x.startswith("end: sh")]
+        self.assertEqual(ends, ["end: sh on testhost, exit 0"])
+
+    def test_group_hangup_stops_a_hup_ignoring_command(self):
+        # #3768 review: the runner must not die on HUP and leave its command.
+        proc = self.start("sh", "-c", 'trap "" HUP; echo $$ > "$M"; sleep 30')
+        command = self.started_pid()
+        os.killpg(proc.pid, signal.SIGHUP)  # a closed terminal
+        proc.wait(timeout=40)
+        self.wait_for(lambda: not self.alive(command), 40, "the command stops")
+        self.wait_for(lambda: not self.locked(), 5, "the lease ends")
+        bus = self.tmp / "bus"
+        self.wait_for(
+            lambda: bus.exists() and "end: sh" in bus.read_text(), 5, "the end post"
+        )
+        time.sleep(0.5)
+        ends = [x for x in bus.read_text().splitlines() if x.startswith("end: sh")]
+        self.assertEqual(ends, ["end: sh on testhost, stopped"])
+
+    # #3767: who holds it, re-entry, stdin and the bus.
+
+    def test_refusal_names_the_holder(self):
+        self.start("sh", "-c", 'echo $$ > "$M"; exec sleep 20', DEPLOY_HOLD_LABEL="gc")
+        self.started_pid()
+        holders = list(self.tmp.glob("deploy-hold-*.who"))
+        self.assertEqual(len(holders), 1)
+        self.assertIn("label=gc", holders[0].read_text())
+        second = self.start("true")
+        _, err = second.communicate(timeout=20)
+        self.assertEqual(second.returncode, 1, err)
+        self.assertIn("held by:", err)
+        self.assertIn("label=gc", err)
+
+    def test_refusal_without_a_holder_file(self):
+        other = subprocess.Popen(
+            ["flock", str(self.lock), "sleep", "20"], start_new_session=True
+        )
+        self.started.append(other)
+        self.wait_for(self.locked, 3, "the other holder takes the lock")
+        proc = self.start("true")
+        _, err = proc.communicate(timeout=20)
+        self.assertEqual(proc.returncode, 1, err)
+        self.assertIn("held without a holder file", err)
+
+    def test_nested_run_reenters_its_own_hold(self):
+        inner = f"bash {self.SCRIPT} testhost -- sh -c 'echo $$ > \"$M\"'"
+        proc = self.start("bash", "-c", inner)
+        _, err = proc.communicate(timeout=30)
+        self.assertEqual(proc.returncode, 0, err)
+        self.assertTrue(self.marker.read_text().strip(), "the nested command ran")
+
+    def test_forged_unit_does_not_reenter(self):
+        self.start("sh", "-c", 'echo $$ > "$M"; exec sleep 20')
+        self.started_pid()
+        for unit in ("deploy-hold-1-2-3", "deploy-hold-1-2-3; touch $M.pwned"):
+            with self.subTest(unit=unit):
+                proc = self.start(
+                    "true", DEPLOY_HOLD_UNIT=unit, DEPLOY_HOLD_HOST="testhost"
+                )
+                _, err = proc.communicate(timeout=20)
+                self.assertEqual(proc.returncode, 1, err)
+        self.assertFalse(Path(str(self.marker) + ".pwned").exists())
+
+    def test_stdin_reaches_the_command(self):
+        proc = self.start(
+            "sh", "-c", 'cat > "$M.in"; echo $$ > "$M"', stdin=subprocess.PIPE
+        )
+        _, err = proc.communicate("cleanup script\n", timeout=20)
+        self.assertEqual(proc.returncode, 0, err)
+        self.assertEqual(Path(str(self.marker) + ".in").read_text(), "cleanup script\n")
+
+    def test_start_and_end_are_posted_without_arguments(self):
+        proc = self.start("sh", "-c", 'echo $$ > "$M"; sleep 1; exit 3', "SENTINEL")
+        self.started_pid()
+        who = "".join(w.read_text() for w in self.tmp.glob("deploy-hold-*.who"))
+        _, err = proc.communicate(timeout=20)
+        self.assertEqual(proc.returncode, 3, err)
+        bus = self.tmp / "bus"
+        self.wait_for(
+            lambda: bus.exists() and len(bus.read_text().splitlines()) == 2,
+            5,
+            "two posts",
+        )
+        self.assertEqual(
+            sorted(bus.read_text().splitlines()),
+            ["end: sh on testhost, exit 3", "start: sh on testhost"],
+        )
+        self.assertIn("label=sh", who)
+        for text in (who, bus.read_text()):
+            self.assertNotIn("SENTINEL", text)
+
+    def test_an_interrupted_run_posts_its_end_once(self):
+        proc = self.start("sh", "-c", 'echo $$ > "$M"; exec sleep 30')
+        self.started_pid()
+        proc.terminate()
+        proc.communicate(timeout=20)
+        bus = self.tmp / "bus"
+        self.wait_for(
+            lambda: bus.exists() and len(bus.read_text().splitlines()) == 2,
+            5,
+            "two posts",
+        )
+        time.sleep(0.5)  # and no third
+        self.assertEqual(
+            sorted(bus.read_text().splitlines()),
+            ["end: sh on testhost, stopped", "start: sh on testhost"],
+        )
+
+    def test_a_failed_post_keeps_the_exit_status(self):
+        proc = self.start("sh", "-c", 'echo $$ > "$M"; exit 3', BUS_RC="1")
+        _, err = proc.communicate(timeout=20)
+        self.assertEqual(proc.returncode, 3, err)
+        self.assertIn("deploy-hold: bus post failed", err)
 
     def test_remote_short_drop_keeps_the_hold(self):
         proc = self.start(

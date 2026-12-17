@@ -85,8 +85,14 @@ export CLAUDE_PROJECT_DIR="$proj"
 # Each real guard alone, with its own message.
 expect deny "$tmp/deploy" "$(execute "just $host")" "deploy guard"
 CLAUDE_PROJECT_DIR="$HOME/.config/nixos" expect deny "$tmp/shared" "$(batch 'git status' 'git checkout -b x')" "shared-checkout guard"
-expect deny "$tmp/bus" "$(batch "$announce true" "just $host")" "disrupt a host"
-expect allow "$tmp/bus" "$(batch "$announce just $host")"
+# The bus guard denies a raw disruptive command only while the host lease is held (#3767): hold a
+# test lease on fd 9 (a separate open file, so the guard's own flock -n conflicts with it).
+lease="$tmp/deploy.lock"
+exec 9>"$lease"
+flock -n 9
+BUS_GUARD_LOCK="$lease" expect deny "$tmp/bus" "$(batch "$announce true" "systemctl restart x")" "lease is held"
+BUS_GUARD_LOCK="$lease" expect allow "$tmp/bus" "$(batch "$announce systemctl restart x")"
+BUS_GUARD_LOCK="$lease" expect allow "$tmp/bus" "$(batch "just $host")"
 
 # Shapes the guards cannot judge.
 expect deny "$tmp/all" "$(execute 'echo ok' just)" "shell only"

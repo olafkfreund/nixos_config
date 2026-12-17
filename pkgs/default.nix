@@ -139,7 +139,9 @@
   herdr-github = pkgs.callPackage ./herdr-github { };
   herdr-plus = pkgs.callPackage ./herdr-plus { };
   herdr-powertools = pkgs.callPackage ./herdr-powertools { };
+  herdr-chat = pkgs.callPackage ./herdr-chat { };
   herdr-gitview = pkgs.callPackage ./herdr-gitview { };
+  herdr-web-browser = pkgs.callPackage ./herdr-web-browser { codexNote = ../home/development/agent-rules/herdr-web-browser.md; };
   herdr-nvim = pkgs.callPackage ./herdr-nvim { };
   markdown-reader = pkgs.callPackage ./markdown-reader { };
 

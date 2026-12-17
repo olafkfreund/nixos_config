@@ -300,7 +300,9 @@ then its background tab closes. The tab streams the run's live progress.
 
 In the Herdr app, the run is an hc terminal named `codex-<suffix>`, `agy-<suffix>` or `claude-<suffix>` whose
 parent is the calling agent's terminal, so the Agents panel nests it under that agent while it runs. It does not
-type an `<hc>` note into the caller when it ends (`--no-notify`).
+type an `<hc>` note into the caller when it ends (`--no-notify`). It opens in its own tab in the caller's space
+(only the `herdr.space` label, no `herdr.tab`), not as a split of the caller's tab, and the caller's tab stays
+selected.
 
 The rows come from `herdr-run <codex|agy|claude> <command…>`, which the
 fallback commands of the `second-opinion` skill put in front of themselves.
@@ -631,6 +633,25 @@ yourself to show the topic. [Upstream title format](https://github.com/kryptamin
 | ctrl+b (layout `tui` only) | open the prefix hint for TUI commands, including resize and copy mode |
 | ctrl+shift+p / ctrl+? | command palette / key help (app defaults); the tab bar shows the palette key |
 | ctrl+shift+l | cycle layouts |
+| ctrl+alt+shift+p | New chat ([herdr-chat](#agent-chat-herdr-chat)) |
+
+### Agent chat (herdr-chat)
+
+Issue #3801. [herdr-chat](https://github.com/ChmaraX/herdr-chat) v0.8.0 is a native chat window for Claude Code,
+Codex and agy: Markdown with tables, highlighted code and Mermaid drawn as SVG, approvals, model and mode pickers,
+and `/resume`. **Continue as chat** (right-click a running agent terminal) and opening chat sub-agents from the
+Agents panel need a layout that uses the `chat-menu`, `chat-agents` and `chat-side` mods; the install leaves
+`freund` as it is (`--no-layout`), so they are not wired there yet.
+
+- **Install:** `pkgs/herdr-chat` pins the release; herdr-app-sync's add-ons run upstream's installer from the
+  store with `--no-layout --no-subagents`, so the layout and the agents' instruction files stay as they are. A stamp,
+  `data/herdr-chat/nix-installed`, skips it until the chat or herdr-app changes. The `clone` channel and
+  `updates.check: false` mean it never updates itself.
+- **Flags:** new chats start Claude with `--dangerously-skip-permissions --remote-control`, agy with
+  `--dangerously-skip-permissions` and Codex with `--dangerously-bypass-approvals-and-sandbox` (#2812). They live in
+  `~/.config/herdr-app/data/herdr-chat/settings.json`, where ours win on every sync and other keys stay.
+- **Keys inside a chat** (only while it has focus): ctrl+shift+m model, ctrl+shift+i effort, ctrl+shift+a mode,
+  ctrl+shift+r resume, ctrl+alt+n new chat. The full list is in the installed `mods/chat/KEYS.md`.
 
 ### Diff comments
 

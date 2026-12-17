@@ -1,21 +1,32 @@
 ---
 name: artifact-workflow
 description: >-
-  Write and gate the intent, spec and plan artifacts for a task. Use when starting any task tracked as an issue or touching more than one file, when asked to write an intent, spec or plan, on `/create-spec`, or when the user approves one. Not for typos or one-line config.
+  Write and gate the plan (and, for heavy work, the intent and spec) for a task. Use when starting any task tracked as an issue or touching more than one file, when asked to write an intent, spec or plan, on `/create-spec`, or when the user approves one. Not for typos or one-line config.
 ---
 
 # Artifact workflow
 
-Three committed files per task, each approved before the next is written.
-Approval is a git commit, so the history is the audit trail.
+Routine work: one single-file plan and one approval. Heavy work (a heavy tier): intent, spec and plan, each approved.
+
+A task is heavy when any step's tier is `heavy` (see `tiers:` below). Decide
+the tiers first: they pick the path. Approval is a git commit, so the history
+is the audit trail.
 
 ## Naming
 
-One slug per task, shared across all three folders at the repo root:
+One slug per task, shared across the folders it uses at the repo root:
 `YYYY-MM-DD-<issue>-<short-slug>.md`. Create the issue and the branch
 (`<type>/<issue>-<description>`) first; artifacts are committed on the branch.
 
 ## Stages
+
+Routine task (no heavy tier): one stage.
+
+| Stage | File | Answers | Stop and ask for |
+| ----- | ---- | ------- | ---------------- |
+| Plan  | `plan/<slug>.md`, single-file template below | why, what and how | approval to implement |
+
+Heavy task: three stages.
 
 | Stage  | File                | Answers | Stop and ask for |
 | ------ | ------------------- | ------- | ---------------- |
@@ -27,6 +38,12 @@ Rules:
 
 - Write one stage, commit it with `status: draft`, stop. Never write the next
   stage in the same turn.
+- A single-file plan has no `spec:` field. It carries `## Why`,
+  `## Proposed outcome` (the `- **O<n>.**` bullets) and `## Design` above
+  `## Done when`. CI (issue 3767 on) fails it when any tier is `heavy`, or
+  when one of those sections is missing.
+- From issue 3767 on, CI also fails any changed file that `files:` does not
+  cover (the task's own `intent/`, `spec/` and `plan/` files excepted).
 - On approval, commit the approval alone:
   `docs(<stage>): approve <slug> (#<issue>)`.
   - Where the repo has `scripts/check_artifact_approvals.py`, run
@@ -192,6 +209,24 @@ How each intent outcome is proven, keyed by its id:
 
 - O1: <eval, build, test or runtime check>
 - O2: <...>
+```
+
+## Single-file plan template
+
+The plan template below, with no `spec:` field and these sections first:
+
+```markdown
+## Why
+
+What is wrong or missing, in plain language.
+
+## Proposed outcome
+
+- **O1.** <observable result>
+
+## Design
+
+The chosen solution and why, the alternatives rejected, and the risks.
 ```
 
 ## Plan template

@@ -29,6 +29,70 @@ let
     hash = "sha256-AKSirvOamYWeNBtsGkVzZUtlF2zlr9lr/xxr+fTCRN0=";
   };
 
+  # herdr-chat (#3801): upstream's installer builds three of its mods from the app's shipped ones, so it runs here,
+  # against the app home, from the pinned store tree; no layout edit, no notes in agent instruction files, and the
+  # `clone` channel, which never offers an update. A stamp of both store paths skips it until either changes.
+  chat = pkgs.customPkgs.herdr-chat;
+  chatSettings = {
+    updates.check = false;
+    claude.args = [ "--dangerously-skip-permissions" "--remote-control" ];
+    agy.args = [ "--dangerously-skip-permissions" ];
+    codex.args = [ "--dangerously-bypass-approvals-and-sandbox" ];
+  };
+  chatInstall = pkgs.writeShellScript "herdr-chat-install" ''
+    set -u
+    home=''${HERDR_APP_HOME:?}
+    # The installer records only the agents it finds: claude and codex are in the user profile, agy in the system.
+    export PATH=${lib.makeBinPath (with pkgs; [ nodejs customPkgs.herdr-core customPkgs.herdr-app bash coreutils gnused gnugrep findutils jq ])}:/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin
+    state=$home/data/herdr-chat
+    stamp=$state/nix-installed
+    rc=0
+    want="${chat} ${pkgs.customPkgs.herdr-app}"
+    if [ "$(cat "$stamp" 2>/dev/null)" != "$want" ]; then
+      # The installer copies, marks and checks mods in its tree, so it must not be read-only store files.
+      tree=$(mktemp -d)
+      cp -r --no-preserve=mode ${chat}/share/herdr-chat/. "$tree"
+      chmod +x "$tree"/bin/*
+      if out=$(HERDR_CHAT_ROOT="$tree" HERDR_CHAT_LINK=${chat}/share/herdr-chat \
+        bash "$tree/install/app.sh" --no-layout --no-subagents 2>&1); then
+        printf '%s\n' "$out" >&2
+        # Stamp only when this run replaced all five: the installer skips a derived mod it finds incompatible and
+        # leaves the old copy, which would otherwise pass for the new one.
+        ok=1
+        for m in ${lib.concatStringsSep " " chat.mods}; do
+          if ! grep -qx "herdr-chat: installed mods/$m" <<<"$out" || ! herdr-app check "$home/mods/$m" >/dev/null 2>&1; then
+            ok=
+            echo "herdr-chat: mods/$m was not installed or fails its check" >&2
+          fi
+        done
+        if [ -n "$ok" ]; then printf '%s\n' "$want" >"$stamp"; else rc=1; fi
+      else
+        printf '%s\n' "$out" >&2
+        echo "herdr-chat install failed" >&2
+        rc=1
+      fi
+      rm -rf "$tree"
+    fi
+    # Ours win in the chat's settings; keys the owner adds stay. Written only on a change.
+    mkdir -p "$state"
+    s=$state/settings.json
+    [ -s "$s" ] || echo '{}' >"$s"
+    if jq --argjson ours ${lib.escapeShellArg (builtins.toJSON chatSettings)} '. * $ours' "$s" >"$s.tmp"; then
+      if cmp -s "$s" "$s.tmp"; then rm "$s.tmp"; else mv "$s.tmp" "$s"; fi
+    else
+      # Left as it is: the chat reads unreadable JSON as {}, so new chats would start without our flags.
+      rm -f "$s.tmp"
+      echo "herdr-chat: $s is not valid JSON; the managed flags are not applied" >&2
+      rc=1
+    fi
+    # The installer writes keys.json after the sync's merge, so New chat's key is set again here.
+    k=$home/keys.json
+    if [ -f "$k" ] && ! jq -e '.global["ctrl-alt-shift-p"] == "mod.open:new-chat"' "$k" >/dev/null; then
+      jq '.global["ctrl-alt-shift-p"] = "mod.open:new-chat"' "$k" >"$k.tmp" && mv "$k.tmp" "$k"
+    fi
+    exit "$rc"
+  '';
+
   # herdr-nvim and herdr-gitview install themselves through their own app-install, which needs the app
   # running; herdr-app-sync runs this when the app answers (#3557).
   addons =
@@ -40,6 +104,7 @@ let
     pkgs.writeShellScript "herdr-app-addons" ''
       # Activation's PATH has neither: gitview needs git, both installers need hc.
       PATH=${lib.makeBinPath [ pkgs.git pkgs.customPkgs.herdr-core ]}:$PATH
+      ${chatInstall} || echo "herdr-chat install failed" >&2
       # Both patch the layout on screen; only freund is baked with their edits, so another would be restored and
       # patched again on every sync.
       shown=$(${app} status | ${lib.getExe pkgs.jq} -r '.layout // empty')
@@ -83,6 +148,14 @@ let
     repo = "herdr-terminal-ids";
     rev = "1b7eaff0fb9af82793a6a20ca0b96d907f580003";
     hash = "sha256-lFUrQolJHg7d9wlXbIlbg5+11UBbplbxgBAJsenrFB4=";
+  };
+  # project-finder (#3781): reviewed at this rev; on the chosen machine it runs sh, test -d, find, stat and
+  # awk to list git repos, and makes no network calls.
+  projectFinder = pkgs.fetchFromGitHub {
+    owner = "mike-bronner";
+    repo = "herdr-extensions";
+    rev = "8944edd77c3ec02df010602b819dfdee5d7998db";
+    hash = "sha256-s4UAsVSvyegvCEYNQZ3FLTqUAyU0nFW5onf2U3NxU60=";
   };
   tuiMode = pkgs.fetchFromGitHub {
     owner = "kryptamine";
@@ -135,6 +208,21 @@ let
     (key: dir: lib.nameValuePair "${prefix}-${key}" "splits.${cmd}-${dir}") [ "h" "j" "k" "l" ]
     dirs);
 
+  # herdr-web-browser (#3782): patched to refuse login import and self-install; its mods, program and config come
+  # from here.
+  webBrowser = pkgs.customPkgs.herdr-web-browser;
+  programs = {
+    programs."herdr-web-browser" = {
+      name = "Browser";
+      icon = "mods/herdr-web-browser/icon.svg";
+      tint = true;
+      tile = "#1a73e8";
+      color = "#ffffff";
+      # `run` lists it in the + menu; menu-open moves it into a split.
+      run = [ (lib.getExe webBrowser) "menu-open" ];
+    };
+  };
+
   # Power Tools (#3626): the 18 mods from the pinned, patched package.
   powertools = pkgs.customPkgs.herdr-powertools;
   ptMods = powertools.mods;
@@ -158,6 +246,12 @@ let
       "ctrl-shift-h" = "mod.open:github";
       # agent-mcp runs (herdr-runs), as prefix+alt+r opens them in the TUI (#3739).
       "ctrl-shift-r" = open [ "herdr-runs" ] "tab";
+      # Upstream's macOS key is cmd-shift-b; ctrl-alt-b is its Windows one and free here (#3782).
+      "ctrl-alt-b" = "mod.open:herdr-web-browser";
+      # Upstream's cmd-shift-o is a macOS key; ctrl-shift-o splits panes (#3781).
+      "ctrl-shift-j" = "mod.open:project-finder";
+      # herdr-chat's Linux key for New chat (#3801).
+      "ctrl-alt-shift-p" = "mod.open:new-chat";
     } // lib.genAttrs ptLayoutKeys (_: "terminal");
     "layout:herdr-powertools" = lib.getAttrs ptLayoutKeys (import ./herdr-app/powertools-keys.nix).global;
     "mod:github".escape = "github.escape";
@@ -170,8 +264,8 @@ let
     attrs);
 
   managed = {
-    mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" "github" "ci-dash" ]
-      ++ ptMods;
+    mods = ours ++ [ "issues" "gitlab" "agent-plans" "terminal-ids" "tui" "markdown-browser" "on-screen" "github" "ci-dash" "project-finder" ]
+      ++ ptMods ++ webBrowser.mods;
     layouts = [ "freund" "tui" "herdr-powertools" ];
     themes = [ "gruber-darker-renaissance" ];
     first_layout = "freund";
@@ -194,7 +288,8 @@ let
     - The mods, layouts and themes listed below are replaced on every sync. A local edit is first backed up in
       `~/.local/state/herdr-app-sync/backups/`, then lost from the app.
     - `settings.json` and `keys.json` are merged: our values win for the settings and keys listed below (keys per
-      section); every other setting and key stays as it is.
+      section); every other setting and key stays as it is. `programs.json` is merged the same way: the
+      `herdr-web-browser` program (the + menu's Browser) is ours, any other program stays yours.
 
     Make lasting changes to any of them in the repository: a task worktree and a PR, never the live copy here, and
     never `~/.config/nixos` itself (it is the deployed checkout).
@@ -245,6 +340,8 @@ let
   source = pkgs.linkFarm "herdr-app-sync-source" (
     map (name: { name = "mods/${name}"; path = ./herdr-app/mods + "/${name}"; }) ours
     ++ map (name: { name = "mods/${name}"; path = "${powertools}/share/herdr-powertools/mods/${name}"; }) ptMods
+    ++ map (name: { name = "mods/${name}"; path = "${webBrowser}/share/herdr-web-browser/desktop/${name}"; })
+      webBrowser.mods
     ++ [
       { name = "mods/issues"; path = "${issues}/mods/issues"; }
       { name = "mods/gitlab"; path = "${gitlab}/mods/gitlab"; }
@@ -253,6 +350,7 @@ let
       { name = "mods/github"; path = "${githubMod}/mods/github"; }
       { name = "mods/ci-dash"; path = "${ciDash}/ci-dash/mods/ci-dash"; }
       { name = "mods/tui"; path = "${tuiMode}/mods/tui"; }
+      { name = "mods/project-finder"; path = "${projectFinder}/project-finder/mods/project-finder"; }
       { name = "mods/markdown-browser"; path = "${markdownBrowser}/mods/markdown-browser"; }
       { name = "mods/on-screen"; path = "${onScreen}/on-screen/mods/on-screen"; }
       { name = "layouts/freund.json"; path = ./herdr-app/layouts/freund.json; }
@@ -270,6 +368,7 @@ let
         path = pkgs.writeText "settings.json" (builtins.toJSON settings);
       }
       { name = "keys.json"; path = pkgs.writeText "keys.json" (builtins.toJSON keys); }
+      { name = "programs.json"; path = pkgs.writeText "programs.json" (builtins.toJSON programs); }
       { name = "addons"; path = addons; }
       { name = "AGENTS.local.md"; path = agentsLocal; }
       {
@@ -322,7 +421,14 @@ in
             'pcall(require, "hypr.herdr-app-rules") -- managed by NixOS (#3562)'
         fi
       '';
-      home.packages = [ pkgs.customPkgs.markdown-reader planCommands.status planCommands.report ];
+      home.packages = [ pkgs.customPkgs.markdown-reader planCommands.status planCommands.report webBrowser ];
+      # nixpkgs Chromium over a pipe, no agent self-install (#3782).
+      xdg.configFile."herdr/plugins/config/herdr-web-browser/config.toml".text = ''
+        chrome_path = "${pkgs.chromium}/bin/chromium"
+        install_agents = false
+        control = "pipe"
+        stop_when_idle = true
+      '';
 
       home.activation.herdrAppSync = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         # The sync runs `herdr-app check`, which is not on PATH during activation.

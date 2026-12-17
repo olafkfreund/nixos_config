@@ -246,6 +246,9 @@ in
       ".agents/skills/herdr-app".source = pkgs.customPkgs.herdr-app.skill;
       ".claude/skills/herdr-here".source = ./herdr-here;
       ".agents/skills/herdr-here".source = ./herdr-here;
+      # From the pinned source; the patched CLI cannot install it itself (#3782).
+      ".claude/skills/herdr-web-browser/SKILL.md".source =
+        "${pkgs.customPkgs.herdr-web-browser}/share/herdr-web-browser/agents/SKILL.md";
     };
 
     home.activation.herdrSkillCleanup = lib.mkIf cfg.enable (lib.hm.dag.entryBefore [ "linkGeneration" ] ''

@@ -28,14 +28,14 @@ _require-main:
 # Deploy to local system using nh
 [group('deploy')]
 deploy: _require-main
-    ./scripts/deploy-hold.sh "$(hostname)" -- nh os switch
+    DEPLOY_HOLD_LABEL=deploy ./scripts/deploy-hold.sh "$(hostname)" -- nh os switch
 
 # Guarded by name (#2951): bus hook (announce), coder guard (blocked). Rename it in the guards too.
 
 # Update local system using nh
 [group('update')]
 update: _require-main
-    ./scripts/deploy-hold.sh "$(hostname)" -- nh os switch --update
+    DEPLOY_HOLD_LABEL=update ./scripts/deploy-hold.sh "$(hostname)" -- nh os switch --update
 
 # Idiot-proof update + commit + deploy (local OR remote). Does:
 #   1. nix flake update (scope = 'all' by default; pass 'nixpkgs' or any input name to scope down)
@@ -57,7 +57,7 @@ update: _require-main
 #   just update-commit-deploy razer home-manager  # remote, single input
 [group('update')]
 update-commit-deploy HOST="$(hostname)" SCOPE="all":
-    ./scripts/deploy-hold.sh {{HOST}} -- ./scripts/update-commit-deploy.sh {{HOST}} {{SCOPE}}
+    DEPLOY_HOLD_LABEL=update-commit-deploy ./scripts/deploy-hold.sh {{HOST}} -- ./scripts/update-commit-deploy.sh {{HOST}} {{SCOPE}}
 
 # Guarded by name (#2951): coder guard (blocked: it commits and pushes). Rename it in the guards too.
 
@@ -151,7 +151,7 @@ boot-space HOST="$(hostname)":
 # lets the bootloader installer garbage-collect the ESP entries).
 [group('maintenance')]
 boot-space-clean HOST="$(hostname)":
-    ./scripts/check-boot-space.sh {{HOST}} --clean
+    DEPLOY_HOLD_LABEL=boot-space-clean ./scripts/deploy-hold.sh {{HOST}} -- ./scripts/check-boot-space.sh {{HOST}} --clean
 
 # ESP headroom across every host, at a glance.
 [group('maintenance')]
@@ -175,6 +175,8 @@ worktrees-prune *args:
 test-guards:
     @python3 ./scripts/test-p510-deploy-guard.py
     @python3 ./scripts/test-bus-guard.py
+    @python3 -I ./scripts/test-rule-text.py
+    @python3 -I ./scripts/test-justfile-leases.py
     @bash ./scripts/test-nixos-issue-audit.sh
     @bash ./scripts/test-sync-remote-checkout.sh
     @bash ./scripts/test-nhs-checkout-sync.sh
@@ -297,16 +299,20 @@ check-syntax:
 # deploy-hold.sh holds razer's deploy lock, the one its guarded upgrade takes (nixarchy#1946).
 [group('deploy')]
 razer: _require-main (_sign-drv "razer")
-    ./scripts/deploy-hold.sh razer -- ./scripts/sync-remote-checkout.sh around razer -- nixos-rebuild switch --flake .#razer --target-host razer --build-host razer --sudo --no-reexec --keep-going
+    DEPLOY_HOLD_LABEL=razer ./scripts/deploy-hold.sh razer -- ./scripts/sync-remote-checkout.sh around razer -- nixos-rebuild switch --flake .#razer --target-host razer --build-host razer --sudo --no-reexec --keep-going
 
 # Deploy to p620 workstation (AMD) - OPTIMIZED
 [group('deploy')]
 p620: _require-main
-    ./scripts/deploy-hold.sh p620 -- sudo nixos-rebuild switch --flake .#p620
+    DEPLOY_HOLD_LABEL=p620 ./scripts/deploy-hold.sh p620 -- sudo nixos-rebuild switch --flake .#p620
 
 # Deploy to p510 workstation (Intel Xeon/NVIDIA) - OPTIMIZED
 [group('deploy')]
 p510: _require-main
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # One lease for the session clearing and the switch; the inner `just` re-enters it (#3767).
+    [ "${DEPLOY_HOLD_RECIPE:-}" = "p510@p510" ] || exec env DEPLOY_HOLD_LABEL=p510 DEPLOY_HOLD_RECIPE="p510@p510" ./scripts/deploy-hold.sh p510 -- just p510
     just p510-clear-sessions
     ./scripts/sync-remote-checkout.sh around p510 -- nixos-rebuild switch --flake .#p510 --target-host p510 --build-host p510 --sudo --no-reexec --keep-going
 
@@ -324,6 +330,7 @@ p510: _require-main
 p510-clear-sessions:
     #!/usr/bin/env bash
     set -uo pipefail
+    [ "${DEPLOY_HOLD_RECIPE:-}" = "p510-clear-sessions@p510" ] || exec env DEPLOY_HOLD_LABEL=p510-clear-sessions DEPLOY_HOLD_RECIPE="p510-clear-sessions@p510" ./scripts/deploy-hold.sh p510 -- just p510-clear-sessions
     echo "🧹 Clearing stale olafkfreund sessions on p510..."
     ssh p510 'bash -s' <<'REMOTE'
     set -uo pipefail
@@ -363,9 +370,12 @@ diff HOST:
 # Clean up old generations and garbage collect
 [group('maintenance')]
 cleanup GENERATIONS="7":
-    @echo "🧹 Cleaning up old generations (keeping {{GENERATIONS}})..."
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ "${DEPLOY_HOLD_RECIPE:-}" = "cleanup@$(hostname)" ] || exec env DEPLOY_HOLD_LABEL=cleanup DEPLOY_HOLD_RECIPE="cleanup@$(hostname)" ./scripts/deploy-hold.sh "$(hostname)" -- just cleanup {{GENERATIONS}}
+    echo "🧹 Cleaning up old generations (keeping {{GENERATIONS}})..."
     sudo nix-collect-garbage --delete-older-than {{GENERATIONS}}d
-    @echo "🧹 Optimizing nix store..."
+    echo "🧹 Optimizing nix store..."
     nix store optimise
 
 # Show system health and status
@@ -390,7 +400,7 @@ status:
 [group('maintenance')]
 gc:
     @echo "🗑️ Collecting garbage (keeping current generation)..."
-    sudo nix-collect-garbage --delete-old
+    DEPLOY_HOLD_LABEL=gc ./scripts/deploy-hold.sh "$(hostname)" -- sudo nix-collect-garbage --delete-old
     @echo "✅ Garbage collection complete!"
 
 # Format all Nix files using nixpkgs-fmt (preferred over alejandra)
@@ -440,7 +450,11 @@ secrets-status-host HOST:
 # Fix agenix issues on remote host
 [group('secrets')]
 fix-agenix-remote HOST:
-    @echo "🔧 Attempting to fix agenix issues on {{HOST}}..."
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # One lease for stop, remove and start (#3767).
+    [ "${DEPLOY_HOLD_RECIPE:-}" = "fix-agenix-remote@{{HOST}}" ] || exec env DEPLOY_HOLD_LABEL=fix-agenix-remote DEPLOY_HOLD_RECIPE="fix-agenix-remote@{{HOST}}" ./scripts/deploy-hold.sh {{HOST}} -- just fix-agenix-remote {{HOST}}
+    echo "🔧 Attempting to fix agenix issues on {{HOST}}..."
     ssh {{HOST}} "sudo systemctl stop agenix || true"
     ssh {{HOST}} "sudo rm -rf /run/agenix.d || true"
     ssh {{HOST}} "sudo systemctl start agenix || echo 'Agenix service failed to start'"
@@ -450,7 +464,7 @@ fix-agenix-remote HOST:
 [group('deploy')]
 deploy-local-build HOST: _require-main
     @echo "🏗️ Building {{HOST}} locally, deploying remotely..."
-    ./scripts/deploy-hold.sh {{HOST}} -- ./scripts/sync-remote-checkout.sh around {{HOST}} -- nixos-rebuild switch --flake .#{{HOST}} --target-host {{HOST}} --sudo --no-reexec --keep-going
+    DEPLOY_HOLD_LABEL=deploy-local-build ./scripts/deploy-hold.sh {{HOST}} -- ./scripts/sync-remote-checkout.sh around {{HOST}} -- nixos-rebuild switch --flake .#{{HOST}} --target-host {{HOST}} --sudo --no-reexec --keep-going
 
 # Guarded by name (#2951): coder guard (blocked: signs with the host key). Rename it in the guards too.
 
@@ -482,9 +496,9 @@ deploy-via-p620 HOST: _require-main (_sign-drv HOST)
     @# name, so a host entry in ~/.ssh/config that no longer resolves fails the
     @# copy step after a build that already succeeded. Same reasoning as Step 1.
     if [ "$(hostname)" = "{{HOST}}" ]; then \
-        ./scripts/deploy-hold.sh {{HOST}} -- sudo nixos-rebuild switch --flake .#{{HOST}} --no-reexec; \
+        DEPLOY_HOLD_LABEL=deploy-via-p620 ./scripts/deploy-hold.sh {{HOST}} -- sudo nixos-rebuild switch --flake .#{{HOST}} --no-reexec; \
     else \
-        ./scripts/deploy-hold.sh {{HOST}} -- ./scripts/sync-remote-checkout.sh around {{HOST}} -- nixos-rebuild switch --flake .#{{HOST}} --target-host {{HOST}} --sudo --no-reexec --keep-going; \
+        DEPLOY_HOLD_LABEL=deploy-via-p620 ./scripts/deploy-hold.sh {{HOST}} -- ./scripts/sync-remote-checkout.sh around {{HOST}} -- nixos-rebuild switch --flake .#{{HOST}} --target-host {{HOST}} --sudo --no-reexec --keep-going; \
     fi
     @echo "✅ Deployment complete! {{HOST}} is using P620's cache."
 

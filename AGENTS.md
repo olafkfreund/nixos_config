@@ -11,6 +11,11 @@ Docs live in `docs/` and are published to <https://nixos.freundcloud.com/>.
 Nav is hand-synced across `mkdocs.yml` (Backstage TechDocs) and
 `mkdocs-full.yml` (the published site) — a nav change must land in **both**.
 
+## Artifact workflow
+
+Routine work: one single-file plan and one approval. Heavy work (a heavy tier): intent, spec and plan, each approved.
+The procedure is in the `artifact-workflow` skill and `docs/ai/working-with-agents.md`.
+
 ## Hosts
 
 Three active. `lib/hostTypes.nix` defines two types (`workstation`, `laptop`); each host
@@ -43,22 +48,25 @@ Per-host user files in `Users/<user>/` compose the Home Manager config. Home Man
    unit, which re-probes agent-mcp backends after a CLI update, see `docs/tooling/agy-coder-guard.md`; the
    `agent-deploy` unit, a root switch of `origin/main` that the `agent` user may start, and the
    `llm-index-public-snapshot` and `llm-index-agent-refresh` units, which run as the owner and as `agent` to copy the
-   public index between their homes, see `docs/architecture/agent-user.md`).
+   public index between their homes, see `docs/architecture/agent-user.md`; the `nix-generation-cleanup` unit, which
+   runs as root because it replaces root-owned system profile links and is hardened otherwise, under the deploy
+   lease (#3784); nixpkgs' own `nix-gc` keeps its upstream unit apart from that lease).
 3. **Secrets load at runtime only** — `passwordFile` / agenix paths. Never
    `builtins.readFile` a secret; that puts it in the Nix store.
 4. **No `mkIf cond true`** — assign the boolean directly.
 5. **Explicit imports only** — no `readDir` auto-discovery.
-6. **Announce before you disrupt a shared host.** Several agents work these
-   machines at once. Before a deploy, a garbage collection, a store optimise, a
-   service restart or a reboot: `read_new("#agents:freundcloud.org.uk")` to see
-   whether anyone has a job in flight, `post` what you are about to do and
-   roughly how long it will take, then rerun with `AGENT_BUS_ANNOUNCED=1`.
-   Claude Code enforces this with a PreToolUse hook
-   (`modules/programs/claude-code-managed.nix`); other agents must do it themselves.
-   The hook matches command text, including the Justfile recipes that act under
-   other names (`gc`, `cleanup`, `boot-space-clean`, `fix-agenix-remote`,
-   `p510-clear-sessions`, `update`); `just test-guards` tests it (#2951).
-   If the bus says someone else is mid-flight, wait or ask rather than proceeding.
+6. **Disrupt a shared host only under its lease.** Several agents work these
+   machines at once. Run deploys, garbage collection, store optimise and the
+   other disruptive work through the `just` recipes: each takes the host's lease
+   (`scripts/deploy-hold.sh`, the lock the guarded upgrade also takes), refuses
+   and names the holder while someone else has it, and posts its start and end
+   to `#agents:freundcloud.org.uk` itself (#3767). A raw `nixos-rebuild switch`,
+   `systemctl restart` or `reboot` outside `just` is checked against the local
+   lease and announced: Claude Code's PreToolUse hook
+   (`modules/programs/claude-code-managed.nix`) does both; other agents check
+   `flock -n /run/lock/nixos-deploy.lock true` and `post` it themselves.
+   `just test-guards` tests the hook and the recipes. If the lease is held, wait
+   or ask rather than proceeding.
 
 ## Delegating to other models
 
@@ -234,6 +242,26 @@ After a PR merges, the manager runs `just worktrees-prune`, then `just worktrees
 Facts the code no longer shows (desktop and Sunshine traps, runners, build-dir,
 NVIDIA bumps) are in `docs/architecture/infrastructure-notes.md`; read it
 before touching those. Desktop items also load from `.claude/rules/desktop.md`.
+
+## Standing rules
+
+Rules learned the hard way (#3797). Each is binding, not a hint.
+
+- **Security:** never start a delegated review with its cwd inside an untrusted clone: that repo's
+  `.claude/settings.json` hooks run with your login.
+- **Git:**
+  - Never put backticks in a double-quoted `git commit -m`: bash runs them. Use `-F <file>`.
+  - Before any reset, pull, rebase or checkout of `~/.config/nixos`, check that no `nhs` run is in progress.
+  - After every push, compare the remote branch head with the local one; never grep-filter push output.
+  - Merge `origin/main` into a feature branch before deploying from it, or the deploy rolls back main.
+  - Judge a build piped through `tail` or `grep` with `set -o pipefail` or `PIPESTATUS`, not `$?`.
+- **Workflow:**
+  - Before starting an issue, check for an open PR, remote branch or worktree that already covers it.
+  - Before asking approval of an intent, spec or plan, show a summary and a per-agent review table
+    (agree, disagree, directions).
+  - After opening a PR, comment `@codex review` on it.
+  - Never start a markdown line with an issue number such as `#123`: the formatter turns it into a heading.
+  - Batch p510 checks into one SSH call: it refuses connections when several start at once.
 
 ## Claude Code
 

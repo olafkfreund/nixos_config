@@ -11,21 +11,31 @@ and
 
 ## The artifact workflow
 
-A task that is tracked as an issue, or touches more than one file, goes through three files. Typos, a flake lock bump
-and a one-line config change are exempt.
+A task that is tracked as an issue, or touches more than one file, goes through the artifact workflow. Typos, a flake
+lock bump and a one-line config change are exempt.
+
+Routine work: one single-file plan and one approval. Heavy work (a heavy tier): intent, spec and plan, each approved.
+
+A task is heavy when any step's tier is `heavy`: security, secrets, money, migration, concurrency or deployment, or no
+reliable check of a critical invariant. CI rejects a single-file plan with a heavy tier (#3767).
 
 | File | Answers | Holds |
 | ---- | ------- | ----- |
-| `intent/<slug>.md` | why | problem, outcome, affected systems, constraints, open questions |
-| `spec/<slug>.md` | what | design, alternatives rejected, risks, verification |
-| `plan/<slug>.md` | how | decisions, ordered steps, tests, rollback; self-contained |
+| `plan/<slug>.md` | how (single-file: also why and what) | decisions, ordered steps, tests, rollback; self-contained. A single-file plan also holds `## Why`, `## Proposed outcome` and `## Design`, and has no `spec:` field |
+| `intent/<slug>.md` | why, heavy work only | problem, outcome, affected systems, constraints, open questions |
+| `spec/<slug>.md` | what, heavy work only | design, alternatives rejected, risks, verification |
 
-The slug is `YYYY-MM-DD-<issue>-<slug>`. Each file has `status: draft` or `status: approved` and links its
-predecessor. The gates never move and an agent never approves its own work:
+The slug is `YYYY-MM-DD-<issue>-<slug>`. Each file has `status: draft` or `status: approved`. The gates never move and
+an agent never approves its own work:
 
 ```mermaid
 flowchart TD
-    A[New task] --> B[Write intent, commit as draft]
+    A[New task] --> T{Any heavy tier?}
+    T -- no --> P1[Write single-file plan, commit as draft]
+    P1 --> G1{Owner approves plan?}
+    G1 -- changes requested --> P1
+    G1 -- yes --> H[Implement the plan steps]
+    T -- yes --> B[Write intent, commit as draft]
     B --> C{Owner approves intent?}
     C -- changes requested --> B
     C -- yes --> D[Write spec, commit as draft]
@@ -34,19 +44,20 @@ flowchart TD
     E -- yes --> F[Write plan carrying every spec decision]
     F --> G{Owner approves plan?}
     G -- changes requested --> F
-    G -- yes --> H[Implement the plan steps]
+    G -- yes --> H
     H --> I[Review the diff against the plan]
 ```
 
-Each approval is its own commit, for example `docs(intent): approve <slug> (#123)`. No implementation edit is made
-until `plan/` is `status: approved`. While implementing, an agent names the plan step it is executing, and a
-deviation is recorded in the plan in the same commit as the code. The pull request links all three files.
+Each approval is its own commit, for example `docs(plan): approve <slug> (#123)`. No implementation edit is made until
+`plan/` is `status: approved`. While implementing, an agent names the plan step it is executing, and a deviation is
+recorded in the plan in the same commit as the code. From #3767 on, CI also fails a changed file that the plan's
+`files:` does not cover. The pull request links the task's artifacts.
 
 ## Roles and models
 
-One manager owns a task: the session the owner drives, whichever tool it is. It writes the intent, spec and plan,
-reviews, commits and deploys. Workers implement the steps of an approved plan. Explorers only read. The models come
-from
+One manager owns a task: the session the owner drives, whichever tool it is. It writes the plan (and, for heavy
+work, the intent and spec), reviews, commits and deploys. Workers implement the steps of an approved plan.
+Explorers only read. The models come from
 [`modules/programs/agent-team.nix`](https://github.com/olafkfreund/nixos_config/blob/main/modules/programs/agent-team.nix),
 and the policy and agent-mcp's configuration are generated from it.
 

@@ -14,7 +14,8 @@ in
     enable = mkEnableOption "Enable automatic Nix garbage collection";
 
     keepGenerations = mkOption {
-      type = types.int;
+      # nix-env --delete-generations +0 is refused, so 0 must fail at evaluation.
+      type = types.ints.positive;
       default = 5;
       description = "Number of system generations to keep";
     };
@@ -32,6 +33,7 @@ in
       services = {
         # Enhanced garbage collection with logging
         nix-gc = {
+          path = [ config.nix.package ];
           serviceConfig = {
             # Add logging for garbage collection
             StandardOutput = "journal+console";
@@ -68,43 +70,33 @@ in
           # and the count-based cleanup that was supposed to catch it was
           # never started. Bind it to the GC timer's target.
           wantedBy = [ "nix-gc.service" ];
+          path = [ config.nix.package ];
           serviceConfig = {
             Type = "oneshot";
+            # Root: it replaces root-owned profile links, so no DynamicUser (AGENTS.md); hardened otherwise (#3784).
             User = "root";
+            SuccessExitStatus = [ 75 ];
+            Environment = "NIX_REMOTE=daemon";
+            NoNewPrivileges = true;
+            ProtectHome = true;
+            PrivateTmp = true;
+            ProtectSystem = "strict";
+            ReadWritePaths = [ "/nix/var/nix/profiles" "/var/log/nix-gc" "/run/lock" ];
+            # PROFILE and LOG_DIR are set only by the test (#3772); the unit sets neither.
             ExecStart = pkgs.writeShellScript "nix-generation-cleanup" ''
-              #!/bin/bash
-
-              LOG_FILE="/var/log/nix-gc/generation-cleanup.log"
+              set -euo pipefail
+              PROFILE=''${PROFILE:-/nix/var/nix/profiles/system}
+              LOG_FILE=''${LOG_DIR:-/var/log/nix-gc}/generation-cleanup.log
               mkdir -p "$(dirname "$LOG_FILE")"
-              exec 1> >(tee -a "$LOG_FILE")
-              exec 2>&1
+              exec > >(tee -a "$LOG_FILE") 2>&1
 
-              echo "[$(date)] Starting generation cleanup..."
-              echo "[$(date)] Keeping last ${toString cfg.keepGenerations} generations"
-
-              # Get current generation
-              CURRENT=$(nix-env --list-generations --profile /nix/var/nix/profiles/system | grep current | awk '{print $1}')
-
-              # List all generations
-              GENERATIONS=$(nix-env --list-generations --profile /nix/var/nix/profiles/system | awk '{print $1}' | grep -v current | sort -rn)
-
-              # Keep only the last N generations
-              KEEP_COUNT=0
-              for gen in $GENERATIONS; do
-                if [ "$gen" = "$CURRENT" ]; then
-                  continue
-                fi
-
-                KEEP_COUNT=$((KEEP_COUNT + 1))
-
-                if [ $KEEP_COUNT -gt ${toString cfg.keepGenerations} ]; then
-                  echo "[$(date)] Deleting generation $gen"
-                  nix-env --delete-generations $gen --profile /nix/var/nix/profiles/system || true
-                else
-                  echo "[$(date)] Keeping generation $gen"
-                fi
-              done
-
+              echo "[$(date)] Keeping the last ${toString cfg.keepGenerations} generations up to the current one"
+              # +N also keeps generations newer than the current one (after a rollback).
+              # Not under a deploy: take the deploy lease, or skip this run without failing (#3784).
+              exec 9>/run/lock/nixos-deploy.lock
+              if ! ${pkgs.util-linux}/bin/flock -n 9; then echo "[$(date)] deploy lease held; skipping this run"; exit 75; fi
+              nix-env --profile "$PROFILE" --delete-generations +${toString cfg.keepGenerations} \
+                || { rc=$?; [ "$rc" != 75 ] || rc=1; exit "$rc"; }
               echo "[$(date)] Generation cleanup completed"
             '';
           };
