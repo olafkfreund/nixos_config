@@ -1,6 +1,39 @@
 --- a/desktop/herdr-web-browser-settings/main.js	2026-12-17 04:33:02.112922041 +0000
-+++ b/desktop/herdr-web-browser-settings/main.js	2026-12-17 04:33:30.851989072 +0000
-@@ -51,15 +51,10 @@
++++ b/desktop/herdr-web-browser-settings/main.js	2026-12-17 05:07:32.374227014 +0000
+@@ -2,7 +2,7 @@
+ // Browser settings (the live view's cog): set up agents, pick the page size, and copy chosen
+ // Google Chrome sign-ins into the browser, picked from a searchable, tickable list of sites.
+ import { View, div } from "gpui-kit";
+-import { v_flex, h_flex, InputState, Input, Checkbox } from "gpui-base";
++import { v_flex, h_flex, InputState, Input } from "gpui-base";
+ import { exec, focused, notify, theme } from "herdr";
+ 
+ const BIN = "__HERDR_BROWSER_BIN__";
+@@ -16,23 +16,7 @@
+ 
+ export default class Settings extends View {
+   init(_props, cx) {
+-    this.sites = undefined; // undefined: loading; [{ site, cookies }] once read
+-    this.error = "";
+-    this.profiles = []; // [{ dir, name }], Chrome's last used first
+-    this.profile = null;
+-    this.picked = new Set();
+-    this.query = "";
+-    this.confirming = false;
+     this.busy = "";
+-    this.search = InputState.new({ placeholder: "Search sites" });
+-    this.search.on("change", (_e, cx) => {
+-      this.query = this.search.value().trim().toLowerCase();
+-      this.confirming = false;
+-      cx.notify();
+-    });
+-    this.searchFocused = false;
+-    this.search.on("focus", (_e, cx) => { this.searchFocused = true; cx.notify(); });
+-    this.search.on("blur", (_e, cx) => { this.searchFocused = false; cx.notify(); });
+     // Page size for the live view whose cog opened this: its `--owner` names the tab (none:
+     // the tab on show). The CLI validates the size; argv only, never a shell.
+     this.owner = [];
+@@ -51,54 +35,10 @@
        this.act(`Page size ${spec}`, [...this.owner, "viewport", spec, ...mobile], cx);
      });
      // Like herdr's own dialogs: focus now, and again once the overlay has settled.
@@ -15,11 +48,105 @@
 -      if (r.code === 0) this.profiles = JSON.parse(r.stdout);
 -      this.load(this.profiles[0]?.dir ?? null, cx);
 -    });
+-  }
+-
+-  run(args) {
+-    return exec(BIN, args).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
+-  }
+-
+-  /** Read the sites of Chrome profile `dir` (null: whatever the command picks). */
+-  load(dir, cx) {
+-    this.profile = dir;
+-    this.sites = undefined;
+-    this.error = "";
+-    this.picked.clear();
+-    this.confirming = false;
+-    cx.notify();
+-    cx.spawn(async (cx) => {
+-      const r = await this.run(["--json", "import-logins", "--list", ...(dir ? ["--profile", dir] : [])]);
+-      if (r.code === 0) this.sites = JSON.parse(r.stdout);
+-      else this.error = r.stderr.replace(/^herdr-web-browser: /, "").trim() || "Couldn't read Google Chrome's sign-ins";
+-      cx.notify();
+-    });
+-  }
+-
+-  shown() {
+-    return (this.sites ?? []).filter((s) => s.site.includes(this.query));
+-  }
+-
+-  toggle(site, on, cx) {
+-    if (on) this.picked.add(site);
+-    else this.picked.delete(site);
+-    this.confirming = false;
+-    cx.notify();
+-  }
+-
+-  toggleShown(cx) {
+-    const shown = this.shown();
+-    const all = shown.length > 0 && shown.every((s) => this.picked.has(s.site));
+-    for (const s of shown) all ? this.picked.delete(s.site) : this.picked.add(s.site);
+-    this.confirming = false;
+-    cx.notify();
    }
  
-   run(args) {
-@@ -164,27 +159,10 @@
-         .child(p.name)));
+   act(label, args, cx) {
+@@ -109,23 +49,10 @@
+       const out = (r.code === 0 ? r.stdout : r.stderr).trim().slice(0, 300);
+       notify({ title: "Browser settings", body: out || label, level: r.code === 0 ? "success" : "error" });
+       this.busy = "";
+-      this.confirming = false;
+       cx.notify();
+     });
+   }
+ 
+-  importPicked(cx) {
+-    // Two clicks: the first shows what importing means.
+-    if (!this.confirming) {
+-      this.confirming = true;
+-      cx.notify();
+-      return;
+-    }
+-    const all = this.sites && this.picked.size === this.sites.length;
+-    const profile = this.profile ? ["--profile", this.profile] : [];
+-    this.act("Importing sign-ins", ["import-logins", ...profile, ...(all ? ["--all"] : [...this.picked])], cx);
+-  }
+-
+   button(t, id, label, onClick, enabled = true, strong = false) {
+     return div().id(id).px(12).py(6).rounded(6).flex_none()
+       .bg(strong && enabled ? t.accent : t.hover).text_color(strong && enabled ? t.background : enabled ? t.foreground : t.dim)
+@@ -133,58 +60,14 @@
+       .child(label);
+   }
+ 
+-  siteRow(t, s) {
+-    const on = this.picked.has(s.site);
+-    return Checkbox.new(`site-${s.site}`).checked(on).on_change((v, cx) => this.toggle(s.site, v, cx))
+-      .child(h_flex().px(10).py(5).gap(10).rounded(5).items_center().cursor_pointer().hover((st) => st.bg(t.hover))
+-        .child(div().w(15).h(15).rounded(3).border(1).border_color(on ? t.accent : t.border).bg(on ? t.accent : t.background)
+-          .text_size(11).text_color(t.background).flex().items_center().justify_center().child(on ? "✓" : ""))
+-        .child(div().flex_1().truncate().child(s.site))
+-        .child(div().text_color(t.dim).child(`${s.cookies} cookie${s.cookies === 1 ? "" : "s"}`)));
+-  }
+-
+   render(_cx) {
+     const t = theme();
+-    const shown = this.shown();
+-    const n = this.picked.size;
+-    const allShown = shown.length > 0 && shown.every((s) => this.picked.has(s.site));
+-    const empty = this.sites?.length === 0 ? "No cookies in this Chrome profile" : "No matching sites";
+-    const list = this.error
+-      ? div().px(10).text_color(t.blocked).child(this.error)
+-      : this.sites === undefined
+-        ? div().px(10).text_color(t.dim).child("Reading Google Chrome's sign-ins…")
+-        : v_flex().flex_1().min_h(0).overflow_y_scrollbar().children(shown.map((s) => this.siteRow(t, s)))
+-          .when(shown.length === 0, (el) => el.child(div().px(10).py(6).text_color(t.dim).child(empty)));
+-    // One chip per Chrome profile, when there's a choice.
+-    const profiles = h_flex().gap(6).flex_wrap().items_center()
+-      .child(div().text_color(t.muted).child("Chrome profile:"))
+-      .children(this.profiles.map((p) => div().id(`profile-${p.dir}`).px(10).py(3).rounded(12).cursor_pointer()
+-        .bg(p.dir === this.profile ? t.accent : t.hover).text_color(p.dir === this.profile ? t.background : t.foreground)
+-        .on_click((_e, cx) => { if (p.dir !== this.profile) this.load(p.dir, cx); })
+-        .child(p.name)));
      return v_flex().id("hb-settings").track_focus(this.handle).size_full().bg(t.popover).p(14).gap(10).text_size(13).text_color(t.foreground)
        .child(div().text_size(15).child("Browser settings"))
 -      .child(h_flex().gap(10).items_center()

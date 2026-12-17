@@ -1,7 +1,7 @@
 # herdr-web-browser: a Chromium beside the agent in herdr-app (#3782).
 # Patched so the Chrome login import and every self-install command refuse: the NixOS
 # configuration installs the mods, the agent skill and the Codex note instead.
-{ lib, rustPlatform, fetchFromGitHub, makeWrapper, python3, codexNote }:
+{ lib, rustPlatform, fetchFromGitHub, python3, codexNote }:
 rustPlatform.buildRustPackage {
   pname = "herdr-web-browser";
   version = "1.7.0";
@@ -12,8 +12,11 @@ rustPlatform.buildRustPackage {
     hash = "sha256-yjo8FEdmNOcBjYEnVmmCUskGTVorYRj+iaGXOpMP7/A=";
   };
   cargoHash = "sha256-vDHJsQSu7qYr4FHy2qX1EXRF2zPgJL6ov7e6eVwAmYY=";
-  patches = [ ./no-login-import.patch ./settings-no-logins.patch ];
-  nativeBuildInputs = [ makeWrapper python3 ];
+  patches = [ ./nixos-managed.patch ./settings-no-logins.patch ];
+  nativeBuildInputs = [ python3 ];
+  # Compiled in, so every launch (a pane runs the binary by path) finds the mods, the extension and the
+  # packaged native-host launcher without a wrapper.
+  env.HERDR_WEB_BROWSER_ROOT = "${placeholder "out"}/share/herdr-web-browser";
 
   postInstall = ''
     share=$out/share/herdr-web-browser
@@ -39,7 +42,8 @@ rustPlatform.buildRustPackage {
     if note != open(sys.argv[3]).read():
         sys.exit("upstream NOTE differs from home/development/agent-rules/herdr-web-browser.md")
     PY
-    wrapProgram $out/bin/herdr-web-browser --set HERDR_PLUGIN_ROOT $share
+    printf '#!/bin/sh\nexec %s native-host "$@"\n' "$out/bin/herdr-web-browser" > $share/native-host.sh
+    chmod 0555 $share/native-host.sh
   '';
 
   passthru.mods = [
