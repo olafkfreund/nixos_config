@@ -277,7 +277,7 @@ Revert the merge commit and deploy. The log and notes are local state files and 
 - 1: `bash modules/programs/session-note.test.sh` → session-note: all checks passed (worktree case included)
 - 1 red: `bash modules/programs/session-note.test.sh` → FAIL: a worktree does not find the main checkout's note
 - 1: `jq '.hooks.SessionStart' managed-settings.json` → p620 build: one `session-note latest` hook (startup|resume)
-- 1: `nix eval` of p620 home.file names → `.claude/skills/session-note` and `.agents/skills/session-note`
+- 1: `nix eval` → p620 home.file names include `.claude/skills/session-note` and `.agents/skills/session-note`
 - 1: `grep -c session-note` → 1 each in p620's built CLAUDE.md, .codex/AGENTS.md, .gemini/AGENTS.md
 - 2: `bash modules/programs/hook-log.test.sh` → hook-log: 30 cases passed (real guards prebuilt via HOOK_LOG_*)
 - 2 red: `HOOK_LOG=<no redaction> bash modules/programs/hook-log.test.sh` → FAIL 7: reason kept a secret
