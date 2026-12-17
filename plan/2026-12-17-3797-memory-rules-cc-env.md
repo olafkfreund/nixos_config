@@ -78,8 +78,11 @@ Revert the PR; restore the memory files from Syncthing's versioned copies.
 
 ## Deviations
 
-None yet.
+- Step 1 moves eleven rules, not the ten that O1 states: the pipefail rule (`feedback_pipefail_nix_build`) was listed in step 1 as well.
 
 ## Evidence
+
+- 1: `markdownlint-cli2 AGENTS.md` → Summary: 0 error(s)
+- O1: `grep -c 'Standing rules' AGENTS.md` → 1
 
 ## Review triage

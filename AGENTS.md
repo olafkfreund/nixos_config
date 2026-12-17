@@ -243,6 +243,26 @@ Facts the code no longer shows (desktop and Sunshine traps, runners, build-dir,
 NVIDIA bumps) are in `docs/architecture/infrastructure-notes.md`; read it
 before touching those. Desktop items also load from `.claude/rules/desktop.md`.
 
+## Standing rules
+
+Rules learned the hard way (#3797). Each is binding, not a hint.
+
+- **Security:** never start a delegated review with its cwd inside an untrusted clone: that repo's
+  `.claude/settings.json` hooks run with your login.
+- **Git:**
+  - Never put backticks in a double-quoted `git commit -m`: bash runs them. Use `-F <file>`.
+  - Before any reset, pull, rebase or checkout of `~/.config/nixos`, check that no `nhs` run is in progress.
+  - After every push, compare the remote branch head with the local one; never grep-filter push output.
+  - Merge `origin/main` into a feature branch before deploying from it, or the deploy rolls back main.
+  - Judge a build piped through `tail` or `grep` with `set -o pipefail` or `PIPESTATUS`, not `$?`.
+- **Workflow:**
+  - Before starting an issue, check for an open PR, remote branch or worktree that already covers it.
+  - Before asking approval of an intent, spec or plan, show a summary and a per-agent review table
+    (agree, disagree, directions).
+  - After opening a PR, comment `@codex review` on it.
+  - Never start a markdown line with an issue number such as `#123`: the formatter turns it into a heading.
+  - Batch p510 checks into one SSH call: it refuses connections when several start at once.
+
 ## Claude Code
 
 - The bus rule above is enforced for you by a PreToolUse hook
