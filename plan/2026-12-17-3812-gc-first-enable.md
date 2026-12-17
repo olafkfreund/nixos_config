@@ -168,7 +168,7 @@ None yet.
 
 - 1: `nix build .#checks.x86_64-linux.gc-lease` → all 6 subtests pass after step 2
 - 2: `nix build .#checks.x86_64-linux.gc-lease` → rc 0, 6 subtests finished
-- 2: `nix eval` of p620 nix-generation-cleanup ReadWritePaths → ["/nix/var/nix/profiles","/run/lock"]
+- 2: `nix eval` → p620 nix-generation-cleanup ReadWritePaths ["/nix/var/nix/profiles","/run/lock"]
 - 2 red: `nix build .#checks.x86_64-linux.gc-lease` → on today's module: AssertionError, nix-gc ExecStopPost is nix-gc-post-stop
 - O1: `nix build .#checks.x86_64-linux.gc-lease` → "no log folder" subtest passes: both units exit 0, no folder made
 - O2: `nix build .#checks.x86_64-linux.gc-lease` → held-lease subtest: both exit 75, no ExecStopPost, no summary.log
