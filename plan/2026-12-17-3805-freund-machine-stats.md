@@ -85,6 +85,11 @@ None yet.
 ## Evidence
 
 - 1: `jq -e "spaces-sidebar plus headless block count == 2" freund.json` → true (the Step 1 filter)
+- 1: `jq '.. | select(.id? == "sidebar-lists") | .children' freund.json` → spaces-sidebar first, collector last
+- 1: `jq '[.. | .id? // empty] | length == (unique | length)' freund.json` → true
 - O1: `just test-host p620` → exit 0
 
 ## Review triage
+
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 the step 1 jq check only counts matches => fixed (stricter check in Evidence: ids unique, both blocks in place)
