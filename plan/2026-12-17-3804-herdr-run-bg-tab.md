@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3804
 tiers:
   1: "light — drop one label in herdr-run.sh and assert it in herdr-run-test.sh, checked by the package's own test"
