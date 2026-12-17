@@ -93,8 +93,11 @@ None yet.
 ## Evidence
 
 - 1: `bash home/development/herdr-run-test.sh herdr-run` → exit 0 with the new script
+- 1: `bash home/development/herdr-run-test.sh herdr-run` → exit 0 after the codex-diff F1 fix; origin/main still exit 1
 - 1 red: `bash home/development/herdr-run-test.sh herdr-run` → exit 1 on origin/main: hc run must not pin herdr.tab
 - O1: `just test-host p620` → exit 0, the herdr-run package check runs the test
 - 2: `markdownlint-cli2 docs/applications/herdr.md` → Summary: 0 error(s)
 
 ## Review triage
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 the herdr.space check is a regex on the value only => fixed (test: literal value after --label)
