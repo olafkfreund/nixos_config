@@ -142,6 +142,8 @@ to start a fresh session from it.
   Legacy delegated Codex, Claude and eligible Antigravity steps use `handoff`
   through agent-mcp inside and outside Herdr.
   Reviewers use `second-opinion` as before.
+- context-mode's `ctx_execute` runs `shell` only, and its `file` must be an
+  absolute path inside the project; other languages and paths are refused.
 
 ## Working style
 

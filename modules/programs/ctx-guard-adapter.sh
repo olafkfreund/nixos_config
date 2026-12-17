@@ -21,14 +21,14 @@ units="$(printf '%s' "$payload" | @jq@ -ce '
      and (.tool_input | type == "object")
      and .tool_input.language == "shell"
      and (.tool_input.code | type == "string")
-     and (.tool_input | has("file") | not)
+     and (.tool_input.file == null or (.tool_input.file | type == "string"))
   then [.tool_input.code]
   elif .tool_name == "mcp__plugin_context-mode_context-mode__ctx_batch"
      and (.tool_input | type == "object")
      and (.tool_input.commands | type == "array" and length > 0 and all(type == "string"))
   then .tool_input.commands
   else error("shape") end
-' 2>/dev/null)" || deny "shell only: ctx_execute needs language shell, code and no file; ctx_batch needs string commands"
+' 2>/dev/null)" || deny "shell only: ctx_execute needs language shell, code and at most a file path; ctx_batch needs string commands"
 
 dir="${CLAUDE_PROJECT_DIR:-}"
 [ -n "$dir" ] && [ -d "$dir" ] || deny "CLAUDE_PROJECT_DIR is not a directory, so the run root is unknown"
@@ -61,6 +61,14 @@ while :; do
   [ "$d" = / ] && break
   d="$(dirname "$d")"
 done
+
+# file is read into CTX_FILE by the server: only an absolute path that resolves inside the run root (#3769).
+file="$(@jq@ -r '.tool_input.file // empty' <<<"$payload")" || deny "could not read the file field"
+if [ -n "$file" ]; then
+  case "$file" in /*) ;; *) deny "file: use an absolute path inside the run root" ;; esac
+  real="$(realpath -e -- "$file" 2>/dev/null)" || deny "file: no such path"
+  case "$real" in "$root" | "$root"/*) ;; *) deny "file: outside the run root" ;; esac
+fi
 
 guards=(@guards@) # replaced by the enabled guard paths at build time; may be empty
 count="$(@jq@ -r length <<<"$units")"

@@ -299,6 +299,8 @@ Revert the merge commit and deploy. The log and notes are local state files and 
 - 3: `bash modules/programs/claude-coder-guard.test.sh` → all cases pass (3 s limit in a 5 s hook)
 - 3 red: `jq` on main's deployed /etc/claude-code/managed-settings.json → four bare guards, no hook-log
 - 3 red: `grep '^guards='` on main's /etc/antigravity/hooks/host-guard → three bare guard paths
+- 4: `bash modules/programs/ctx-guard-adapter.test.sh` → ctx-guard-adapter: 33 cases passed (file cases included)
+- 4 red: `bash modules/programs/ctx-guard-adapter.test.sh` on today's adapter → FAIL 20: wanted allow, got rc=2
 
 ## Review triage
 
