@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3812
 intent: intent/2026-12-17-3812-gc-first-enable.md
 ---
