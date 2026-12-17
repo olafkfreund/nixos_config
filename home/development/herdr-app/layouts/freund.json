@@ -29,7 +29,7 @@
               "id": "spaces",
               "type": "block",
               "content": {
-                "mod": "spaces"
+                "mod": "spaces-sidebar"
               },
               "size": {
                 "weight": 1
@@ -57,6 +57,19 @@
                 "weight": 0.6
               },
               "min": 80
+            },
+            {
+              "id": "machine-stats",
+              "type": "block",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "machine-stats",
+                "props": {
+                  "headless": true
+                }
+              }
             }
           ]
         },
