@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3782
 intent: intent/2026-12-16-3782-herdr-web-browser.md
 ---
