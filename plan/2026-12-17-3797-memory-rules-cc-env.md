@@ -53,11 +53,19 @@ back or errors; the post-merge check runs one search.
 
 ## Steps
 
-1. AGENTS.md (new `## Standing rules` before `## Claude Code`): untrusted-clone review cwd; no backticks in `git commit -m "..."`; check `nhs` before moving `~/.config/nixos`; verify the remote head after a push; merge `origin/main` before a branch deploy; `set -o pipefail` when judging a build through a pipe; check for an existing PR/branch/worktree before an issue; reviewer comparison table before approval; `@codex review` after opening a PR; never start a markdown line with `#<digits>`; batch p510 checks into one SSH call → verify by grep and `markdownlint-cli2 AGENTS.md`
+1. AGENTS.md (new `## Standing rules` before `## Claude Code`): untrusted-clone review cwd; no
+   backticks in `git commit -m "..."`; check `nhs` before moving `~/.config/nixos`; verify the remote
+   head after a push; merge `origin/main` before a branch deploy; `set -o pipefail` when judging a build
+   through a pipe; check for an existing PR/branch/worktree before an issue; reviewer comparison table
+   before approval; `@codex review` after opening a PR; never start a markdown line with `#<digits>`;
+   batch p510 checks into one SSH call → verify by grep and `markdownlint-cli2 AGENTS.md`
    Deps: none
-   Traps: pre-push markdownlint lints the whole file; the bus guard matches words in command text, so commit bodies go through a file
+   Traps: pre-push markdownlint lints the whole file; the bus guard matches words in command text,
+   so commit bodies go through a file
    Skills: none
-2. modules/programs/claude-code-managed.nix:937-944: add `CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP = "1";` and `CLAUDE_CODE_WEB_SEARCH_MODEL = "haiku";` to `env` → verify by `jq .env "$(nix build --no-link --print-out-paths .#nixosConfigurations.p620.config.environment.etc.\"claude-code/managed-settings.json\".source)"`
+2. modules/programs/claude-code-managed.nix:937-944: add `CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP = "1";`
+   and `CLAUDE_CODE_WEB_SEARCH_MODEL = "haiku";` to `env` → verify by building p620's
+   `environment.etc."claude-code/managed-settings.json".source` and reading `.env` with `jq`
    Deps: none
    Traps: keep both before the `// (cfg.settings.env or { })` merge
    Skills: none
@@ -78,19 +86,25 @@ Revert the PR; restore the memory files from Syncthing's versioned copies.
 
 ## Deviations
 
-- Step 1 moves eleven rules, not the ten that O1 states: the pipefail rule (`feedback_pipefail_nix_build`) was listed in step 1 as well.
-- O3 deletes these eleven files: the moved feedback_untrusted_repo_review_cwd, feedback_no_backticks_in_commit_m, feedback_check_nhs_before_touching_checkout, feedback_verify_push_landed, feedback_deploy_feature_branch_merge_main, feedback_pipefail_nix_build, feedback_check_existing_pr_before_issue, feedback_reviewer_comparison_table, feedback_codex_pr_review, feedback_line_initial_issue_ref and feedback_p510_ssh_concurrency, plus the stale feedback_return_checkout_to_main (twelve in all; O3's eleven counted ten moved plus the stale one).
+- Step 1 moves eleven rules, not the ten that O1 states: the pipefail rule
+  (`feedback_pipefail_nix_build`) was listed in step 1 as well.
+- O3 deletes twelve files, not eleven: the eleven moved ones (feedback_untrusted_repo_review_cwd,
+  feedback_no_backticks_in_commit_m, feedback_check_nhs_before_touching_checkout,
+  feedback_verify_push_landed, feedback_deploy_feature_branch_merge_main, feedback_pipefail_nix_build,
+  feedback_check_existing_pr_before_issue, feedback_reviewer_comparison_table, feedback_codex_pr_review,
+  feedback_line_initial_issue_ref, feedback_p510_ssh_concurrency) plus the stale
+  feedback_return_checkout_to_main.
 
 ## Evidence
 
 - 1: `markdownlint-cli2 AGENTS.md` → Summary: 0 error(s)
-- 2: `jq -c .env "$(nix build --no-link --print-out-paths .#nixosConfigurations.p620.config.environment.etc.\"claude-code/managed-settings.json\".source)"` → CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP "1" and CLAUDE_CODE_WEB_SEARCH_MODEL "haiku" present
-- O2: `jq -c .env "$(nix build --no-link --print-out-paths .#nixosConfigurations.p620.config.environment.etc.\"claude-code/managed-settings.json\".source)"` → both keys present
+- 2: b2207b7db
+- O2: b2207b7db
 - O1: `grep -c 'Standing rules' AGENTS.md` → 1
 
 ## Review triage
 
 - codex-diff r1: 3 findings
-- codex-diff r1 F1 [blocker] Claude Code does not load AGENTS.md, so the rules are lost after the memory cleanup => rejected: Claude Code loads ~/.config/nixos/AGENTS.md as project instructions; this session's context shows it
+- codex-diff r1 F1 [blocker] Claude Code does not load AGENTS.md => rejected: this session loaded it
 - codex-diff r1 F2 [blocker] evidence for step 2 and O2 fails check_plan_evidence.py => fixed (674b0cd46)
 - codex-diff r1 F3 O3 cleanup list not explicit after the extra rule => fixed (674b0cd46)
