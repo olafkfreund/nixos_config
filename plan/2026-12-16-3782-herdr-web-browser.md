@@ -187,3 +187,12 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 7 findings
+- codex-plan r1 F1 [blocker] reading the Codex note from the package output at evaluation is import from derivation => fixed (59a14bb23)
+- codex-plan r1 F2 herdrSkill.enable is undefined in the p620 agent profile; use or false and check the agent file => fixed (59a14bb23)
+- codex-plan r1 F3 the settings mod still offers Set up agents, which bypasses install_agents = false => fixed (59a14bb23)
+- codex-plan r1 F4 an absent cookie snapshot does not prove the refusal came first; plugin dirs override XDG => fixed (59a14bb23)
+- codex-plan r1 F5 NOTE is an escaped ordinary string, not raw; compare the whole decoded note => fixed (59a14bb23)
+- codex-plan r1 F6 the checks can pass while the + menu Browser opens nothing; O2 runtime evidence is post-merge => fixed (59a14bb23)
+- codex-plan r1 F7 rollback omits the ctrl-alt-b key the sync keeps => fixed (59a14bb23)
