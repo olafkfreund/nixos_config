@@ -1,0 +1,56 @@
+--- a/src/main.rs	2026-12-17 04:33:02.111106374 +0000
++++ b/src/main.rs	2026-12-17 04:33:09.286845791 +0000
+@@ -516,6 +516,18 @@
+ }
+ 
+ fn run(cli: Cli) -> R<()> {
++    // #3782: no login import, and no self-install: the NixOS configuration installs everything.
++    match &cli.cmd {
++        Cmd::ImportLogins { .. } => return Err("import-logins is disabled in this build (#3782)".into()),
++        Cmd::InstallCli
++        | Cmd::Startup
++        | Cmd::InstallDesktop
++        | Cmd::InstallAgents
++        | Cmd::UninstallAgents
++        | Cmd::InstallBrowser
++        | Cmd::Uninstall { .. } => return Err("managed by the NixOS configuration (#3782)".into()),
++        _ => {}
++    }
+     let j = cli.json;
+     if let Some(o) = cli.owner.clone() {
+         let _ = page::OWNER.set(o);
+--- a/src/state.rs	2026-12-17 05:07:32.382802122 +0000
++++ b/src/state.rs	2026-12-17 05:07:32.383382966 +0000
+@@ -53,6 +53,10 @@
+ /// (on Windows, the install-cli copy reads it from its root note).
+ pub fn plugin_root() -> PathBuf {
+     env_dir("HERDR_PLUGIN_ROOT").unwrap_or_else(|| {
++        // #3782: the package's share folder, set at build time, so a pane started by path finds it too.
++        if let Some(root) = option_env!("HERDR_WEB_BROWSER_ROOT") {
++            return PathBuf::from(root);
++        }
+         let exe = own_exe().expect("cannot locate own executable");
+         if let Ok(root) = fs::read_to_string(root_note(&exe)) {
+             return PathBuf::from(root.trim());
+--- a/src/chrome.rs	2026-12-17 05:07:32.383149247 +0000
++++ b/src/chrome.rs	2026-12-17 05:07:32.409060239 +0000
+@@ -120,14 +120,18 @@
+ /// so `path` must be a wrapper that adds our subcommand.
+ fn install_native_host(profile: &Path) -> R<()> {
+     let exe = state::own_exe()?;
++    // #3782: the packaged launcher; nothing executable is written into the home.
+     #[cfg(unix)]
+-    let wrapper = {
++    let wrapper = match option_env!("HERDR_WEB_BROWSER_ROOT") {
++        Some(root) => std::path::PathBuf::from(root).join("native-host.sh"),
++        None => {
+         use std::os::unix::fs::PermissionsExt;
+         let wrapper = state::state_dir().join("native-host.sh");
+         let quoted = exe.display().to_string().replace('\'', r"'\''");
+         fs::write(&wrapper, format!("#!/bin/sh\nexec '{quoted}' native-host \"$@\"\n"))?;
+         fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755))?;
+         wrapper
++        }
+     };
+     #[cfg(windows)]
+     let wrapper = {
