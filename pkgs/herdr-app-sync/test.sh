@@ -24,6 +24,7 @@ printf 'export default {}\n' >"$source_dir/mods/demo/main.js"
 printf '{"id":"freund","type":"row"}\n' >"$source_dir/layouts/freund.json"
 printf '{"theme":"omarchy"}\n' >"$source_dir/settings.json"
 printf '{"global":{"ours":"go"}}\n' >"$source_dir/keys.json"
+printf '{"programs":{"herdr-web-browser":{"name":"Browser"}}}\n' >"$source_dir/programs.json"
 state="$HOME/.local/state/herdr-app-sync"
 
 # Existing untracked content is backed up on first take-over.
@@ -31,20 +32,24 @@ mkdir -p "$HERDR_APP_HOME/mods/demo" "$HERDR_APP_HOME/layouts"
 printf 'old\n' >"$HERDR_APP_HOME/mods/demo/mod.js"
 printf '{"old":true}\n' >"$HERDR_APP_HOME/layouts/freund.json"
 printf '{"global":{"user":"keep"}}\n' >"$HERDR_APP_HOME/keys.json"
+printf '{"programs":{"mine":{"name":"Mine"}}}\n' >"$HERDR_APP_HOME/programs.json"
 "$target" "$source_dir"
 [[ $(cat "$HERDR_APP_HOME/mods/demo/mod.js") == original ]]
 [[ $(jq -r '.id' "$HERDR_APP_HOME/layouts/freund.json") == freund ]]
 [[ $(jq -r '.global.user' "$HERDR_APP_HOME/keys.json") == keep ]]
 [[ $(jq -r '.global.ours' "$HERDR_APP_HOME/keys.json") == go ]]
+# programs.json (#3782): the owner's programs stay, the managed one is added.
+[[ $(jq -r '.programs.mine.name' "$HERDR_APP_HOME/programs.json") == Mine ]]
+[[ $(jq -r '.programs."herdr-web-browser".name' "$HERDR_APP_HOME/programs.json") == Browser ]]
 [[ -f "$HERDR_APP_HOME/mods/demo/gpui-kit.d.ts" ]]
-[[ $(find "$state/backups" -type f | wc -l) -eq 3 ]]
+[[ $(find "$state/backups" -type f | wc -l) -eq 4 ]]
 [[ $state != "$HERDR_APP_HOME"/* ]]
 [[ $(grep -c '^do layout.switch --name freund$' "$HOME/calls") -eq 1 ]]
 before=$(sha256sum "$state/manifest.json")
 "$target" "$source_dir"
 [[ $(sha256sum "$state/manifest.json") == "$before" ]]
 [[ $(grep -c '^do layout.switch --name freund$' "$HOME/calls") -eq 1 ]]
-[[ $(find "$state/backups" -type f | wc -l) -eq 3 ]]
+[[ $(find "$state/backups" -type f | wc -l) -eq 4 ]]
 
 # A changed source replaces an unchanged install and backs up the previous version.
 printf 'upstream\n' >"$source_dir/mods/demo/mod.js"
@@ -83,6 +88,10 @@ cp "$HERDR_APP_HOME/layouts/freund.json" "$source_dir/layouts/freund.json"
 printf 'broken\n' >"$HERDR_APP_HOME/settings.json"
 "$target" "$source_dir"
 [[ $(cat "$HERDR_APP_HOME/settings.json") == broken ]]
+printf 'broken\n' >"$HERDR_APP_HOME/programs.json"
+"$target" "$source_dir"
+[[ $(cat "$HERDR_APP_HOME/programs.json") == broken ]]
+printf '{"programs":{"mine":{"name":"Mine"}}}\n' >"$HERDR_APP_HOME/programs.json"
 printf '{"local":true}\n' >"$HERDR_APP_HOME/settings.json"
 "$target" "$source_dir"
 [[ $(jq -r '.theme' "$HERDR_APP_HOME/settings.json") == omarchy ]]

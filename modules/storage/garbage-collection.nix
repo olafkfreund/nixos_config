@@ -73,7 +73,15 @@ in
           path = [ config.nix.package ];
           serviceConfig = {
             Type = "oneshot";
+            # Root: it replaces root-owned profile links, so no DynamicUser (AGENTS.md); hardened otherwise (#3784).
             User = "root";
+            SuccessExitStatus = [ 75 ];
+            Environment = "NIX_REMOTE=daemon";
+            NoNewPrivileges = true;
+            ProtectHome = true;
+            PrivateTmp = true;
+            ProtectSystem = "strict";
+            ReadWritePaths = [ "/nix/var/nix/profiles" "/var/log/nix-gc" "/run/lock" ];
             # PROFILE and LOG_DIR are set only by the test (#3772); the unit sets neither.
             ExecStart = pkgs.writeShellScript "nix-generation-cleanup" ''
               set -euo pipefail
@@ -84,7 +92,11 @@ in
 
               echo "[$(date)] Keeping the last ${toString cfg.keepGenerations} generations up to the current one"
               # +N also keeps generations newer than the current one (after a rollback).
-              nix-env --profile "$PROFILE" --delete-generations +${toString cfg.keepGenerations}
+              # Not under a deploy: take the deploy lease, or skip this run without failing (#3784).
+              exec 9>/run/lock/nixos-deploy.lock
+              if ! ${pkgs.util-linux}/bin/flock -n 9; then echo "[$(date)] deploy lease held; skipping this run"; exit 75; fi
+              nix-env --profile "$PROFILE" --delete-generations +${toString cfg.keepGenerations} \
+                || { rc=$?; [ "$rc" != 75 ] || rc=1; exit "$rc"; }
               echo "[$(date)] Generation cleanup completed"
             '';
           };
