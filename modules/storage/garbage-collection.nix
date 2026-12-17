@@ -8,6 +8,7 @@
 let
   inherit (lib) mkOption mkIf mkEnableOption types;
   cfg = config.storage.garbageCollection;
+  flock = "${pkgs.util-linux}/bin/flock";
 in
 {
   options.storage.garbageCollection = {
@@ -19,101 +20,46 @@ in
       default = 5;
       description = "Number of system generations to keep";
     };
-
-    aggressiveCleanup = mkOption {
-      type = types.bool;
-      default = false;
-      description = "Enable aggressive cleanup removing all old generations";
-    };
   };
 
   config = mkIf cfg.enable {
-    # Systemd services configuration
-    systemd = {
-      services = {
-        # Enhanced garbage collection with logging
-        nix-gc = {
-          path = [ config.nix.package ];
-          serviceConfig = {
-            # Add logging for garbage collection
-            StandardOutput = "journal+console";
-            StandardError = "journal+console";
-          };
-
-          # Post-GC status report
-          postStop = ''
-            LOG_FILE="/var/log/nix-gc/summary.log"
-            mkdir -p "$(dirname "$LOG_FILE")"
-
-            {
-              echo "==== Garbage Collection Report ===="
-              echo "Date: $(date)"
-              echo ""
-              echo "Disk Usage:"
-              df -h /nix/store | tail -1
-              echo ""
-              echo "System Generations:"
-              nix-env --list-generations --profile /nix/var/nix/profiles/system | tail -10
-              echo "===================================="
-            } | tee -a "$LOG_FILE"
-          '';
-        };
-
-        # Weekly generation cleanup (keep only recent generations)
-        nix-generation-cleanup = mkIf (!cfg.aggressiveCleanup) {
-          description = "Clean up old NixOS generations";
-          before = [ "nix-gc.service" ];
-          # `after` is ordering ONLY — without this the unit has no timer and
-          # nothing pulling it in, so it never ran. That is why p620 reached 73
-          # system generations despite --delete-older-than 14d: the age rule
-          # cannot bound COUNT when the host is deployed several times a day,
-          # and the count-based cleanup that was supposed to catch it was
-          # never started. Bind it to the GC timer's target.
-          wantedBy = [ "nix-gc.service" ];
-          path = [ config.nix.package ];
-          serviceConfig = {
-            Type = "oneshot";
-            # Root: it replaces root-owned profile links, so no DynamicUser (AGENTS.md); hardened otherwise (#3784).
-            User = "root";
-            SuccessExitStatus = [ 75 ];
-            Environment = "NIX_REMOTE=daemon";
-            NoNewPrivileges = true;
-            ProtectHome = true;
-            PrivateTmp = true;
-            ProtectSystem = "strict";
-            ReadWritePaths = [ "/nix/var/nix/profiles" "/var/log/nix-gc" "/run/lock" ];
-            # PROFILE and LOG_DIR are set only by the test (#3772); the unit sets neither.
-            ExecStart = pkgs.writeShellScript "nix-generation-cleanup" ''
-              set -euo pipefail
-              PROFILE=''${PROFILE:-/nix/var/nix/profiles/system}
-              LOG_FILE=''${LOG_DIR:-/var/log/nix-gc}/generation-cleanup.log
-              mkdir -p "$(dirname "$LOG_FILE")"
-              exec > >(tee -a "$LOG_FILE") 2>&1
-
-              echo "[$(date)] Keeping the last ${toString cfg.keepGenerations} generations up to the current one"
-              # +N also keeps generations newer than the current one (after a rollback).
-              # Not under a deploy: take the deploy lease, or skip this run without failing (#3784).
-              exec 9>/run/lock/nixos-deploy.lock
-              if ! ${pkgs.util-linux}/bin/flock -n 9; then echo "[$(date)] deploy lease held; skipping this run"; exit 75; fi
-              nix-env --profile "$PROFILE" --delete-generations +${toString cfg.keepGenerations} \
-                || { rc=$?; [ "$rc" != 75 ] || rc=1; exit "$rc"; }
-              echo "[$(date)] Generation cleanup completed"
-            '';
-          };
-        };
+    # Count-based cleanup, run before every GC (timer or nix-gc-now). The journal is its only log (#3812).
+    systemd.services.nix-generation-cleanup = {
+      description = "Clean up old NixOS generations";
+      before = [ "nix-gc.service" ];
+      wantedBy = [ "nix-gc.service" ];
+      path = [ config.nix.package ];
+      serviceConfig = {
+        Type = "oneshot";
+        # Root: it replaces root-owned profile links, so no DynamicUser (AGENTS.md); hardened otherwise (#3784).
+        User = "root";
+        SuccessExitStatus = [ 75 ];
+        Environment = "NIX_REMOTE=daemon";
+        NoNewPrivileges = true;
+        ProtectHome = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        # No path that may not exist yet: a missing one fails the sandbox (226/NAMESPACE, #3812).
+        ReadWritePaths = [ "/nix/var/nix/profiles" "/run/lock" ];
+        ExecStart = pkgs.writeShellScript "nix-generation-cleanup" ''
+          set -euo pipefail
+          echo "Keeping the last ${toString cfg.keepGenerations} generations up to the current one"
+          # Not under a deploy: take the deploy lease, or skip this run without failing (#3784).
+          # Only a held lease (200) is a skip; any other lock failure fails the unit (#3812).
+          exec 9>/run/lock/nixos-deploy.lock
+          rc=0; ${flock} -n -E 200 9 || rc=$?
+          if [ "$rc" = 200 ]; then echo "deploy lease held; skipping this run"; exit 75; fi
+          if [ "$rc" != 0 ]; then echo "deploy lease: flock failed ($rc)"; exit 1; fi
+          # +N also keeps generations newer than the current one (after a rollback).
+          nix-env --profile /nix/var/nix/profiles/system --delete-generations +${toString cfg.keepGenerations} \
+            || { rc=$?; [ "$rc" != 75 ] || rc=1; exit "$rc"; }
+          echo "Generation cleanup completed"
+        '';
       };
-
-      # Create log directories
-      tmpfiles.rules = [
-        "d /var/log/nix-gc 0755 root root -"
-      ];
     };
 
-    # Add garbage collection monitoring script
     environment.systemPackages = [
       (pkgs.writeShellScriptBin "nix-gc-status" ''
-        #!/bin/bash
-
         echo "==== Nix Garbage Collection Status ===="
         echo ""
         echo "Keep generations: ${toString cfg.keepGenerations}"
@@ -138,14 +84,36 @@ in
         echo "========================================"
       '')
 
+      # The one manual GC: both units take the deploy lease themselves, so never wrap this in deploy-hold.sh.
+      # 0 collected, 75 skipped because the lease is held (holder named), 1 failed (#3812).
       (pkgs.writeShellScriptBin "nix-gc-now" ''
-        #!/bin/bash
-
-        echo "Running garbage collection now..."
-        sudo systemctl start nix-gc.service
-        echo "Checking status..."
-        sleep 2
-        sudo systemctl status nix-gc.service
+        set -u
+        start=0
+        sudo systemctl start nix-gc.service || start=$?
+        failed= skipped=
+        for u in nix-generation-cleanup.service nix-gc.service; do
+          if [ "$(systemctl show -p Result --value "$u")" != success ]; then failed="$failed $u"; fi
+          if [ "$(systemctl show -p ExecMainStatus --value "$u")" = 75 ]; then skipped=1; fi
+        done
+        if [ -n "$failed" ] || [ "$start" != 0 ]; then
+          echo "nix-gc-now: failed:''${failed:- nix-gc.service} (journalctl -u <unit>)" >&2
+          exit 1
+        fi
+        if [ -n "$skipped" ]; then
+          echo "nix-gc-now: skipped: $(hostname)'s deploy lease is held" >&2
+          found=
+          for f in /run/lock/deploy-hold-*.who; do
+            [ -e "$f" ] || continue
+            if systemctl is-active --quiet "$(basename "$f" .who)"; then
+              echo "  held by: $(tr '\n' ' ' <"$f")" >&2
+              found=1
+            fi
+          done
+          [ -n "$found" ] || echo "  held by a holder that writes no file (guarded upgrade or agent-deploy)" >&2
+          exit 75
+        fi
+        inv=$(systemctl show -p InvocationID --value nix-gc.service)
+        sudo journalctl -o cat _SYSTEMD_INVOCATION_ID="$inv" | grep -F freed || true
       '')
     ];
   };

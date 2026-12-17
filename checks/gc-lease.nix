@@ -7,6 +7,9 @@ pkgs.testers.runNixOSTest {
     imports = [ ../modules/nix/flake-settings.nix ../modules/storage/garbage-collection.nix ];
     storage.garbageCollection = { enable = true; keepGenerations = 10; };
     virtualisation.writableStore = true;
+    # The test starts the units many times in seconds; hosts never do.
+    systemd.services.nix-gc.unitConfig.StartLimitIntervalSec = 0;
+    systemd.services.nix-generation-cleanup.unitConfig.StartLimitIntervalSec = 0;
   };
   testScript = ''
     lock = "/run/lock/nixos-deploy.lock"
@@ -103,6 +106,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"rmdir {lock}")
         # A non-contention flock failure cannot be caused from outside once the open succeeds: check the text.
         for u in units:
-            machine.succeed(f"grep -lF 'flock -n -E 200' $(systemctl cat {u} | grep -o '/nix/store/[^ ;]*' | sort -u)")
+            script = machine.succeed(f"systemctl show -p ExecStart --value {u} | sed -E 's/.*path=([^ ;]+).*/\\1/'").strip()
+            machine.succeed(f"grep -qF 'flock -n -E 200' {script}")
   '';
 }

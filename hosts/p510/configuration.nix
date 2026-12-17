@@ -324,7 +324,6 @@ in
   storage.garbageCollection = {
     enable = true;
     keepGenerations = 5;
-    aggressiveCleanup = false;
   };
   # Deployed several times a day, so 14-day age GC alone let / fill (#3772).
   nix.gc.dates = lib.mkForce "daily";
