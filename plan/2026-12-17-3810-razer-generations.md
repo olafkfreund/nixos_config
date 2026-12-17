@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3810
 tiers:
   1: "light — two settings in one host file, checked by evaluation and a build"
