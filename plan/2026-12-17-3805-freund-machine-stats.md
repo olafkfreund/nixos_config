@@ -84,4 +84,7 @@ None yet.
 
 ## Evidence
 
+- 1: `jq -e '[.. | objects | select(.content?.mod? == "spaces-sidebar" or .content?.props?.headless)] | length == 2'` → true
+- O1: `just test-host p620` → exit 0
+
 ## Review triage
