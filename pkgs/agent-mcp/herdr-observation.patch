@@ -1,5 +1,5 @@
 diff --git a/src/cli.ts b/src/cli.ts
-index 548db0a..8095e44 100644
+index be5917a..746b63b 100644
 --- a/src/cli.ts
 +++ b/src/cli.ts
 @@ -28,6 +28,7 @@ Commands:
@@ -8,10 +8,10 @@ index 548db0a..8095e44 100644
    runs    --follow [<id>]
 +  runs    observe [<id> [--after-event N]]
    runs    report --since <UTC timestamp> [--until <UTC timestamp>] [--by route]
-   runs    prune [--dry-run]
-   runs    why <id> | --last [n]
+   runs    prune [--dry-run] | prune --confirm <token>: a preview prints a token,
+           valid 10 minutes; only --confirm removes what it listed
 diff --git a/src/commands.ts b/src/commands.ts
-index fae57a1..f0a4046 100644
+index e958abd..e904a52 100644
 --- a/src/commands.ts
 +++ b/src/commands.ts
 @@ -11,7 +11,7 @@ import { doctor, type Probed } from "./doctor.ts";
@@ -23,7 +23,7 @@ index fae57a1..f0a4046 100644
  import type { RouteOutcome } from "./routing.ts";
  import { backendAdapters } from "./server.ts";
  import { BACKENDS, FINAL_STATES, KINDS, UNFINISHED, validId } from "./states.ts";
-@@ -347,6 +347,18 @@ async function runsWhy(args: string[]): Promise<number> {
+@@ -355,6 +355,18 @@ async function runsWhy(args: string[]): Promise<number> {
  
  async function runsCommand(args: string[]): Promise<number> {
    const [action = "list", ...rest] = args[0]?.startsWith("-") ? ["list", ...args] : args;
@@ -117,16 +117,10 @@ index de6a77e..b3fe9a2 100644
    server_id: string;
    pgid?: number;
 diff --git a/src/runs.ts b/src/runs.ts
-index e885510..83d885b 100644
+index 57d70e1..f6e55f3 100644
 --- a/src/runs.ts
 +++ b/src/runs.ts
-@@ -1,14 +1,16 @@
- import { execFile } from "node:child_process";
- import { randomUUID } from "node:crypto";
-+import { constants } from "node:fs";
-+import { open, appendFile, chmod, lstat, mkdir, readFile, readdir, readlink, realpath, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
- import { MAX_DENIALS, type Denial } from "./denials.ts";
--import { appendFile, chmod, lstat, mkdir, readFile, readdir, readlink, realpath, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+@@ -5,10 +5,11 @@ import { appendFile, chmod, lstat, mkdir, readFile, readdir, readlink, realpath,
  import { basename, dirname, isAbsolute, join } from "node:path";
  import { setTimeout as sleep } from "node:timers/promises";
  import { promisify } from "node:util";
@@ -139,7 +133,7 @@ index e885510..83d885b 100644
  import { reviewPrompt, roleContract } from "./roles.ts";
  import type { Config } from "./config.ts";
  import {
-@@ -208,6 +210,79 @@ const STATES = new Set<unknown>(RUN_STATES);
+@@ -227,6 +228,79 @@ const STATES = new Set<unknown>(RUN_STATES);
  const VERSION_TTL_MS = 30_000;
  /** How long after a batch's admission deadline a reader still treats a pending member as being admitted (#36). */
  const BATCH_GRACE_MS = 5_000;
@@ -219,7 +213,7 @@ index e885510..83d885b 100644
  
  function emptyOutcome(status: BackendOutcome["status"], error?: string): BackendOutcome {
    return { status, error, final_text: "", exit_code: null, signal: null, denied_actions: [] };
-@@ -399,14 +474,14 @@ export class RunManager {
+@@ -418,14 +492,14 @@ export class RunManager {
      return within(task, at, fallback, this.now);
    }
  
@@ -236,7 +230,7 @@ index e885510..83d885b 100644
        expired = true;
        return undefined;
      });
-@@ -564,7 +639,7 @@ export class RunManager {
+@@ -583,7 +657,7 @@ export class RunManager {
    }
  
    private async prepareRun(
@@ -245,7 +239,7 @@ index e885510..83d885b 100644
      link?: {
        review_of: string; exclude: string[]; policy?: ProjectPolicy; project?: Run["project"]; project_policy?: Meta["project_policy"];
        /** A chained review's labels, inherited from its parent: never an automatic pick (#118). */
-@@ -803,7 +878,7 @@ export class RunManager {
+@@ -822,7 +896,7 @@ export class RunManager {
          // Codex's native review takes a target or instructions, never both (ReviewTarget), so the prompt is dropped.
          ...(backend === "codex" && kind === "review" && request.review_target && { prompt_ignored: true as const }),
          ...(made && { worktree: { path: made.path, branch: made.branch } }), ...(review_of && { review_of }),
@@ -254,7 +248,7 @@ index e885510..83d885b 100644
          worktree_lock: workspace.workspace_unverified ? undefined : workspace.lock,
        };
        await mkdir(runDir, { mode: 0o700 });
-@@ -1228,7 +1303,7 @@ export class RunManager {
+@@ -1247,7 +1321,7 @@ export class RunManager {
            backend, kind: "review", role: "reviewer", prompt, cwd: run.spec.cwd, wait_s: 0, tier: run.meta.tier,
          });
          // A stop asked for meanwhile counts as expiry, so the review is never queued.
@@ -263,7 +257,7 @@ index e885510..83d885b 100644
            review_of: run.meta.run_id, exclude: run.exclude,
            policy: run.policy, project: run.project, project_policy: run.meta.project_policy,
            labels: { work_class: "review", ...(run.meta.domain && { domain: run.meta.domain }) },
-@@ -1534,13 +1609,7 @@ export class RunManager {
+@@ -1553,13 +1627,7 @@ export class RunManager {
    }
  
    private async log(id: string): Promise<string[]> {
@@ -299,17 +293,17 @@ index 2e19215..5171913 100644
      }),
      (_input, reason) => ({ state: "failed" as const, reason, ...stale() && { stale_server: true as const } }));
 diff --git a/test/cli.test.ts b/test/cli.test.ts
-index 162c6f7..d40c04d 100644
+index 5695bca..445e78d 100644
 --- a/test/cli.test.ts
 +++ b/test/cli.test.ts
 @@ -1,5 +1,5 @@
  import assert from "node:assert/strict";
 -import { execFile } from "node:child_process";
 +import { execFile, spawn } from "node:child_process";
+ import { randomUUID } from "node:crypto";
  import { existsSync, lstatSync, readFileSync } from "node:fs";
  import { appendFile, chmod, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rm, rmdir, stat, symlink, utimes, writeFile } from "node:fs/promises";
- import { tmpdir } from "node:os";
-@@ -8,6 +8,9 @@ import { test, type TestContext } from "node:test";
+@@ -9,6 +9,9 @@ import { test, type TestContext } from "node:test";
  import { fileURLToPath } from "node:url";
  import type { RunSpec } from "../src/backends/types.ts";
  import { agyAdapter, agyTestedVersion } from "../src/backends/agy.ts";
@@ -319,7 +313,7 @@ index 162c6f7..d40c04d 100644
  import { pinnedBinary } from "../src/binary.ts";
  import { main } from "../src/cli.ts";
  import { configSchema } from "../src/config.ts";
-@@ -1923,3 +1926,70 @@ test("doctor --probe-if-changed releases the probe lock when a check throws, and
+@@ -1981,3 +1984,70 @@ test("doctor --probe-if-changed releases the probe lock when a check throws, and
    assert.equal(await main(["doctor", "--probe", "--probe-if-changed"]), 2);
    err.mock.restore();
  });
