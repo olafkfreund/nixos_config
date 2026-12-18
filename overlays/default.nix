@@ -27,7 +27,8 @@
     agent-mcp = inputs.agent-mcp.packages.${prev.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [ ../pkgs/agent-mcp/herdr-observation.patch ];
       # util-linux: setsid for the herdr probe tests (agent-mcp#98).
-      nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ prev.git prev.util-linux ];
+      # curl: the offline fetch test reads a file:// URL (agent-mcp#177); no network is used.
+      nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ prev.git prev.util-linux prev.curl ];
       doCheck = true;
       checkPhase = ''
         runHook preCheck
