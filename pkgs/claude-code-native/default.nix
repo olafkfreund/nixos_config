@@ -31,7 +31,7 @@
 let
   # Version from Anthropic's latest channel (matches npm)
   # Run `curl -fsSL "$GCS_BUCKET/latest"` to check latest
-  version = "2.1.352";
+  version = "2.1.353";
 
   # Claude Code reads clipboard images by shelling out to:
   #   xclip -selection clipboard -t TARGETS -o ... || wl-paste -l ...   (detect)
@@ -63,11 +63,11 @@ let
   sources = {
     x86_64-linux = {
       url = "${gcs_bucket}/${version}/linux-x64/claude";
-      hash = "sha256-i8lKhG02U1HFicPiSbPBXeD0+nsX4yuQOtE32c/fovo=";
+      hash = "sha256-bIu/QfaTYuhKtiv8JhzW0ZHejIwAT+TEqTd05MCN85k=";
     };
     aarch64-linux = {
       url = "${gcs_bucket}/${version}/linux-arm64/claude";
-      hash = "sha256-yMtFwrDZnI/4yNXIK+4xZKNn2lAN50Y1r7ZWJ47fhYg=";
+      hash = "sha256-wKNRA2/DJa8WWUbqYX+AF2Q4i/okrfIR93j8vO+1t1w=";
     };
   };
 
