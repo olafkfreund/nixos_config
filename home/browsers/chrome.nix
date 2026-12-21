@@ -36,11 +36,14 @@ let
   omarchyWebapps = {
     Basecamp = { exec = "omarchy-launch-webapp https://launchpad.37signals.com"; icon = "basecamp"; };
     Discord = { exec = "omarchy-launch-webapp https://discord.com/channels/@me"; icon = "omarchy-discord"; };
+    Gemini = { exec = "omarchy-launch-webapp https://gemini.google.com/"; icon = "gemini"; };
     "Google Contacts" = { exec = "omarchy-launch-webapp https://contacts.google.com/"; icon = "google-contacts"; };
+    "Google Drive" = { exec = "omarchy-launch-webapp https://drive.google.com/"; icon = "google-drive"; };
     "Google Maps" = { exec = "omarchy-launch-webapp https://maps.google.com"; icon = "google-maps"; };
     "Google Messages" = { exec = "omarchy-launch-webapp https://messages.google.com/web/conversations"; icon = "google-messages"; };
     "Google Photos" = { exec = "omarchy-launch-webapp https://photos.google.com/"; icon = "google-photos"; };
     HEY = { exec = "omarchy-webapp-handler-hey %u"; icon = "hey"; mime = "x-scheme-handler/mailto"; };
+    Reddit = { exec = "omarchy-launch-webapp https://www.reddit.com/"; icon = "reddit"; };
     WhatsApp = { exec = "omarchy-launch-webapp https://web.whatsapp.com/"; icon = "whatsapp"; };
     X = { exec = "omarchy-launch-webapp https://x.com/"; icon = "x"; };
     YouTube = { exec = "omarchy-launch-webapp https://youtube.com/"; icon = "youtube"; };
