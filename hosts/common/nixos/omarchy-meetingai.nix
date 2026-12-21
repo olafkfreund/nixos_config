@@ -31,9 +31,9 @@
       # Each finished meeting is written here as Markdown (notes, transcript,
       # screenshots, interview documents); plain files in the Obsidian vault.
       settings.exportFolder = "/home/olafkfreund/Documents/Nexus/30 Meetings";
-      # Keep the overlay out of screen shares (nixarchy-meetingai #144). Only the compact
-      # card is hidden; the full view blacks out its whole monitor in a share.
-      layerRules.noScreenShare = true;
+      # Off by owner's choice, so the overlay can be screenshotted (nixarchy-meetingai #144).
+      # It is then also visible to others when the monitor is shared.
+      layerRules.noScreenShare = false;
       # The defaults collide with Omgato, Nixi, Omarchy's scratchpad and Music (#2714).
       keybindings = {
         overlay = "SUPER + ALT + M";
