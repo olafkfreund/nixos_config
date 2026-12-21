@@ -2304,11 +2304,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797748203,
-        "narHash": "sha256-ubvdRnKvbuLruaH3wWV5zkbuqpEIGUN+qEgWSinYVig=",
+        "lastModified": 1797811064,
+        "narHash": "sha256-dW1D8HsyNj3/bENV/a9nmxaCCQLO7rwkLSyXtqrdQxI=",
         "owner": "olafkfreund",
         "repo": "nixarchy",
-        "rev": "e86e12f107b0840a1b1ee93a69866efcd2c9bb11",
+        "rev": "cc976b4a8efda6d9dcfbb63dee5519c5cd5509dd",
         "type": "github"
       },
       "original": {
