@@ -2778,11 +2778,11 @@
         "systems": "systems_8"
       },
       "locked": {
-        "lastModified": 1797860829,
-        "narHash": "sha256-zDIJMXCXfQ/2QqH/JCNa5HiZ8NuPZ1zGygHvHlYen3o=",
+        "lastModified": 1797868575,
+        "narHash": "sha256-IziqrGSfYbGMeQiFEfi0o99OJtQUFmWR3RiPBGBu+V8=",
         "owner": "olafkfreund",
         "repo": "nixarchy-meetingai",
-        "rev": "72aa6318c4d9a6540c25ed311988851ed1732c83",
+        "rev": "c59305ea6b789bc3239de2601e9efc29ccc0ef74",
         "type": "github"
       },
       "original": {
