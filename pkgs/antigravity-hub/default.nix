@@ -50,7 +50,7 @@
 #
 #   - CDN:    storage.googleapis.com/antigravity-public/antigravity-hub/...
 #   - Tarball root: `Antigravity-x64/`
-#   - Binary: top-level `antigravity` (exposed here as `bin/antigravity-hub`)
+#   - Binary: top-level `antigravity-app` since 2.42.0, was `antigravity` (exposed here as `bin/antigravity-hub`)
 #
 # Version + hash come from the Hy4ri/antigravity-flake version.json tracker,
 # same source the `/update-antigravity` command uses. Standard Electron app.
@@ -98,11 +98,11 @@ let
 in
 stdenv.mkDerivation {
   pname = "antigravity-hub";
-  version = "2.41.2-6477684595884032";
+  version = "2.42.0-6194469217894400";
 
   src = fetchurl {
-    url = "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.2-6477684595884032/linux-x64/Antigravity.tar.gz";
-    hash = "sha256-vJIGSXV4mq6f7TBcxGY1H8lLd6A36rjX/YfRER113Y4=";
+    url = "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.42.0-6194469217894400/linux-x64/Antigravity.tar.gz";
+    hash = "sha256-PWdjZbr1YgWE3dgeFPJbYtaIb43XUwXsBtKCfL+Jh7I=";
   };
 
   nativeBuildInputs = [
@@ -141,7 +141,7 @@ stdenv.mkDerivation {
     # EPIPE-safe launcher (GNOME .desktop closes the child's stdout, which
     # trips electron-log on first console write — same fix as antigravity-ide).
     mkdir -p $out/bin
-    makeWrapper $out/lib/antigravity-hub/antigravity $out/bin/antigravity-hub \
+    makeWrapper $out/lib/antigravity-hub/antigravity-app $out/bin/antigravity-hub \
       --add-flags "--password-store=basic"
 
     mkdir -p $out/share/applications
