@@ -79,7 +79,7 @@ in
         ensure_final_newline_on_save = true;
         remove_trailing_whitespace_on_save = true;
 
-        terminal.shell.program = "${pkgs.zsh}/bin/zsh";
+        terminal.shell.program = "${pkgs.bashInteractive}/bin/bash";
 
         # nixd over nil: nixd evaluates the flake, so completion and go-to-def
         # work across our own modules and options rather than just parsing.

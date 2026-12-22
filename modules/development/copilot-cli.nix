@@ -21,15 +21,5 @@ in
       "git?" = "gh copilot suggest -t git";
       "shell?" = "gh copilot suggest -t shell";
     };
-
-    # Zsh aliases need noglob to prevent glob expansion of ? characters
-    # Use interactiveShellInit instead of shellInit to ensure proper ordering
-    programs.zsh.interactiveShellInit = ''
-      # Disable glob expansion for copilot aliases
-      alias '??'='noglob copilot'
-      alias 'gh?'='noglob gh copilot'
-      alias 'git?'='noglob gh copilot suggest -t git'
-      alias 'shell?'='noglob gh copilot suggest -t shell'
-    '';
   };
 }

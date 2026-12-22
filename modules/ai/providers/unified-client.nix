@@ -4,7 +4,7 @@
 , ...
 }:
 let
-  inherit (lib) mkOption mkIf mkAfter types;
+  inherit (lib) mkOption mkIf types;
   cfg = config.ai.providers;
 
   # Create the unified AI CLI script
@@ -429,51 +429,5 @@ in
         exec ${unifiedAiScript}/bin/ai-cli "$@"
       '')
     ];
-
-    # Enhanced shell integration
-    programs.zsh.interactiveShellInit = mkAfter ''
-      # Unified AI client functions
-      ai() {
-        ai-cli "$@"
-      }
-
-      # Chat alias for convenience
-      chat() {
-        ai-cli "$@"
-      }
-
-      # Quick provider-specific aliases
-      ai-quick() {
-        local provider="''${AI_DEFAULT_PROVIDER:-${cfg.defaultProvider}}"
-        ai-cli -p "$provider" "$@"
-      }
-
-      ai-fallback() {
-        ai-cli --fallback "$@"
-      }
-
-      ai-cost() {
-        ai-cli --cost-optimize --fallback "$@"
-      }
-
-      # Provider management
-      ai-providers() {
-        ai-cli --list-providers
-      }
-
-      ai-models() {
-        local provider="''${1:-''${AI_DEFAULT_PROVIDER:-${cfg.defaultProvider}}}"
-        ai-cli -p "$provider" --list-models
-      }
-
-      ai-status() {
-        ai-cli --status
-      }
-
-      # Aliases for convenience
-      alias aii='ai-quick'
-      alias aif='ai-fallback'
-      alias aic='ai-cost'
-    '';
   };
 }

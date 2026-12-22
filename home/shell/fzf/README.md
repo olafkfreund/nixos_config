@@ -12,7 +12,7 @@ FZF is configured in this NixOS setup to enhance your command-line experience wi
 
 ## Features
 
-- Shell integrations for both bash and zsh
+- Shell integration for bash
 - Custom key bindings for improved workflow
 - Integration with other tools like bat, eza, and ripgrep
 - Preview capabilities for files
@@ -28,7 +28,7 @@ FZF provides several key bindings:
 
 In your configuration, fzf is used in several custom aliases and integrations:
 
-- Integration with zsh fzf-tab for enhanced tab completion
+- Integration with flyline for fuzzy tab completion
 - Custom preview commands using eza and bat
 - Custom appearance settings matching the active base16 scheme
 

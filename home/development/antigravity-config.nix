@@ -453,7 +453,6 @@ let
     # The automatic probe after an update is agent-mcp-reprobe, in agent-mcp.nix (agent-mcp #124).
 
     programs.bash.initExtra = agyLauncher;
-    programs.zsh.initContent = agyLauncher;
 
     home.activation.antigravityCoderGuardHook = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       hooksfile="${geminiDir}/config/hooks.json"

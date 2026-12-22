@@ -38,11 +38,5 @@ in
       "spec-init" = "specify init";
       "spec-check" = "specify check";
     };
-
-    programs.zsh.shellAliases = {
-      "spec" = "specify";
-      "spec-init" = "specify init";
-      "spec-check" = "specify check";
-    };
   };
 }

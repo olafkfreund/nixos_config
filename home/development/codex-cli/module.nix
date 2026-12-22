@@ -139,7 +139,6 @@ in
 
     # Shell aliases
     programs = {
-      zsh.shellAliases = mkIf config.programs.zsh.enable cfg.shellAliases;
       bash.shellAliases = mkIf config.programs.bash.enable cfg.shellAliases;
       fish.shellAliases = mkIf config.programs.fish.enable cfg.shellAliases;
     };

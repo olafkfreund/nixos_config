@@ -242,7 +242,6 @@ in
           '';
 
         shellIntegration = mkIf cfg.features.shellIntegration {
-          enableZshIntegration = true;
           enableBashIntegration = true;
         };
       };

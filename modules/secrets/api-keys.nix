@@ -322,13 +322,6 @@ in
     ];
 
     # Add to user shell initialization (for interactive sessions)
-    programs.zsh.interactiveShellInit = mkIf cfg.enableUserEnvironment ''
-      # Load API keys if available
-      if command -v load-api-keys >/dev/null 2>&1; then
-        eval "$(load-api-keys 2>/dev/null)"
-      fi
-    '';
-
     programs.bash.interactiveShellInit = mkIf cfg.enableUserEnvironment ''
       # Load API keys if available
       if command -v load-api-keys >/dev/null 2>&1; then

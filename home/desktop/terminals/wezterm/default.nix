@@ -25,7 +25,6 @@ in
 
       # Shell integration
       enableBashIntegration = true;
-      enableZshIntegration = true;
 
       # Configuration using Lua
       extraConfig = ''

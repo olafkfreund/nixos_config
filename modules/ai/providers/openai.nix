@@ -4,7 +4,7 @@
 , ...
 }:
 let
-  inherit (lib) mkOption mkIf mkAfter types;
+  inherit (lib) mkOption mkIf types;
   cfg = config.ai.providers.openai;
 in
 {
@@ -32,43 +32,5 @@ in
       OPENAI_API_KEY_FILE = "/run/secrets/api-openai";
       OPENAI_MODEL_DEFAULT = config.ai.providers.openai.defaultModel;
     };
-
-    # Shell integration for OpenAI
-    programs.zsh.interactiveShellInit = mkAfter ''
-      # OpenAI provider functions using tgpt (replacement for shell-gpt)
-      openai-chat() {
-        local model="''${1:-${config.ai.providers.openai.defaultModel}}"
-        local prompt="''${2:-}"
-        if [[ -f "/run/secrets/api-openai" ]]; then
-          export OPENAI_API_KEY="$(cat /run/secrets/api-openai)"
-          if [[ -n "$prompt" ]]; then
-            tgpt --provider openai --model "$model" "$prompt"
-          else
-            echo "Usage: openai-chat [model] <prompt>"
-          fi
-        else
-          echo "OpenAI API key not found"
-        fi
-      }
-
-      openai-code() {
-        local model="''${1:-${config.ai.providers.openai.defaultModel}}"
-        local prompt="''${2:-}"
-        if [[ -f "/run/secrets/api-openai" ]]; then
-          export OPENAI_API_KEY="$(cat /run/secrets/api-openai)"
-          if [[ -n "$prompt" ]]; then
-            tgpt --provider openai --model "$model" --code "$prompt"
-          else
-            echo "Usage: openai-code [model] <prompt>"
-          fi
-        else
-          echo "OpenAI API key not found"
-        fi
-      }
-
-      # Aliases for quick access
-      alias ai-openai='openai-chat'
-      alias code-openai='openai-code'
-    '';
   };
 }

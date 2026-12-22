@@ -391,7 +391,6 @@ in
           lsl = "exa -la";
           lt = "exa --tree";
           ll = mkDefault "exa -la";
-          # Use mkDefault for tree to avoid conflict with zsh.nix
           tree = mkDefault "exa --tree";
         })
 

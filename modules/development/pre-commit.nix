@@ -55,28 +55,5 @@ in
       pc-update = "pre-commit autoupdate";
       pc-clean = "pre-commit clean";
     };
-
-    # Add useful shell functions
-    programs.zsh.interactiveShellInit = ''
-      # Pre-commit helper functions
-      pc-init() {
-        if [ ! -f .pre-commit-config.yaml ]; then
-          echo "No .pre-commit-config.yaml found in current directory"
-          return 1
-        fi
-        pre-commit install
-        echo "Pre-commit hooks installed successfully"
-      }
-
-      pc-check() {
-        if [ -f .pre-commit-config.yaml ]; then
-          echo "Running pre-commit checks..."
-          pre-commit run --all-files
-        else
-          echo "No .pre-commit-config.yaml found"
-          return 1
-        fi
-      }
-    '';
   };
 }

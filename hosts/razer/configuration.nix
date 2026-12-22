@@ -304,8 +304,7 @@ in
       "ydotool" # /run/ydotoold/socket access for the voice-input client
       "libvirtd" # read-write libvirt socket; without it virt-manager gets "access denied by policy"
     ];
-    # Bash is the login shell (see modules/common/base-user.nix); zsh stays
-    # installed as the rollback path.
+    # Bash is the login shell (see modules/common/base-user.nix).
     shell = pkgs.bashInteractive;
     # hc (herdr-core) keeps agents running after logout (#2861).
     linger = username == "olafkfreund";

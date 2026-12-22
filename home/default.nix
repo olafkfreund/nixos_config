@@ -66,9 +66,6 @@
   home.sessionVariables.CLAUDE_CODE_SKIP_UPDATE_CHECK = "1";
 
   home.packages = [
-    # Predictive inline zsh autosuggestions. Wired up in home/shell/zsh.nix,
-    # which turns zsh's own autosuggestion widget off in favour of this.
-    pkgs.deja
     # Upstream's own binary. Two hops: we vendored 0.5.13, which could not
     # parse a scoped plugin name and refused to start (#1851), so we moved to
     # pkgs.opencode — and that build cannot run a prompt at all

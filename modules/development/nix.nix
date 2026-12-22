@@ -20,7 +20,6 @@ in
         pkgs.nixpkgs-lint
         pkgs.nix-update
         pkgs.nix-bash-completions
-        pkgs.nix-zsh-completions
         pkgs.nixos-container
         pkgs.nh
         pkgs.nvd

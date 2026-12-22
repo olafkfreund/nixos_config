@@ -94,9 +94,6 @@ in
     # have to type `rmux -f ~/.config/rmux/rmux.conf attach` each time,
     # or call `source-file` after attaching — rmux doesn't auto-load
     # XDG configs the way tmux does.
-    programs.zsh.shellAliases = {
-      rmux = "rmux -f ${rmuxConf}";
-    };
     programs.bash.shellAliases = {
       rmux = "rmux -f ${rmuxConf}";
     };
