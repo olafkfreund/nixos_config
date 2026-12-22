@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3884
 tiers:
   1: "standard — deletions in five files; each stock package is already built by nixpkgs, checked by builds"
