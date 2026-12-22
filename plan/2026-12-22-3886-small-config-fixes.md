@@ -79,17 +79,24 @@ Revert the commit and deploy.
 
 ## Deviations
 
-None yet.
+- The README also promised things `ai-cli` does not do (cost-based choice, switching, Ollama). Those lines are gone;
+  the client itself is issue 3891.
 
 ## Evidence
 
 - 1: 0662309610
 - 2: 0662309610
+- 3: 190e955517
 - 3: 0662309610
-- O1: `az version` from the built package → `bastion` 1.4.3, `fzf` 1.0.2, `k8s-extension` 1.7.0
-- O2: `nix eval` of `xdg.desktopEntries` for `obsidian` → p510 false, p620 true
-- O3: `grep` for the removed helper names in the README → none left
+- O1: `<built package>/bin/az version` → `bastion` 1.4.3, `fzf` 1.0.2, `k8s-extension` 1.7.0
+- O2: `nix eval ...xdg.desktopEntries --apply 'e: e ? obsidian'` → p510 false, p620 true
+- O3: `grep -nE <removed helper names> modules/ai/providers/README.md` → none left
 
 ## Review triage
 
-None yet.
+- codex-diff r1: 5 findings
+- codex-diff r1 F1 a bare `ai` example was left => fixed (190e955517)
+- codex-diff r1 F2 `-p ollama` cannot complete a request => fixed (190e955517)
+- codex-diff r1 F3 `--cost-optimize` does nothing => fixed (190e955517)
+- codex-diff r1 F4 no provider means highest priority, not the default => fixed (190e955517)
+- codex-diff r1 F5 the formatter reflowed the tool-edited app list => fixed (190e955517)
