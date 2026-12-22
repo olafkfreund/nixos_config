@@ -132,7 +132,7 @@ ai-cli --status
 
 Example output:
 
-```
+```text
 AI Provider Status
 ==================
 Default provider: openai
@@ -159,7 +159,7 @@ API Keys:
 
 ### Configuration Flow
 
-```
+```text
 Host Configuration
     ↓
 Feature Flags (features.ai.providers)
@@ -173,7 +173,7 @@ CLI Tools (ai-cli, ai-chat)
 
 ### Module Structure
 
-```
+```text
 modules/ai/providers/
 ├── default.nix          # Main provider configuration
 ├── openai.nix          # OpenAI-specific setup
