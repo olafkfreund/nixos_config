@@ -52,6 +52,12 @@
     ../../../modules/desktop/hyprimate.nix
   ];
 
+  # nixarchy-clone, a test desktop signed in as the owner (olafkfreund/nixarchy#2377).
+  home-manager.users.olafkfreund.programs.ai-mirror.testDesktop = {
+    enable = true;
+    chromeProfile = "Profile 2";
+  };
+
   # WhatsApp in Nixi (nixoarchy-snowflake#126): the bridge unit, started by Nixi's setting. razer pairs as its own linked device.
   home-manager.users.olafkfreund.services.nixi.companion.whatsapp = {
     enable = true;

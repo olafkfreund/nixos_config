@@ -59,6 +59,11 @@
     ../../../modules/desktop/hyprimate.nix
   ];
 
+  # nixarchy-clone, a test desktop signed in as the owner (olafkfreund/nixarchy#2377).
+  home-manager.users.olafkfreund.programs.ai-mirror.testDesktop = {
+    enable = true;
+  };
+
   features.hyprimate.enable = true;
 
   # Phone calls on this host through Nixi's handset (nixoarchy-snowflake#115).
