@@ -9,7 +9,6 @@ The unified AI provider system provides a seamless interface for working with mu
 - **Cost Optimization**: Choose providers based on cost efficiency
 - **Priority-based Selection**: Configure provider priorities
 - **Unified CLI**: Single command interface for all providers
-- **Shell Integration**: Enhanced shell functions and aliases
 - **Provider Switching**: Runtime switching between providers
 
 ## 🚀 Quick Start
@@ -83,75 +82,21 @@ ai-cli -p openai -M
 ai-switch anthropic
 ```
 
-## 🔧 Shell Integration
-
-### Quick Functions
+### Common tasks
 
 ```bash
-# Quick access with default provider
-ai "Hello, world!"
+# Default provider (`ai-chat` is the same command)
+ai-cli "Hello, world!"
 
-# Fallback-enabled query
-ai-fallback "Complex task"
+# Try the next provider if one fails
+ai-cli --fallback "Complex task"
 
-# Cost-optimized query
-ai-cost "Generate content"
+# Let cost decide the provider
+ai-cli --cost-optimize "Generate content"
 
-# Provider-specific shortcuts
-ai-openai "OpenAI specific task"
-ai-claude "Claude specific task"
-ai-gemini "Gemini specific task"
-ai-ollama "Local model task"
-```
-
-### Provider Management
-
-```bash
-# List providers
-ai-providers
-
-# List models for current default provider
-ai-models
-
-# List models for specific provider
-ai-models anthropic
-
-# Show status
-ai-status
-```
-
-### Specialized Functions
-
-#### Claude/Anthropic
-
-```bash
-claude-chat "model" "prompt"
-claude-code "model" "code prompt"
-claude-analyze "/path/to/file"
-```
-
-#### OpenAI
-
-```bash
-openai-chat "model" "prompt"
-openai-code "model" "code prompt"
-```
-
-#### Gemini
-
-```bash
-gemini-chat "model" "prompt"
-gemini-vision "/path/to/image.jpg" "describe"
-gemini-translate "text" "target_language"
-```
-
-#### Ollama
-
-```bash
-ollama-chat "model" "prompt"
-ollama-models
-ollama-pull "model_name"
-ollama-status
+# One provider, or one model
+ai-cli -p gemini "Gemini specific task"
+ai-cli -p ollama -m "model" "Local model task"
 ```
 
 ## ⚙️ Configuration
@@ -323,7 +268,7 @@ echo "Explain quantum computing" | ai-cli -p gemini
 
    ```bash
    systemctl start ollama
-   ollama-status
+   ollama list
    ```
 
 3. **Provider Timeout**
