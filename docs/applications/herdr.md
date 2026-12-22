@@ -416,7 +416,7 @@ herdr-team down <task> [member] [--force]
 
 ## Claude agent teams
 
-Inside herdr, `claude` is a bash/zsh function (set in
+Inside herdr, `claude` is a bash function (set in
 `home/development/herdr.nix`) that runs `herdr-claude-teams`. It puts a `tmux`
 shim on `PATH` that turns Claude Code's tmux calls into herdr socket calls.
 

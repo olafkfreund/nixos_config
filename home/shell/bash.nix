@@ -30,7 +30,7 @@ let
 
   # Abbreviations: expanded in place when you hit Space, so history records the
   # real command instead of the shorthand. Ported verbatim from the zsh-abbr
-  # block that used to live in home/shell/zsh-enhancements.nix.
+  # block of the zsh config removed in #3877.
   abbreviations = {
     # git
     gst = "git status";
@@ -98,9 +98,19 @@ in
     # is itself shell-agnostic — the zsh plugin was only ever aliases over it.
     # We take the binary and define the aliases ourselves below.
     zsh-forgit
+    dust
+    delta
   ];
 
   programs.zoxide.enableBashIntegration = true;
+
+  programs.eza = {
+    enable = true;
+    icons = "auto";
+    git = true;
+  };
+
+  programs.lazygit.enable = true;
 
   programs.bash = {
     enable = true;

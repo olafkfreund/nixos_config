@@ -19,7 +19,7 @@ This directory contains configurations for shells and terminal utilities managed
 - `tmux/` - tmux terminal multiplexer configuration
 - `yazi/` - Terminal file manager configuration
 - `zoxide/` - Smart directory navigation
-- `zsh.nix` - Zsh shell configuration with plugins and settings
+- `bash.nix` - Bash shell configuration with flyline, aliases and functions
 
 ## Usage
 

@@ -100,47 +100,6 @@ in
       }
     '';
 
-    # Add convenient shell functions for zsh
-    programs.zsh.initContent = mkIf config.programs.zsh.enable ''
-      # Take screenshot of selected region and save to file
-      screenshot() {
-        local filename="${savePath}/screenshot-$(date +%Y%m%d-%H%M%S).png"
-        grim -g "$(slurp)" "$filename" && echo "Screenshot saved: $filename"
-      }
-
-      # Take screenshot, save to file, and copy to clipboard
-      screenshot-clip() {
-        local filename="${savePath}/screenshot-$(date +%Y%m%d-%H%M%S).png"
-        grim -g "$(slurp)" "$filename" && wl-copy < "$filename" && echo "Screenshot saved: $filename (copied to clipboard)"
-      }
-
-      # Take screenshot and open in annotation editor
-      screenshot-edit() {
-        ${if enableAnnotation then ''
-          local filename="${savePath}/screenshot-$(date +%Y%m%d-%H%M%S).png"
-          grim -g "$(slurp)" - | swappy -f - -o "$filename"
-        '' else ''
-          echo "Annotation editor disabled."
-          screenshot
-        ''}
-      }
-
-      # Take full screenshot (all monitors)
-      screenshot-full() {
-        local filename="${savePath}/screenshot-$(date +%Y%m%d-%H%M%S).png"
-        grim "$filename" && echo "Full screenshot saved: $filename"
-      }
-
-      # Take screenshot of specific monitor
-      screenshot-monitor() {
-        local monitor=$(slurp -o)
-        if [ -n "$monitor" ]; then
-          local filename="${savePath}/screenshot-$(date +%Y%m%d-%H%M%S).png"
-          grim -o "$monitor" "$filename" && echo "Monitor screenshot saved: $filename"
-        fi
-      }
-    '';
-
     # Configure swappy if enabled
     xdg.configFile."swappy/config" = mkIf enableAnnotation {
       text = ''

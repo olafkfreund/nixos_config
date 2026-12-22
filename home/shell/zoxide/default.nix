@@ -3,7 +3,7 @@
 , ...
 }:
 let
-  inherit (lib) mkIf mkAfter;
+  inherit (lib) mkIf;
   cfg = config.features.cli;
 in
 {
@@ -11,8 +11,6 @@ in
     programs.zoxide = {
       enable = true;
       enableBashIntegration = true;
-      # Disable auto-integration to manually initialize at the end of zshrc
-      enableZshIntegration = false;
       options = [ "--cmd cd" ];
     };
 
@@ -21,12 +19,5 @@ in
     # db version, missing shell hook, etc). Documented escape hatch in
     # zoxide's source: https://github.com/ajeetdsouza/zoxide
     home.sessionVariables._ZO_DOCTOR = "0";
-
-    # Manually initialize zoxide at the very end of zsh configuration
-    # This ensures it loads after all hooks and other integrations
-    programs.zsh.initContent = mkAfter ''
-      # Initialize zoxide (must be at the end of configuration)
-      eval "$(${config.programs.zoxide.package}/bin/zoxide init zsh --cmd cd)"
-    '';
   };
 }

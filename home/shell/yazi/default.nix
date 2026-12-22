@@ -14,7 +14,6 @@ in
       shellWrapperName = "y";
       package = pkgs.yazi;
       enableBashIntegration = true;
-      enableZshIntegration = true;
       settings = {
         log = {
           enabled = false;

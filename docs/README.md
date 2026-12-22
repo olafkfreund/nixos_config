@@ -19,7 +19,7 @@ Anti-patterns to avoid, review checklist, and community-aligned
 practices. Read before opening a PR.
 
 `UPDATE-DEPLOY.md`
-Reference for `just update-commit-deploy` and the `nhs` / `nhsb` zsh
+Reference for `just update-commit-deploy` and the `nhs` / `nhsb` shell
 shortcuts. Idiot-proof flake-lock bump + commit + push + build + switch
 flow, including remote hosts and offline-host pre-builds.
 

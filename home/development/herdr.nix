@@ -281,12 +281,10 @@ in
       Install.WantedBy = [ "graphical-session.target" ];
     };
 
-    # Login shell and herdr panes are bash; zsh gets the same function.
     programs.bash.initExtra = lib.mkMerge [
       claudeLauncher
       (lib.mkIf cfg.enable (lib.mkOrder 50 "source ${hcArgvGuard}"))
     ];
-    programs.zsh.initContent = claudeLauncher;
 
     # herdr-core (hc), the runtime behind herdr-app. hc only reads this file.
     xdg.configFile."herdr-core/config.toml".text = ''

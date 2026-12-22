@@ -75,7 +75,7 @@ T          # Smart session manager (tmux-sessionizer)
 
 # Prefix-free session access
 Alt+s      # Quick session chooser
-Ctrl+f     # Launch tmux-sessionizer (from zsh)
+Ctrl+f     # Launch tmux-sessionizer (from bash)
 ```
 
 ### Copy Mode
@@ -263,7 +263,7 @@ tmux-sessionizer --help
 
 ### Integration Points
 
-- **Zsh keybinding**: `Ctrl+F` launches sessionizer
+- **Bash keybinding**: `Ctrl+F` launches sessionizer
 - **fzf integration**: Beautiful project selection interface
 - **eza previews**: Tree view of project contents
 - **Smart session naming**: Automatic tmux-compatible names
@@ -272,7 +272,7 @@ tmux-sessionizer --help
 
 ### Shell Integration
 
-- **Zsh integration**: Seamless with enhanced zsh configuration
+- **Bash integration**: Seamless with the bash configuration
 - **Starship compatibility**: Prompt works correctly in tmux
 - **Environment passing**: Proper environment variable inheritance
 

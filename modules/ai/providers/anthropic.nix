@@ -4,7 +4,7 @@
 , ...
 }:
 let
-  inherit (lib) mkOption mkIf mkAfter types;
+  inherit (lib) mkOption mkIf types;
   cfg = config.ai.providers.anthropic;
 in
 {
@@ -52,65 +52,5 @@ in
         mode = "0755";
       };
     };
-
-    # Shell integration for Anthropic Claude
-    programs.zsh.interactiveShellInit = mkAfter ''
-      # Anthropic Claude provider functions
-      claude-chat() {
-        local model="''${1:-${config.ai.providers.anthropic.defaultModel}}"
-        local prompt="''${2:-}"
-        if [[ -f "/run/secrets/api-anthropic" ]]; then
-          export ANTHROPIC_API_KEY="$(cat /run/secrets/api-anthropic)"
-          if command -v aichat >/dev/null 2>&1; then
-            if [[ -n "$prompt" ]]; then
-              aichat --model "claude:$model" "$prompt"
-            else
-              aichat --model "claude:$model"
-            fi
-          else
-            echo "aichat not available for Claude integration"
-          fi
-        else
-          echo "Anthropic API key not found"
-        fi
-      }
-
-      claude-code() {
-        local model="''${1:-${config.ai.providers.anthropic.defaultModel}}"
-        local prompt="''${2:-}"
-        if [[ -f "/run/secrets/api-anthropic" ]]; then
-          export ANTHROPIC_API_KEY="$(cat /run/secrets/api-anthropic)"
-          if command -v aichat >/dev/null 2>&1; then
-            if [[ -n "$prompt" ]]; then
-              aichat --model "claude:$model" --role code "$prompt"
-            else
-              aichat --model "claude:$model" --role code
-            fi
-          else
-            echo "aichat not available for Claude integration"
-          fi
-        else
-          echo "Anthropic API key not found"
-        fi
-      }
-
-      # Claude-specific utilities
-      claude-analyze() {
-        local file="$1"
-        local model="''${2:-${config.ai.providers.anthropic.defaultModel}}"
-        if [[ -f "$file" && -f "/run/secrets/api-anthropic" ]]; then
-          export ANTHROPIC_API_KEY="$(cat /run/secrets/api-anthropic)"
-          echo "Analyzing file: $file with Claude"
-          aichat --model "claude:$model" "Please analyze this file:" < "$file"
-        else
-          echo "File not found or Anthropic API key missing"
-        fi
-      }
-
-      # Aliases for quick access
-      alias ai-claude='claude-chat'
-      alias code-claude='claude-code'
-      alias analyze-claude='claude-analyze'
-    '';
   };
 }

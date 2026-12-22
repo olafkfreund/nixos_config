@@ -1,5 +1,5 @@
 # Enhanced Modern Tmux Configuration
-# Optimized for speed, maintainability, and seamless integration with Zsh/Starship
+# Optimized for speed, maintainability, and seamless integration with Bash/Starship
 { config
 , lib
 , pkgs

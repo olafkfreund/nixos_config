@@ -3,8 +3,6 @@ _: {
     ./scripts.nix
     ./lf/default.nix
     ./bash.nix
-    ./zsh.nix
-    ./zsh-ai-cmd.nix # AI-powered shell command suggestions
     ./splashboard # Terminal splash screen on shell startup
     ./gogcli # gogcli collector feeding splashboard email/tasks/events widgets
     ./starship/default.nix

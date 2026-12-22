@@ -1,6 +1,7 @@
 # Direnv Configuration
 
-This directory contains the configuration for [direnv](https://direnv.net/), a tool that loads and unloads environment variables depending on the current directory.
+This directory contains the configuration for [direnv](https://direnv.net/), a tool that loads and unloads
+environment variables depending on the current directory.
 
 ## Overview
 
@@ -12,7 +13,7 @@ Direnv is integrated with your NixOS configuration to enable:
 
 ## Features
 
-- Integration with both bash and zsh shells
+- Integration with bash
 - Support for Nix development environments (via nix-direnv)
 - Automatic activation/deactivation when entering/leaving directories with `.envrc` files
 
@@ -37,7 +38,7 @@ export DATABASE_URL="postgres://localhost:5432/mydb"
 layout python  # Activate Python virtualenv
 ```
 
-Direnv is activated in both your bash and zsh configurations:
+Direnv is activated in your bash configuration:
 
 ```bash
 eval "$(direnv hook bash)"

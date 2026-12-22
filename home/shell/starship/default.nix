@@ -13,12 +13,7 @@ in
     programs.starship = {
       enable = true;
       # custom settings
-      # Both shells get the prompt: bash is the login shell (see
-      # modules/common/base-user.nix), zsh stays configured as the fallback.
-      # The starship config below is entirely shell-agnostic — its `shell`
-      # module already carries a bash_indicator — so nothing else changes.
       enableBashIntegration = true;
-      enableZshIntegration = true;
       settings = {
         add_newline = true;
         format = lib.concatStrings [
@@ -140,7 +135,6 @@ in
         };
 
         shell = {
-          zsh_indicator = "zsh";
           bash_indicator = "bash";
           powershell_indicator = "pwsh";
           unknown_indicator = "shell";

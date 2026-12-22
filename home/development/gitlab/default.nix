@@ -113,10 +113,9 @@ in
       };
 
       # Shell aliases and functions for GitLab workflows
-      zsh = {
+      bash = {
         shellAliases = mkIf cfg.enable {
           # GitLab CLI shortcuts
-          "gl" = "glab";
           "glr" = "glab repo";
           "glc" = "glab repo clone";
           "glv" = "glab repo view";
@@ -134,7 +133,7 @@ in
         };
 
         # Additional shell configuration for GitLab workflows
-        initContent = mkIf cfg.enable ''
+        initExtra = mkIf cfg.enable ''
           # GitLab workflow functions
           gitlab-clone() {
             if [[ $# -eq 0 ]]; then

@@ -65,18 +65,6 @@ in
 
     package = mkPackageOption pkgs "splashboard" { };
 
-    enableZshIntegration = mkOption {
-      type = types.bool;
-      default = true;
-      description = ''
-        Wire `eval "$(splashboard init zsh)"` into the zsh init.
-
-        The hook renders a TUI dashboard on every new interactive shell and
-        on `cd` into a directory. Set to false to install the binary but
-        skip the init hook (you can still invoke `splashboard` manually).
-      '';
-    };
-
     enableBashIntegration = mkOption {
       type = types.bool;
       default = true;
@@ -144,8 +132,7 @@ in
         dashboards still render).
 
         The token is read when the wrapper runs, NOT at evaluation time, so
-        it never lands in the Nix store. Matches the zsh-ai-cmd pattern used
-        elsewhere in this repo.
+        it never lands in the Nix store.
       '';
     };
   };
@@ -180,7 +167,7 @@ in
 
     # Wire the init eval after Starship and other prompt setup so the
     # splash renders against a fully-configured shell. Use mkAfter so the
-    # hook lands at the end of programs.zsh.initContent.
+    # hook lands at the end of programs.bash.initExtra.
     #
     # Opt-out env vars are handled by splashboard itself, not declaratively:
     #   - CI=1                 — auto-detected in CI environments
@@ -190,13 +177,6 @@ in
     # Per-repo overrides live at ./.splashboard/dashboard.toml. Splashboard
     # gates these via ~/.splashboard/trust.toml (prompts on first entry to
     # an untrusted dir).
-    programs.zsh.initContent = mkIf cfg.enableZshIntegration (mkAfter ''
-      # ========================================
-      # splashboard — shell startup dashboard
-      # ========================================
-      eval "$(${baseNameOf (getExe cfg.package)} init zsh)"
-    '');
-
     programs.bash.initExtra = mkIf cfg.enableBashIntegration (mkAfter ''
       # ========================================
       # splashboard — shell startup dashboard

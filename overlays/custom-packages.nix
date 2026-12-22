@@ -2,7 +2,6 @@ final: _prev: {
   aerion = final.callPackage ../pkgs/aerion { };
   glim = final.callPackage ./glim { };
   intune-portal = final.callPackage ../pkgs/intune-portal { };
-  zsh-ai-cmd = final.callPackage ../pkgs/zsh-ai-cmd { };
   claude-code-native = final.callPackage ../pkgs/claude-code-native { };
   codex-bin = final.callPackage ../pkgs/codex-bin { };
   # One version of each agent CLI for every consumer, nixarchy's included (#2501).

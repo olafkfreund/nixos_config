@@ -27,7 +27,6 @@ with builtins; let
       ln = config.lib.file.mkOutOfStoreSymlink;
       links = [
         ".bashrc"
-        ".zshrc"
         ".config/nushell"
         ".config/nvim"
         ".config/nix"
@@ -69,7 +68,6 @@ with builtins; let
     "/usr/local/bin"
     "${pkgs.nix}/bin"
     "${pkgs.nushell}/bin"
-    "${pkgs.zsh}/bin"
   ];
 
   shPath =
@@ -92,12 +90,6 @@ in
     foldl' (x: y: x // y) { } (attrValues links);
 
   programs.bash.initExtra = ''
-    if [[ -f "/run/.containerenv" ]]; then
-      export PATH="${concatStringsSep ":" shPath}"
-    fi
-  '';
-
-  programs.zsh.initContent = ''
     if [[ -f "/run/.containerenv" ]]; then
       export PATH="${concatStringsSep ":" shPath}"
     fi

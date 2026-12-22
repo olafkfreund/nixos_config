@@ -102,7 +102,7 @@ build, switch) — works for local and remote hosts, refuses to run with
 a dirty tree, and never orphans a lock:
 
 ```bash
-nhs                           # current host, nixpkgs scope (zsh shortcut)
+nhs                           # current host, nixpkgs scope (shell shortcut)
 nhs razer                     # remote deploy via SSH (nh --target-host)
 nhs p510 all                  # update all flake inputs, deploy p510
 nhs razer home-manager        # bump a single input
@@ -152,7 +152,7 @@ just deploy                     # Local switch
 just <host>                     # Build + switch a specific host
 just quick-deploy <host>        # Deploy only if the closure changed
 just update-commit-deploy <host> [scope]   # See docs/UPDATE-DEPLOY.md
-nhs [host] [scope]              # zsh shortcut for the above
+nhs [host] [scope]              # shell shortcut for the above
 
 # Maintenance
 just cleanup                    # GC old generations

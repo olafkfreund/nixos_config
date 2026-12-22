@@ -168,10 +168,10 @@ git -C ~/.config/nixos merge --ff-only --no-overwrite-ignore <deployed-commit>
 
 ## The `nhs` shortcut
 
-`nhs` is a zsh function defined in `home/shell/zsh.nix`. It wraps `just update-commit-deploy` so the muscle-memory
+`nhs` is a bash function defined in `home/shell/bash.nix`. It wraps `just update-commit-deploy` so the muscle-memory
 alias works the same way from any directory:
 
-```zsh
+```bash
 nhs() {
   (cd ~/.config/nixos && just update-commit-deploy "$@")
 }
@@ -260,7 +260,7 @@ the `main` branch on GitHub, not the local checkout, with
 
 - `scripts/update-commit-deploy.sh` — the script (`--no-deploy` flag for stage 1)
 - `Justfile` — `update-commit-deploy` and `update-commit` recipes
-- `home/shell/zsh.nix` — `nhs` and `nhsb` functions
+- `home/shell/bash.nix` — `nhs` and `nhsb` functions
 
 ## Related
 

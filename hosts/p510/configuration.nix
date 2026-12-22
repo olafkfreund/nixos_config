@@ -431,8 +431,7 @@ in
     isNormalUser = true;
     description = vars.fullName;
     extraGroups = vars.userGroups;
-    # Bash is the login shell (see modules/common/base-user.nix); zsh stays
-    # installed as the rollback path.
+    # Bash is the login shell (see modules/common/base-user.nix).
     shell = pkgs.bashInteractive;
     packages = with pkgs; [
       vim
