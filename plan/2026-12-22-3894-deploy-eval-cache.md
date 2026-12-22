@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3894
 tiers:
   1: "standard — two commands swapped for ones with the same output, with a regression test; no lease or guard changes"
