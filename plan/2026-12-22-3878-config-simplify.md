@@ -85,13 +85,27 @@ download cache, moved to issue 3879 after the plan review.
 - Step 1 also drops two tips from `productivity-help` that name `task` and `timew`, which are not installed, and
   leftover blank lines and comments in the two generated scripts.
 - p510 keeps the Obsidian launcher entry from `home/desktop/com.nix`, which is outside this plan. Issue 3880.
+- Review findings F1 to F4 and F7 were settled by moving the cache prune out of this plan to issue 3879.
 
 ## Evidence
 
-- 1: `nix eval --json .#nixosConfigurations.HOST.config --apply SNAPSHOT` before and after → on p620 and razer only the duplicate obsidian package, the two edited scripts and the generated font list differ
-- 2: `nix eval --json .#nixosConfigurations.razer.config --apply SNAPSHOT` before and after → max-jobs auto, cores 0, both times
+- 1: `nix eval --json .#nixosConfigurations.HOST.config --apply SNAPSHOT, before and after` → on p620 and razer only the duplicate obsidian package, the two edited scripts and the generated font list differ
+- 2: `nix eval --json .#nixosConfigurations.razer.config --apply SNAPSHOT, before and after` → max-jobs auto, cores 0, both times
+- 2: `just test-host p620, just test-host razer` → both exit 0
 - O1: `diff before-p620.json after-p620.json` → aliases, variables, executable flags and every other file identical, same for razer
 - O2: `jq over after-HOST.json` → p620 and razer have the system package, quick-note and the help lines; p510 has none of them
 - O3: `jq .nix after-razer.json` → auto and 0, same as before
 
 ## Review triage
+
+- codex r1: 7 findings
+- codex r1 F1 [blocker] root would prune a folder the owner can replace => fixed (6dd8c650a)
+- codex r1 F2 [blocker] a process check does not lock out a running nix => fixed (6dd8c650a)
+- codex r1 F3 [blocker] privileged deletion is heavy work => fixed (6dd8c650a)
+- codex r1 F4 [blocker] a missing cache folder breaks the sandboxed unit => fixed (6dd8c650a)
+- codex r1 F5 [blocker] check the Obsidian package and helpers separately => fixed (6dd8c650a)
+- codex r1 F6 [blocker] compare script contents and flags, not only names => fixed (6dd8c650a)
+- codex r1 F7 [blocker] a manual start does not prove the timer => fixed (6dd8c650a)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 evidence lines for steps 1 and 2 not in the format CI accepts => fixed (plan/2026-12-22-3878-config-simplify.md)
+- codex-diff r1 F2 review rounds not recorded => fixed (plan/2026-12-22-3878-config-simplify.md)
