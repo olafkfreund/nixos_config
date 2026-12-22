@@ -96,3 +96,7 @@ path-scoped rule in `.claude/rules/desktop.md`.
   all panes shared the cgroup of the terminal that started herdr, so when p620 ran out of memory systemd-oomd killed
   that cgroup and with it the herdr server and every agent (2026-11-15). Panes opened before a deploy keep the old
   cgroup until reopened.
+- At boot, login waits for Home Manager, which skips its work when the same generation finished cleanly before and
+  no activation has started since (`modules/system/home-manager-boot.nix`, #3888). A reboot therefore no longer repairs
+  a managed file that was changed by hand: run `sudo systemctl restart home-manager-<user>.service` for that. A deploy
+  that changes the generation, a failed run and a crash halfway are all followed by a full run.
