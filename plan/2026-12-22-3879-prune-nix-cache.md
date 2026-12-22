@@ -94,11 +94,21 @@ Revert the commit and deploy. The cache itself needs no rollback: Nix downloads 
 
 ## Deviations
 
-None yet.
+- Root's unit sets `HOME=/root` and uses `BindPaths` for its cache.
+- The user unit also needs `ReadOnlyPaths=%h`: `ProtectSystem=strict` leaves the home directory writable there.
+- The folder being deleted has one fixed name, so that nothing else with a similar name is ever removed.
 
 ## Evidence
 
-None yet.
+- 1: e56d106c8
+- 1: `nix build .#checks.x86_64-linux.nix-cache-prune -L` → rc 0
+- 1: `the same test with the symlink check removed` → fails in the symlink case, as it should
+- 2: `markdownlint AGENTS.md docs/architecture/infrastructure-notes.md` → rc 0
+- O1: `nix build .#checks.x86_64-linux.nix-cache-prune -L` → 2,001 packs removed for root and for a user
+- O2: `nix build .#checks.x86_64-linux.nix-cache-prune -L` → 2,000 packs and a missing cache kept, Result=success
+- O3: `nix build .#checks.x86_64-linux.nix-cache-prune -L` → the user's cache is not visible in root's unit
+- O1: `just test-host p620` → rc 0
+- O1: `just test-host razer` → rc 0
 
 ## Review triage
 
@@ -108,5 +118,8 @@ None yet.
 - codex r1 F3 [blocker] the O3 test permits a false pass => fixed (plan/2026-12-22-3879-prune-nix-cache.md)
 - codex r1 F4 the user sandbox needs an enforcement check => fixed (plan/2026-12-22-3879-prune-nix-cache.md)
 - codex r1 F5 O4 is only proven after the deploy => fixed (plan/2026-12-22-3879-prune-nix-cache.md)
-
-F2: the network limit is now stated. The tier stays standard: the cache can always be downloaded again.
+- codex-diff r1: 4 findings
+- codex-diff r1 F1 [blocker] a link at /root/.cache could aim root at another home => rejected: only root can make it
+- codex-diff r1 F2 [blocker] cleanup matches any name with the prefix => fixed (38329c501)
+- codex-diff r1 F3 a linked objects folder is counted => fixed (e56d106c8)
+- codex-diff r1 F4 the root symlink test had a target the unit cannot see => fixed (38329c501)
