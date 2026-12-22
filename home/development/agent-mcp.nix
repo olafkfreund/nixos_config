@@ -50,6 +50,9 @@ let
         enabled = team.agyTarget;
         allow_unverified = true;
         binary = "${antigravityGuard.binary}";
+      } // lib.optionalAttrs (host == "p510") {
+        # The owner signs in to agy there over ssh, and agy finds that login only when it sees an ssh session.
+        extra_env = [ "SSH_CONNECTION" ];
       };
     };
     policy = {
@@ -142,7 +145,7 @@ in
           "REPROBE_GH=${agyConfig.probeGh}"
           "REPROBE_BUS=${busPost}"
           "REPROBE_AGY=${if team.agyTarget && agyConfig.enable then "1" else "0"}"
-        ];
+        ] ++ lib.optional (host == "p510") "SSH_CONNECTION=reprobe"; # as extra_env above: any value finds agy's login
         TimeoutStartSec = "45min";
         NoNewPrivileges = true;
         PrivateTmp = true;
