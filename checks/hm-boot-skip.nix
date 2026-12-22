@@ -64,6 +64,7 @@ pkgs.testers.runNixOSTest {
     unit = "home-manager-alice.service"
     home = "/home/alice"
     roots = f"{home}/.local/state/home-manager/gcroots"
+    record = f"{home}/.local/state/home-manager/last-complete"
 
     def read(command):
         return machine.succeed(command).strip()
@@ -191,16 +192,22 @@ pkgs.testers.runNixOSTest {
         damage()
         repaired_by_boot()
 
-    with subtest("(g) a newer generation that failed halfway"):
-        machine.fail(switch("broken"))
+    def fail_halfway(name):
+        default = read(f"readlink {roots}/current-home")
+        machine.fail(switch(name))
         state(failed=True)
-        assert read(f"cat {home}/managed") == "broken"
+        assert read(f"cat {home}/managed") == name
+        # So only the record or the folder's change time can tell the next boot about this run.
+        assert read(f"readlink {roots}/current-home") == default
+        machine.fail(f"test -L {roots}/new-home")
+
+    with subtest("(g) a newer generation that failed halfway"):
+        fail_halfway("broken")
         repaired_by_boot()
 
     with subtest("(h) a generation without the check that failed halfway"):
-        machine.fail(switch("legacy"))
-        state(failed=True)
-        assert read(f"cat {home}/managed") == "legacy"
+        fail_halfway("legacy")
+        machine.succeed(f"test -e {record}")
         repaired_by_boot()
 
     with subtest("(i) a crash halfway"):
@@ -218,12 +225,14 @@ pkgs.testers.runNixOSTest {
 
     with subtest("(j) the clock set back"):
         machine.succeed("date -s '-1 hour'")
-        machine.fail(switch("broken"))
-        assert read(f"cat {home}/managed") == "broken"
+        fail_halfway("legacy")
+        machine.succeed(f"test -e {record}")
         repaired_by_boot()
 
     with subtest("(k) a leftover new-home link"):
         machine.succeed(f"su - alice -c 'ln -s $(readlink {roots}/current-home) {roots}/new-home'")
+        # Making the link changed the folder's time: put that in the record, so only the link itself is left to notice.
+        machine.succeed(f"sed -i \"2s/.*/$(stat -c '%z %i' {roots})/\" {record}")
         damage()
         repaired_by_boot()
 
