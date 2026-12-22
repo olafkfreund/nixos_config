@@ -89,11 +89,11 @@ download cache, moved to issue 3879 after the plan review.
 
 ## Evidence
 
-- 1: `nix eval --json .#nixosConfigurations.HOST.config --apply SNAPSHOT, before and after` → on p620 and razer only the duplicate obsidian package, the two edited scripts and the generated font list differ
-- 2: `nix eval --json .#nixosConfigurations.razer.config --apply SNAPSHOT, before and after` → max-jobs auto, cores 0, both times
+- 1: `diff before-HOST.json after-HOST.json` → only the duplicate package, two edited scripts and a font list differ
+- 2: `nix eval razer nix.settings, before and after` → max-jobs auto and cores 0 both times
 - 2: `just test-host p620, just test-host razer` → both exit 0
-- O1: `diff before-p620.json after-p620.json` → aliases, variables, executable flags and every other file identical, same for razer
-- O2: `jq over after-HOST.json` → p620 and razer have the system package, quick-note and the help lines; p510 has none of them
+- O1: `diff before-HOST.json after-HOST.json` → aliases, variables, flags and all other files identical
+- O2: `jq over after-HOST.json` → p620 and razer have package, quick-note and help lines; p510 has none
 - O3: `jq .nix after-razer.json` → auto and 0, same as before
 
 ## Review triage
