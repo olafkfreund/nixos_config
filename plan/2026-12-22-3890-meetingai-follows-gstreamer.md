@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3890
 tiers:
   1: "light — one follows line and the lock change it causes, checked by host builds"
