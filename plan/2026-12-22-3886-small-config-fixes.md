@@ -83,7 +83,12 @@ None yet.
 
 ## Evidence
 
-None yet.
+- 1: 0662309610
+- 2: 0662309610
+- 3: 0662309610
+- O1: `az version` from the built package → `bastion` 1.4.3, `fzf` 1.0.2, `k8s-extension` 1.7.0
+- O2: `nix eval` of `xdg.desktopEntries` for `obsidian` → p510 false, p620 true
+- O3: `grep` for the removed helper names in the README → none left
 
 ## Review triage
 
