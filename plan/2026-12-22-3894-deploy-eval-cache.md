@@ -72,7 +72,11 @@ None yet.
 
 ## Evidence
 
-None yet.
+- 1: 8187b548f
+- O1: `time nix path-info --derivation .#…razer…toplevel` → 0.12 s, was 58 s
+- O1: `time nix-store --query --outputs $(nix path-info --derivation …)` → 0.17 s, was 66 s
+- O2: `nix eval --raw ….drvPath` → the same two paths as the new commands
+- O2: `just test-guards` → rc 0
 
 ## Review triage
 
