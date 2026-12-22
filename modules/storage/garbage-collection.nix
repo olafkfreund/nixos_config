@@ -9,6 +9,33 @@ let
   inherit (lib) mkOption mkIf mkEnableOption types;
   cfg = config.storage.garbageCollection;
   flock = "${pkgs.util-linux}/bin/flock";
+  cachePruneTimer = {
+    description = "Weekly Nix download cache prune";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "weekly";
+      Persistent = true;
+      RandomizedDelaySec = "1h";
+    };
+  };
+  cachePruneScript = pkgs.writeShellScript "nix-cache-prune" ''
+    set -euo pipefail
+    shopt -s nullglob
+    nix_cache="$HOME/.cache/nix"
+    cache="$nix_cache/tarball-cache-v2"
+    [ -d "$nix_cache" ] && [ ! -L "$nix_cache" ] || exit 0
+    # The one name this script renames to; an interrupted run can leave it behind.
+    stale="$cache.pruning"
+    ${pkgs.coreutils}/bin/rm -rf -- "$stale"
+    # Do not follow symlinks; treat missing or non-directory targets as nothing to do.
+    [ ! -L "$cache" ] && [ -d "$cache" ] || exit 0
+    pack_dir="$cache/objects/pack"
+    [ ! -L "$cache/objects" ] && [ ! -L "$pack_dir" ] && [ -d "$pack_dir" ] || exit 0
+    packs=("$pack_dir"/*.pack)
+    [ "''${#packs[@]}" -gt 2000 ] || exit 0
+    ${pkgs.coreutils}/bin/mv -T -- "$cache" "$stale"
+    ${pkgs.coreutils}/bin/rm -rf -- "$stale"
+  '';
 in
 {
   options.storage.garbageCollection = {
@@ -57,6 +84,42 @@ in
         '';
       };
     };
+
+    systemd.services.nix-cache-prune = {
+      description = "Prune root Nix download cache when pack count exceeds 2000";
+      serviceConfig = {
+        Type = "oneshot";
+        User = "root";
+        Environment = "HOME=/root";
+        NoNewPrivileges = true;
+        # ProtectHome=true hides /root too; tmpfs plus the bind below shows only /root/.cache/nix.
+        ProtectHome = "tmpfs";
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        # '-' prefix avoids 226/NAMESPACE when /root/.cache/nix does not exist yet.
+        BindPaths = [ "-/root/.cache/nix" ];
+        ExecStart = cachePruneScript;
+      };
+    };
+
+    systemd.timers.nix-cache-prune = cachePruneTimer;
+
+    systemd.user.services.nix-cache-prune = {
+      description = "Prune user Nix download cache when pack count exceeds 2000";
+      serviceConfig = {
+        Type = "oneshot";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        # ProtectSystem=strict in user units leaves $HOME writable; lock %h down to ro except .cache/nix.
+        ReadOnlyPaths = [ "%h" ];
+        # '-' prefix avoids 226/NAMESPACE when ~/.cache/nix does not exist yet.
+        ReadWritePaths = [ "-%h/.cache/nix" ];
+        ExecStart = cachePruneScript;
+      };
+    };
+
+    systemd.user.timers.nix-cache-prune = cachePruneTimer;
 
     environment.systemPackages = [
       (pkgs.writeShellScriptBin "nix-gc-status" ''
