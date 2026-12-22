@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3878
 tiers:
   1: "standard — larger than 40 lines; behaviour-preserving, checked by comparing evaluated values"
