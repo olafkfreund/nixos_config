@@ -1,16 +1,13 @@
 # 🤖 Unified AI Provider System
 
-The unified AI provider system provides a seamless interface for working with multiple LLM providers with automatic fallback, cost optimization, and provider switching capabilities.
+The unified AI provider system provides a seamless interface for working with multiple LLM providers with automatic fallback.
 
 ## 🌟 Features
 
-- **Multiple Provider Support**: OpenAI, Anthropic/Claude, Google Gemini, and Ollama
+- **Multiple Provider Support**: OpenAI, Anthropic/Claude and Google Gemini; Ollama can be listed but not queried
 - **Automatic Fallback**: If one provider fails, automatically try the next
-- **Cost Optimization**: Choose providers based on cost efficiency
 - **Priority-based Selection**: Configure provider priorities
 - **Unified CLI**: Single command interface for all providers
-- **Shell Integration**: Enhanced shell functions and aliases
-- **Provider Switching**: Runtime switching between providers
 
 ## 🚀 Quick Start
 
@@ -33,7 +30,7 @@ features.ai.providers = {
 ### Basic Usage
 
 ```bash
-# Use default provider
+# Use the enabled provider with the highest priority
 ai-cli "Explain quantum computing"
 
 # Use specific provider
@@ -42,8 +39,8 @@ ai-cli -p anthropic "Write a Python function"
 # Enable fallback
 ai-cli -f "Complex analysis task"
 
-# Cost optimization + fallback
-ai-cli -c -f "Generate documentation"
+# Specific model
+ai-cli -p openai -m gpt-4o "Generate documentation"
 ```
 
 ## 📋 CLI Commands
@@ -56,10 +53,10 @@ ai-cli [OPTIONS] "prompt"
 
 **Options:**
 
-- `-p, --provider PROVIDER` - Use specific provider (openai|anthropic|gemini|ollama)
+- `-p, --provider PROVIDER` - Use specific provider (openai|anthropic|gemini)
 - `-m, --model MODEL` - Use specific model
 - `-f, --fallback` - Enable fallback to other providers on failure
-- `-c, --cost-optimize` - Use cost optimization for provider selection
+- `-c, --cost-optimize` - Accepted, but has no effect yet
 - `-t, --timeout SECONDS` - Request timeout (default: 30)
 - `-v, --verbose` - Verbose output
 - `-l, --list-providers` - List available providers
@@ -78,81 +75,9 @@ ai-cli -s
 
 # List models for specific provider
 ai-cli -p openai -M
-
-# Switch default provider for session
-ai-switch anthropic
 ```
 
-## 🔧 Shell Integration
-
-### Quick Functions
-
-```bash
-# Quick access with default provider
-ai "Hello, world!"
-
-# Fallback-enabled query
-ai-fallback "Complex task"
-
-# Cost-optimized query
-ai-cost "Generate content"
-
-# Provider-specific shortcuts
-ai-openai "OpenAI specific task"
-ai-claude "Claude specific task"
-ai-gemini "Gemini specific task"
-ai-ollama "Local model task"
-```
-
-### Provider Management
-
-```bash
-# List providers
-ai-providers
-
-# List models for current default provider
-ai-models
-
-# List models for specific provider
-ai-models anthropic
-
-# Show status
-ai-status
-```
-
-### Specialized Functions
-
-#### Claude/Anthropic
-
-```bash
-claude-chat "model" "prompt"
-claude-code "model" "code prompt"
-claude-analyze "/path/to/file"
-```
-
-#### OpenAI
-
-```bash
-openai-chat "model" "prompt"
-openai-code "model" "code prompt"
-```
-
-#### Gemini
-
-```bash
-gemini-chat "model" "prompt"
-gemini-vision "/path/to/image.jpg" "describe"
-gemini-translate "text" "target_language"
-```
-
-#### Ollama
-
-```bash
-ollama-chat "model" "prompt"
-ollama-models
-ollama-pull "model_name"
-ollama-status
-```
+Without `-p`, `ai-cli` uses the enabled provider with the highest priority. `ai-chat` is the same command.
 
 ## ⚙️ Configuration
 
@@ -191,9 +116,9 @@ ai.providers = {
 
 API keys are managed through Agenix secrets:
 
-- `/run/secrets/api-openai` - OpenAI API key
-- `/run/secrets/api-anthropic` - Anthropic API key
-- `/run/secrets/api-gemini` - Google Gemini API key
+- `/run/agenix/api-openai` - OpenAI API key
+- `/run/agenix/api-anthropic` - Anthropic API key
+- `/run/agenix/api-gemini` - Google Gemini API key
 
 Ollama doesn't require API keys (local models).
 
@@ -207,7 +132,7 @@ ai-cli --status
 
 Example output:
 
-```
+```text
 AI Provider Status
 ==================
 Default provider: openai
@@ -234,7 +159,7 @@ API Keys:
 
 ### Configuration Flow
 
-```
+```text
 Host Configuration
     ↓
 Feature Flags (features.ai.providers)
@@ -243,36 +168,20 @@ Provider Modules (modules/ai/providers/)
     ↓
 JSON Config (/etc/ai-providers.json)
     ↓
-CLI Tools (ai-cli, ai-switch)
+CLI Tools (ai-cli, ai-chat)
 ```
 
 ### Module Structure
 
-```
+```text
 modules/ai/providers/
 ├── default.nix          # Main provider configuration
 ├── openai.nix          # OpenAI-specific setup
 ├── anthropic.nix       # Claude-specific setup
 ├── gemini.nix          # Gemini-specific setup
 ├── ollama.nix          # Ollama-specific setup
-└── unified-client.nix  # CLI tools and shell integration
+└── unified-client.nix  # CLI tools
 ```
-
-## 🎯 Cost Optimization
-
-When enabled, cost optimization considers:
-
-1. **Model costs** per token
-2. **Provider reliability**
-3. **Response speed**
-4. **Current API limits**
-
-Priority order for cost optimization:
-
-1. Ollama (free, local)
-2. Gemini (cost-effective)
-3. OpenAI (balanced)
-4. Anthropic (premium)
 
 ## 🔄 Fallback Behavior
 
@@ -280,8 +189,7 @@ When fallback is enabled:
 
 1. Try primary provider (based on priority or specified)
 2. On failure, try next available provider by priority
-3. Retry each provider up to `maxRetries` times
-4. If all providers fail, exit with error
+3. If all providers fail, exit with error
 
 ## 📝 Examples
 
@@ -291,21 +199,17 @@ When fallback is enabled:
 # Code review with fallback
 ai-cli -f "Review this code for security issues: $(cat script.py)"
 
-# Generate documentation with cost optimization
-ai-cli -c "Generate API documentation for this function"
-
-# Interactive coding session
-ai-switch ollama  # Use local model for privacy
-ai "Help me debug this function"
+# One provider
+ai-cli -p anthropic "Help me debug this function"
 ```
 
 ### Multi-Provider Analysis
 
 ```bash
 # Compare responses from different providers
-echo "Explain quantum computing" | ai-cli -p openai
-echo "Explain quantum computing" | ai-cli -p anthropic
-echo "Explain quantum computing" | ai-cli -p gemini
+ai-cli -p openai "Explain quantum computing"
+ai-cli -p anthropic "Explain quantum computing"
+ai-cli -p gemini "Explain quantum computing"
 ```
 
 ## 🚨 Troubleshooting
@@ -323,7 +227,7 @@ echo "Explain quantum computing" | ai-cli -p gemini
 
    ```bash
    systemctl start ollama
-   ollama-status
+   ollama list
    ```
 
 3. **Provider Timeout**
