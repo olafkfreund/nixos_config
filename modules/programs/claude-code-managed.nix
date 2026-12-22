@@ -460,7 +460,7 @@ let
   # in a git worktree. Only branch changes are refused: `git checkout -- file`,
   # `git checkout <non-ref>`, switching to main and `git worktree add` pass.
   sharedCheckoutGuardScript = pkgs.writeScript "claude-shared-checkout-guard.py" ''
-    #!${pkgs.python3}/bin/python3
+    #!${pkgs.python3}/bin/python3 -I
     import json, os, re, shlex, subprocess, sys
 
     payload = json.load(sys.stdin)
