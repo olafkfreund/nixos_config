@@ -104,4 +104,21 @@ None yet.
 
 ## Evidence
 
+- 1: `just test-host p620, just test-host razer` → both exit 0
+- 1: `nix build rewaita newsflash` → both build with the theme-patched gtksourceview5
+- 2: `markdownlint-cli2 README.md docs/architecture/overlays.md` → 0 errors, no doc names cmake-compat.nix
+- O1: `nix eval toplevel.drvPath on p620, razer and p510` → exit 0 on all three
+- O2: `compare 62 packages with stock nixpkgs` → 53 equal stock; the rest are kept or use a theme-patched library
+- O2: `narinfo lookup of p620's closure` → 6537 paths, 1813 not cached, was 6541 and 1844
+
 ## Review triage
+
+- codex r1: 7 findings
+- codex r1 F1 [blocker] cache check and no-op check mixed up => fixed (f65cac676)
+- codex r1 F2 python311.doc is not a no-op => fixed (f65cac676)
+- codex r1 F3 name the p510 cheetah3 setting that stays => fixed (f65cac676)
+- codex r1 F4 az version and devmon status prove too little => fixed (f65cac676)
+- codex r1 F5 both python314 override sets apply => fixed (f65cac676)
+- codex r1 F6 mark the other overlays as out of scope => fixed (f65cac676)
+- codex r1 F7 the GNOME patch is not from nixpkgs => fixed (f65cac676)
+- codex-diff r1: 0 findings
