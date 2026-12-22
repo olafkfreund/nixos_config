@@ -51,7 +51,8 @@ Per-host user files in `Users/<user>/` compose the Home Manager config. Home Man
    public index between their homes, see `docs/architecture/agent-user.md`; the `nix-generation-cleanup` unit, which
    runs as root because it replaces root-owned system profile links and is hardened otherwise, under the deploy
    lease (#3784); nixpkgs' own `nix-gc` keeps its upstream unit unhardened and
-   takes the deploy lease through its script).
+   takes the deploy lease through its script; the two `nix-cache-prune` units, which delete Nix's download cache as root
+   for root and as each user for that user, never as root for a user (#3879)).
 3. **Secrets load at runtime only** — `passwordFile` / agenix paths. Never
    `builtins.readFile` a secret; that puts it in the Nix store.
 4. **No `mkIf cond true`** — assign the boolean directly.
