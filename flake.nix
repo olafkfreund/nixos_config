@@ -194,6 +194,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixarchy-meeting-mode.follows = "nixarchy-meeting-mode";
       inputs.home-manager.follows = "home-manager";
+      inputs.nixarchy.follows = "nixarchy";
     };
     # omaPOD: podcast app + Omarchy bar widget; hosts/common/nixos/omarchy-omapod.nix (#2977).
     omapod = {
