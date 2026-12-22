@@ -271,6 +271,10 @@ Revert the merge commit and deploy. The log and notes are local state files and 
 - Step 1: the session rule sits at the end of the shared Team policy section of `claude-code-managed-claude.md`,
   not in Working style. Working style is after the Claude-only marker that `home/development/agent-rules.nix`
   splits on, so Codex and agy would never have seen it there.
+- Post-merge step 3 (O5), 2026-12-22: the shared-checkout guard now runs as `python3 -I`, with a regression case in
+  `hook-log.test.sh`. Without it, 22 agy commands hit the 2 s limit in a week, and a module on `PYTHONPATH` switched
+  the guard off. The owner agreed to it as a small fix with a Codex diff review, which had one finding: the new case
+  must check the guard's own message. Fixed.
 
 ## Evidence
 
