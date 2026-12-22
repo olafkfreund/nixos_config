@@ -82,8 +82,16 @@ download cache, moved to issue 3879 after the plan review.
 
 ## Deviations
 
-None yet.
+- Step 1 also drops two tips from `productivity-help` that name `task` and `timew`, which are not installed, and
+  leftover blank lines and comments in the two generated scripts.
+- p510 keeps the Obsidian launcher entry from `home/desktop/com.nix`, which is outside this plan. Issue 3880.
 
 ## Evidence
+
+- 1: `nix eval --json .#nixosConfigurations.HOST.config --apply SNAPSHOT` before and after → on p620 and razer only the duplicate obsidian package, the two edited scripts and the generated font list differ
+- 2: `nix eval --json .#nixosConfigurations.razer.config --apply SNAPSHOT` before and after → max-jobs auto, cores 0, both times
+- O1: `diff before-p620.json after-p620.json` → aliases, variables, executable flags and every other file identical, same for razer
+- O2: `jq over after-HOST.json` → p620 and razer have the system package, quick-note and the help lines; p510 has none of them
+- O3: `jq .nix after-razer.json` → auto and 0, same as before
 
 ## Review triage
