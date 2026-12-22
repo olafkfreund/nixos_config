@@ -26,7 +26,7 @@ in
 
     (mkIf (cfg.enable && cfg.azure) {
       environment.systemPackages = with pkgs; [
-        azure-cli
+        (azure-cli.withExtensions (with azure-cli-extensions; [ fzf k8s-extension bastion ]))
         azure-storage-azcopy
         powershell
         sqlcmd
@@ -82,10 +82,6 @@ in
         python3Packages.setuptools
         python3Packages.msrestazure
         python3Packages.virtualenv
-        # azure extensions
-        azure-cli-extensions.fzf
-        azure-cli-extensions.k8s-extension
-        azure-cli-extensions.bastion
         yamllint
       ];
     })

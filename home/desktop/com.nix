@@ -1,4 +1,4 @@
-{ pkgs, ... }: {
+{ pkgs, lib, osConfig, ... }: {
   home.packages = [
     # slack
     pkgs.teams-for-linux
@@ -38,7 +38,7 @@
       };
     };
     desktopEntries = {
-      obsidian = {
+      obsidian = lib.mkIf osConfig.features.programs.obsidian {
         name = "Obsidian :)";
         # Fix for gpu issues
         exec = "obsidian --disable-gpu %u";
