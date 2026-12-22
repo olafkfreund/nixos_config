@@ -175,6 +175,12 @@ chmod +x "$tmp/coder" "$tmp/ctx"
 mkdir -p "$tmp/home/.config/nixos/.git" "$tmp/proj/.git"
 touch "$tmp/proj/.git/HEAD"
 export HOME="$tmp/home" CLAUDE_PROJECT_DIR="$tmp/proj"
+# a module planted on PYTHONPATH must not switch the Python guard off (python3 -I)
+mkdir -p "$tmp/plant"
+echo 'raise SystemExit(0)' >"$tmp/plant/shlex.py"
+PYTHONPATH="$tmp/plant" run 2 closed 8 shared "$(jq -nc --arg d "$HOME/.config/nixos" \
+  '{tool_name: "Bash", tool_input: {command: "git switch x"}, cwd: $d}')"
+head -n1 "$tmp/err" | grep -q 'shared-checkout guard: a branch change' || fail "not the guard's own denial: $(cat "$tmp/err")"
 : >"$log"
 run 2 closed 8 shared "$(jq -nc --arg c "git switch ${marker}1" --arg d "$HOME/.config/nixos" \
   '{tool_name: "Bash", tool_input: {command: $c}, cwd: $d}')"
