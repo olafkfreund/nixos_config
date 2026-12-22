@@ -75,6 +75,7 @@
     # vscode.enable = true;  #@ vscode  # unfree
     # zed.enable = true;  #@ zed
     omawrite.enable = true;  #@ omawrite
+    phone.enable = true;  #@ phone
 
     # ── Gaming ──────────────────────────────────────────────────────
     # heroic.enable = true;  #@ heroic
