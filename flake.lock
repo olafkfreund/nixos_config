@@ -809,11 +809,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797815796,
-        "narHash": "sha256-DVhh6FBWhNCP/NzgtHKktI8FXm163JDjpX1DCwShFcg=",
+        "lastModified": 1797895189,
+        "narHash": "sha256-2V/4Rjnoj03zHPd8u4Y1iREXmCli9cF/SktcbP6Ge4I=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "1292bd7ad19090ec8257dbbc5ad5eda19e065f0a",
+        "rev": "85679df5b9599b65f9585b2cd0a763839bc3b5e5",
         "type": "github"
       },
       "original": {
@@ -1789,11 +1789,11 @@
         "rust-overlay": "rust-overlay_2"
       },
       "locked": {
-        "lastModified": 1797239822,
-        "narHash": "sha256-ASoPfU7pho5bpO7LkjufnDqVVlgGpt3gqdza5rtp/Hk=",
+        "lastModified": 1797907082,
+        "narHash": "sha256-HkF61Gy7gtm8mXUI50Mjq45vaKTJKRPKKMUTv1kVnAk=",
         "owner": "feschber",
         "repo": "lan-mouse",
-        "rev": "4819d8796f7b7b7dcb92dc9085c32e0d867bf7bb",
+        "rev": "d271ff63b73976a015d2c7917ef3ebf605f0d81d",
         "type": "github"
       },
       "original": {
@@ -1826,6 +1826,19 @@
         "ref": "v1.1.0",
         "repo": "lanzaboote",
         "type": "github"
+      }
+    },
+    "libwebrtc-aarch64-darwin": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1787128834,
+        "narHash": "sha256-nzDtNK1/r8byWPPgIhPKqS/0+s2sLvAB9PVKaGCms4I=",
+        "type": "tarball",
+        "url": "https://github.com/livekit/rust-sdks/releases/download/webrtc-89d790b/webrtc-mac-arm64-release.zip"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/livekit/rust-sdks/releases/download/webrtc-89d790b/webrtc-mac-arm64-release.zip"
       }
     },
     "libwebrtc-aarch64-linux": {
@@ -3392,11 +3405,11 @@
         "nixpkgs": "nixpkgs_6"
       },
       "locked": {
-        "lastModified": 1797081500,
-        "narHash": "sha256-9IrIkP24q8lL2Qz/8d5hYRzlhDS9XdkPXGpvbwTc368=",
+        "lastModified": 1797885235,
+        "narHash": "sha256-cTXYf3vrET1tdazd6alHm7/BD+uv3P1EQyZPnpH+RC4=",
         "owner": "NixOS",
         "repo": "nixos-hardware",
-        "rev": "30df15cf202a5afb53eb10139ae6b8dc7ab2c920",
+        "rev": "a0cca0b566343d6e5c76ad8c1a1b1e768b72b5cb",
         "type": "github"
       },
       "original": {
@@ -3664,11 +3677,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797859763,
-        "narHash": "sha256-xirSjEatTmxz0Yut8DYQKbMsRrWHspsFI3SngLN5B44=",
+        "lastModified": 1797918020,
+        "narHash": "sha256-PGnJKu6XKuXRNYs4SmfpIdrcz186vFUr7p9ESTOci0M=",
         "owner": "nix-community",
         "repo": "NUR",
-        "rev": "ed4c697fcde98fbe3cc3bdcea64247215e79672a",
+        "rev": "bbc670dffa371894b09744cdd880f18afa18db61",
         "type": "github"
       },
       "original": {
@@ -4029,6 +4042,7 @@
     },
     "rusty-teams": {
       "inputs": {
+        "libwebrtc-aarch64-darwin": "libwebrtc-aarch64-darwin",
         "libwebrtc-aarch64-linux": "libwebrtc-aarch64-linux",
         "libwebrtc-x86_64-linux": "libwebrtc-x86_64-linux",
         "nixpkgs": [
@@ -4036,11 +4050,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797859468,
-        "narHash": "sha256-SbnuAYkOcw+hSPNplW8/1za1hdxmGQtLDRamf0YUpBU=",
+        "lastModified": 1797908889,
+        "narHash": "sha256-skuWP+D9ibrGq5rhKeTm91p2l8UnDt7uaw5zi+MSu1w=",
         "owner": "danieldaeschle",
         "repo": "rusty-teams",
-        "rev": "06d02d25252c7c82c7a6a25d0196f28c8b3810cc",
+        "rev": "07ec605a1f8b2dd944e02ae2c173fbc45f84ed13",
         "type": "github"
       },
       "original": {
@@ -4663,11 +4677,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797731597,
-        "narHash": "sha256-Y8I+0CK30+qMQf6cTrmoZf6ibBicKwTOfHiwmMUbx1k=",
+        "lastModified": 1797908987,
+        "narHash": "sha256-2lN7wGUmg+bA0wniS91M5vK3kNhb2verflXTsNDQReU=",
         "owner": "0xc000022070",
         "repo": "zen-browser-flake",
-        "rev": "7f20ff3dfab3ff8ef4099cb401e565aba728c790",
+        "rev": "58d2fbe5a74142e9e6cd1911bd664c87b3d82033",
         "type": "github"
       },
       "original": {
