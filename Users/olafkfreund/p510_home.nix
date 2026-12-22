@@ -157,6 +157,15 @@
     enable = true;
     nix-direnv.enable = true;
   };
+  # p510 does not import home/default.nix, where the other hosts get Claude Code.
+  programs.claude-code = {
+    enable = true;
+    package = pkgs.claude-code-native;
+  };
+  home.file.".local/bin/claude" = {
+    source = "${pkgs.claude-code-native}/bin/claude";
+    force = true;
+  };
   programs.claude-powerline.enable = true;
   programs.splashboard.enable = true;
   programs.gogDashboard = {
