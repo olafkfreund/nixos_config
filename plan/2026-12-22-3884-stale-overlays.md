@@ -31,8 +31,8 @@ cache.nixos.org, or identical to ours, which means the override does nothing.
 ## Proposed outcome
 
 - **O1.** p620, razer and p510 evaluate, and p620 and razer build, without the overrides listed in Design.
-- **O2.** The first group in Design comes from cache.nixos.org, the second is unchanged, and p620's system has fewer store paths that are not on
-  that cache than the 1,844 of 6,541 it has today.
+- **O2.** The first group in Design comes from cache.nixos.org, the second is unchanged, and p620's system has fewer
+  store paths that are not on that cache than the 1,844 of 6,541 it has today.
 - **O3.** After the deploy, p620 and razer have no failed units, and on p620 ollama answers, Azure CLI loads its
   k8s extension, and devmon runs. Mounting a real USB stick is not tested.
 
