@@ -80,7 +80,7 @@ None yet.
 - 1: 75dbcf14bb
 - 2: 75dbcf14bb
 - O1: `jq .nodes flake.lock` → no `nixarchy_2` or `hyprland_2`; 141 locked inputs, was 205; no new revision
-- O2: `nix store diff-closures` against the running systems → no difference on p620 or razer
+- O2: `nix store diff-closures <running> <new>` → no difference on p620 or razer
 
 ## Review triage
 
