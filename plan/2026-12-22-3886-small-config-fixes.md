@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3886
 tiers:
   1: "light — two package lists, checked by running az"
