@@ -24,18 +24,15 @@ let
     nix_cache="$HOME/.cache/nix"
     cache="$nix_cache/tarball-cache-v2"
     [ -d "$nix_cache" ] && [ ! -L "$nix_cache" ] || exit 0
-    # Clean up renamed folders left behind by an interrupted run.
-    for old in "$nix_cache"/tarball-cache-v2.prune.*; do
-      [ -d "$old" ] && [ ! -L "$old" ] || continue
-      ${pkgs.coreutils}/bin/rm -rf -- "$old"
-    done
+    # The one name this script renames to; an interrupted run can leave it behind.
+    stale="$cache.pruning"
+    ${pkgs.coreutils}/bin/rm -rf -- "$stale"
     # Do not follow symlinks; treat missing or non-directory targets as nothing to do.
     [ ! -L "$cache" ] && [ -d "$cache" ] || exit 0
     pack_dir="$cache/objects/pack"
     [ ! -L "$pack_dir" ] && [ -d "$pack_dir" ] || exit 0
     packs=("$pack_dir"/*.pack)
     [ "''${#packs[@]}" -gt 2000 ] || exit 0
-    stale=$(${pkgs.coreutils}/bin/mktemp -u "$nix_cache/tarball-cache-v2.prune.XXXXXX")
     ${pkgs.coreutils}/bin/mv -T -- "$cache" "$stale"
     ${pkgs.coreutils}/bin/rm -rf -- "$stale"
   '';

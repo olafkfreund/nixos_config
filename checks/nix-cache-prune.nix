@@ -76,30 +76,33 @@ pkgs.testers.runNixOSTest {
         machine.fail("test -e /root/.cache/nix/tarball-cache-v2")
         machine.fail("test -e /home/alice/.cache/nix/tarball-cache-v2")
 
-    with subtest("leftover renamed folders are removed"):
-        machine.succeed("mkdir -p /root/.cache/nix/tarball-cache-v2.prune.old123")
-        machine.succeed("touch /root/.cache/nix/tarball-cache-v2.prune.old123/stale")
-        machine.succeed("mkdir -p /home/alice/.cache/nix/tarball-cache-v2.prune.old123")
-        machine.succeed("touch /home/alice/.cache/nix/tarball-cache-v2.prune.old123/stale")
+    with subtest("a leftover renamed folder is removed, other names are kept"):
+        machine.succeed("mkdir -p /root/.cache/nix/tarball-cache-v2.pruning")
+        machine.succeed("touch /root/.cache/nix/tarball-cache-v2.pruning/stale")
+        machine.succeed("mkdir -p /root/.cache/nix/tarball-cache-v2.backup")
+        machine.succeed("mkdir -p /home/alice/.cache/nix/tarball-cache-v2.pruning")
+        machine.succeed("touch /home/alice/.cache/nix/tarball-cache-v2.pruning/stale")
         machine.succeed("chown -R alice:users /home/alice/.cache")
         start_root()
         start_alice()
-        machine.fail("test -e /root/.cache/nix/tarball-cache-v2.prune.old123")
-        machine.fail("test -e /home/alice/.cache/nix/tarball-cache-v2.prune.old123")
+        machine.fail("test -e /root/.cache/nix/tarball-cache-v2.pruning")
+        machine.succeed("test -d /root/.cache/nix/tarball-cache-v2.backup")
+        machine.fail("test -e /home/alice/.cache/nix/tarball-cache-v2.pruning")
 
     with subtest("symlinked tarball-cache-v2 is not followed or removed"):
-        populate("/tmp/root-target", 2005)
-        machine.succeed("ln -s /tmp/root-target/tarball-cache-v2 /root/.cache/nix/tarball-cache-v2")
+        # Inside the bound folder: /tmp is private to the unit, so a target there would test nothing.
+        populate("/root/.cache/nix/target", 2005)
+        machine.succeed("ln -s /root/.cache/nix/target/tarball-cache-v2 /root/.cache/nix/tarball-cache-v2")
         populate("/home/alice/user-target", 2005)
         machine.succeed("chown -R alice:users /home/alice/user-target")
         machine.succeed("ln -s /home/alice/user-target/tarball-cache-v2 /home/alice/.cache/nix/tarball-cache-v2")
         start_root()
         start_alice()
         machine.succeed("test -L /root/.cache/nix/tarball-cache-v2")
-        assert machine.succeed("ls /tmp/root-target/tarball-cache-v2/objects/pack | wc -l").strip() == "2005"
+        assert machine.succeed("ls /root/.cache/nix/target/tarball-cache-v2/objects/pack | wc -l").strip() == "2005"
         machine.succeed("test -L /home/alice/.cache/nix/tarball-cache-v2")
         assert machine.succeed("ls /home/alice/user-target/tarball-cache-v2/objects/pack | wc -l").strip() == "2005"
-        machine.succeed("rm -rf /root/.cache/nix/tarball-cache-v2 /tmp/root-target /home/alice/.cache/nix/tarball-cache-v2 /home/alice/user-target")
+        machine.succeed("rm -rf /root/.cache/nix/tarball-cache-v2 /root/.cache/nix/target /home/alice/.cache/nix/tarball-cache-v2 /home/alice/user-target")
 
     with subtest("sandboxes: root cannot see user cache; user cannot write beside cache"):
         populate("/root/.cache/nix", 2001)
