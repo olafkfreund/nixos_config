@@ -104,6 +104,16 @@ pkgs.testers.runNixOSTest {
         assert machine.succeed("ls /home/alice/user-target/tarball-cache-v2/objects/pack | wc -l").strip() == "2005"
         machine.succeed("rm -rf /root/.cache/nix/tarball-cache-v2 /root/.cache/nix/target /home/alice/.cache/nix/tarball-cache-v2 /home/alice/user-target")
 
+    with subtest("a linked objects folder is not counted"):
+        machine.succeed("rm -rf /root/.cache/nix && mkdir -p /root/.cache/nix/tarball-cache-v2")
+        populate("/root/.cache/nix/target", 2005)
+        machine.succeed(
+            "ln -s /root/.cache/nix/target/tarball-cache-v2/objects /root/.cache/nix/tarball-cache-v2/objects"
+        )
+        start_root()
+        machine.succeed("test -L /root/.cache/nix/tarball-cache-v2/objects")
+        machine.succeed("rm -rf /root/.cache/nix")
+
     with subtest("sandboxes: root cannot see user cache; user cannot write beside cache"):
         populate("/root/.cache/nix", 2001)
         populate_alice(2001)

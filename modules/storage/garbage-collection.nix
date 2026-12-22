@@ -30,7 +30,7 @@ let
     # Do not follow symlinks; treat missing or non-directory targets as nothing to do.
     [ ! -L "$cache" ] && [ -d "$cache" ] || exit 0
     pack_dir="$cache/objects/pack"
-    [ ! -L "$pack_dir" ] && [ -d "$pack_dir" ] || exit 0
+    [ ! -L "$cache/objects" ] && [ ! -L "$pack_dir" ] && [ -d "$pack_dir" ] || exit 0
     packs=("$pack_dir"/*.pack)
     [ "''${#packs[@]}" -gt 2000 ] || exit 0
     ${pkgs.coreutils}/bin/mv -T -- "$cache" "$stale"
