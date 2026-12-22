@@ -80,4 +80,5 @@ None yet.
 
 ## Review triage
 
-None yet.
+- codex-diff r1: 1 findings
+- codex-diff r1 F1 quick-deploy compares a list if the system has several outputs => rejected: all three hosts have one
