@@ -36,7 +36,7 @@ docs are stale.
 - Module tree under `modules/` is imported explicitly by the template;
   there is no auto-discovery.
 - Overlays are split by purpose under `overlays/`:
-  `default.nix`, `custom-packages.nix`, `cmake-compat.nix`,
+  `default.nix`, `custom-packages.nix`,
   `python-compat.nix`, `upstream-fixes.nix`, `citrix-workspace.nix`.
 - Theming is centralised through Stylix (`base16` palette), whose
   source of truth is the **active Omarchy theme** — see [Theming](#theming).

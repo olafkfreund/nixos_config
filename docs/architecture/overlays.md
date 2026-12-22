@@ -16,7 +16,6 @@ Overlays are **split by purpose** under `overlays/`, so each file has one job:
 | `default.nix` | Entry point — composes the others |
 | `custom-packages.nix` | Wires in the ~60 packages from `pkgs/` |
 | `upstream-fixes.nix` | Temporary patches for broken/lagging nixpkgs packages |
-| `cmake-compat.nix` | CMake compatibility shims |
 | `python-compat.nix` | Python packaging compatibility |
 | `citrix-workspace.nix` | Citrix Workspace (needs a manual tarball) |
 

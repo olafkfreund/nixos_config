@@ -109,7 +109,6 @@
 
   (import ./custom-packages.nix)
   (import ./citrix-workspace.nix)
-  (import ./cmake-compat.nix)
   (import ./python-compat.nix)
   (import ./upstream-fixes.nix)
 ]
