@@ -25,26 +25,27 @@ dependencies: []
 
 The overlays carry about 45 overrides that work around nixpkgs build failures. An overridden package never matches
 the public cache, so each update builds it, and what depends on it, on p620. On 2026-12-22 the stock version of
-every override removed below was compared with cache.nixos.org at our locked nixpkgs: each one is either already
-built there or identical to ours, which means the override does nothing.
+every override removed below was compared at our locked nixpkgs: each stock package is either already on
+cache.nixos.org, or identical to ours, which means the override does nothing.
 
 ## Proposed outcome
 
 - **O1.** p620, razer and p510 evaluate, and p620 and razer build, without the overrides listed in Design.
-- **O2.** The removed packages come from cache.nixos.org, and p620's system has fewer store paths that are not on
+- **O2.** The first group in Design comes from cache.nixos.org, the second is unchanged, and p620's system has fewer store paths that are not on
   that cache than the 1,844 of 6,541 it has today.
-- **O3.** After the deploy, p620 and razer have no failed units, and ollama, Azure CLI and automounting (devmon)
-  work on p620.
+- **O3.** After the deploy, p620 and razer have no failed units, and on p620 ollama answers, Azure CLI loads its
+  k8s extension, and devmon runs. Mounting a real USB stick is not tested.
 
 ## Design
 
 - **Removed, stock is cached:** azure-cli, its k8s-extension, fabric, reuse, mkdocs-literate-nav, pyopenjtalk-plus,
   langfuse, optuna, cheetah3, torchcodec, click-threading, frictionless, plotly, wandb, rewaita, goobook, ollama,
-  ollama-rocm, gnome-shell, udevil, all of `cmake-compat.nix` (clblast, cld2, ctranslate2, birdtray, allegro,
+  ollama-rocm, udevil, all of `cmake-compat.nix` (clblast, cld2, ctranslate2, birdtray, allegro,
   ltrace, mu, cxxopts, pamixer), and the `dontCargoUseSystemLibs` entries for lan-mouse, newsflash,
   rustdesk-flutter, slumber, taskwarrior3, termusic, topgrade, viddy and voxtype.
 - **Removed, already without effect** (same output path as stock): typescript-language-server, opencode, obsidian,
-  language-docker, spdx, pywal16, better-adb-sync, hplip, python311, mcp-proxy.
+  language-docker, spdx, pywal16, better-adb-sync, hplip, mcp-proxy (stock already uses mcp 1.x).
+- **Removed, nothing uses it:** the empty `python311.doc`. The stock documentation attribute comes back.
 - **Kept:**
   - playerctl, gnome-keyring, quickshell: our own patches and additions.
   - litellm with `expression`, arr-suite-mcp on mcp 1.x: they need the change to run.
@@ -52,8 +53,10 @@ built there or identical to ours, which means the override does nothing.
   - aggregateModules: NixOS/nixpkgs 575192 is still open.
   - ollama-cuda: unfree, so nixpkgs never builds it and the cache says nothing about its tests.
   - splashboard: our own package, not in nixpkgs.
-- gnome-shell gets back the nixpkgs patch we stripped. It only removes the dark-mode toggle from GNOME's quick
-  settings, and no host uses GNOME as its session.
+  - gnome-shell: Stylix adds the patch our filter strips, so it is still needed and always built here.
+  - SABnzbd's own cheetah3 setting in `hosts/p510/nixos/plex.nix:68-79`.
+- **Out of scope**, because they add or change software: agent-mcp, fastmcp4, citrix-workspace, agent-guard,
+  custom-packages and the flake-input overlays.
 - Rejected: version-gating each entry. The entries are not needed at this lock, and git keeps them.
 - Risk: a later nixpkgs update breaks one again. The nightly test build catches that before a deploy, and the entry
   can come back from git.
@@ -63,8 +66,8 @@ built there or identical to ours, which means the override does nothing.
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 hosts evaluate and build | evaluation of all three hosts, `just test-host p620` and `just test-host razer` | pre-merge |
-| O2 fewer packages built here | narinfo lookup of each removed package and of p620's whole closure, before and after | pre-merge |
-| O3 services work after the deploy | failed units on both hosts, one ollama reply, `az version`, and devmon active on p620 | post-merge |
+| O2 fewer packages built here | narinfo lookup of each package in the first group, equal output paths for the second, and a lookup of p620's whole closure before and after | pre-merge |
+| O3 services work after the deploy | failed units on both hosts, one ollama reply, `az k8s-extension --help`, and the devmon user unit active on p620 | post-merge |
 
 ## Steps
 
@@ -72,8 +75,8 @@ built there or identical to ours, which means the override does nothing.
    modules/services/system/default.nix:1-7: remove the overrides listed in Design; delete `cmake-compat.nix` and its
    import. → verify O1 and O2.
    Deps: none
-   Traps: `mcp1Python3Packages` stays for arr-suite-mcp; `python314.override` appears in two files, and the later
-   one wins; p510 is evaluated only.
+   Traps: `mcp1Python3Packages` stays for arr-suite-mcp; `python314.override` is in two files and both sets
+   apply, so remove both; correct the comment of the kept gnome-shell filter; p510 is evaluated only.
    Skills: none
 2. README.md:39-40, docs/architecture/overlays.md:19: drop `cmake-compat.nix`. → verify markdownlint and that no
    doc names the deleted file.
