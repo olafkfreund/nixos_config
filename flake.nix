@@ -487,6 +487,7 @@
               ./hosts/${host}/configuration.nix
               nur.modules.nixos.default
               home-manager.nixosModules.home-manager
+              ./modules/system/home-manager-boot.nix
               inputs.agenix.nixosModules.default
               inputs.lanzaboote.nixosModules.lanzaboote
               nix-index-database.nixosModules.nix-index
@@ -622,6 +623,10 @@
             inherit (nixpkgs) lib;
           }
         // {
+          hm-boot-skip = import ./checks/hm-boot-skip.nix {
+            pkgs = nixpkgs.legacyPackages.x86_64-linux;
+            inherit (inputs) home-manager;
+          };
           # #3677 O6: p620 still builds with the agent user forced off.
           agent-user-off =
             (inputs.self.nixosConfigurations.p620.extendModules {
