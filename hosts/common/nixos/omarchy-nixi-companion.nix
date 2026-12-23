@@ -38,6 +38,9 @@ in
 
   home-manager.users.olafkfreund = {
     services.nixi.companion.enable = true;
+    # Mechanic can start ai-mirror's "tell me when" watch (nixoarchy-snowflake#225). With permissionMode yolo
+    # below, Nixi reads the screen without a card; typing and clicking still ask in ai-mirror's own dialog.
+    services.nixi.aiMirror.package = inputs.ai-mirror.packages.${pkgs.stdenv.hostPlatform.system}.default;
     # A "done" note when a shell command of 30 s or more ends in a terminal you are not looking at (nixi#133).
     services.nixi.companion.commandDone.enable = true;
 
