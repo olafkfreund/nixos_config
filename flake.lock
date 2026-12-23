@@ -2594,11 +2594,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798000488,
-        "narHash": "sha256-TxszX+fshomq2MyEjZ9j1SlkZhB5gCS/kMZwovjb4/o=",
+        "lastModified": 1797908889,
+        "narHash": "sha256-skuWP+D9ibrGq5rhKeTm91p2l8UnDt7uaw5zi+MSu1w=",
         "owner": "danieldaeschle",
         "repo": "rusty-teams",
-        "rev": "598b085cfe6ee4da26c496114c870a48a1f87a2a",
+        "rev": "07ec605a1f8b2dd944e02ae2c173fbc45f84ed13",
         "type": "github"
       },
       "original": {
