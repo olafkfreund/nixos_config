@@ -146,12 +146,6 @@ workspace failures, cancellations, timeouts and provider or quota failures
 also return to the manager. The preflight probe above is separate from a
 retry.
 
-After the acceptance check of every tiered step, until 2027-01-14 also
-record its outcome once (then `runs label` replaces it, #3697):
-`python3 -I <this skill's directory>/route-outcomes.py record <last run id> --outcome accepted|rejected`.
-It appends one line per step to `~/.local/state/route-outcomes/outcomes.jsonl`
-(tiers, models, tokens, class), which `suggest` and `report` read (#3686).
-
 ## Prompt template
 
 - The plan path, and the step number and text.
