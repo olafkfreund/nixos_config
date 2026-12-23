@@ -153,7 +153,7 @@ in
             $DRY_RUN_CMD ${codexRun} mcp add "$name" -- "$@"
           fi
         }
-        codexMcpEnsure nixos /run/current-system/sw/bin/mcp-nixos
+        codexMcpEnsure nixos /run/current-system/sw/bin/mcp-nixarchy
         codexMcpEnsure github sh -c 'GITHUB_PERSONAL_ACCESS_TOKEN="$(gh auth token)" exec /run/current-system/sw/bin/github-mcp-server stdio'
         if [ -f "''${CODEX_HOME:-$HOME/.codex}/config.toml" ]; then
           $DRY_RUN_CMD ${pkgs.python3}/bin/python3 -I ${./codex-mcp-disable.py} "''${CODEX_HOME:-$HOME/.codex}/config.toml" \
