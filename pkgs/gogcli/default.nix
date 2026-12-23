@@ -22,13 +22,13 @@
 # ldflags target that path even though the source lives at openclaw.
 buildGoModule (finalAttrs: {
   pname = "gogcli";
-  version = "0.50.0";
+  version = "0.50.1";
 
   src = fetchFromGitHub {
     owner = "openclaw";
     repo = "gogcli";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-V+ttob2krOzuvmr6CRwO+USoFBtuTz+9XmNGF32kN/k=";
+    hash = "sha256-8gX5KIB09VrM//xIWEUBZlOEUK1roJHSFFVwOED33kM=";
   };
 
   vendorHash = "sha256-S+D8/tT0R31gw5v7OCCyFdCX7TMDWnq2VOuQCGQvvwU=";
