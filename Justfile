@@ -429,7 +429,8 @@ quick-test:
 [group('deploy')]
 quick-deploy HOST: _require-main
     @echo "🧠 Smart deployment to {{ HOST }}..."
-    @new=$(nix eval --raw --no-update-lock-file ".#nixosConfigurations.{{ HOST }}.config.system.build.toplevel.outPath") \
+    @# path-info, not `nix eval`: only it reads and fills the cache that nixos-rebuild uses (#3894).
+    @new=$(drv=$(nix path-info --derivation --no-update-lock-file ".#nixosConfigurations.{{ HOST }}.config.system.build.toplevel") && nix-store --query --outputs "$drv") \
         || { echo "❌ Evaluation failed for {{ HOST }}, not deploying"; exit 1; }; \
     if current=$(ssh {{ HOST }} readlink /run/current-system 2>/dev/null) && [ "$current" = "$new" ]; then \
         echo "🔄 No changes detected for {{ HOST }}, skipping deployment"; \
@@ -488,7 +489,8 @@ _sign-drv HOST:
     set -euo pipefail
     # shortcut: skips when the invoking host has no key (p510); the copy then needs a trusted receiver
     [ -e /run/agenix/nix-signing-key ] || { echo "no signing key here, skipping"; exit 0; }
-    drv=$(nix eval --raw ".#nixosConfigurations.{{HOST}}.config.system.build.toplevel.drvPath")
+    # path-info, not `nix eval`: only it reads and fills the cache that nixos-rebuild uses (#3894).
+    drv=$(nix path-info --derivation ".#nixosConfigurations.{{HOST}}.config.system.build.toplevel")
     sudo nix store sign -r --key-file /run/agenix/nix-signing-key "$drv"
 
 # Build on P620, deploy to target host
