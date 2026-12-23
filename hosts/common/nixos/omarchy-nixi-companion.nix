@@ -117,6 +117,7 @@ in
       partial_messages = true;
       peers_on = true;
       phone_on = true;
+      phone_screen_on = true; # operate the phone screen through omarchy phone (nixoarchy-snowflake#242); needs Omarchy Phone
       popup_done = true;
       presence = "orb";
       proactive = true;
