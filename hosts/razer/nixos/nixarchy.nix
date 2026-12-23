@@ -80,6 +80,8 @@
   programs.nixarchy.greeterThemeUser = "olafkfreund";
   # greetd, nixarchy's default login once Omarchy dropped SDDM, signs this account in.
   programs.nixarchy.user = "olafkfreund";
+  # Built at rebuild time, so the desktop VM starts without an evaluation or a network while travelling (#3921).
+  programs.nixarchy.vm.prebuild = [ "nixarchy-desktop" ];
 
   # gliff-server defaults to renderD128, the NVIDIA card; Hyprland renders on
   # the Intel iGPU, so capture fails there (#2251). by-path is PCI-stable.
