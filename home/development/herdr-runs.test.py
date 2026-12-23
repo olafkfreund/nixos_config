@@ -48,10 +48,20 @@ class ViewerTests(unittest.TestCase):
             )
 
     def test_every_run_is_listed_under_the_host(self):
-        origin = dict(pane="wA8:pEE", agent="codex", session="PRIVATE")
+        class NoOrigin(dict):
+            """Older agent-mcp versions stored the calling pane; the view ignores it."""
+
+            def __getitem__(self, key):
+                assert key != "origin"
+                return super().__getitem__(key)
+
+            def get(self, key, default=None):
+                assert key != "origin"
+                return super().get(key, default)
+
         base = dict(backend="codex", kind="ask", elapsed_s=1)
         rows = [
-            base | dict(run_id="new", state="reviewing", origin=origin),
+            NoOrigin(base | dict(run_id="new", state="reviewing", origin={})),
             base | dict(run_id="old", state="succeeded", role="worker"),
         ]
         title, lines = viewer["listing"](rows)
