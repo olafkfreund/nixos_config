@@ -98,6 +98,28 @@ pkgs.testers.runNixOSTest {
         assert rc == 1, (rc, out)
         machine.succeed(f"rm -r {d} && systemctl daemon-reload")
 
+    # #3917: a forgotten /tmp result link must not pin its build for ever.
+    with subtest("old /tmp roots are unpinned, every other root still protects"):
+        auto = "/nix/var/nix/gcroots/auto"
+        def pin(link, path):
+            machine.succeed(f"nix-store --add-root {link} -r {path}")
+        def age(link):
+            machine.succeed(f"e=$(find {auto} -lname {link}); test -L \"$e\" && touch -h -d '11 days ago' \"$e\"")
+        roots = {}
+        for link in ["/tmp/old-root", "/tmp/again-root", "/root/outside-root"]:
+            name = link.split("/")[-1]
+            roots[link] = machine.succeed(f"nix-store --add $(echo {name}-3917 > /tmp/{name}.src; echo /tmp/{name}.src)").strip()
+            pin(link, roots[link])
+            age(link)
+        pin("/tmp/again-root", roots["/tmp/again-root"])
+        machine.succeed("systemctl start nix-gc.service")
+        assert show("nix-gc", "ExecMainStatus") == "0", show("nix-gc", "ExecMainStatus")
+        machine.succeed(f"nix-store --check-validity {roots['/tmp/again-root']}")
+        machine.succeed(f"nix-store --check-validity {roots['/root/outside-root']}")
+        machine.fail(f"nix-store --check-validity {roots['/tmp/old-root']}")
+        # The link itself stays, dangling.
+        assert machine.succeed("readlink /tmp/old-root").strip() == roots["/tmp/old-root"]
+
     with subtest("lock error: both units fail, and both skip only on a held lease"):
         machine.succeed(f"rm -f {lock} && mkdir {lock}")
         machine.fail("systemctl start nix-gc.service")

@@ -27,6 +27,9 @@
       rc=0; ${pkgs.util-linux}/bin/flock -n -E 200 9 || rc=$?
       if [ "$rc" = 200 ]; then echo "deploy lease held; skipping this run"; exit 75; fi
       if [ "$rc" != 0 ]; then echo "deploy lease: flock failed ($rc)"; exit 1; fi
+      # Forgotten /tmp result links pin builds for ever: unpin those registered 10+ days ago, keep the links (#3917).
+      ${pkgs.findutils}/bin/find /nix/var/nix/gcroots/auto -type l -lname '/tmp/*' -mtime +9 \
+        -printf 'unpinning %l\n' -delete || echo "unpinning old /tmp roots failed; collecting anyway"
       ${config.nix.package.out}/bin/nix-collect-garbage ${config.nix.gc.options} || { rc=$?; [ "$rc" != 75 ] || rc=1; exit "$rc"; }
     '';
     serviceConfig.SuccessExitStatus = [ 75 ];
