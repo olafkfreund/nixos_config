@@ -39,7 +39,6 @@
     "modules/ai/providers/ollama.nix",
     "modules/ai/providers/openai.nix",
     "modules/ai/providers/qwen.nix",
-    "modules/ai/providers/unified-client.nix",
     "modules/cloud/aws.nix",
     "modules/cloud/azure.nix",
     "modules/cloud/cloud-tools.nix",

@@ -9,8 +9,6 @@ let inherit (lib) mkIf mkEnableOption mkDefault; in {
   config = mkIf config.aiDefaults.enable {
     ai.providers = {
       enable = mkDefault true;
-      defaultProvider = mkDefault "anthropic";
-      enableFallback = mkDefault true;
 
       # Cloud providers - enabled by default on all systems
       openai.enable = mkDefault true;

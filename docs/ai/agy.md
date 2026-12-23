@@ -19,7 +19,7 @@ Four pieces make up the setup:
   nothing is removed. `secureGithubMcp` replaces a GitHub MCP entry that holds a plaintext token with a wrapper that
   reads the agenix secret `api-github-token` at run time.
 - **The provider.** [`modules/ai/providers/gemini.nix`](https://github.com/olafkfreund/nixos_config/blob/main/modules/ai/providers/gemini.nix)
-  holds the internal flag of the Gemini provider; its model list, default model and priority are declared in
+  holds the internal flag of the Gemini provider; its default model is declared in
   `providers/default.nix`.
 - **The guard.** agy runs with `--dangerously-skip-permissions` here (owner decision, Issue #2812), so a managed
   PreToolUse hook is what fences an agy worker. The bridge registers two entries in agy's hooks file: `coder-guard`,

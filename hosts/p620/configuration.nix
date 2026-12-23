@@ -122,8 +122,6 @@ in
 
   ai.providers = {
     enable = true;
-    defaultProvider = "openai"; # P620-specific override: use OpenAI as default instead of Anthropic
-    enableFallback = true;
     openai.enable = true;
     anthropic.enable = true;
     gemini.enable = true;
