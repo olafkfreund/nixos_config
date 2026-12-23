@@ -45,11 +45,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797977164,
-        "narHash": "sha256-tMPm+7v028thu51VDPzZi7/dgpJEbOhlTOiJnAnTGow=",
+        "lastModified": 1798026150,
+        "narHash": "sha256-8S8x2yEgmiO0btxB5ZDa06pNQ447M2Btm7ftnW9F/WM=",
         "owner": "olafkfreund",
         "repo": "ai-mirror",
-        "rev": "a6f41f8dbff9568367c96c18411d3ef14603c789",
+        "rev": "5315252608cc50fa8d45cac79ba22ae4f7aefcb9",
         "type": "github"
       },
       "original": {
