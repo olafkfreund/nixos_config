@@ -28,8 +28,8 @@ in
   config = mkIf cfg.enable {
     # Define age secrets for API keys
     age.secrets = {
-      # Provider API keys: 0400 and owned by the user. Every reader (ai-cli,
-      # omarchy-voice, voice-input, claude-router) runs as that user, and a
+      # Provider API keys: 0400 and owned by the user. Every reader
+      # (omarchy-voice, voice-input, claude-router) runs as that user, and a
       # world-readable key could be read by any local process, including a
       # prompt-injected reviewer (#1831).
       api-openai = {

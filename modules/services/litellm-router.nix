@@ -50,7 +50,7 @@ let
           api_base: http://127.0.0.1:11434
           additional_drop_params: ["thinking", "think", "reasoning_effort"]
 
-      # Native names for ai-cli / aichat / direct OpenAI-compat clients.
+      # Native names for direct OpenAI-compat clients.
       - model_name: qwen3
         litellm_params:
           model: ollama_chat/qwen3.8:27b
