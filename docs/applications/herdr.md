@@ -198,10 +198,8 @@ can also run `herdr-runs` in a shell on the workspace host. The header shows
 the hostname. Compare it with `hostname` in the selected workspace when
 attached remotely.
 
-The view groups runs under a parent pane while its host, socket owner, Herdr
-session, terminal and agent session still match. Older records, calls made
-outside Herdr and runs whose parent has left appear under the hostname.
-Queued, running and cancelling runs count as active. Finished runs retain
+The view lists every run on that host, newest first. Queued, running,
+reviewing and cancelling runs count as active. Finished runs retain
 their final state. Select a run with the arrows and press Enter for its
 timestamped event types. Press **b** for the list or **q** to close the pane.
 Reopening the view reads the current history on that host.

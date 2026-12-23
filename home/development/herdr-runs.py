@@ -3,13 +3,9 @@
 import curses
 import datetime
 import json
-import os
-import re
 import socket
-import stat
 import subprocess
 import time
-from functools import lru_cache
 
 
 def query(*args):
@@ -17,54 +13,18 @@ def query(*args):
     return json.loads(result.stdout)
 
 
-def live_group(origin, lookup):
-    host = socket.gethostname()
-    if not origin or os.environ.get("HERDR_ENV") != "1":
-        return host
-    try:
-        sock = os.lstat(os.environ["HERDR_SOCKET_PATH"])
-        pane_id = origin["pane"]
-        if (
-            origin["host"] != host
-            or origin["uid"] != os.getuid()
-            or sock.st_uid != os.getuid()
-            or not stat.S_ISSOCK(sock.st_mode)
-            or origin["socket"] != f"{sock.st_dev}:{sock.st_ino}"
-            or origin["session"] != (os.getenv("HERDR_SESSION") or "default")
-            or not re.fullmatch(
-                r"w[0-9A-HJKMNP-TV-Z]{1,13}:p[0-9A-HJKMNP-TV-Z]{1,13}", pane_id
-            )
-        ):
-            return host
-        pane = lookup(pane_id)
-        session = pane.get("agent_session") or {}
-        if (
-            pane["pane_id"] == pane_id
-            and origin["terminal"] == pane["terminal_id"]
-            and origin["agent"] == pane["agent"] == session.get("agent")
-            and origin["parent"] == session.get("value")
-        ):
-            return f"{host}/{origin['session']}/{pane_id} {origin['agent']}"
-    except (KeyError, ValueError, OSError, TypeError, subprocess.SubprocessError):
-        pass
-    return host
-
-
 def listing(rows):
-    @lru_cache(maxsize=None)
-    def lookup(pane):
-        return query("herdr", "pane", "get", pane)["result"]["pane"]
-
-    groups = [(live_group(row.get("origin"), lookup), row) for row in rows]
-    groups.sort(key=lambda pair: pair[0])
-    active = sum(row["state"] in {"queued", "running", "cancelling"} for row in rows)
-    return f"{socket.gethostname()}   {active} active   {len(rows)} runs", [
+    host = socket.gethostname()
+    active = sum(
+        row["state"] in {"queued", "running", "reviewing", "cancelling"} for row in rows
+    )
+    return f"{host}   {active} active   {len(rows)} runs", [
         (
             row["run_id"],
-            f"{group}  {row['backend']} {row['kind']} {row.get('role') or '—'}  "
+            f"{host}  {row['backend']} {row['kind']} {row.get('role') or '—'}  "
             f"{int(row['elapsed_s'])}s  {row['state']}  {row['run_id']}",
         )
-        for group, row in groups
+        for row in rows
     ]
 
 

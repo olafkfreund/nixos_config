@@ -80,9 +80,6 @@ and `~/.gemini` sync between hosts.
 
 The Codex table is `[mcp_servers.agent_mcp]`, with `tool_timeout_sec = 60`. It passes
 `AGENT_MCP_DEPTH` and the Herdr environment, session, socket and pane identifiers.
-For Codex, the server matches the calling thread in MCP request metadata to
-the live pane session. A shared daemon with absent or stale pane context
-produces a host-level entry.
 The agy entry sets `timeoutSeconds = 300` and marks seven tools as eager. `run_start` is not one of them: agy
 1.5.29 drops it when it is eager, and activation removes an eager `run_start` that an older generation wrote
 (#3658). `codex-cli.nix` runs the Codex script,
@@ -150,10 +147,9 @@ The Codex script warns and leaves the file alone in three cases:
 Run `agent-mcp runs observe` on the workspace host to list metadata for
 existing runs. Use `agent-mcp runs observe <id> --after-event 0` for a run's
 timestamp/type timeline. Pass the returned `after_event` on the next call to
-continue. Each page contains up to 100 complete events. An empty store
+continue. Each page covers up to 100 complete lines of the log. An empty store
 returns `[]`. These commands only read the store.
 
 In Herdr, **prefix+alt+r** or the `herdr-runs` shell command opens the same
 history. Verify a run by matching its ID and state with the CLI, then press
-Enter to inspect events. After its parent exits, refreshing groups the run
-under the host. [Herdr run view](../applications/herdr.md#inspect-managed-workers)
+Enter to inspect events. [Herdr run view](../applications/herdr.md#inspect-managed-workers)
