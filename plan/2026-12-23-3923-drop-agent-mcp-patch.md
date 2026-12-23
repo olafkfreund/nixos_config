@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3923
 tiers:
   1: "standard — an input update and one removed patch, checked by the package's own tests and three host builds"
