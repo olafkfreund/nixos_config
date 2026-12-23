@@ -120,11 +120,9 @@ Revert the PR and deploy.
 ## Review triage
 
 - codex-plan r1: 4 findings
-- codex-plan r1 F1 [blocker] nothing proves that a timeline over two pages is complete => fixed
-  (plan/2026-12-23-3923-drop-agent-mcp-patch.md)
-- codex-plan r1 F2 the guide's list of active states would be wrong => fixed
-  (plan/2026-12-23-3923-drop-agent-mcp-patch.md)
-- codex-plan r1 F3 two of the four `HERDR_*` names are not used by the pane wrapper => fixed
-  (plan/2026-12-23-3923-drop-agent-mcp-patch.md)
-- codex-plan r1 F4 the view's `PATH` keeps `herdr` only for the removed lookup => fixed
-  (plan/2026-12-23-3923-drop-agent-mcp-patch.md)
+- codex-plan r1 F1 [blocker] nothing proves that a timeline over two pages is complete => fixed (df93ce06e)
+- codex-plan r1 F2 the guide's list of active states would be wrong => fixed (df93ce06e)
+- codex-plan r1 F3 two of the four `HERDR_*` names are not used by the pane wrapper => fixed (df93ce06e)
+- codex-plan r1 F4 the view's `PATH` keeps `herdr` only for the removed lookup => fixed (df93ce06e)
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 the listing test would pass with the old grouping still in place => fixed (5cf65133c)
