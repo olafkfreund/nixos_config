@@ -4,7 +4,11 @@
 # its release checks. Update with `nix flake update rusty-teams`.
 { inputs, pkgs, ... }:
 let
-  upstream = inputs.rusty-teams.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # Upstream sets this to "" on Linux, and rustc refuses that when the licence
+  # step asks cargo about the macOS target. Drop once upstream leaves it unset.
+  upstream = inputs.rusty-teams.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+    postInstall = "unset MACOSX_DEPLOYMENT_TARGET\n" + (old.postInstall or "");
+  });
   rusty-teams = pkgs.symlinkJoin {
     name = "rusty-teams-${upstream.version}";
     paths = [ upstream ];
