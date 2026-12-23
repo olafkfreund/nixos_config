@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3913
 tiers:
   1: "standard — deletes a script, its test and the test's recipe line; three files, no new logic"
