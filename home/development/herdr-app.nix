@@ -102,8 +102,8 @@ let
       app = "${pkgs.customPkgs.herdr-app}/bin/herdr-app";
     in
     pkgs.writeShellScript "herdr-app-addons" ''
-      # Activation's PATH has neither: gitview needs git, both installers need hc.
-      PATH=${lib.makeBinPath [ pkgs.git pkgs.customPkgs.herdr-core ]}:$PATH
+      # Activation's PATH has none of these: gitview needs git, both installers need hc, herdr-nvim needs the profile's nvim.
+      PATH=${lib.makeBinPath [ pkgs.git pkgs.customPkgs.herdr-core ]}:$PATH:/etc/profiles/per-user/${config.home.username}/bin
       ${chatInstall} || echo "herdr-chat install failed" >&2
       # Both patch the layout on screen; only freund is baked with their edits, so another would be restored and
       # patched again on every sync.
