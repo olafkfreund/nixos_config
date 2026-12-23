@@ -91,8 +91,20 @@ None yet.
 
 ## Evidence
 
-None yet.
+- 1: `just --list` → rc 0
+- 1: `just test-guards` → rc 0
+- 1: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → rc 0, built on p620
+- 1: `nix build .#nixosConfigurations.razer.config.system.build.toplevel` → rc 0, built on p620
+- 2: `markdownlint docs/tooling/token-budget.md home/development/claude-code-skills/handoff/SKILL.md` → 0 errors
+- O1: `git ls-files '*route-outcomes*' ':!plan' ':!spec' ':!intent'` → no lines
+- O1: `git grep -niE 'route.outcomes|outcomes.jsonl' -- . ':!plan' ':!spec' ':!intent'` → no lines
+- O2: `git diff origin/main -- home/development/claude-code-skills/handoff/SKILL.md` → only the record paragraph goes
 
 ## Review triage
 
-None yet.
+- codex-plan r1: 2 findings
+- codex-plan r1 F1 [blocker] the new report counts escalations differently => fixed (docs/tooling/token-budget.md)
+- codex-plan r1 F2 [blocker] the outcome checks could pass with behaviour missing => fixed (9602d3bf9)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 [blocker] single-file plan refused for an issue below 3767 => fixed (9602d3bf9)
+- codex-diff r1 F2 [blocker] evidence lines in a form the checker rejects => fixed (9602d3bf9)
