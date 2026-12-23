@@ -14,6 +14,7 @@ files:
   - pkgs/agent-mcp/herdr-observation.patch
   - home/development/herdr-runs.py
   - home/development/herdr-runs.test.py
+  - home/development/herdr.nix
   - docs/applications/herdr.md
   - docs/tooling/agent-mcp.md
   - plan/2026-12-23-3923-drop-agent-mcp-patch.md
@@ -46,7 +47,10 @@ the 1474 runs p620 made since 14 December had it, and no run on razer or p510 ev
   part of the patch.
 - In `herdr-runs.py`, remove `live_group` and the `herdr pane get` lookups. Every row shows the hostname, as rows without
   an origin do today. The list is newest first already, and `reviewing` now counts as active, as in `runs --active`.
-- Keep the `HERDR_*` names in `codex-agent-mcp.sh`: agent-mcp still needs them to start agents in panes.
+- Remove `herdr` from the `PATH` of the `herdr-runs` wrapper in `herdr.nix`: only those lookups used it.
+- Leave the `HERDR_*` names in `codex-agent-mcp.sh` alone. agent-mcp still uses `HERDR_ENV` and `HERDR_SOCKET_PATH` to start
+  agents in panes. `HERDR_SESSION` and `HERDR_PANE_ID` lose their use, but removing them means migrating every
+  host's Codex config for no gain.
 
 Rejected: keeping only the origin half as a smaller patch. It would still touch `RunManager.start` and break on updates,
 for data nobody has recorded since 8 December.
@@ -58,8 +62,8 @@ Risk: if a host cannot take the new agent-mcp, the revert must bring back the in
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 no patch, three hosts build | the agent-mcp package builds with its tests; toplevel builds of p620, razer and p510 | pre-merge |
-| O2 list and timeline | `python3 home/development/herdr-runs.test.py`; after the deploy, `herdr-runs` on p620 shows a known finished run with more than 100 events and its whole timeline | post-merge |
-| O3 docs | no mention of grouping by parent pane is left in the two documents | pre-merge |
+| O2 list and timeline | `python3 home/development/herdr-runs.test.py`; after the deploy, the timeline `herdr-runs` shows on p620 for a finished run with more than 100 events equals the types read straight from that run's `events.ndjson` | post-merge |
+| O3 docs | read both documents: no grouping by parent pane, no pane matching for Codex, and `reviewing` in the list of active states | pre-merge |
 
 ## Steps
 
@@ -68,13 +72,14 @@ Risk: if a host cannot take the new agent-mcp, the revert must bring back the in
    Deps: agent-mcp#235 is merged
    Traps: only the agent-mcp node may change in `flake.lock`; building p510 needs the owner's OK, asked for with this plan.
    Skills: none
-2. `home/development/herdr-runs.py` and its test: remove the grouping; the test checks that a stored origin is ignored and that
-   a `reviewing` run counts as active → verify by `python3 home/development/herdr-runs.test.py`
+2. `home/development/herdr-runs.py` and its test: remove the grouping; the test checks that a stored origin is ignored, that
+   a `reviewing` run counts as active, and that 101 different events over two pages each appear once and in order.
+   `home/development/herdr.nix:165`: drop `herdr` from the wrapper's `PATH` → verify by `python3 home/development/herdr-runs.test.py`
    Deps: none
    Traps: none
    Skills: none
-3. `docs/applications/herdr.md:201` and `docs/tooling/agent-mcp.md:84-86,159-160`: describe the view without grouping → verify by
-   the documentation checks in CI
+3. `docs/applications/herdr.md:201` and `docs/tooling/agent-mcp.md:84-86,159-160`: describe the view without grouping, and
+   add `reviewing` to the active states at `docs/applications/herdr.md:204` → verify by reading both, and the documentation checks in CI
    Deps: 2
    Traps: none
    Skills: none
@@ -99,3 +104,9 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 4 findings
+- codex-plan r1 F1 [blocker] nothing proves that a timeline over two pages is complete => fixed (plan/2026-12-23-3923-drop-agent-mcp-patch.md)
+- codex-plan r1 F2 the guide's list of active states would be wrong => fixed (plan/2026-12-23-3923-drop-agent-mcp-patch.md)
+- codex-plan r1 F3 two of the four `HERDR_*` names are not used by the pane wrapper => fixed (plan/2026-12-23-3923-drop-agent-mcp-patch.md)
+- codex-plan r1 F4 the view's `PATH` keeps `herdr` only for the removed lookup => fixed (plan/2026-12-23-3923-drop-agent-mcp-patch.md)
