@@ -104,9 +104,18 @@ Revert the PR and deploy.
 
 ## Deviations
 
-None yet.
+- Step 2: the older test of the key binding already failed on `main`, because its stand-in config had no `programs.herdrSkill`.
+  It is repaired here, since this step is checked with the same file.
 
 ## Evidence
+
+- 1: `nix build .#nixosConfigurations.p620.pkgs.agent-mcp` → exit 0, unpatched, with its full test suite
+- 1: `nix build .#nixosConfigurations.<p620|razer|p510>.config.system.build.toplevel` → exit 0 for all three
+- 2: `python3 home/development/herdr-runs.test.py` → 4 tests, OK; before the change, the listing test failed
+- 3: docs/applications/herdr.md
+- 3: docs/tooling/agent-mcp.md
+- O1: `nix build .#nixosConfigurations.<p620|razer|p510>.config.system.build.toplevel` → exit 0 for all three
+- O3: docs/applications/herdr.md
 
 ## Review triage
 

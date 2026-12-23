@@ -162,7 +162,7 @@ let
   '';
   managedRuns = config.features.development.enable && config.features.development.agentMcp;
   runViewer = pkgs.writeShellScriptBin "herdr-runs" ''
-    export PATH="${lib.makeBinPath [ pkgs.agent-mcp pkgs.herdr ]}:$PATH"
+    export PATH="${lib.makeBinPath [ pkgs.agent-mcp ]}:$PATH"
     exec ${pkgs.python3}/bin/python3 -I ${./herdr-runs.py} "$@"
   '';
   herdrSkill = pkgs.runCommand "herdr-skill" { } ''

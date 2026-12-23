@@ -21,6 +21,7 @@ class ViewerTests(unittest.TestCase):
                 inherit lib;
                 pkgs = pkgs // { agent-mcp = pkgs.hello; herdr = pkgs.hello; };
                 config.features.development = { enable = true; agentMcp = true; };
+                config.programs.herdrSkill.enable = false;
               };
           in home.config.xdg.configFile."herdr/config.toml".text
         """
@@ -46,48 +47,47 @@ class ViewerTests(unittest.TestCase):
                 env=os.environ | {"HERDR_CONFIG_PATH": str(config)},
             )
 
-    def test_live_origin_and_reused_pane(self):
+    def test_every_run_is_listed_under_the_host(self):
+        origin = dict(pane="wA8:pEE", agent="codex", session="PRIVATE")
+        base = dict(backend="codex", kind="ask", elapsed_s=1)
+        rows = [
+            base | dict(run_id="new", state="reviewing", origin=origin),
+            base | dict(run_id="old", state="succeeded", role="worker"),
+        ]
+        title, lines = viewer["listing"](rows)
         host = socket.gethostname()
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            socket.socket(socket.AF_UNIX) as sock,
-        ):
-            path = tmp + "/sock"
-            sock.bind(path)
-            st = os.stat(path)
-            origin = dict(
-                uid=os.getuid(),
-                host=host,
-                session="test",
-                socket=f"{st.st_dev}:{st.st_ino}",
-                pane="wA8:pEE",
-                terminal="term_abc",
-                agent="codex",
-                parent="parent-1",
-            )
-            live = dict(
-                pane_id="wA8:pEE",
-                terminal_id="term_abc",
-                agent="codex",
-                agent_session=dict(agent="codex", value="parent-1"),
-            )
-            with patch.dict(
-                os.environ, HERDR_ENV="1", HERDR_SESSION="test", HERDR_SOCKET_PATH=path
-            ):
-                group = viewer["live_group"]
-                self.assertEqual(
-                    group(origin, lambda _: live), f"{host}/test/wA8:pEE codex"
-                )
-                for field in origin:
-                    self.assertEqual(
-                        group(origin | {field: "wrong"}, lambda _: live), host, field
-                    )
-                self.assertEqual(group(None, lambda _: live), host)
-                self.assertEqual(
-                    group(origin, Mock(side_effect=FileNotFoundError)), host
-                )
-                live["agent_session"]["value"] = "replacement"
-                self.assertEqual(group(origin, lambda _: live), host)
+        self.assertEqual(title, f"{host}   1 active   2 runs")
+        self.assertEqual(
+            lines,
+            [
+                ("new", f"{host}  codex ask —  1s  reviewing  new"),
+                ("old", f"{host}  codex ask worker  1s  succeeded  old"),
+            ],
+        )
+
+    def test_timeline_over_two_pages_is_complete(self):
+        types = [f"type_{i}" for i in range(101)]
+        row = dict(run_id="one", backend="codex", kind="ask", elapsed_s=1)
+        row["state"] = "succeeded"
+
+        def query(*args):
+            if len(args) == 3:
+                return [row]
+            after = int(args[-1])
+            page = types[after : after + 100]
+            events = [dict(t=1000, type=name) for name in page]
+            return [row | dict(events=events, after_event=after + len(page))]
+
+        screen = Mock()
+        screen.getmaxyx.return_value = (200, 150)
+        # Open the run, let the view fetch both pages, leave.
+        screen.getch.side_effect = [10, -1, -1, ord("q")]
+        with patch.dict(viewer["view"].__globals__, query=query):
+            viewer["view"](screen)
+        drawn = [str(call.args[2]) for call in screen.addnstr.call_args_list]
+        last = drawn[max(i for i, text in enumerate(drawn) if text.startswith("one")) :]
+        shown = [text.split()[-1] for text in last if " type_" in text]
+        self.assertEqual(shown, types)
 
     def test_reopen_and_cursor_refresh(self):
         row = dict(
