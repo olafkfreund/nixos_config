@@ -4,7 +4,7 @@
 , ...
 }:
 let
-  inherit (lib) mkOption mkIf mkEnableOption mkDefault types literalExpression;
+  inherit (lib) mkOption mkIf mkEnableOption types literalExpression;
   cfg = config.desktop.gnome;
 in
 {
@@ -111,7 +111,6 @@ in
         # accent-color, gtk-theme, icon-theme and color-scheme follow the
         # Omarchy theme live via the theme engine (#2370); setting them here
         # reverted every theme switch at the next rebuild.
-        cursor-theme = mkDefault "Adwaita";
       };
 
       "org/gnome/desktop/wm/preferences" = {
