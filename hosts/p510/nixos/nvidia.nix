@@ -156,7 +156,7 @@
 
   environment.systemPackages = with pkgs; [
     # NVIDIA monitoring
-    nvtopPackages.nvidia # NVIDIA system monitor
+    nvtop # NVIDIA system monitor
     libva
     libva-utils
   ];
