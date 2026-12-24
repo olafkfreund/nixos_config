@@ -20,7 +20,7 @@
     },
     "nixos": {
       "type": "stdio",
-      "command": "mcp-nixos",
+      "command": "mcp-nixarchy",
       "args": []
     },
     "github": {
