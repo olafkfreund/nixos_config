@@ -41,7 +41,6 @@ pkgs.testers.runNixOSTest {
           ExecStartPre = lib.mkForce [ ];
           ExecStartPost = lib.mkForce [ ];
         };
-        home-manager.users.alice.home.activation.skipUnchangedAtBoot = lib.mkForce "";
       };
       systemd.services.home-manager-alice.unitConfig.StartLimitIntervalSec = 0;
       systemd.services.hm-test-observe = {
@@ -103,6 +102,9 @@ pkgs.testers.runNixOSTest {
         before = count()
         reboot()
         assert count() == before, "unchanged boot ran Home Manager"
+        log = read(f"journalctl -b -u {unit} -o cat")
+        assert "skipped at boot" in log, log
+        assert "Starting Home Manager activation" not in log, "the skip came after Home Manager's own Nix commands"
 
     def ran_once(before, content="default"):
         assert count() == before + 1, f"expected one run after {before}, got {count()}"

@@ -116,12 +116,19 @@ Revert the pull request and deploy. The record file keeps its format, so old and
 
 ## Deviations
 
-None yet.
+- `statix check checks/hm-boot-skip.nix` is not clean: it reports the repeated-keys warning (W20) that is already on
+  `main`. Left alone, because this change does not add to it.
 
 ## Evidence
 
-None yet.
+- 1: `nix build .#checks.x86_64-linux.hm-boot-skip` before step 2 → exit 1 in case (b), "the skip came after Home Manager's own Nix commands"
+- 2: `nix build .#checks.x86_64-linux.hm-boot-skip` → exit 0, all 15 subtests finished
+- 2: `bash -n activate` on the generated scripts of p620 and razer → exit 0, mode 555, check directly below the `#!` line
+- 2: `nix build` of the full p620 and razer systems → exit 0 for both
+- O2: `nix build .#checks.x86_64-linux.hm-boot-skip` → case (b) passes with the new assertion
+- O3: `nix build .#checks.x86_64-linux.hm-boot-skip` → case (a) and cases (c) to the last one pass
 
 ## Review triage
 
 - codex r1: not obtained (quota_exhausted)
+- codex-diff r1: not obtained (quota_exhausted)

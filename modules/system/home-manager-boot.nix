@@ -33,19 +33,25 @@ let
     printf '%s\n' "$2" "$seen" > "$record.tmp"
     mv -f "$record.tmp" "$record"
   '';
+  check = pkgs.writeText "home-manager-boot-check" ''
+    # A run by hand has another invocation ID, or none.
+    if [[ -n "''${INVOCATION_ID-}" \
+      && "$(${pkgs.coreutils}/bin/cat "''${RUNTIME_DIRECTORY-}/skip" 2>/dev/null)" == "$INVOCATION_ID" ]]; then
+      echo "Nothing changed since the last complete activation; skipped at boot"
+      exit 0
+    fi
+  '';
 in
 {
   home-manager.sharedModules = [
-    ({ lib, ... }: {
-      home.activation.skipUnchangedAtBoot = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
-        # A run by hand has another invocation ID, or none.
-        if [[ -n "''${INVOCATION_ID-}" \
-          && "$(${pkgs.coreutils}/bin/cat "''${RUNTIME_DIRECTORY-}/skip" 2>/dev/null)" == "$INVOCATION_ID" ]]; then
-          echo "Nothing changed since the last complete activation; skipped at boot"
-          exit 0
-        fi
+    {
+      # At the top of the script: an activation step would run only after Home Manager's own Nix
+      # commands, which take about 11 s on a cold boot.
+      home.extraBuilderCommands = ''
+        [[ "$(head -c 2 $out/activate)" == "#!" ]] || { echo "activate has no #! line" >&2; exit 1; }
+        sed -i "1r ${check}" $out/activate
       '';
-    })
+    }
   ];
 
   systemd.services = lib.mapAttrs'
