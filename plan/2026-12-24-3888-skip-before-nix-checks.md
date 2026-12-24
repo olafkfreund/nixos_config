@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3888
 tiers:
   1: "standard — one new assertion in an existing VM test"
