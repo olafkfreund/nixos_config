@@ -121,10 +121,10 @@ Revert the pull request and deploy. The record file keeps its format, so old and
 
 ## Evidence
 
-- 1: `nix build .#checks.x86_64-linux.hm-boot-skip` before step 2 → exit 1 in case (b), "the skip came after Home Manager's own Nix commands"
+- 1: `nix build .#checks.x86_64-linux.hm-boot-skip` → before step 2: exit 1 in case (b), "the skip came after Home Manager's own Nix commands"
 - 2: `nix build .#checks.x86_64-linux.hm-boot-skip` → exit 0, all 15 subtests finished
-- 2: `bash -n activate` on the generated scripts of p620 and razer → exit 0, mode 555, check directly below the `#!` line
-- 2: `nix build` of the full p620 and razer systems → exit 0 for both
+- 2: `bash -n activate` → generated scripts of p620 and razer: exit 0, mode 555, check directly below the `#!` line
+- 2: `nix build .#nixosConfigurations.<host>.config.system.build.toplevel` → exit 0 for p620 and razer
 - O2: `nix build .#checks.x86_64-linux.hm-boot-skip` → case (b) passes with the new assertion
 - O3: `nix build .#checks.x86_64-linux.hm-boot-skip` → case (a) and cases (c) to the last one pass
 
