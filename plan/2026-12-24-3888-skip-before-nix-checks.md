@@ -124,4 +124,4 @@ None yet.
 
 ## Review triage
 
-None yet.
+- codex r1: not obtained (quota_exhausted)
