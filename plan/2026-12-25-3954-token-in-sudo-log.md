@@ -158,9 +158,26 @@ Revert the merge and deploy. Shells then get the token in `NIX_CONFIG` again, an
 
 ## Deviations
 
-None yet.
+- Steps 1 and 3, tests: `python3 -m unittest scripts.test_guarded_upgrade.DeployHold` cannot import its neighbour from
+  the repository root. It is run from `scripts/` as `python3 -m unittest test_guarded_upgrade.DeployHold`.
+- Step 1: the temporary file is made with `mktemp`, which also gives mode 0600, and then `chown`, instead of `install`.
+- `scripts/runner-drain-test` was not run: it registers a real CI runner. Its change was only checked for syntax.
 
 ## Evidence
+
+- 1: `nix build .#checks.x86_64-linux.nix-github-token` → all 7 subtests pass, (a) to (e) cover this step
+- 1 red: `nix build .#checks.x86_64-linux.nix-github-token` → before the change, (a) fails: no such file
+- 2: `nix build .#checks.x86_64-linux.nix-github-token` → (f) and (g) pass
+- 2 red: `nix build .#checks.x86_64-linux.nix-github-token` → with step 1 only, (f) fails: not the include line
+- 3: `python3 -m unittest test_guarded_upgrade.DeployHold` → 21 of 21 pass
+- 3: `bash scripts/test-nhs-checkout-sync.sh` → 15 of 15 cases ok
+- 3: `just test-guards` → pass
+- 3 red: `python3 -m unittest test_guarded_upgrade.DeployHold` → the new test fails 4 times with the decoy token
+- 3 red: `bash scripts/test-nhs-checkout-sync.sh` → FAIL no_pr: nh got a wrong NIX_CONFIG
+- 4: `python3 -I scripts/test-rule-text.py` → pass
+- O2: `nix build .#checks.x86_64-linux.nix-github-token` → (f) the shell's value is the include line
+- O2: `bash scripts/test-nhs-checkout-sync.sh` → nh receives the include line and no token, 15 of 15 cases
+- O3: `nix build .#nixosConfigurations.{p620,razer}.config.system.build.toplevel` → both build; p510 evaluates
 
 ## Review triage
 

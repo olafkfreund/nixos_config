@@ -7,7 +7,7 @@ agent_api_keys=(OPENAI_API_KEY OPENAI_API_KEY_FILE GEMINI_API_KEY GEMINI_API_KEY
 # #2757's per-tool markers: CODEX_CODER for codex; AGY_CODER, AGY_WORKTREE, AGY_GUARD_LOG for agy.
 agent_env_markers=(CODEX_CODER AGY_CODER AGY_WORKTREE AGY_GUARD_LOG)
 # What a herdr pane or agent-env passes on from its caller (#2762). Not NIX_CONFIG or NIX_REMOTE: the
-# sandbox sets its own, and a login shell's NIX_CONFIG carries the GitHub access token.
+# sandbox sets its own, and a login shell's NIX_CONFIG names the file with the GitHub access token.
 agent_env_names=(PATH HOME LANG TERM TMPDIR SSL_CERT_FILE "${agent_env_markers[@]}" XDG_RUNTIME_DIR
   XDG_CACHE_HOME XDG_CONFIG_HOME XDG_DATA_HOME USER LOGNAME SHELL AGY_IMPLEMENT_PROBING HERDR_TEAM_MEMBER HERDR_AGENT
   AGENT_MCP_DEPTH)

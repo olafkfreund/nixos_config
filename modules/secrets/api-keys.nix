@@ -273,15 +273,21 @@ in
           # Export as GITHUB_API_TOKEN to avoid conflict with gh CLI credential management
           # gh CLI expects to manage its own credentials via 'gh auth login'
           echo "export GITHUB_API_TOKEN=\"$(cat /run/agenix/api-github-token)\""
-          # Also authenticate nix's own github: fetches (#2773). Anonymous is
+        fi
+
+        if [ -r "/run/nix-github-token.conf" ]; then
+          # Authenticate nix's own github: fetches (#2773). Anonymous is
           # 60 req/hour per IP, which a bulk `nix flake update` over every
           # input exhausts mid-run (HTTP 403 from api.github.com);
-          # authenticated is 5000. An env var, not nix.conf, so the token
-          # never enters the Nix store.
+          # authenticated is 5000. An env var, not nix.conf, so agents that
+          # start with a cleaned environment get no token. It names the file
+          # and never holds the token: nh copies NIX_CONFIG onto the sudo
+          # command line, and sudo logs it (#3954). Single quotes, because
+          # `!` is special in an interactive shell.
           # shortcut: plain assignment, not an append -- it would clobber a
           # NIX_CONFIG set by a devshell. Upgrade if one ever needs a setting
           # /etc/nix/nix.conf does not already have.
-          echo "export NIX_CONFIG=\"access-tokens = github.com=$(cat /run/agenix/api-github-token)\""
+          echo "export NIX_CONFIG='!include /run/nix-github-token.conf'"
         fi
 
         if [ -r "/run/agenix/cachix-auth-token" ]; then
@@ -329,12 +335,20 @@ in
       fi
     '';
 
-    # TEMPORARY: Completely disabled activation script until secrets are recreated
-    # system.activationScripts.api-keys-setup = {
-    #   text = ''
-    #     echo "API keys setup - temporarily disabled for broken secrets"
-    #   '';
-    #   deps = [ "agenix" ];
-    # };
+    # The GitHub token in Nix's own format, for `!include` (#3954). In /run, so it never reaches the disk or the
+    # store. Only shell built-ins handle the token: a program's arguments are visible to every user.
+    system.activationScripts.nix-github-token = {
+      deps = [ "agenixChown" ];
+      text = ''
+        if [ -s /run/agenix/api-github-token ]; then
+          nixTokenTmp=$(mktemp /run/nix-github-token.conf.XXXXXX)
+          chown ${username}:users "$nixTokenTmp"
+          printf 'access-tokens = github.com=%s\n' "$(< /run/agenix/api-github-token)" > "$nixTokenTmp"
+          mv -f "$nixTokenTmp" /run/nix-github-token.conf
+        else
+          rm -f /run/nix-github-token.conf
+        fi
+      '';
+    };
   };
 }

@@ -31,6 +31,9 @@ shift
   exit 2
 }
 
+# shellcheck source=scripts/nix-token-env.sh
+. "$(dirname "${BASH_SOURCE[0]}")/nix-token-env.sh"
+
 # DEPLOY_HOLD_LOCK and DEPLOY_HOLD_TTL exist for the tests only.
 lock=${DEPLOY_HOLD_LOCK:-/run/lock/nixos-deploy.lock}
 ttl=${DEPLOY_HOLD_TTL:-300}
