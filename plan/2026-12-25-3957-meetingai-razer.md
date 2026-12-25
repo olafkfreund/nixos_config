@@ -105,6 +105,14 @@ None yet.
 
 ## Evidence
 
+- 1: `nix eval .#nixosConfigurations.p620.config.local.omarchy.keys` → same sorted fragments and external keys as main
+- 1: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → exit 0; in the owner's home files the key entries moved
+- 1: `nix build .#nixosConfigurations.razer.config.system.build.toplevel` → exit 0
+- 1: `statix check` and `deadnix --fail` → no findings
+- 2: docs/architecture/desktop.md
+- O1: `ls` in razer's built home files → nixarchy-meetingai.service, meetingai-binds.lua, 60-meetingai-echo-cancel.conf; the Parakeet model is in the closure
+- O2: `nix eval .#nixosConfigurations.p620.config.local.omarchy.keys` → same set before and after, only the order differs
+
 ## Review triage
 
 - codex-plan r1: not obtained (quota_exhausted)

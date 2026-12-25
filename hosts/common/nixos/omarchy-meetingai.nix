@@ -5,9 +5,8 @@
 # widget. Ollama Cloud and Deepgram read the agenix secrets api-ollama and
 # api-deepgram. The echo-cancelled mic needs one PipeWire restart (or login).
 #
-# One-time steps per machine (both files are user-owned):
+# One-time step per machine (shell.json is user-owned):
 #   omarchy plugin enable nixarchy.meetingai --section right
-#   add `pcall(require, "hypr.meetingai-binds")` to ~/.config/hypr/bindings.lua
 { inputs, pkgs, ... }:
 {
   # Find a past meeting from the Omarchy menu (nixarchy-meetingai #139).
@@ -16,6 +15,19 @@
     label = "Meetings";
     description = "Find a past meeting";
     action = "nixarchy-meetingai-menu";
+  };
+
+  # The module writes and binds these keys; `external` declares them for the checks.
+  local.omarchy.keys = {
+    fragments = [ "hypr.meetingai-binds" ];
+    external = [
+      { key = "SUPER + ALT + M"; description = "Meeting AI overlay"; }
+      { key = "SUPER + ALT + T"; description = "Meeting AI: start recording"; }
+      { key = "SUPER + ALT + SHIFT + T"; description = "Meeting AI: stop recording"; }
+      { key = "SUPER + ALT + SHIFT + N"; description = "Meeting AI: toggle microphone"; }
+      { key = "SUPER + ALT + Y"; description = "Meeting AI: toggle system audio"; }
+      { key = "SUPER + ALT + SHIFT + P"; description = "Meeting AI: screenshot"; }
+    ];
   };
 
   home-manager.users.olafkfreund = {
