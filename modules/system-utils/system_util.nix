@@ -90,9 +90,11 @@
 
   # A deploy that restarts the audio stack strands Chrome's mic (it never
   # reconnects to pipewire-pulse) and can drop the camera; a bump lands at next login.
+  # omarchy-hyprland is the desktop itself: a restart ends the session and cannot start a new one (#3951).
   systemd.user.services = {
     pipewire.restartIfChanged = false;
     pipewire-pulse.restartIfChanged = false;
     wireplumber.restartIfChanged = false;
+    omarchy-hyprland.restartIfChanged = false;
   };
 }
