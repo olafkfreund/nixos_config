@@ -26,7 +26,7 @@ Only p620 has the meeting copilot, because only `hosts/p620/nixos/nixarchy.nix` 
 ## Proposed outcome
 
 - **O1.** razer's system contains the meetingai daemon, plugin, speech model and key bindings.
-- **O2.** p620's system does not change.
+- **O2.** p620 keeps the same meetingai setup and the same keys.
 - **O3.** On razer the daemon runs, the six keys are bound, and the bar widget is on.
 
 ## Design
@@ -64,7 +64,7 @@ is recorded. Speech-to-text may be slower on the laptop's CPU; a test call shows
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 razer has the daemon, plugin, model and keys | full razer build; the unit and binds file are in it | pre-merge |
-| O2 p620 is unchanged | p620's fragments and keys are the same set, and its build differs in nothing else | pre-merge |
+| O2 p620 keeps its setup and keys | same set of fragments and keys before and after; the build differs only in their order | pre-merge |
 | O3 it runs on razer | service active, `hypr-keys-check` shows no meetingai problem, widget on | post-merge |
 
 ## Steps
@@ -106,3 +106,5 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: not obtained (quota_exhausted)
