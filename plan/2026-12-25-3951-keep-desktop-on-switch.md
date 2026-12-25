@@ -2,11 +2,14 @@
 status: draft
 issue: 3951
 tiers:
-  1: "standard — one setting with a precedent in the same file, but it changes what a deploy restarts"
+  1: "standard — a small VM test, new logic"
+  2: "standard — one setting with a precedent in the same file, but it changes what a deploy restarts"
 reviewers:
   - codex (plan) # the change decides whether a deploy ends the desktop
   - codex (diff) # fresh diff review; the manager (Claude Code) implements
 files:
+  - checks/keep-desktop-on-switch.nix
+  - flake.nix # registers the test; no input changes
   - modules/system-utils/system_util.nix
   - plan/2026-12-25-3951-keep-desktop-on-switch.md
 dependencies: []
@@ -59,33 +62,42 @@ The audio services already work this way. Logging in again ends it.
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 A deploy that changes `omarchy-hyprland.service` does not stop it | two dry runs on p620: without the setting the service is listed as stopped, with it as not restarted | pre-merge |
-| O2 The first deploy that contains this fix keeps the desktop it runs under | `systemctl --user show omarchy-hyprland.service -p MainPID` on p620 is the same before and after the deploy | post-merge |
+| O1 A deploy that changes `omarchy-hyprland.service` does not stop it | the VM test, second switch | pre-merge |
+| O2 The first deploy that contains this fix keeps the desktop it runs under | the VM test, first switch; confirmed on p620 after the merge by an unchanged `MainPID` | pre-merge |
 
 ## Steps
 
-1. `modules/system-utils/system_util.nix`: add `omarchy-hyprland.restartIfChanged = false;` to the
-   `systemd.user.services` block of the audio services, and extend its comment. → verify by `nix eval` of the option on
-   all three hosts, full builds of p620 and razer, and two dry runs on p620 with `switch-to-configuration dry-activate`,
-   which activate nothing: first a throwaway build without the setting and with one extra environment variable on the
-   service (must list it as stopped), then the real build (must list it as not restarted).
+1. `checks/keep-desktop-on-switch.nix`, registered in `flake.nix` next to `hm-boot-skip`: a VM with a logged-in user and
+   a stand-in `omarchy-hyprland` user service, built like the real one (a packaged service plus a drop-in). The start
+   configuration lacks the setting; two further configurations change the service and take `restartIfChanged` from
+   p620's real configuration. The test switches to both and checks that the service keeps its process ID and that the
+   log names it as not restarted. → verify by `nix build .#checks.x86_64-linux.keep-desktop-on-switch`, which must fail
+   at the first switch before step 2.
    Deps: none
-   Traps: the throwaway build is never committed or activated; run the dry runs only while the deploy lease is free;
-   p510 is evaluated, not built.
+   Traps: the test switches only inside a disposable VM. A dry run on p620 cannot replace it: the deploy tool's dry run
+   ends before it looks at user services.
+   Skills: none
+2. `modules/system-utils/system_util.nix`: add `omarchy-hyprland.restartIfChanged = false;` to the
+   `systemd.user.services` block of the audio services, and extend its comment. → verify by the same test passing,
+   `nix eval` of the option on all three hosts, and full builds of p620 and razer.
+   Deps: 1
+   Traps: p510 is evaluated, not built.
    Skills: none
 
 ## Post-merge
 
 1. Until this is merged, deploy neither p620 nor razer: a new Omarchy build would end the desktop.
 2. Note the service's `MainPID`, deploy p620 with `just p620`, and compare.
-3. Deploy razer from razer itself with `just deploy-via-p620 razer`, once the other work on its `flake.lock` is finished.
+3. Deploy razer from razer itself with `just deploy-via-p620 razer`, once
+   the other work on its `flake.lock` is finished.
 4. If the p620 desktop does end, log in again over SSH with the command on issue 3951. No reboot is needed.
 
 ## Tests
 
+- `nix build .#checks.x86_64-linux.keep-desktop-on-switch`: fails before step 2, passes after it.
 - `nix eval` of `systemd.user.services.omarchy-hyprland.restartIfChanged`: `false` on p620, razer and p510.
 - `just test-host p620` and `just test-host razer`: pass.
-- `statix check` and `deadnix` on the changed file: clean.
+- `statix check` and `deadnix` on the changed files: no new findings.
 
 ## Rollback
 
@@ -101,4 +113,4 @@ None yet.
 
 ## Review triage
 
-None yet.
+- codex-plan r1: not obtained (quota_exhausted)
