@@ -627,6 +627,10 @@
             pkgs = nixpkgs.legacyPackages.x86_64-linux;
             inherit (inputs) home-manager;
           };
+          keep-desktop-on-switch = import ./checks/keep-desktop-on-switch.nix {
+            pkgs = nixpkgs.legacyPackages.x86_64-linux;
+            inherit (inputs.self.nixosConfigurations.p620.config.systemd.user.services.omarchy-hyprland) restartIfChanged;
+          };
           # #3677 O6: p620 still builds with the agent user forced off.
           agent-user-off =
             (inputs.self.nixosConfigurations.p620.extendModules {
