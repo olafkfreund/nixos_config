@@ -182,3 +182,4 @@ Revert the merge and deploy. Shells then get the token in `NIX_CONFIG` again, an
 ## Review triage
 
 - codex-plan r1: not obtained (quota_exhausted, agent-mcp run 84c60ba8)
+- codex-diff r1: not obtained (quota_exhausted, agent-mcp run 5732a821)
