@@ -109,8 +109,14 @@ None yet.
 
 ## Evidence
 
-None yet.
+- 1: `nix build .#checks.x86_64-linux.keep-desktop-on-switch` → before step 2: exit 1, the service was stopped
+- 2: `nix build .#checks.x86_64-linux.keep-desktop-on-switch` → exit 0, both switches kept the process ID
+- 2: `nix eval` → `restartIfChanged` is false on p620, razer and p510
+- 2: `nix build .#nixosConfigurations.{p620,razer}.config.system.build.toplevel` → exit 0 for both
+- O1: `nix build .#checks.x86_64-linux.keep-desktop-on-switch` → second switch passes
+- O2: `nix build .#checks.x86_64-linux.keep-desktop-on-switch` → first switch passes
 
 ## Review triage
 
 - codex-plan r1: not obtained (quota_exhausted)
+- codex-diff r1: not obtained (quota_exhausted)
