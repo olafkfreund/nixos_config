@@ -162,6 +162,8 @@ Revert the merge and deploy. Shells then get the token in `NIX_CONFIG` again, an
   the repository root. It is run from `scripts/` as `python3 -m unittest test_guarded_upgrade.DeployHold`.
 - Step 1: the temporary file is made with `mktemp`, which also gives mode 0600, and then `chown`, instead of `install`.
 - `scripts/runner-drain-test` was not run: it registers a real CI runner. Its change was only checked for syntax.
+- After the review by a separate Claude session: a failed write keeps the old token file, and (e) has a control search.
+- The commit hook also reformatted one unrelated statement in `scripts/runner-drain-test/run-test.py`.
 
 ## Evidence
 

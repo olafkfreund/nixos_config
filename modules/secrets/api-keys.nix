@@ -343,8 +343,8 @@ in
         if [ -s /run/agenix/api-github-token ]; then
           nixTokenTmp=$(mktemp /run/nix-github-token.conf.XXXXXX)
           chown ${username}:users "$nixTokenTmp"
-          printf 'access-tokens = github.com=%s\n' "$(< /run/agenix/api-github-token)" > "$nixTokenTmp"
-          mv -f "$nixTokenTmp" /run/nix-github-token.conf
+          printf 'access-tokens = github.com=%s\n' "$(< /run/agenix/api-github-token)" > "$nixTokenTmp" \
+            && mv -f "$nixTokenTmp" /run/nix-github-token.conf
         else
           rm -f /run/nix-github-token.conf
         fi

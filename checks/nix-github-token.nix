@@ -65,7 +65,10 @@ pkgs.testers.runNixOSTest {
         assert p620.succeed(f"cat {conf}").strip() == "access-tokens = github.com=decoytwo"
 
     with subtest("(e) the token is not in the system's store closure"):
-        p620.fail("grep -rqsE 'decoy(one|two)' $(nix-store -qR /run/current-system)", timeout=300)
+        def search(pattern):
+            return p620.execute(f"grep -rqsE '{pattern}' $(nix-store -qR /run/current-system)", timeout=300)[0]
+        assert search("export NIX_CONFIG=.!include") == 0, "the search does not reach the module's own script"
+        assert search("decoy(one|two)") == 1, "the token is in the store, or the search failed"
 
     with subtest("(d) without the secret the activation still succeeds and the file is gone"):
         activate(None)
