@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3954
 intent: intent/2026-12-25-3954-token-in-sudo-log.md
 ---
@@ -95,8 +95,8 @@ Revoking at once is the safer choice if that risk weighs more than some failing 
   get the token through Nix, that another user does not, and that a missing secret does not fail the activation. After
   the deploy, GitHub reports the signed-in limit (5000 an hour) for the token Nix uses on p620 and razer.
 
-## Decisions for the owner
+## Owner decisions (2026-12-25)
 
-- **The order for replacing the token.** Recommended: the four steps above.
-- **The old line in `~/.config/nix/nix.conf` on p620.** Recommended: remove the line when the fix is live, and revoke
-  that token too if it is a different one. Whether it is the same token was not compared.
+- The token is replaced in the order of the four steps above.
+- The `access-tokens` line in `~/.config/nix/nix.conf` on p620 is removed once the fix is live. If that token is a
+  different one, the owner revokes it too.
