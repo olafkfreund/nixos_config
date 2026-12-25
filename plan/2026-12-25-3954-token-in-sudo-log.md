@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3954
 spec: spec/2026-12-25-3954-token-in-sudo-log.md
 # coders: none. The steps are short and build on each other, so the manager does them all.
