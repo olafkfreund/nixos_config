@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3951
 tiers:
   1: "standard — a small VM test, new logic"
