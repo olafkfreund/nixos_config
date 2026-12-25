@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3957
 tiers:
   1: "standard — moves settings between three host files; evaluation and builds check it"
