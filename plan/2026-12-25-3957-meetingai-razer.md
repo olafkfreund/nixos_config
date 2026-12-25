@@ -101,16 +101,17 @@ Revert the commit and deploy razer. The local library in `~/.local/share/nixarch
 
 ## Deviations
 
-None yet.
+- The module binds twelve keys, not six: the other six are its own defaults, on p620 too, and are not in `external`.
+  All twelve are free on razer (`hyprctl binds`, 2026-12-25).
 
 ## Evidence
 
 - 1: `nix eval .#nixosConfigurations.p620.config.local.omarchy.keys` → same sorted fragments and external keys as main
-- 1: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → exit 0; in the owner's home files the key entries moved
+- 1: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → exit 0; only the key order moved
 - 1: `nix build .#nixosConfigurations.razer.config.system.build.toplevel` → exit 0
 - 1: `statix check` and `deadnix --fail` → no findings
 - 2: docs/architecture/desktop.md
-- O1: `ls` in razer's built home files → nixarchy-meetingai.service, meetingai-binds.lua, 60-meetingai-echo-cancel.conf; the Parakeet model is in the closure
+- O1: `nix build .#nixosConfigurations.razer.config.system.build.toplevel` → has the daemon, binds, echo canceller, model
 - O2: `nix eval .#nixosConfigurations.p620.config.local.omarchy.keys` → same set before and after, only the order differs
 
 ## Review triage
