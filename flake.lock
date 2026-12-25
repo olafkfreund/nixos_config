@@ -2009,11 +2009,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798118521,
-        "narHash": "sha256-aHhkE76xwdLlH0zX7VNsMmBmW6TXyI1eHq9J7+/ah+4=",
+        "lastModified": 1798199839,
+        "narHash": "sha256-W6OVsLqTVpTaWfRw62+/3UkEN0vXh0iF1DrTUCmtKKs=",
         "owner": "olafkfreund",
         "repo": "nixi-nixarchy",
-        "rev": "041ab7dee7ad45354684c6c6395c73ee316b2977",
+        "rev": "4efe8ed56e8d15a82d732dcfbc950ea94f36bded",
         "type": "github"
       },
       "original": {
