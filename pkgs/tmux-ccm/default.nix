@@ -48,11 +48,12 @@ stdenvNoCC.mkDerivation rec {
   # "Failed with non-blocking status code: No stderr output" on every single
   # tool call. Guard the shared init instead of each call site: all seven hook
   # scripts start with `ccm_hook_init || exit 0`, so returning 1 makes them
-  # exit cleanly. No effect when tmux is running.
+  # exit cleanly. No effect when tmux is running. Not `has-session`: under Herdr
+  # tmux is a shim where that passes and list-windows fails (#3952).
   postPatch = ''
     substituteInPlace hooks/lib.sh \
       --replace-fail 'ccm_hook_init() {' 'ccm_hook_init() {
-    tmux has-session 2>/dev/null || return 1'
+    tmux list-windows -a >/dev/null 2>&1 || return 1'
   '';
 
   installPhase = ''
