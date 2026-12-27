@@ -161,7 +161,7 @@ no spaces.
 | `SUPER+CTRL+ALT+G` | Govee lights |
 
 Govee is p620 only. razer gets Exposé, Dev environments, Distrobox and Podman
-from the shared list; Govee and Meeting AI stay p620 only.
+from the shared list; Govee stays p620 only.
 
 Unbound on both hosts: `SUPER+SHIFT+E` and `SUPER+ALT+SHIFT+E`.
 
@@ -192,7 +192,7 @@ sees them and the menu lists them, but `omarchy-keys.nix` does not bind them.
 | `SUPER+SHIFT+L` | Cycle workspace layout: scrolling, master, monocle |
 | `SUPER+CTRL+SHIFT+L` | Layout: flip scrolling between horizontal and vertical |
 
-p620 only (Meeting AI):
+Both hosts (Meeting AI):
 
 | Chord | Description |
 | --- | --- |
