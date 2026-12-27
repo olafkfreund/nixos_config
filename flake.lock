@@ -1191,16 +1191,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1798100632,
-        "narHash": "sha256-xVkumjTDR4TK6fzuZNdPWYC30RY2n0g7/WoOdMVLJV4=",
+        "lastModified": 1798228351,
+        "narHash": "sha256-KuPftpefS4MDlV/5qdmQC6/Lndw1/9BlQtxqKjF9nsU=",
         "owner": "olafkfreund",
         "repo": "mcp-nixarchy",
-        "rev": "c0accd87e142fe66b5331a74de7ffa0e32c37527",
+        "rev": "1ec5ad7f8395ebe26c7e03524d1b2a122586139c",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
-        "ref": "v4.0.1",
+        "ref": "v5.0.0",
         "repo": "mcp-nixarchy",
         "type": "github"
       }
@@ -1471,11 +1471,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798181117,
-        "narHash": "sha256-aVJitbvnzPY7OfAZyjlV/n+IjOlGXjtR6pbNb/PFSD4=",
+        "lastModified": 1798267610,
+        "narHash": "sha256-5qyVAJdosO0ga4mXDm9ee6s+ipNIZwM/Y0MYZwVZksk=",
         "owner": "olafkfreund",
         "repo": "nixarchy",
-        "rev": "56a307edcdd76e3ca9b4a14eea4ec9ad6a130f15",
+        "rev": "91ec48470cadee1033f2c7cdeccb4082ca06ddb8",
         "type": "github"
       },
       "original": {
