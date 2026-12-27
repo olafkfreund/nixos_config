@@ -66,8 +66,11 @@ None yet.
 
 ## Evidence
 
-None yet.
+- 1: `bash home/development/codex-agent-mcp.test.sh` → 17 cases passed; exit 1 with the old script
+- 1: `shellcheck home/development/codex-agent-mcp.sh home/development/codex-agent-mcp.test.sh` → exit 0
+- O1: `bash home/development/codex-agent-mcp.test.sh` → 17 cases passed, both earlier lists migrate
+- O1: `diff before config.toml` → on a copy of p620's file only the `env_vars` line changed
 
 ## Review triage
 
-None yet.
+- codex-diff r1: 0 findings

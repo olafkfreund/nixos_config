@@ -33,7 +33,7 @@ expected='[mcp_servers.agent_mcp]
 command = "/profile/bin/agent-mcp"
 args = ["serve"]
 tool_timeout_sec = 60
-env_vars = ["AGENT_MCP_DEPTH", "HERDR_ENV", "HERDR_SESSION", "HERDR_SOCKET_PATH", "HERDR_PANE_ID"]'
+env_vars = ["AGENT_MCP_DEPTH", "AGENT_MCP_CONFIG", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "HERDR_ENV", "HERDR_SESSION", "HERDR_SOCKET_PATH", "HERDR_PANE_ID"]'
 
 total=0
 new_case() {
@@ -123,6 +123,17 @@ new_case
 printf 'mcp_servers = { nixd = { command = "x" } }\n' >"$config"
 unchanged
 grep -q 'unreadable' "$tmp/err"
+
+# The second managed list (#3352) migrates too; the same names in another order are the user's own.
+herdr='env_vars = ["AGENT_MCP_DEPTH", "HERDR_ENV", "HERDR_SESSION", "HERDR_SOCKET_PATH", "HERDR_PANE_ID"]'
+new_case
+printf '%s\n[other]\nx = 1\n' "${expected%env_vars*}$herdr" >"$config"
+run
+[[ $(cat "$config") == "$expected"$'\n[other]\nx = 1' && ! -s $tmp/err ]]
+unchanged
+new_case
+printf '%s\n' "${expected%env_vars*}"'env_vars = ["HERDR_ENV", "AGENT_MCP_DEPTH", "HERDR_SESSION", "HERDR_SOCKET_PATH", "HERDR_PANE_ID"]' >"$config"
+unchanged
 
 # Only migrate the exact legacy table, preserving adjacent settings and permissions.
 old="${expected%env_vars*}"'env_vars = ["AGENT_MCP_DEPTH"]'
