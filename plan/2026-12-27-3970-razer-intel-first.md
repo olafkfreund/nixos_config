@@ -198,7 +198,19 @@ Choose the previous generation in the boot menu, or revert the PR and redeploy r
 
 ## Evidence
 
-None yet.
+- 1: a42a096c5
+- 1: `nvidia-offload eglinfo -B -p wayland` → NVIDIA GeForce RTX 3080 (64-bit); without the wrapper, Mesa Intel UHD
+- 1: `nvidia-offload glxinfo -B` → NVIDIA GeForce RTX 3080 for 64-bit and 32-bit
+- 2: a42a096c5
+- 2: 5971d6001
+- 2: `nix build --print-build-logs <voice-power derivation>` → voice-power check: ok
+- 3: da7137a9f
+- 3: 5971d6001
+- 3: `just test-host razer` → exit 0
+- 4: d2574a53e
+- O5: `comm -3 result/kernel-params /run/current-system/kernel-params` → no difference (each split into sorted lines)
+- O5: `readlink -f result/{,specialisation/*/}{kernel,initrd}` → one kernel and one initrd; battery lacks two parameters, battery-aspm three
+- O6: `cmp p510.base p510.new` → identical toplevel drvPath for the merge base and the branch, revision forced to null
 
 ## Review triage
 
@@ -211,3 +223,6 @@ None yet.
 - codex-plan r1 F6 [blocker] comparing p510 derivations fails because each embeds the git revision => fixed (plan/2026-12-27-3970-razer-intel-first.md)
 - codex-plan r1 F7 the parameter filter is ambiguous and boot entries are not proven => fixed (plan/2026-12-27-3970-razer-intel-first.md)
 - codex-plan r1 F8 the O1 and O4 checks can pass wrongly => fixed (plan/2026-12-27-3970-razer-intel-first.md)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 a power flip after a failed restart leaves the voice file in the wrong state => fixed (5971d6001)
+- codex-diff r1 F2 the USB input guard never matches a device, so the trial entries would not protect the keyboard and mouse => fixed (5971d6001)
