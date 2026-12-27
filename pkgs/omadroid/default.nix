@@ -20,13 +20,13 @@ let
 in
 stdenvNoCC.mkDerivation {
   pname = "omadroid-plugin";
-  version = "0.3.8";
+  version = "0.3.10";
 
   src = fetchFromGitHub {
     owner = "onelegdave";
     repo = "omadroid";
-    rev = "b80ef1311665bfb53088803738e2d364637fb03a";
-    hash = "sha256-TcYA5dPe3bkffkoV/qVHsQH+1As0UQEzr8OJANyWbAI=";
+    rev = "478b65af49fdc3b0e376b2f494b299fe952c3fa1";
+    hash = "sha256-T7diB1PJZ5xGuqnGfZ4Opn/3V8Y8ks3FHAnhNi3bIc0=";
   };
 
   dontBuild = true;
