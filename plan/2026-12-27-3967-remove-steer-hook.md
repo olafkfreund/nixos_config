@@ -1,0 +1,99 @@
+---
+status: draft
+issue: 3967
+# coders: none. One small step, done by the manager.
+tiers:
+  1: "standard — deletes code across several files, covered by builds and the existing guard tests"
+reviewers:
+  - codex (plan)  # default plan reviewer
+  - codex (diff)  # default diff reviewer, another provider than the implementer
+files:
+  - plan/2026-12-27-3967-remove-steer-hook.md
+  - hosts/common/nixos/llm-index-steer.py
+  - hosts/common/nixos/llm-index-steer.test.sh
+  - hosts/common/nixos/llm-index.nix
+  - hosts/p620/nixos/nixarchy.nix
+  - home/development/agent-rules.nix
+  - scripts/steer-usage.py
+  - scripts/test_steer_usage.py
+  - Justfile
+dependencies: []
+---
+
+# Plan: remove the llm-index search hook
+
+## Why
+
+The hook from #3671 blocks an exact-name Grep once and tells the agent to use the llm-index search. After almost two
+weeks on p620 the search share is 0.5%; the goal was 20% and the baseline 0.6%. It can act on 69 of 994 Grep calls only,
+and agents repeated 15 of the 20 searches it blocked. It costs a blocked call each time and about 690 lines to maintain.
+
+This plan applies only if the final measurement on 2026-12-28 fails (#3692, O6). If it passes, the plan is dropped.
+
+## Proposed outcome
+
+- **O1.** Claude Code's managed settings on p620 no longer contain the hook, neither before Grep nor at session start.
+- **O2.** The llm-index search tool and the general rule that tells agents about it are still there.
+
+## Design
+
+Delete the hook, its option, its tests and the script that measured it. Also delete the extra note for Codex and agy,
+which the same option switches on. The general llm-index rules already tell every agent when to use the search.
+
+Rejected:
+
+- **Extend the hook to `grep` in the terminal.** Agents run about 120,000 terminal commands with `grep` in two weeks, most
+  of them to filter output. Telling those apart from code searches would block harmless commands.
+- **Only switch the option off.** That leaves unused code and its tests behind.
+
+Risk: none for running services. razer and p510 never had the option on, so nothing changes for them.
+
+## Done when
+
+| Outcome | Proven by | When |
+|---|---|---|
+| O1 The managed settings no longer contain the hook | p620's built settings hold 0 mentions of the hook; it was 2 before | pre-merge |
+| O2 The search tool and the general rule are still there | the built rules mention llm-index; a search on p620 answers after the deploy | pre-merge |
+
+## Steps
+
+1. Delete `hosts/common/nixos/llm-index-steer.py`, `hosts/common/nixos/llm-index-steer.test.sh`,
+   `scripts/steer-usage.py` and `scripts/test_steer_usage.py`. Remove what uses them:
+   - `hosts/common/nixos/llm-index.nix:153` (the option) and `:163-181` (the hook wiring);
+   - `hosts/p620/nixos/nixarchy.nix:79`;
+   - `home/development/agent-rules.nix:18-20` (`steerRule`) and its two uses at `:76` and `:81`;
+   - `Justfile:196`.
+
+   → verify by `git grep -nE 'steer\.enable|steerRule|llm-index-steer|steer-usage'` outside `plan/`, `spec/` and
+   `intent/` with no result, `just test-guards`, `just check-syntax`, and builds of p620 and razer
+   Deps: none
+   Traps: `sourcePath` and `excludePaths` in `llm-index.nix` are still used by the index itself; p510 is only evaluated.
+   Skills: none
+
+## Post-merge
+
+1. Deploy p620 with `just p620`; no reboot. Check that a search still answers.
+2. Tick O6 on #3692 as failed, with the final numbers and a link to this change.
+
+## Tests
+
+```bash
+just test-guards
+just check-syntax
+just test-host p620
+just test-host razer
+```
+
+All pass.
+
+## Rollback
+
+Revert the merge and deploy p620.
+
+## Deviations
+
+None yet.
+
+## Evidence
+
+## Review triage
