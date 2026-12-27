@@ -83,7 +83,7 @@
         ExecStart = pkgs.writeShellScript "keep-usb-input-active" ''
           # Set USB input devices to never suspend
           for device in /sys/bus/usb/devices/*/power/control; do
-            device_path=$(dirname "$device")
+            device_path=$(dirname "$(dirname "$device")")
             # Check if this is an input device (keyboard, mouse, HID)
             if [ -f "$device_path/product" ]; then
               product=$(cat "$device_path/product" 2>/dev/null || echo "")

@@ -54,6 +54,14 @@ let
     rm "$d/fail"
     wait_last "$battery" "a failed restart was not tried again"
 
+    touch "$d/fail"
+    echo 1 >"$d/ac"
+    wait_last failed "the second failing restart was not tried"
+    echo 0 >"$d/ac"
+    rm "$d/fail"
+    wait_last "$battery" "power returned after a failed restart, but the file kept the other state"
+    [ "$(cat "$d/env")" = "$battery" ] || fail "the file and the applied state differ"
+
     count=$(wc -l <"$d/log")
     sleep 0.5
     [ "$(wc -l <"$d/log")" = "$count" ] || fail "restarted without a change"
@@ -95,6 +103,8 @@ let
           publish "$want"
           if "$systemctl" --user try-restart omarchy-voice.service; then
             applied=$want
+          else
+            applied= # try again, even if the power flips back first
           fi
         fi
         sleep "$interval"
