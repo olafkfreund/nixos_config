@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3968
 tiers:
   1: "light — one list and its migration in one script, about 20 lines, with an existing test script"
