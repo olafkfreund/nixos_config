@@ -2,6 +2,7 @@ import fcntl
 import importlib.util
 import json
 import os
+import shlex
 import shutil
 import signal
 import subprocess
@@ -1637,6 +1638,24 @@ class DeployHold(unittest.TestCase):
         self.assertFalse(beat.exists())
 
     # The whole script, with the real holder on a temp lock.
+
+    def test_command_never_gets_an_inherited_nix_token(self):
+        conf = self.tmp / "token.conf"
+        script = shlex.quote(str(self.SCRIPT))
+        nested = f'NIX_CONFIG="$OLD" exec bash {script} testhost -- printenv NIX_CONFIG'
+        old = (
+            "access-tokens = github.com=decoy\ncores = 3\nextra-access-tokens = a=decoy"
+        )
+        env = {"NIX_CONFIG": old, "OLD": old, "NIX_TOKEN_CONF": str(conf)}
+        for present in (False, True):
+            want = "cores = 3\n"
+            if present:
+                conf.write_text("access-tokens = github.com=decoy\n")
+                want += f"!include {conf}\n"
+            for command in (["printenv", "NIX_CONFIG"], ["bash", "-c", nested]):
+                with self.subTest(present=present, command=command[0]):
+                    out, err = self.start(*command, **env).communicate(timeout=20)
+                    self.assertEqual(out, want, err)
 
     def test_lock_held_for_the_whole_command(self):
         proc = self.start("sh", "-c", 'echo $$ > "$M"; exec sleep 8')
