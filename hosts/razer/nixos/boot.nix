@@ -1,4 +1,11 @@
-{ pkgs, ... }: {
+{ config, lib, pkgs, ... }:
+let
+  # A trial boot entry: this host's kernel parameters without the named ones.
+  without = params: {
+    configuration.boot.kernelParams = lib.mkForce (lib.subtractLists params config.boot.kernelParams);
+  };
+in
+{
   # Boot optimizations
   boot.loader.systemd-boot = {
     enable = true;
@@ -56,6 +63,13 @@
     # justifies dropping them.
     "mitigations=auto"
   ];
+
+  # Opt-in battery trials (#3970). The default entry keeps all three parameters; pcie_aspm=off guards the NVMe boot race
+  # (#464), so it is tried apart from the other two.
+  specialisation = {
+    battery = without [ "intel_idle.max_cstate=2" "usbcore.autosuspend=-1" ];
+    battery-aspm = without [ "intel_idle.max_cstate=2" "usbcore.autosuspend=-1" "pcie_aspm=off" ];
+  };
 
   # For improved boot time
   boot.initrd.compressor = "zstd";
