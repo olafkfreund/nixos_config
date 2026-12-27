@@ -59,13 +59,6 @@
         # Reset USB devices if needed
         ${pkgs.usbutils}/bin/usb-devices > /dev/null
 
-        # Re-enable USB devices that may have been suspended
-        for device in /sys/bus/usb/devices/*/power/control; do
-          if [ -w "$device" ]; then
-            echo on > "$device" || true
-          fi
-        done
-
         # Reset audio if needed
         ${pkgs.pulseaudio}/bin/pactl suspend-sink @DEFAULT_SINK@ false
 
@@ -90,7 +83,7 @@
         ExecStart = pkgs.writeShellScript "keep-usb-input-active" ''
           # Set USB input devices to never suspend
           for device in /sys/bus/usb/devices/*/power/control; do
-            device_path=$(dirname "$device")
+            device_path=$(dirname "$(dirname "$device")")
             # Check if this is an input device (keyboard, mouse, HID)
             if [ -f "$device_path/product" ]; then
               product=$(cat "$device_path/product" 2>/dev/null || echo "")
