@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3970
 tiers:
   1: "standard — session and driver settings in four razer files; evaluation, a build and an EGL probe check it"
