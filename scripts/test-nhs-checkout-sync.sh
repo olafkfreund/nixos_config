@@ -2,6 +2,7 @@
 set -euo pipefail
 
 source_script=$(cd "$(dirname "$0")" && pwd)/update-commit-deploy.sh
+token_env=$(dirname "$source_script")/nix-token-env.sh
 real_git=$(command -v git)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -70,6 +71,11 @@ esac
 SH
 cat >"$tmp/bin/nh" <<'SH'
 #!/usr/bin/env bash
+# nh puts NIX_CONFIG on the sudo command line, which sudo logs (#3954).
+if [[ $NIX_CONFIG != $'cores = 3\n!include '"$NIX_TOKEN_CONF" ]]; then
+  echo "nh got a wrong NIX_CONFIG: $NIX_CONFIG"
+  touch "$RUN_DIR/bad-nix-config"
+fi
 case "$1 $2" in
   'os build') : ;;
   'os switch'|'os boot')
@@ -107,6 +113,7 @@ printf '%s\n' "$*" >>"$RUN_DIR/calls"
 [[ $CASE != recorder_fail ]]
 SH
 chmod +x "$tmp/bin/"*
+echo 'access-tokens = github.com=decoy' >"$tmp/token.conf"
 
 fail() {
   printf 'FAIL %s: %s\n' "$CASE" "$1" >&2
@@ -125,6 +132,7 @@ run_case() {
   "$real_git" -C "$RUN_DIR/src" config user.name Test
   "$real_git" -C "$RUN_DIR/src" config user.email test@example.invalid
   cp "$source_script" "$RUN_DIR/src/scripts/update-commit-deploy.sh"
+  [[ ! -e $token_env ]] || cp "$token_env" "$RUN_DIR/src/scripts/"
   cp "$tmp/flake.lock" "$RUN_DIR/src/flake.lock"
   cat >"$RUN_DIR/src/scripts/check-boot-space.sh" <<'SH'
 #!/usr/bin/env bash
@@ -143,7 +151,7 @@ SH
   "$real_git" -C "$RUN_DIR/merge" config user.email test@example.invalid
   MERGE_DIR="$RUN_DIR/merge"
   export CASE RUN_DIR MERGE_DIR REAL_GIT="$real_git" NHS_SYNC_CMD="$tmp/bin/recorder"
-  export PATH="$tmp/bin:$PATH" NIX_CONFIG='access-tokens = test'
+  export PATH="$tmp/bin:$PATH" NIX_CONFIG=$'access-tokens = github.com=decoy\ncores = 3' NIX_TOKEN_CONF="$tmp/token.conf"
   local host=razer expected_rc=0
   [[ $CASE != boot ]] || host=p510
   [[ $CASE != local ]] || host=testhost
@@ -175,6 +183,7 @@ SH
       expected_tree=$(cat "$RUN_DIR/activation-tree")
       ;;
   esac
+  [[ ! -e $RUN_DIR/bad-nix-config ]] || fail 'nh got a wrong NIX_CONFIG'
   local actual_calls=0
   [[ ! -e $RUN_DIR/calls ]] || actual_calls=$(wc -l <"$RUN_DIR/calls")
   [[ $actual_calls == "$expected_calls" ]] || fail "$actual_calls sync calls, expected $expected_calls"
