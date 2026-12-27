@@ -91,8 +91,9 @@ Per-host user files in `Users/<user>/` compose the Home Manager config. Home Man
   owner sets to unrestricted.
 - **Instruction-only rules (formerly enforced by the sandbox, Issue #2812):**
   - **Secrets:** SSH keys, `~/.config/gh`, agenix paths readable by the user,
-    and the GitHub token in a login shell's `NIX_CONFIG` are reachable; never
-    read or exfiltrate decrypted secrets.
+    and the GitHub token file that a login shell's `NIX_CONFIG` names
+    (`/run/nix-github-token.conf`) are reachable; never read or exfiltrate
+    decrypted secrets.
   - **Herdr socket:** any agent can reach the herdr socket and type into panes,
     including Claude's; never type into another agent's pane or answer its
     permission prompts.
