@@ -339,7 +339,7 @@ herdr-team down <task> [member] [--force]
 ```
 
 - **Members run unrestricted** (Issue #2812): Codex with `--dangerously-bypass-approvals-and-sandbox`.
-  - They are launched through `agent-env`, so `NIX_CONFIG` and other tokens never reach them.
+  - They are launched through `agent-env`, so `NIX_CONFIG`, which names the GitHub token file, and tokens never reach them.
   - Claude implementation requires a linked worktree and an executable coder guard.
   - "Do not stage, commit, push, deploy or type into other panes" is an instruction to them, not a barrier.
 - **Claude members start lean** (#3650). They start with:
