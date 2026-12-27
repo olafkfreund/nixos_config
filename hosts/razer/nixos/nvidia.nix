@@ -7,7 +7,7 @@
     nvidia = {
       modesetting.enable = true;
       powerManagement.enable = true;
-      powerManagement.finegrained = false;
+      powerManagement.finegrained = true;
       nvidiaPersistenced = false;
       # This machine has a GeForce RTX 3080 Laptop (GA104M, Ampere) -- read off
       # the running system, not the RTX 2070 Super / Turing this comment used to
@@ -39,8 +39,8 @@
       });
 
       prime = {
-        sync.enable = true;
-        offload.enable = false;
+        sync.enable = false;
+        offload.enable = true;
         intelBusId = "PCI:0:2:0";
         nvidiaBusId = "PCI:1:0:0";
       };
@@ -86,6 +86,15 @@
       # nvidia-vaapi-driver
       libva
       libva-utils
+      # Runs one app on the RTX 3080. The nixpkgs wrapper does not undo the Mesa-only EGL list from nixarchy.nix (#3970).
+      (writeShellScriptBin "nvidia-offload" ''
+        export __NV_PRIME_RENDER_OFFLOAD=1
+        export __VK_LAYER_NV_optimus=NVIDIA_only
+        export __GLX_VENDOR_LIBRARY_NAME=nvidia
+        export NVD_BACKEND=direct
+        unset __EGL_VENDOR_LIBRARY_FILENAMES # back to the default order: NVIDIA first, then Mesa
+        exec "$@"
+      '')
       # nvtop
       # mesa-demos
       # clinfo

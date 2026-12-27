@@ -192,7 +192,9 @@ Choose the previous generation in the boot menu, or revert the PR and redeploy r
 
 ## Deviations
 
-None yet.
+- Step 1: `nvidia-offload` unsets `__EGL_VENDOR_LIBRARY_FILENAMES` instead of listing NVIDIA's two vendor files. NVIDIA's
+  EGL does not start for 32-bit Wayland programs on razer, with or without this change. With only NVIDIA listed they
+  would fail; the default order falls back to Intel as it does today. 32-bit GLX does reach the RTX 3080.
 
 ## Evidence
 
