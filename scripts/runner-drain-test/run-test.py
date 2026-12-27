@@ -456,9 +456,7 @@ def verify_queued_across_closed_window(
     if attempts is not None and attempts != 1:
         return False
     all_completed = [t for t in transitions if t.get("status") == "completed"]
-    completed_success = [
-        t for t in all_completed if t.get("conclusion") == "success"
-    ]
+    completed_success = [t for t in all_completed if t.get("conclusion") == "success"]
     distinct_job_ids = {
         t.get("job_id") for t in transitions if t.get("job_id") is not None
     }
@@ -840,6 +838,10 @@ class VMHarness:
         shutil.copyfile(GUARDED_UPGRADE_SCRIPT, self.shared_dir / "guarded_upgrade.py")
         shutil.copyfile(DEPLOY_HOLD_SCRIPT, self.shared_dir / "deploy-hold.sh")
         os.chmod(self.shared_dir / "deploy-hold.sh", 0o755)
+        shutil.copyfile(
+            DEPLOY_HOLD_SCRIPT.with_name("nix-token-env.sh"),
+            self.shared_dir / "nix-token-env.sh",
+        )
 
     def start_vm(self):
         launcher = self.build_vm()
@@ -954,6 +956,7 @@ install -m 0644 /tmp/shared/agent_bus_mcp.py /run/runner-drain-test/py/agent_bus
 install -m 0755 /tmp/shared/run_guarded_upgrade.py /run/runner-drain-test/run_guarded_upgrade.py
 install -m 0755 /tmp/shared/guarded_upgrade.py /run/runner-drain-test/guarded_upgrade.py
 install -m 0755 /tmp/shared/deploy-hold.sh /run/runner-drain-test/deploy-hold.sh
+install -m 0644 /tmp/shared/nix-token-env.sh /run/runner-drain-test/nix-token-env.sh
 
 real_nix="$(command -v nix)"
 real_git="$(command -v git)"

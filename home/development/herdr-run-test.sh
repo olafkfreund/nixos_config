@@ -477,7 +477,7 @@ ok headless-env
 
 reset_state
 export GITHUB_API_TOKEN=$marker HERDR_RUN_TEST_DECOY=$marker SSH_AUTH_SOCK=$marker HERDR_PANE_ID=$marker AGENT_MCP_DEPTH=1
-# A login shell's NIX_CONFIG carries the GitHub token (api-keys.nix), so it must not pass (#2762 review).
+# A login shell's NIX_CONFIG gives Nix the GitHub token (api-keys.nix), so it must not pass (#2762 review).
 export NIX_CONFIG="access-tokens = github.com=$marker"
 "$tool" codex bash -c 'touch "$TMPDIR/state/started"; timeout 10 bash -c "until [ -e \$TMPDIR/state/go ]; do sleep 0.01; done"; '"$names_cmd" >"$tmp/out" 2>"$tmp/err" </dev/null &
 helper=$!

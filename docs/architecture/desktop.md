@@ -175,9 +175,6 @@ sees them and the menu lists them, but `omarchy-keys.nix` does not bind them.
 | `SUPER+ALT+I` | Agent voice: tell me more |
 | `SUPER+ALT+SHIFT+V` | Agent voice: toggle spoken summaries on/off |
 | `SUPER+SHIFT+ESCAPE` | ai-mirror: stop agent control |
-| `ALT+TAB` | Altscape: next window |
-| `ALT+SHIFT+TAB` | Altscape: previous window |
-| `SUPER+ALT+SHIFT+W` | Altscape settings |
 | `SUPER+CTRL+SHIFT+K` | omaPOD: toggle |
 | `SUPER+CTRL+SHIFT+COMMA` | omaPOD: rewind |
 | `SUPER+CTRL+SHIFT+PERIOD` | omaPOD: forward |
@@ -208,8 +205,13 @@ Both hosts (Meeting AI):
 - Omgato (plugin-owned): `SUPER+CTRL+ALT+L` lights, `SUPER+ALT+R` record area,
   `SUPER+ALT+SHIFT+R` stop.
 - The layout keys on `code:` keycodes (SUPER+[, SUPER+] and SUPER+#, in the
-  Layouts table) and Altscape's `ALT+Alt_L` and `ALT+Alt_R`. `hyprctl binds`
-  doesn't name them as chords, so the check skips them.
+  Layouts table). `hyprctl binds` doesn't name them as chords, so the check
+  skips them.
+- Meeting AI's own defaults, on both hosts, all with `SUPER+ALT+SHIFT`: `Q` ask
+  about what was just said, `K` bookmark, `U` catch me up, `W` compact view, `L`
+  past meetings, `H` pause or resume recording.
+- Altscape is not imported by any host. Its file would bind `ALT+TAB`,
+  `ALT+SHIFT+TAB` and `SUPER+ALT+SHIFT+W`; Meeting AI now has the last one.
 - Vimarchy's submap and `ALT+SPACE`, which stay in `bindings.lua`.
 - Hyprforge is dormant: its optional file would use `SUPER+ALT+H` and
   `SUPER+ALT+SHIFT+P`, which now belong to Nixi companion and Meeting AI. If it
