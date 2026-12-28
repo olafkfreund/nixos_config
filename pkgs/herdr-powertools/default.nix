@@ -1,6 +1,6 @@
-# herdr-powertools: herdr-app mods from Power Tools, the chosen 18 with four patches (#3626).
+# herdr-powertools: herdr-app mods from Power Tools, the chosen 18 with five patches (#3626).
 # Installed by herdr-app-sync from home/development/herdr-app.nix; nothing is downloaded at run time.
-{ lib, stdenvNoCC, fetchFromGitHub }:
+{ lib, stdenv, stdenvNoCC, fetchFromGitHub, nodejs, runtimeShell }:
 let
   # mod name -> upstream package folder; spotify-mini and quick-actions are left out (#3626 spec, B2).
   mods = {
@@ -40,6 +40,7 @@ stdenvNoCC.mkDerivation {
     ./preview-csp.patch # P2: the HTML preview serves pages static, without project scripts
     ./usage-local.patch # P3: usage is collected on this machine only, no devcontainers
     ./layout-excluded.patch # P4: the layout names no left-out mod
+    ./gpu-on-battery.patch # P5: machine-stats does not wake the GPU on battery (#3982)
   ];
 
   dontConfigure = true;
@@ -55,6 +56,17 @@ stdenvNoCC.mkDerivation {
     cp layouts/herdr-powertools.json $out_dir/layouts/
     cp keys.windows.json $out_dir/
     runHook postInstall
+  '';
+
+  doCheck = true;
+  nativeCheckInputs = [ nodejs ];
+  checkPhase = ''
+    runHook preCheck
+    node --test packages/machine-stats/mods/machine-stats/*.test.mjs
+  '' + lib.optionalString stdenv.hostPlatform.isLinux ''
+    MOD=$PWD/packages/machine-stats/mods/machine-stats SHELL_PATH=${runtimeShell} node --test ${./gpu-on-battery.test.mjs}
+  '' + ''
+    runHook postCheck
   '';
 
   passthru.mods = lib.attrNames mods;

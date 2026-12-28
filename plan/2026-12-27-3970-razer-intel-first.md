@@ -195,12 +195,26 @@ Choose the previous generation in the boot menu, or revert the PR and redeploy r
 - Step 1: `nvidia-offload` unsets `__EGL_VENDOR_LIBRARY_FILENAMES` instead of listing NVIDIA's two vendor files. NVIDIA's
   EGL does not start for 32-bit Wayland programs on razer, with or without this change. With only NVIDIA listed they
   would fail; the default order falls back to Intel as it does today. 32-bit GLX does reach the RTX 3080.
+- Step 1, found after the first deploy: the dGPU never slept, because `power/control` stayed `on`. The NixOS rule that
+  sets `auto` matches the driver's `bind` event, and on razer that happens in the initrd. `nvidia.nix` now also sets it on
+  the `add` event, which udev replays later in the boot.
+- Post-merge 1: the owner chose to skip the baseline measurement for O7.
+- Step 1, reverted in part on 2026-12-28 with the owner's approval: the dGPU no longer sleeps. Sleep was switched on at
+  07:11; from 07:28 the driver logged GSP failures, then Xid 119 and 154, and the suspend at 15:24 hung razer. A second
+  freeze at 18:39 left no log, so its cause is not proven. The driver has open reports of the same failure
+  (NVIDIA/open-gpu-kernel-modules issues 1686 and 1048) and no known fix. `nvidia.nix` sets
+  `NVreg_DynamicPowerManagement=0x00`, turns `finegrained` off and drops the `add` rule. Intel stays the default GPU.
+  The suspended-GPU half of O1 is dropped, and O7 will show a smaller saving. Check this instead, after a reboot:
+  `power/control` says `on`, `/proc/driver/nvidia/params` says `DynamicPowerManagement: 0`, and the kernel log has no Xid.
 
 ## Evidence
 
 - 1: a42a096c5
 - 1: `nvidia-offload eglinfo -B -p wayland` → NVIDIA GeForce RTX 3080 (64-bit); without the wrapper, Mesa Intel UHD
 - 1: `nvidia-offload glxinfo -B` → NVIDIA GeForce RTX 3080 for 64-bit and 32-bit
+- 1: `udevadm trigger --action=add --settle /sys/bus/pci/devices/0000:01:00.0` → power/control changed from on to auto
+- 1: `nix eval --json .#nixosConfigurations.razer.config.boot.kernelParams` → has NVreg_DynamicPowerManagement=0x00, also in both trial entries (sleep reverted)
+- O1: `cat /sys/bus/pci/devices/0000:01:00.0/power/runtime_suspended_time` → rose by 60394 ms in 60 seconds with control at auto
 - 2: a42a096c5
 - 2: 5971d6001
 - 2: `nix build --print-build-logs <voice-power derivation>` → voice-power check: ok
@@ -226,3 +240,4 @@ Choose the previous generation in the boot menu, or revert the PR and redeploy r
 - codex-diff r1: 2 findings
 - codex-diff r1 F1 a power flip after a failed restart leaves the voice file in the wrong state => fixed (5971d6001)
 - codex-diff r1 F2 the USB input guard never matches a device, so the trial entries would not protect the keyboard and mouse => fixed (5971d6001)
+- codex-diff r2: 0 findings

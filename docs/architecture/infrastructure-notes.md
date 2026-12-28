@@ -109,8 +109,10 @@ path-scoped rule in `.claude/rules/desktop.md`.
     app still opens the dGPU. `~/.config/hypr/gpu-env.lua` limits apps to Mesa's EGL once Hyprland has started. Hyprland
     itself must not get that variable, because HDMI and DisplayPort are wired to NVIDIA.
   - `nvidia-offload <app>` runs one app on the RTX 3080. CUDA works without it.
-  - An external monitor or a running CUDA program keeps the dGPU awake. To see its state without waking it, read
-    `/sys/bus/pci/devices/0000:01:00.0/power/runtime_status`; `nvidia-smi` wakes it.
+  - The dGPU stays awake on purpose (`NVreg_DynamicPowerManagement=0x00`), which costs battery. With runtime sleep on,
+    its firmware failed to restart (`Failed to boot GSP`, Xid 119 and 154) and suspend then hung the machine on
+    2026-12-28. Others report the same failure (NVIDIA/open-gpu-kernel-modules issues 1686, on our 620.85.02, and 1048,
+    on 580). Do not turn sleep back on until NVIDIA ships a fix. `/sys/bus/pci/devices/0000:01:00.0/power/control` must say `on`.
   - `voice-power` (`modules/services/voice-power.nix`) runs Oma's speech recognition on NVIDIA on AC power and on the CPU,
     with a smaller model, on battery. It is a user unit that restarts another user unit, so it has no `DynamicUser` and
     its `ProtectHome` is `read-only`.
