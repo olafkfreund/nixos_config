@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3975
 tiers:
   1: "standard — a small wrapper around existing hooks, with an install check for both halves"
