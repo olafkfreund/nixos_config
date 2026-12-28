@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3992
 tiers:
   1: "light: overlay entries and one attribute, with a build as check"
