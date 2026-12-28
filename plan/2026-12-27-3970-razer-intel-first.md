@@ -195,12 +195,18 @@ Choose the previous generation in the boot menu, or revert the PR and redeploy r
 - Step 1: `nvidia-offload` unsets `__EGL_VENDOR_LIBRARY_FILENAMES` instead of listing NVIDIA's two vendor files. NVIDIA's
   EGL does not start for 32-bit Wayland programs on razer, with or without this change. With only NVIDIA listed they
   would fail; the default order falls back to Intel as it does today. 32-bit GLX does reach the RTX 3080.
+- Step 1, found after the first deploy: the dGPU never slept, because `power/control` stayed `on`. The NixOS rule that
+  sets `auto` matches the driver's `bind` event, and on razer that happens in the initrd. `nvidia.nix` now also sets it on
+  the `add` event, which udev replays later in the boot.
+- Post-merge 1: the owner chose to skip the baseline measurement for O7.
 
 ## Evidence
 
 - 1: a42a096c5
 - 1: `nvidia-offload eglinfo -B -p wayland` → NVIDIA GeForce RTX 3080 (64-bit); without the wrapper, Mesa Intel UHD
 - 1: `nvidia-offload glxinfo -B` → NVIDIA GeForce RTX 3080 for 64-bit and 32-bit
+- 1: `udevadm trigger --action=add --settle /sys/bus/pci/devices/0000:01:00.0` → power/control changed from on to auto
+- O1: `cat /sys/bus/pci/devices/0000:01:00.0/power/runtime_suspended_time` → rose by 60394 ms in 60 seconds with control at auto
 - 2: a42a096c5
 - 2: 5971d6001
 - 2: `nix build --print-build-logs <voice-power derivation>` → voice-power check: ok
