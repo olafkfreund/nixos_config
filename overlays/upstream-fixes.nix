@@ -52,7 +52,8 @@ _final: prev: {
   pythonPackagesExtensions = (prev.pythonPackagesExtensions or [ ]) ++ [
     (pyFinal: pyPrev: {
       material-color-utilities = pyPrev.material-color-utilities.overridePythonAttrs (old: {
-        nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pyFinal.packaging ];
+        nativeBuildInputs = (old.nativeBuildInputs or [ ])
+          ++ prev.lib.optional (prev.lib.versionAtLeast pyPrev.wheel.version "0.48") pyFinal.packaging;
       });
     })
   ];

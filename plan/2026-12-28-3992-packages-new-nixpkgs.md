@@ -97,4 +97,15 @@ Revert the commit. The overlay entries can go once nixpkgs builds these packages
 
 ## Evidence
 
+- 1: `nix build` of the packages with nixpkgs 08188e72 → rc 0 for buku, awsume, better-adb-sync, proton-vpn, aurynk, material-color-utilities, ranger and turtle
+- 2: `git grep cargo-ui` outside `plan/` → no hit
+- 3: `devenv info` in a new project with an empty cache → rc 0 in 15 s
+- 4: `nix build` of herdr-team, github-runner and agent-mcp's npm-deps, each alone → rc 0; the failures came from the load
+- 4: `nix build` of rescreenshot-mcp and of llama-cpp with Vulkan, with nixpkgs 08188e72 → rc 0
+- O2: `devenv info` in a new project with an empty cache → rc 0 in 15 s
+
 ## Review triage
+
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 on the current nixpkgs the six applications no longer come from the cache => rejected: small Python applications, repackaged in seconds, and the update of #3960 follows directly
+- codex-diff r1 F2 material-color-utilities changes even where wheel is older than 0.48 => fixed (overlays/upstream-fixes.nix)
