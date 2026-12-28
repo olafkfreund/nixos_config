@@ -101,9 +101,21 @@ None yet.
 
 ## Evidence
 
+- 1 red: `python3 -I scripts/steer-usage.py --since 2026-12-14T09:20:44Z --until 2026-12-28T09:20:44Z --check` → exit 1:
+  3743 transcripts; search 5, Grep 1209, Glob 74; search share 5/1288 = 0.4% (goal 20%); whole-file Read after a
+  lookup 74/1288 = 5.7%; 20 refused, 15 repeated
+- 1: `just test-guards` → exit 0
+- 1: `just check-syntax` → exit 0
+- 1: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → exit 0; razer too; p510 only evaluated
+- 1: `git grep -nE 'steer\.enable|steerRule|llm-index-steer|steer-usage'` → no hit outside plan, spec and intent
+- O1: `grep -o llm-index-steer <p620 build>/etc/claude-code/managed-settings.json` → 0 mentions, 2 before
+- O2: `grep -c 'search(' <built rules of Claude, Codex and agy>` → 1 in each
+
 ## Review triage
 
 - codex-plan r1: 3 findings
 - codex-plan r1 F1 [blocker] O2 needs a live search but is marked pre-merge => fixed (plan/2026-12-27-3967-remove-steer-hook.md)
 - codex-plan r1 F2 [blocker] O6 may be ticked only on a pass; measure before deleting the script => fixed (plan/2026-12-27-3967-remove-steer-hook.md)
 - codex-plan r1 F3 the hook block ends at line 178, and `pkgs` becomes unused => fixed (plan/2026-12-27-3967-remove-steer-hook.md)
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 the evidence lacks the measured numbers => fixed (plan/2026-12-27-3967-remove-steer-hook.md)

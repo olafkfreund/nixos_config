@@ -193,7 +193,6 @@ test-guards:
     @bash ./home/development/agent-mcp-reprobe.test.sh
     @bash ./home/development/codex-mcp-disable.test.sh
     @bash ./hosts/common/nixos/llm-index-guard.test.sh
-    @bash ./hosts/common/nixos/llm-index-steer.test.sh
     @python3 -I ./scripts/test_nix_query.py
     @python3 -I ./scripts/test_context_bytes.py
     @bash ./scripts/test-guard-safe-recipes.sh
