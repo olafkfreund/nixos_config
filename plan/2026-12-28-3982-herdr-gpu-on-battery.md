@@ -27,9 +27,10 @@ laptop drew about 37.6 W with the GPU awake and 30.5 W with it asleep.
 
 ## Proposed outcome
 
-- **O1.** On battery the panel does not run `nvidia-smi`; with the charger connected it does.
+- **O1.** While the battery discharges the panel does not run `nvidia-smi`; otherwise it does.
 - **O2.** `herdr-gpu auto`, `on` and `off` set this by hand, and `herdr-gpu` alone shows the current mode.
-- **O3.** A machine without a battery, such as p620, still shows its GPU.
+- **O3.** A machine without a battery behaves as before: an NVIDIA GPU is still read. (p620 has an AMD GPU, which this
+  panel never showed.)
 - **O4.** On razer, on battery with Herdr as the active window, the GPU stays asleep.
 
 ## Design
@@ -41,7 +42,8 @@ check before `nvidia-smi`:
 2. In auto, skip the GPU when a system battery reports `Discharging`. Batteries with the scope `Device`, such as a
    wireless mouse, do not count.
 
-`Discharging` is used rather than the charger's own state, because it also covers charging over USB-C.
+The battery's state decides, not the charger's. That also covers charging over USB-C, and a charger too weak to stop the
+drain counts as battery. An unknown battery status reads the GPU, as before.
 
 `herdr-gpu` writes that file. It controls only Herdr's reading, not the GPU's power, and it sets the mode for the machine
 it runs on.
@@ -55,10 +57,10 @@ Risk: a later upstream version may move the script, and the patch then fails the
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 GPU read follows the power source | build-time test with a fake battery and a fake nvidia-smi | pre-merge |
+| O1 GPU read follows the battery state | build-time test with a fake battery and a fake nvidia-smi, including a charger that disagrees | pre-merge |
 | O2 manual modes | build-time test for on and off, and a run of the command for each argument | pre-merge |
-| O3 no battery means GPU stats | build-time test without a battery | pre-merge |
-| O4 GPU sleeps on razer with Herdr active | runtime_suspended_time over 60 seconds on battery after the deploy | post-merge |
+| O3 no battery behaves as before | build-time test without a battery | pre-merge |
+| O4 GPU sleeps on razer with Herdr active | runtime_suspended_time grows by at least 54000 ms in 60 seconds: on battery, no external monitor, Herdr focused, Machine stats shown, mode auto | post-merge |
 
 ## Steps
 
@@ -77,7 +79,7 @@ Risk: a later upstream version may move the script, and the patch then fails the
 ## Post-merge
 
 1. Deploy to razer with `just deploy-via-p620 razer`, together with the runtime power fix from #3970.
-2. Reopen the Herdr window if the old panel is still running, then check O4 on battery.
+2. Check that the installed `parse.js` is the patched one, reopen the Herdr window, then check O4 on battery.
 
 ## Tests
 
@@ -98,4 +100,9 @@ None yet.
 
 ## Review triage
 
-None yet.
+- codex-plan r1: 5 findings
+- codex-plan r1 F1 [blocker] O3 says p620 shows its GPU, but p620 has an AMD GPU => fixed (plan/2026-12-28-3982-herdr-gpu-on-battery.md)
+- codex-plan r1 F2 [blocker] O1 does not say whether battery or charger state decides => fixed (pkgs/herdr-powertools/gpu-on-battery.test.mjs)
+- codex-plan r1 F3 O4 has no threshold or conditions => fixed (plan/2026-12-28-3982-herdr-gpu-on-battery.md)
+- codex-plan r1 F4 the Linux-only test would fail a Darwin build => fixed (pkgs/herdr-powertools/default.nix)
+- codex-plan r1 F5 herdr-gpu could print a mode that is not in effect => fixed (home/development/herdr-app.nix)
