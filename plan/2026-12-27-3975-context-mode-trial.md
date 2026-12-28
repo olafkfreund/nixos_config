@@ -160,11 +160,19 @@ Revert the PR and switch. New sessions then have the hooks again, whatever their
 
 ## Deviations
 
-None yet.
+- Step 2: "the same tool call with the same input" ignores the call's `description`, a free-text label. The simulation
+  behind the ±29% and the table above already did this; the text did not say so.
+- Step 2: `--trial` also prints what the rule says (keep or remove), so nobody has to apply it by hand.
 
 ## Evidence
 
-None yet.
+- 1: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.context-mode` → built, install check with six cases passed
+- 1: `built PostToolUse hook, 122 KB payload` → odd id: exit 0, no output, 29 ms; even id: result cut, 247 ms
+- 2: `python3 -I scripts/test_context_bytes.py` → all cases passed
+- 2: `scripts/context-bytes.py without the new flags, before and after, past 14 days` → same output
+- O1: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.context-mode` → odd ids skip the hook, others pass through
+- O2: `scripts/context-bytes.py --trial, past 14 days` → on/off 0.976, 95% interval 0.733 to 1.239, 264 sessions, 40 s
+- Tests: `just test-guards` and `just check-syntax` → both exit 0; p620 and razer built, p510 only evaluated
 
 ## Review triage
 
