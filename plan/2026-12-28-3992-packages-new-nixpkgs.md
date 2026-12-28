@@ -109,6 +109,8 @@ Revert the commit. The overlay entries can go once nixpkgs builds these packages
 - 3: `devenv info` in a new project with an empty cache → rc 0 in 15 s
 - 4: `nix build` of herdr-team, github-runner and agent-mcp's npm-deps, each alone → rc 0; the failures came from the load
 - 4: `nix build` of rescreenshot-mcp and of llama-cpp with Vulkan, with nixpkgs 08188e72 → rc 0
+- O1: `nix build` of p620 and razer with the branch of #3960 merged in → rc 0 for both
+- O3: `nix store diff-closures` on p620 → of the tools only cargo-ui is gone; pbpctrl was removed from razer on purpose
 - O2: `devenv info` in a new project with an empty cache → rc 0 in 15 s
 
 ## Review triage
