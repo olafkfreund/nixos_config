@@ -172,7 +172,8 @@ Revert the PR and switch. New sessions then have the hooks again, whatever their
 - 2: `scripts/context-bytes.py without the new flags, before and after, past 14 days` → same output
 - O1: `nix build .#nixosConfigurations.p620.pkgs.customPkgs.context-mode` → odd ids skip the hook, others pass through
 - O2: `scripts/context-bytes.py --trial, past 14 days` → on/off 0.977, 95% interval 0.733 to 1.240, 264 sessions, 40 s
-- Tests: `just test-guards` and `just check-syntax` → both exit 0; p620 and razer built, p510 only evaluated
+- 2: `just test-guards` → exit 0
+- 2: `just check-syntax` → exit 0
 
 ## Review triage
 
