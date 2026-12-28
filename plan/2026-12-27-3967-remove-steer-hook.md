@@ -101,9 +101,10 @@ None yet.
 
 ## Evidence
 
-- 1 red: `python3 -I scripts/steer-usage.py --since 2026-12-14T09:20:44Z --until 2026-12-28T09:20:44Z --check` → exit 1:
-  3743 transcripts; search 5, Grep 1209, Glob 74; search share 5/1288 = 0.4% (goal 20%); whole-file Read after a
-  lookup 74/1288 = 5.7%; 20 refused, 15 repeated
+- 1 red: `python3 -I scripts/steer-usage.py --since 2026-12-14T09:20:44Z --until 2026-12-28T09:20:44Z --check` → exit 1
+- 1: `steer-usage.py, same run` → 3743 transcripts; search 5, Grep 1209, Glob 74
+- 1: `steer-usage.py, same run` → search share 5/1288 = 0.4%; whole-file Read after 74/1288 = 5.7%
+- 1: `steer-usage.py, same run` → 20 lookups refused, 15 repeated
 - 1: `just test-guards` → exit 0
 - 1: `just check-syntax` → exit 0
 - 1: `nix build .#nixosConfigurations.p620.config.system.build.toplevel` → exit 0; razer too; p510 only evaluated
