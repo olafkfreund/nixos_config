@@ -11,6 +11,8 @@ reviewers:
 files:
   - plan/2026-12-28-3992-packages-new-nixpkgs.md
   - overlays/upstream-fixes.nix
+  - overlays/default.nix
+  - pkgs/rescreenshot-mcp/default.nix
   - pkgs/aurynk/default.nix
   - modules/development/cargo.nix
   - flake.nix
@@ -91,7 +93,7 @@ Revert the commit. The overlay entries can go once nixpkgs builds these packages
 - Step 3 also touches `overlays/default.nix`, because the repair comes from a flake input.
 - Step 4 found `rescreenshot-mcp`: it builds with clang 21 instead of 23 (`pkgs/rescreenshot-mcp/default.nix`).
 - Step 4 found `llama-cpp` with Vulkan (whisper-server uses it). This is more than a flag: a 19-line backport of
-  NixOS/nixpkgs#605331. The owner is asked before the merge.
+  NixOS/nixpkgs#605331. The owner approved it on 2026-12-28.
 
 ## Evidence
 
