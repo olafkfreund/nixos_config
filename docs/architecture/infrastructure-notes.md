@@ -110,7 +110,8 @@ path-scoped rule in `.claude/rules/desktop.md`.
     itself must not get that variable, because HDMI and DisplayPort are wired to NVIDIA.
   - `nvidia-offload <app>` runs one app on the RTX 3080. CUDA works without it.
   - An external monitor or a running CUDA program keeps the dGPU awake. To see its state without waking it, read
-    `/sys/bus/pci/devices/0000:01:00.0/power/runtime_status`; `nvidia-smi` wakes it.
+    `/sys/bus/pci/devices/0000:01:00.0/power/runtime_status`; `nvidia-smi` wakes it. If it never sleeps, check that
+    `power/control` next to it says `auto`.
   - `voice-power` (`modules/services/voice-power.nix`) runs Oma's speech recognition on NVIDIA on AC power and on the CPU,
     with a smaller model, on battery. It is a user unit that restarts another user unit, so it has no `DynamicUser` and
     its `ProtectHome` is `read-only`.

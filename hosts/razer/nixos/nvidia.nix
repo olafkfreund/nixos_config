@@ -135,6 +135,9 @@
   services.udev.extraRules = ''
     KERNEL=="nvidia_uvm", GROUP="video", MODE="0664"
     KERNEL=="nvidia*", GROUP="video", MODE="0664"
+
+    # Lets the dGPU sleep. The nvidia module's own rule matches "bind", which already happened in the initrd (#3970).
+    ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x030000", TEST=="power/control", ATTR{power/control}="auto"
   '';
 
   # The NVIDIA shader cache grows without bound and is pure derived data —
