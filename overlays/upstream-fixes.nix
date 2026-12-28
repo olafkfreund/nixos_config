@@ -39,6 +39,22 @@ _final: prev: {
       o.postBuild;
   });
 
+  # nixpkgs' pythonMetadataCheckPhase fails these: their metadata is missing or names another version (#3992).
+  # Drop each one once nixpkgs builds it, as it did for buku in NixOS/nixpkgs#608405.
+  buku = prev.buku.overridePythonAttrs { dontCheckPythonMetadata = true; };
+  awsume = prev.awsume.overridePythonAttrs { dontCheckPythonMetadata = true; };
+  better-adb-sync = prev.better-adb-sync.overridePythonAttrs { dontCheckPythonMetadata = true; };
+  proton-vpn = prev.proton-vpn.overridePythonAttrs { dontCheckPythonMetadata = true; };
+
+  # Its build runs the wheel module, which needs packaging since wheel 0.48 (#3992).
+  pythonPackagesExtensions = (prev.pythonPackagesExtensions or [ ]) ++ [
+    (pyFinal: pyPrev: {
+      material-color-utilities = pyPrev.material-color-utilities.overridePythonAttrs (old: {
+        nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pyFinal.packaging ];
+      });
+    })
+  ];
+
   # ollama-cuda is unfree, so nixpkgs never builds it. Its Go scheduler tests mock
   # GPU memory and fail in the sandbox (p510).
   ollama-cuda = prev.ollama-cuda.overrideAttrs (_old: { doCheck = false; });
