@@ -552,7 +552,12 @@ layout. `spotify-mini` (macOS only) and `quick-actions` (it writes branch names 
   - the commit writer's Codex call forces ChatGPT login, so it cannot bill an API key (`codex-login.patch`);
   - the editor's HTML preview serves pages static, without the project's scripts (`preview-csp.patch`);
   - agent usage is read on this machine only, with no devcontainer inspected (`usage-local.patch`);
-  - the layout names no left-out mod (`layout-excluded.patch`).
+  - the layout names no left-out mod (`layout-excluded.patch`);
+  - Machine stats does not run `nvidia-smi` while the battery discharges, because each run wakes the GPU
+    (`gpu-on-battery.patch`, #3982). It reads NVIDIA GPUs only, so p620's AMD GPU is never shown.
+- **GPU stats by hand.** `herdr-gpu auto` follows the battery and is the default, `herdr-gpu on` always reads the
+  GPU, and `herdr-gpu off` never does. Without an argument it shows the mode. It applies to the machine it runs on and
+  changes only what Herdr reads, not the GPU's power.
 - **Accepted risks.**
   - The git panel's commit writer sends the diff to the agent you choose when you press its button. With nothing
     staged it also sends untracked files: stage first.
