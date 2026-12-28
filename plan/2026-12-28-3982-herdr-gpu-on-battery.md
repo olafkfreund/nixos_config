@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 3982
 tiers:
   1: "standard — a small power check in one shell script, with a new build-time test for every mode"
