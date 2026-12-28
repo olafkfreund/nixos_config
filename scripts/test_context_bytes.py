@@ -82,6 +82,27 @@ def main():
         # the same numbers without the flags as before the trial existed
         assert run(proj.parent) == "sessions: 7\nmedian tool-result bytes: 7777\n"
 
+        # writing about the helper is no lookup, a description matters outside Bash, and a call without a result
+        # still marks a fork
+        kinds = Path(tmp) / "kinds" / "p"
+        kinds.mkdir(parents=True)
+        note = "node '/nix/store/x/lib/context-mode/search.mjs' s1 a"
+        write(
+            kinds,
+            "2",
+            call(10, "Write", file_path="a", content=note),
+            call(10, command="grep context-mode/search.mjs f"),
+            call(10, "TaskCreate", subject="s", description="one"),
+            call(10, "TaskCreate", subject="s", description="two"),
+        )
+        write(kinds, "1", call(0))
+        write(kinds, "3", call(5), call(5, id="fork"))
+        write(kinds, "5", call(5), call(5, id="fork")[:1])
+        out = run(kinds.parent, "--trial")
+        assert "left out: 2 sharing a call" in out, out
+        assert "0.0 lookups and 0.0 repeats per 100" in out.split("hooks off")[0], out
+        assert "on/off: inf" in out and out.rstrip().endswith("remove"), out
+
         # noisy halves: the interval has a width, a second run repeats it, and no clear saving means remove
         noisy = Path(tmp) / "noisy" / "p"
         noisy.mkdir(parents=True)

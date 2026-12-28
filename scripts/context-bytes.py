@@ -11,6 +11,7 @@ tool-result bytes per new result, with a 95% bootstrap interval. --count prints 
 
 import argparse
 import json
+import math
 import random
 import re
 import statistics
@@ -21,6 +22,9 @@ from pathlib import Path
 
 # The same test as trialHook in pkgs/context-mode/default.nix.
 OFF = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{11}[13579bdfBDF]")
+
+# Running the search helper that a cut result names, not merely mentioning it.
+HELPER = re.compile(r"\bnode\s+['\"]?[^\s'\"]*context-mode/search\.mjs")
 
 
 def when(text):
@@ -79,13 +83,17 @@ def trial_session(path, until):
                     continue
                 if b.get("type") == "tool_use":
                     name, args = b.get("name", ""), dict(b.get("input") or {})
-                    args.pop("description", None)  # a label, not part of the call
+                    if name == "Bash":
+                        args.pop("description", None)  # a label, not part of the call
                     call = name + json.dumps(args, sort_keys=True)
-                    if name.endswith("ctx_search") or "context-mode/search.mjs" in call:
+                    shell = args.get("command") if name == "Bash" else args.get("code")
+                    if name.endswith("ctx_search") or HELPER.search(str(shell)):
                         kind[b.get("id")] = "lookups"
                     elif call in seen:
                         kind[b.get("id")] = "repeats"
                     seen.add(call)
+                    if now is None or now < until:
+                        s["ids"].add(b.get("id"))
                 elif b.get("type") == "tool_result" and (now is None or now < until):
                     s["ids"].add(b.get("tool_use_id"))
                     s["bytes"] += result_bytes(b.get("content"))
@@ -98,6 +106,12 @@ def trial_session(path, until):
 
 def per_new(sessions):
     return sum(s["bytes"] for s in sessions) / sum(s["new"] for s in sessions)
+
+
+def on_off(on, off):
+    """The ratio; without any bytes in the off half it is infinite, which counts against the hooks."""
+    base = per_new(off)
+    return per_new(on) / base if base else math.inf
 
 
 def trial(paths, since, until, count_only):
@@ -126,11 +140,10 @@ def trial(paths, since, until, count_only):
             f"hooks {name}: {per_new(half):.0f} bytes per new result, {results / len(half):.1f} results per session, "
             f"{lookups:.1f} lookups and {repeats:.1f} repeats per 100 results"
         )
-    ratio = per_new(on) / per_new(off)
+    ratio = on_off(on, off)
     rng = random.Random(3975)
     draws = sorted(
-        per_new(rng.choices(on, k=len(on)))
-        / max(per_new(rng.choices(off, k=len(off))), 1e-9)
+        on_off(rng.choices(on, k=len(on)), rng.choices(off, k=len(off)))
         for _ in range(10_000)
     )
     low, high = draws[249], draws[9750]

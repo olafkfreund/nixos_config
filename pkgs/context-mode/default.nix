@@ -17,8 +17,8 @@ let
   trialHook = writeShellScript "context-mode-trial-hook" ''
     payload=$(cat; printf x)
     payload=''${payload%x}
-    id=$(printf %s "$payload" | ${lib.getExe jq} -r '.session_id | strings' 2>/dev/null)
-    if [[ $id =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{11}[13579bdfBDF]$ ]]; then
+    if id=$(printf %s "$payload" | ${lib.getExe jq} -r '.session_id | strings' 2>/dev/null) &&
+      [[ $id =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{11}[13579bdfBDF]$ ]]; then
       exit 0
     fi
     printf %s "$payload" | "$@"
@@ -105,6 +105,7 @@ stdenvNoCC.mkDerivation {
     trial on '{"tool":"Read"}'
     trial on '{"session_id":"not-a-uuid-1"}'
     trial on '{"session_id":'
+    trial on "{\"session_id\":\"''${id}b\"}!"
   '';
 
   meta = {
