@@ -1,4 +1,11 @@
-{ pkgs, ... }: {
+{ config, lib, pkgs, ... }:
+let
+  # A trial boot entry: this host's kernel parameters without the named ones.
+  without = params: {
+    configuration.boot.kernelParams = lib.mkForce (lib.subtractLists params config.boot.kernelParams);
+  };
+in
+{
   # Boot optimizations
   boot.loader.systemd-boot = {
     enable = true;
@@ -57,6 +64,13 @@
     "mitigations=auto"
   ];
 
+  # Opt-in battery trials (#3970). The default entry keeps all three parameters; pcie_aspm=off guards the NVMe boot race
+  # (#464), so it is tried apart from the other two.
+  specialisation = {
+    battery = without [ "intel_idle.max_cstate=2" "usbcore.autosuspend=-1" ];
+    battery-aspm = without [ "intel_idle.max_cstate=2" "usbcore.autosuspend=-1" "pcie_aspm=off" ];
+  };
+
   # For improved boot time
   boot.initrd.compressor = "zstd";
   boot.initrd.compressorArgs = [ "-19" "-T0" ];
@@ -65,6 +79,10 @@
   # split some functionality from the main `nvme` module into `nvme_core`;
   # `nvme` (already from hardware-config) handles PCIe transport.
   boot.initrd.availableKernelModules = [ "nvme_core" ];
+
+  # The hardware clock forgets the date across reboots, and this driver copies it to the system clock when it loads.
+  # In the initrd that happens before systemd restores the last saved time, not after it.
+  boot.initrd.kernelModules = [ "acpi_tad" ];
 
   # Kernel: trying linuxPackages_latest (7.0.1) on razer because 6.18.24 has a
   # boot regression with nvidia-open-595.58.03 + RTX 3080 Laptop (Ampere) — gen

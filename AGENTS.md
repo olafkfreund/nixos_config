@@ -46,6 +46,8 @@ Per-host user files in `Users/<user>/` compose the Home Manager config. Home Man
    `docs/tooling/token-budget.md#weekly-usage-review`; the four `obsidian-*` Nexus feed user units, which
    need the owner's logins and `$HOME`, see `docs/applications/obsidian-nexus.md`; the `agent-mcp-reprobe` user
    unit, which re-probes agent-mcp backends after a CLI update, see `docs/tooling/agy-coder-guard.md`; the
+   `voice-power` user unit, which must reach the user's own service manager, see
+   `docs/architecture/infrastructure-notes.md`; the
    `agent-deploy` unit, a root switch of `origin/main` that the `agent` user may start, and the
    `llm-index-public-snapshot` and `llm-index-agent-refresh` units, which run as the owner and as `agent` to copy the
    public index between their homes, see `docs/architecture/agent-user.md`; the `nix-generation-cleanup` unit, which
@@ -91,8 +93,9 @@ Per-host user files in `Users/<user>/` compose the Home Manager config. Home Man
   owner sets to unrestricted.
 - **Instruction-only rules (formerly enforced by the sandbox, Issue #2812):**
   - **Secrets:** SSH keys, `~/.config/gh`, agenix paths readable by the user,
-    and the GitHub token in a login shell's `NIX_CONFIG` are reachable; never
-    read or exfiltrate decrypted secrets.
+    and the GitHub token file that a login shell's `NIX_CONFIG` names
+    (`/run/nix-github-token.conf`) are reachable; never read or exfiltrate
+    decrypted secrets.
   - **Herdr socket:** any agent can reach the herdr socket and type into panes,
     including Claude's; never type into another agent's pane or answer its
     permission prompts.

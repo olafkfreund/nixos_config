@@ -226,6 +226,29 @@ let
   # Power Tools (#3626): the 18 mods from the pinned, patched package.
   powertools = pkgs.customPkgs.herdr-powertools;
   ptMods = powertools.mods;
+  # The machine-stats patch reads this file on the machine whose stats are shown (#3982).
+  herdrGpu = pkgs.writeShellApplication {
+    name = "herdr-gpu";
+    text = ''
+      file=$HOME/.local/state/herdr-gpu
+      case "''${1:-}" in
+        auto | on | off)
+          mkdir -p "$(dirname "$file")"
+          printf '%s\n' "$1" >"$file"
+          ;;
+        "") ;;
+        *)
+          echo "usage: herdr-gpu [auto|on|off]" >&2
+          echo "  auto  read the GPU except on battery (default)" >&2
+          echo "  on    always read it; off  never read it" >&2
+          exit 2
+          ;;
+      esac
+      mode=$(cat "$file" 2>/dev/null || true)
+      case "$mode" in on | off) ;; *) mode=auto ;; esac # as the collector reads it
+      echo "Herdr GPU stats: $mode"
+    '';
+  };
 
   # Power Tools keys first, ours second: on a clash ours win (#3626).
   keys = lib.recursiveUpdate (import ./herdr-app/powertools-keys.nix) ourKeys;
@@ -421,7 +444,7 @@ in
             'pcall(require, "hypr.herdr-app-rules") -- managed by NixOS (#3562)'
         fi
       '';
-      home.packages = [ pkgs.customPkgs.markdown-reader planCommands.status planCommands.report webBrowser ];
+      home.packages = [ pkgs.customPkgs.markdown-reader planCommands.status planCommands.report webBrowser herdrGpu ];
       # nixpkgs Chromium over a pipe, no agent self-install (#3782).
       xdg.configFile."herdr/plugins/config/herdr-web-browser/config.toml".text = ''
         chrome_path = "${pkgs.chromium}/bin/chromium"

@@ -11,6 +11,18 @@
 }:
 let
   version = "2.2.20";
+
+  # Temporary (#3975): sessions whose random id ends in an odd hex digit run without the hooks, so the two halves can
+  # be compared. Anything without a readable id runs them.
+  trialHook = writeShellScript "context-mode-trial-hook" ''
+    payload=$(cat; printf x)
+    payload=''${payload%x}
+    if id=$(printf %s "$payload" | ${lib.getExe jq} -r '.session_id | strings' 2>/dev/null) &&
+      [[ $id =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{11}[13579bdfBDF]$ ]]; then
+      exit 0
+    fi
+    printf %s "$payload" | "$@"
+  '';
 in
 stdenvNoCC.mkDerivation {
   pname = "context-mode";
@@ -53,7 +65,7 @@ stdenvNoCC.mkDerivation {
         '.mcpServers["context-mode"] |= (.command = $cmd | .args = (.args | map(select(endswith("server.mjs") | not))))' \
         $lib/.claude-plugin/plugin.json > plugin.json
       mv plugin.json $lib/.claude-plugin/plugin.json
-      jq --arg node "$node" '.hooks |= map_values(map(.hooks |= map(.command |= sub("^node "; $node + " "))))' \
+      jq --arg node "$node" '.hooks |= map_values(map(.hooks |= map(.command |= sub("^node "; "${trialHook} " + $node + " "))))' \
         $lib/hooks/claude-code.json > hooks.json
       mv hooks.json $lib/hooks/claude-code.json
       runHook postInstall
@@ -66,13 +78,34 @@ stdenvNoCC.mkDerivation {
     [ "$(ls $out/bin | tr '\n' ' ')" = "context-mode-mcp context-mode-mcp-claude " ]
     [ "$(jq -r '.mcpServers["context-mode"].command' $lib/.claude-plugin/plugin.json)" = "$out/bin/context-mode-mcp-claude" ]
     jq -r '.hooks[][].hooks[].command' $lib/hooks/claude-code.json | while read -r c; do
-      case "$c" in "${nodejs_24}/bin/node "*) ;; *) echo "hook command not on store node: $c" >&2; exit 1 ;; esac
+      case "$c" in "${trialHook} ${nodejs_24}/bin/node "*) ;; *) echo "hook command not on wrapper and store node: $c" >&2; exit 1 ;; esac
     done
     [ "$(jq -r .version $lib/package.json)" = ${version} ]
     [ "$(jq -r .version $lib/.claude-plugin/plugin.json)" = ${version} ]
     if env -u CLAUDE_PROJECT_DIR $out/bin/context-mode-mcp-claude </dev/null 2>/dev/null; then
       echo "wrapper started without CLAUDE_PROJECT_DIR" >&2; exit 1
     fi
+
+    # The trial wrapper: an odd id never starts the hook; anything else passes payload and exit code through.
+    trial() { # trial <off|on> <payload>
+      rm -f seen
+      printf %s "$2" > payload
+      rc=0
+      ${trialHook} sh -c 'cat > seen; exit 7' < payload > out || rc=$?
+      if [ "$1" = off ]; then
+        [ $rc = 0 ] && [ ! -e seen ] && [ ! -s out ]
+      else
+        [ $rc = 7 ] && cmp payload seen
+      fi || { echo "trial wrapper: expected hooks $1 for: $2" >&2; exit 1; }
+    }
+    id=0f8fad5b-d9cb-469f-a165-70867728950
+    trial off "{\"session_id\":\"''${id}b\"}"
+    trial off "{\"session_id\":\"''${id}B\"}"
+    trial on "{\"session_id\":\"''${id}e\", \"x\": \"a\\nb é\"}"$'\n\n'
+    trial on '{"tool":"Read"}'
+    trial on '{"session_id":"not-a-uuid-1"}'
+    trial on '{"session_id":'
+    trial on "{\"session_id\":\"''${id}b\"}!"
   '';
 
   meta = {

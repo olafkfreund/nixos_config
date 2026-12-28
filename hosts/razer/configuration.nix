@@ -33,6 +33,7 @@ in
     ../../modules/security/secrets.nix
     ../../modules/secrets/api-keys.nix
     ../../modules/containers/docker.nix
+    ../../modules/services/voice-power.nix
     ../../modules/services/meeting-transcribe.nix # meet CLI (client; offloads processing to p620)
     ../../modules/nix/guarded-upgrade.nix
     ../../modules/programs/agent-voice.nix
@@ -42,6 +43,7 @@ in
   host.class = "laptop";
   # Follows a promoted green edge on its own: 04:00-05:00, on AC, nobody logged
   # in, and only a closure p620 staged and verified first (nixarchy#1946).
+  features.voice-power.enable = true;
   features.guarded-upgrade = {
     enable = true;
     autoActivate = true;
