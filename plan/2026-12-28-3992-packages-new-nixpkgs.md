@@ -13,6 +13,7 @@ files:
   - overlays/upstream-fixes.nix
   - overlays/default.nix
   - pkgs/rescreenshot-mcp/default.nix
+  - hosts/common/nixos/omarchy-voice-pkgs.nix
   - pkgs/aurynk/default.nix
   - modules/development/cargo.nix
   - flake.nix
@@ -96,6 +97,7 @@ Revert the commit. The overlay entries can go once nixpkgs builds these packages
   NixOS/nixpkgs#605331. The owner approved it on 2026-12-28.
 - Step 4 found that `omarchy-voice` skips our overlay. `hosts/common/nixos/omarchy-voice-pkgs.nix` now also passes
   `whisper-cpp-vulkan`, which uses the repaired `llama-cpp`.
+- On 2026-12-28 the owner approved that file, and further one-line repairs of the same kind that the full builds need.
 
 ## Evidence
 
