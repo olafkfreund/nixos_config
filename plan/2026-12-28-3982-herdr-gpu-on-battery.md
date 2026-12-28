@@ -96,7 +96,13 @@ None yet.
 
 ## Evidence
 
-None yet.
+- 1: 43c3c9b75
+- 1: `nix build .#nixosConfigurations.razer.pkgs.customPkgs.herdr-powertools` → 32 of the mod's own tests and 12 new tests pass
+- 2: 43c3c9b75
+- 2: `just test-host razer` → exit 0
+- O1: `node --test gpu-on-battery.test.mjs` → not read while discharging, also with a charger attached; read when charging or full
+- O2: `herdr-gpu` with no argument, off, on, auto and an invalid word → auto, off, on, auto, and usage with exit 2
+- O3: `node --test gpu-on-battery.test.mjs` → read without a battery and with only a wireless mouse
 
 ## Review triage
 
@@ -106,3 +112,5 @@ None yet.
 - codex-plan r1 F3 O4 has no threshold or conditions => fixed (plan/2026-12-28-3982-herdr-gpu-on-battery.md)
 - codex-plan r1 F4 the Linux-only test would fail a Darwin build => fixed (pkgs/herdr-powertools/default.nix)
 - codex-plan r1 F5 herdr-gpu could print a mode that is not in effect => fixed (home/development/herdr-app.nix)
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 the docs do not say the rule is for Linux machines only => fixed (docs/applications/herdr.md)
