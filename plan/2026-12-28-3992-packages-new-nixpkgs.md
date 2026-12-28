@@ -87,7 +87,7 @@ Revert the commit. The overlay entries can go once nixpkgs builds these packages
 
 ## Deviations
 
-None yet.
+- Step 4 found two more packages with the same fault, `ranger` and `turtle`. They get the same entry in the overlay.
 
 ## Evidence
 

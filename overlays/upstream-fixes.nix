@@ -45,6 +45,8 @@ _final: prev: {
   awsume = prev.awsume.overridePythonAttrs { dontCheckPythonMetadata = true; };
   better-adb-sync = prev.better-adb-sync.overridePythonAttrs { dontCheckPythonMetadata = true; };
   proton-vpn = prev.proton-vpn.overridePythonAttrs { dontCheckPythonMetadata = true; };
+  ranger = prev.ranger.overridePythonAttrs { dontCheckPythonMetadata = true; };
+  turtle = prev.turtle.overridePythonAttrs { dontCheckPythonMetadata = true; };
 
   # Its build runs the wheel module, which needs packaging since wheel 0.48 (#3992).
   pythonPackagesExtensions = (prev.pythonPackagesExtensions or [ ]) ++ [
