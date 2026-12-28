@@ -104,14 +104,15 @@ Revert the commit. The overlay entries can go once nixpkgs builds these packages
 
 ## Evidence
 
-- 1: `nix build` of the packages with nixpkgs 08188e72 → rc 0 for all eight Python ones
-- 2: `git grep cargo-ui` outside `plan/` → no hit
-- 3: `devenv info` in a new project with an empty cache → rc 0 in 15 s
-- 4: `nix build` of herdr-team, github-runner and agent-mcp's npm-deps, each alone → rc 0; the failures came from the load
-- 4: `nix build` of rescreenshot-mcp and of llama-cpp with Vulkan, with nixpkgs 08188e72 → rc 0
-- O1: `nix build` of p620 and razer with the branch of #3960 merged in → rc 0 for both
-- O3: `nix store diff-closures` on p620 → of the tools only cargo-ui is gone; pbpctrl was removed from razer on purpose
-- O2: `devenv info` in a new project with an empty cache → rc 0 in 15 s
+- 1: `nix build --file pk.nix` → rc 0 for all eight Python packages with nixpkgs 08188e72
+- 2: `git grep cargo-ui` → no hit outside the plan
+- 3: `devenv info` → rc 0 in 15 s, in a new project with an empty cache
+- 4: `nix build --keep-going .#nixosConfigurations.p620.config.system.build.toplevel` → rc 0 with #3960 merged in
+- 4: `nix build --keep-going .#nixosConfigurations.razer.config.system.build.toplevel` → rc 0 with #3960 merged in
+- 4: `nix build --max-jobs 1` → rc 0 for agent-mcp, github-runner and herdr-team; they had failed from the load
+- O1: `nix build .#nixosConfigurations.{p620,razer}.config.system.build.toplevel` → rc 0 for both, with #3960 merged in
+- O2: `devenv info` → rc 0 in 15 s, in a new project with an empty cache
+- O3: `nix store diff-closures /run/current-system p620` → of the tools only cargo-ui is gone
 
 ## Review triage
 
