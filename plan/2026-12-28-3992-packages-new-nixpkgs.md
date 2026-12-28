@@ -88,6 +88,10 @@ Revert the commit. The overlay entries can go once nixpkgs builds these packages
 ## Deviations
 
 - Step 4 found two more packages with the same fault, `ranger` and `turtle`. They get the same entry in the overlay.
+- Step 3 also touches `overlays/default.nix`, because the repair comes from a flake input.
+- Step 4 found `rescreenshot-mcp`: it builds with clang 21 instead of 23 (`pkgs/rescreenshot-mcp/default.nix`).
+- Step 4 found `llama-cpp` with Vulkan (whisper-server uses it). This is more than a flag: a 19-line backport of
+  NixOS/nixpkgs#605331. The owner is asked before the merge.
 
 ## Evidence
 

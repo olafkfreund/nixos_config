@@ -106,4 +106,23 @@ _final: prev: {
   # (nixpkgs 44cddf92c4). nixarchy-meetingai gets the same in
   # hosts/common/nixos/omarchy-meetingai.nix.
   splashboard = prev.splashboard.overrideAttrs { dontCargoUseSystemLibs = true; };
+
+  # 1.2.0 downloads shaderc while building with Vulkan. Backport of
+  # NixOS/nixpkgs#605331; drop once nixpkgs has it (#3992).
+  llama-cpp = prev.llama-cpp.overrideAttrs (old:
+    let
+      fix = prev.lib.optionals (old.version == "1.2.0"
+        && prev.lib.elem (prev.lib.cmakeBool "GGML_VULKAN" true) old.cmakeFlags);
+      shadercSources = prev.runCommand "llama-cpp-shaderc-sources" { } ''
+        cp -r --no-preserve=mode ${prev.shaderc.src} $out
+        ln -s ${prev.glslang.src} $out/third_party/glslang
+        ln -s ${prev.spirv-tools.src} $out/third_party/spirv-tools
+        ln -s ${prev.spirv-headers.src} $out/third_party/spirv-headers
+      '';
+    in
+    {
+      nativeBuildInputs = old.nativeBuildInputs ++ fix [ prev.python3 ];
+      cmakeFlags = old.cmakeFlags
+        ++ fix [ (prev.lib.cmakeFeature "GGML_VULKAN_SHADERC_SOURCE_DIR" shadercSources.outPath) ];
+    });
 }
