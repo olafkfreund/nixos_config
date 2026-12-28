@@ -204,7 +204,8 @@ Choose the previous generation in the boot menu, or revert the PR and redeploy r
   freeze at 18:39 left no log, so its cause is not proven. The driver has open reports of the same failure
   (NVIDIA/open-gpu-kernel-modules issues 1686 and 1048) and no known fix. `nvidia.nix` sets
   `NVreg_DynamicPowerManagement=0x00`, turns `finegrained` off and drops the `add` rule. Intel stays the default GPU.
-  The suspended-GPU half of O1 is dropped, and O7 will show a smaller saving.
+  The suspended-GPU half of O1 is dropped, and O7 will show a smaller saving. Check this instead, after a reboot:
+  `power/control` says `on`, `/proc/driver/nvidia/params` says `DynamicPowerManagement: 0`, and the kernel log has no Xid.
 
 ## Evidence
 
@@ -212,6 +213,7 @@ Choose the previous generation in the boot menu, or revert the PR and redeploy r
 - 1: `nvidia-offload eglinfo -B -p wayland` → NVIDIA GeForce RTX 3080 (64-bit); without the wrapper, Mesa Intel UHD
 - 1: `nvidia-offload glxinfo -B` → NVIDIA GeForce RTX 3080 for 64-bit and 32-bit
 - 1: `udevadm trigger --action=add --settle /sys/bus/pci/devices/0000:01:00.0` → power/control changed from on to auto
+- 1: `nix eval --json .#nixosConfigurations.razer.config.boot.kernelParams` → has NVreg_DynamicPowerManagement=0x00, also in both trial entries (sleep reverted)
 - O1: `cat /sys/bus/pci/devices/0000:01:00.0/power/runtime_suspended_time` → rose by 60394 ms in 60 seconds with control at auto
 - 2: a42a096c5
 - 2: 5971d6001
@@ -238,3 +240,4 @@ Choose the previous generation in the boot menu, or revert the PR and redeploy r
 - codex-diff r1: 2 findings
 - codex-diff r1 F1 a power flip after a failed restart leaves the voice file in the wrong state => fixed (5971d6001)
 - codex-diff r1 F2 the USB input guard never matches a device, so the trial entries would not protect the keyboard and mouse => fixed (5971d6001)
+- codex-diff r2: 0 findings
