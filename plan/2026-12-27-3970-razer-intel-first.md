@@ -199,6 +199,12 @@ Choose the previous generation in the boot menu, or revert the PR and redeploy r
   sets `auto` matches the driver's `bind` event, and on razer that happens in the initrd. `nvidia.nix` now also sets it on
   the `add` event, which udev replays later in the boot.
 - Post-merge 1: the owner chose to skip the baseline measurement for O7.
+- Step 1, reverted in part on 2026-12-28 with the owner's approval: the dGPU no longer sleeps. Sleep was switched on at
+  07:11; from 07:28 the driver logged GSP failures, then Xid 119 and 154, and the suspend at 15:24 hung razer. A second
+  freeze at 18:39 left no log, so its cause is not proven. The driver has open reports of the same failure
+  (NVIDIA/open-gpu-kernel-modules issues 1686 and 1048) and no known fix. `nvidia.nix` sets
+  `NVreg_DynamicPowerManagement=0x00`, turns `finegrained` off and drops the `add` rule. Intel stays the default GPU.
+  The suspended-GPU half of O1 is dropped, and O7 will show a smaller saving.
 
 ## Evidence
 

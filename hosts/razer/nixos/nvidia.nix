@@ -7,7 +7,7 @@
     nvidia = {
       modesetting.enable = true;
       powerManagement.enable = true;
-      powerManagement.finegrained = true;
+      powerManagement.finegrained = false; # see NVreg_DynamicPowerManagement below
       nvidiaPersistenced = false;
       # This machine has a GeForce RTX 3080 Laptop (GA104M, Ampere) -- read off
       # the running system, not the RTX 2070 Super / Turing this comment used to
@@ -112,6 +112,9 @@
       # second dGPU-driven CRTC ("missing surface in vblank callback").
       "nvidia.NVreg_PreserveVideoMemoryAllocations=1" # Helps with suspend/resume
       "nvidia.NVreg_TemporaryFilePath=/tmp" # Fix for temp file issues
+      # Keep the dGPU awake: its firmware can fail to restart after runtime sleep, and then suspend hangs the machine
+      # (#3970, NVIDIA/open-gpu-kernel-modules#1686). Explicit, because the driver default turns sleep on for Ampere.
+      "nvidia.NVreg_DynamicPowerManagement=0x00"
     ];
 
     # Early load NVIDIA modules
@@ -135,9 +138,6 @@
   services.udev.extraRules = ''
     KERNEL=="nvidia_uvm", GROUP="video", MODE="0664"
     KERNEL=="nvidia*", GROUP="video", MODE="0664"
-
-    # Lets the dGPU sleep. The nvidia module's own rule matches "bind", which already happened in the initrd (#3970).
-    ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x030000", TEST=="power/control", ATTR{power/control}="auto"
   '';
 
   # The NVIDIA shader cache grows without bound and is pure derived data —
