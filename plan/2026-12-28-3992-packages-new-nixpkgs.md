@@ -94,10 +94,12 @@ Revert the commit. The overlay entries can go once nixpkgs builds these packages
 - Step 4 found `rescreenshot-mcp`: it builds with clang 21 instead of 23 (`pkgs/rescreenshot-mcp/default.nix`).
 - Step 4 found `llama-cpp` with Vulkan (whisper-server uses it). This is more than a flag: a 19-line backport of
   NixOS/nixpkgs#605331. The owner approved it on 2026-12-28.
+- Step 4 found that `omarchy-voice` skips our overlay. `hosts/common/nixos/omarchy-voice-pkgs.nix` now also passes
+  `whisper-cpp-vulkan`, which uses the repaired `llama-cpp`.
 
 ## Evidence
 
-- 1: `nix build` of the packages with nixpkgs 08188e72 → rc 0 for buku, awsume, better-adb-sync, proton-vpn, aurynk, material-color-utilities, ranger and turtle
+- 1: `nix build` of the packages with nixpkgs 08188e72 → rc 0 for all eight Python ones
 - 2: `git grep cargo-ui` outside `plan/` → no hit
 - 3: `devenv info` in a new project with an empty cache → rc 0 in 15 s
 - 4: `nix build` of herdr-team, github-runner and agent-mcp's npm-deps, each alone → rc 0; the failures came from the load
@@ -107,5 +109,5 @@ Revert the commit. The overlay entries can go once nixpkgs builds these packages
 ## Review triage
 
 - codex-diff r1: 2 findings
-- codex-diff r1 F1 on the current nixpkgs the six applications no longer come from the cache => rejected: small Python applications, repackaged in seconds, and the update of #3960 follows directly
+- codex-diff r1 F1 on the current nixpkgs six applications miss the cache => rejected: small, and #3960 follows
 - codex-diff r1 F2 material-color-utilities changes even where wheel is older than 0.48 => fixed (overlays/upstream-fixes.nix)
