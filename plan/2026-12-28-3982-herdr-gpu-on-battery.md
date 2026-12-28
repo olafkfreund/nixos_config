@@ -101,7 +101,7 @@ None yet.
 - 2: 43c3c9b75
 - 2: `just test-host razer` → exit 0
 - O1: `node --test gpu-on-battery.test.mjs` → not read while discharging, also with a charger attached; read when charging or full
-- O2: `herdr-gpu` with no argument, off, on, auto and an invalid word → auto, off, on, auto, and usage with exit 2
+- O2: `herdr-gpu [none|off|on|auto|bad]` → prints auto, off, on, auto, and usage with exit 2
 - O3: `node --test gpu-on-battery.test.mjs` → read without a battery and with only a wireless mouse
 
 ## Review triage
