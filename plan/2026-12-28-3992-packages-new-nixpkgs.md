@@ -2,12 +2,12 @@
 status: approved
 issue: 3992
 tiers:
-  1: "light: overlay entries and one attribute, with a build as check"
-  2: "light: one line removed from a package list"
-  3: "light: one overlay entry and a lock entry, with a run of devenv as check"
-  4: "light: no edit, two full builds"
+  1: "light — overlay entries and one attribute, with a build as check"
+  2: "light — one line removed from a package list"
+  3: "light — one overlay entry and a lock entry, with a run of devenv as check"
+  4: "light — no edit, two full builds"
 reviewers:
-  - "codex (diff): agent-team diff review"
+  - codex (diff) # agent-team diff review
 files:
   - plan/2026-12-28-3992-packages-new-nixpkgs.md
   - overlays/upstream-fixes.nix
