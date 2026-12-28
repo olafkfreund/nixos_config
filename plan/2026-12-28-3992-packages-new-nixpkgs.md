@@ -14,6 +14,7 @@ files:
   - overlays/default.nix
   - pkgs/rescreenshot-mcp/default.nix
   - hosts/common/nixos/omarchy-voice-pkgs.nix
+  - hosts/razer/configuration.nix
   - pkgs/aurynk/default.nix
   - modules/development/cargo.nix
   - flake.nix
@@ -98,6 +99,8 @@ Revert the commit. The overlay entries can go once nixpkgs builds these packages
 - Step 4 found that `omarchy-voice` skips our overlay. `hosts/common/nixos/omarchy-voice-pkgs.nix` now also passes
   `whisper-cpp-vulkan`, which uses the repaired `llama-cpp`.
 - On 2026-12-28 the owner approved that file, and further one-line repairs of the same kind that the full builds need.
+- Step 4 found that `pbpctrl` on razer does not compile with the new Rust. The owner approved removing it on 2026-12-28:
+  it does not work with the Pixel Buds A-Series, and the bar plugin has its own bridge and does not call it.
 
 ## Evidence
 
