@@ -80,6 +80,10 @@ in
   # `nvme` (already from hardware-config) handles PCIe transport.
   boot.initrd.availableKernelModules = [ "nvme_core" ];
 
+  # The hardware clock forgets the date across reboots, and this driver copies it to the system clock when it loads.
+  # In the initrd that happens before systemd restores the last saved time, not after it.
+  boot.initrd.kernelModules = [ "acpi_tad" ];
+
   # Kernel: trying linuxPackages_latest (7.0.1) on razer because 6.18.24 has a
   # boot regression with nvidia-open-595.58.03 + RTX 3080 Laptop (Ampere) — gen
   # 2443 was built with 6.18.24 + nvidia-open and failed to boot. 6.18.22 is
