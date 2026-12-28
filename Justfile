@@ -195,6 +195,7 @@ test-guards:
     @bash ./hosts/common/nixos/llm-index-guard.test.sh
     @bash ./hosts/common/nixos/llm-index-steer.test.sh
     @python3 -I ./scripts/test_nix_query.py
+    @python3 -I ./scripts/test_context_bytes.py
     @bash ./scripts/test-guard-safe-recipes.sh
 
 # Check for available updates
