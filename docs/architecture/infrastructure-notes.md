@@ -104,3 +104,16 @@ path-scoped rule in `.claude/rules/desktop.md`.
   no activation has started since (`modules/system/home-manager-boot.nix`, #3888). A reboot therefore no longer repairs
   a managed file that was changed by hand: run `sudo systemctl restart home-manager-<user>.service` for that. A deploy
   that changes the generation, a failed run and a crash halfway are all followed by a full run.
+- **razer draws on the Intel GPU; NVIDIA runs only on request** (#3970).
+  - Leaving out `GBM_BACKEND` and `__GLX_VENDOR_LIBRARY_NAME` is not enough. EGL tries NVIDIA's driver first, so every
+    app still opens the dGPU. `~/.config/hypr/gpu-env.lua` limits apps to Mesa's EGL once Hyprland has started. Hyprland
+    itself must not get that variable, because HDMI and DisplayPort are wired to NVIDIA.
+  - `nvidia-offload <app>` runs one app on the RTX 3080. CUDA works without it.
+  - An external monitor or a running CUDA program keeps the dGPU awake. To see its state without waking it, read
+    `/sys/bus/pci/devices/0000:01:00.0/power/runtime_status`; `nvidia-smi` wakes it. If it never sleeps, check that
+    `power/control` next to it says `auto`.
+  - `voice-power` (`modules/services/voice-power.nix`) runs Oma's speech recognition on NVIDIA on AC power and on the CPU,
+    with a smaller model, on battery. It is a user unit that restarts another user unit, so it has no `DynamicUser` and
+    its `ProtectHome` is `read-only`.
+  - The boot menu has two trial entries. `battery` allows deep CPU sleep and USB autosuspend; `battery-aspm` also drops
+    `pcie_aspm=off`, which guards the NVMe boot race (#464). The default entry changes only by a new decision.

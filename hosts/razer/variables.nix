@@ -41,10 +41,9 @@ let
   user = sharedVars.user // { };
   localization = sharedVars.localization // { };
 
-  # Hardware configuration from NVIDIA profile + razer-specific environment
+  # Hardware configuration from NVIDIA profile
   hardware = {
     inherit (hardwareProfile) gpu acceleration videoDrivers;
-    extraEnvironment = hardwareProfile.extraEnvironment;
   };
 
   # Theme configuration with razer wallpaper override
@@ -52,9 +51,9 @@ let
     wallpaper = hostOverrides.wallpaper;
   };
 
-  # Environment variables: shared + hardware profile + razer-specific
-  environmentVariables = sharedVars.baseEnvironment //
-    hardwareProfile.extraEnvironment // {
+  # Environment variables: shared + razer-specific. The NVIDIA profile's variables are left out on purpose: they send
+  # every app to the dGPU (#3970).
+  environmentVariables = sharedVars.baseEnvironment // {
     # Razer laptop-specific optimizations
     MOZ_ENABLE_WAYLAND = "1";
     NIXOS_WAYLAND = "1";
@@ -100,7 +99,7 @@ in
   # Theme configuration (shared + razer wallpaper)
   inherit theme;
 
-  # Environment variables (shared + nvidia + razer-specific)
+  # Environment variables (shared + razer-specific)
   inherit environmentVariables;
 
   # Services configuration (razer-specific)

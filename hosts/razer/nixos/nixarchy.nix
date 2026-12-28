@@ -141,7 +141,17 @@
 
     # Oma's whisper.cpp takes Vulkan device 0, the Intel iGPU here: 1100 ms
     # encode, slower than the CPU. Device 1 is the RTX 3080: 7 ms. (#2113)
-    systemd.user.services.omarchy-voice.Service.Environment = [ "GGML_VK_VISIBLE_DEVICES=1" ];
+    # On battery voice-power.nix hides the GPU, so whisper runs on the CPU (#3970).
+    systemd.user.services.omarchy-voice = {
+      Unit = {
+        Wants = [ "voice-power.service" ];
+        After = [ "voice-power.service" ];
+      };
+      Service = {
+        Environment = [ "GGML_VK_VISIBLE_DEVICES=1" ];
+        EnvironmentFile = [ "-%t/voice-power.env" ];
+      };
+    };
 
     # Oma: speech to speech against the OpenAI Realtime API, driving Hyprland.
     #
@@ -189,7 +199,22 @@
     };
   };
 
+  # Apps use Mesa's EGL, or each one opens the NVIDIA GPU and keeps it awake (#3970). Hyprland itself must start without
+  # the variable, because the external outputs are wired to NVIDIA. monitor.added comes after its EGL setup and before
+  # hyprland.start launches the shell.
+  home-manager.users.olafkfreund.home.file.".config/hypr/gpu-env.lua".text = ''
+    hl.on("monitor.added", function()
+      hl.env("__EGL_VENDOR_LIBRARY_FILENAMES", "/run/opengl-driver/share/glvnd/egl_vendor.d/50_mesa.json:/run/opengl-driver-32/share/glvnd/egl_vendor.d/50_mesa.json")
+    end)
+  '';
+  systemd.user.services.omarchy-hyprland.serviceConfig = {
+    UnsetEnvironment = "__EGL_VENDOR_LIBRARY_FILENAMES";
+    # The session exports its whole environment to the user manager; a later GNOME login must not inherit this.
+    ExecStopPost = "-${config.systemd.package}/bin/systemctl --user unset-environment __EGL_VENDOR_LIBRARY_FILENAMES";
+  };
+
   local.omarchy.keys = {
+    fragments = [ "hypr.gpu-env" ];
     workProfile = "Profile 5";
     calendarCommand = ''google-chrome-stable --profile-directory="Profile 5" --app="https://calendar.google.com/calendar/u/olaf@freundcloud.com/r"'';
   };

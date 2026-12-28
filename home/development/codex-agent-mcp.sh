@@ -13,7 +13,7 @@ table="[mcp_servers.agent_mcp]
 command = \"$server\"
 args = [\"serve\"]
 tool_timeout_sec = 60
-env_vars = [\"AGENT_MCP_DEPTH\", \"HERDR_ENV\", \"HERDR_SESSION\", \"HERDR_SOCKET_PATH\", \"HERDR_PANE_ID\"]"
+env_vars = [\"AGENT_MCP_DEPTH\", \"AGENT_MCP_CONFIG\", \"XDG_CONFIG_HOME\", \"XDG_STATE_HOME\", \"XDG_DATA_HOME\", \"HERDR_ENV\", \"HERDR_SESSION\", \"HERDR_SOCKET_PATH\", \"HERDR_PANE_ID\"]"
 
 warn() { echo "WARNING: codex agent-mcp: $*" >&2; }
 
@@ -45,11 +45,14 @@ from pathlib import Path
 path, table = sys.argv[1:]
 target = Path(path)
 data = target.read_bytes().decode()
-old = table.rsplit("\n", 1)[0] + '\nenv_vars = ["AGENT_MCP_DEPTH"]'
-previous = tomllib.loads(old)["mcp_servers"]["agent_mcp"]
 desired = tomllib.loads(table)["mcp_servers"]["agent_mcp"]
+# The env_vars this script wrote before; any other list is the user's own.
+earlier = [
+    ["AGENT_MCP_DEPTH"],
+    ["AGENT_MCP_DEPTH", "HERDR_ENV", "HERDR_SESSION", "HERDR_SOCKET_PATH", "HERDR_PANE_ID"],
+]
 settings = tomllib.loads(data)
-if settings["mcp_servers"]["agent_mcp"] != previous:
+if settings["mcp_servers"]["agent_mcp"] not in [{**desired, "env_vars": names} for names in earlier]:
     sys.exit(1)
 header = re.search(r"(?m)^\[mcp_servers\.agent_mcp\]$", data)
 if header is None:
