@@ -12,7 +12,7 @@
 , pipewire
 , libGL
 , mesa
-, llvmPackages
+, llvmPackages_21
 , libgbm
 }:
 
@@ -38,10 +38,11 @@ rustPlatform.buildRustPackage rec {
 
   nativeBuildInputs = [
     pkg-config
-    llvmPackages.clang
+    # bindgen 0.69 cannot read PipeWire's headers with a newer clang (#3992).
+    llvmPackages_21.clang
   ];
 
-  LIBCLANG_PATH = "${llvmPackages.libclang.lib}/lib";
+  LIBCLANG_PATH = "${llvmPackages_21.libclang.lib}/lib";
 
   buildInputs = [
     openssl

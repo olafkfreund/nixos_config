@@ -13,7 +13,6 @@ in
       [
         pkgs.cargo
         pkgs.rust-analyzer
-        pkgs.cargo-ui
         pkgs.cargo-update
         pkgs.slumber
         # pkgs.openapi-tui  # Temporarily disabled - build fails with GCC 15 (onig_sys compatibility issue)

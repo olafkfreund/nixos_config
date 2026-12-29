@@ -17,6 +17,8 @@ python3.pkgs.buildPythonApplication rec {
   pname = "aurynk";
   version = "1.2.2";
   format = "other";
+  # Meson installs no Python metadata to check (#3992).
+  dontCheckPythonMetadata = true;
 
   src = fetchFromGitHub {
     owner = "IshuSinghSE";

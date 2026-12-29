@@ -39,6 +39,25 @@ _final: prev: {
       o.postBuild;
   });
 
+  # nixpkgs' pythonMetadataCheckPhase fails these: their metadata is missing or names another version (#3992).
+  # Drop each one once nixpkgs builds it, as it did for buku in NixOS/nixpkgs#608405.
+  buku = prev.buku.overridePythonAttrs { dontCheckPythonMetadata = true; };
+  awsume = prev.awsume.overridePythonAttrs { dontCheckPythonMetadata = true; };
+  better-adb-sync = prev.better-adb-sync.overridePythonAttrs { dontCheckPythonMetadata = true; };
+  proton-vpn = prev.proton-vpn.overridePythonAttrs { dontCheckPythonMetadata = true; };
+  ranger = prev.ranger.overridePythonAttrs { dontCheckPythonMetadata = true; };
+  turtle = prev.turtle.overridePythonAttrs { dontCheckPythonMetadata = true; };
+
+  # Its build runs the wheel module, which needs packaging since wheel 0.48 (#3992).
+  pythonPackagesExtensions = (prev.pythonPackagesExtensions or [ ]) ++ [
+    (pyFinal: pyPrev: {
+      material-color-utilities = pyPrev.material-color-utilities.overridePythonAttrs (old: {
+        nativeBuildInputs = (old.nativeBuildInputs or [ ])
+          ++ prev.lib.optional (prev.lib.versionAtLeast pyPrev.wheel.version "0.48") pyFinal.packaging;
+      });
+    })
+  ];
+
   # ollama-cuda is unfree, so nixpkgs never builds it. Its Go scheduler tests mock
   # GPU memory and fail in the sandbox (p510).
   ollama-cuda = prev.ollama-cuda.overrideAttrs (_old: { doCheck = false; });
@@ -88,4 +107,23 @@ _final: prev: {
   # (nixpkgs 44cddf92c4). nixarchy-meetingai gets the same in
   # hosts/common/nixos/omarchy-meetingai.nix.
   splashboard = prev.splashboard.overrideAttrs { dontCargoUseSystemLibs = true; };
+
+  # 1.2.0 downloads shaderc while building with Vulkan. Backport of
+  # NixOS/nixpkgs#605331; drop once nixpkgs has it (#3992).
+  llama-cpp = prev.llama-cpp.overrideAttrs (old:
+    let
+      fix = prev.lib.optionals (old.version == "1.2.0"
+        && prev.lib.elem (prev.lib.cmakeBool "GGML_VULKAN" true) old.cmakeFlags);
+      shadercSources = prev.runCommand "llama-cpp-shaderc-sources" { } ''
+        cp -r --no-preserve=mode ${prev.shaderc.src} $out
+        ln -s ${prev.glslang.src} $out/third_party/glslang
+        ln -s ${prev.spirv-tools.src} $out/third_party/spirv-tools
+        ln -s ${prev.spirv-headers.src} $out/third_party/spirv-headers
+      '';
+    in
+    {
+      nativeBuildInputs = old.nativeBuildInputs ++ fix [ prev.python3 ];
+      cmakeFlags = old.cmakeFlags
+        ++ fix [ (prev.lib.cmakeFeature "GGML_VULKAN_SHADERC_SOURCE_DIR" shadercSources.outPath) ];
+    });
 }
