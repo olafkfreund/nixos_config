@@ -57,8 +57,8 @@ let
         programs.hyprland.package = lib.makeOverridable (_: hyprctl) { }; # nixpkgs calls .override on it
         environment.systemPackages = [ pkgs.jq ];
         users.users = {
-          olaf = { isNormalUser = true; uid = 1000; password = "right"; extraGroups = [ "wheel" ]; };
-          bob = { isNormalUser = true; password = "bob"; };
+          olaf = { isNormalUser = true; uid = 1000; password = "nixos"; extraGroups = [ "wheel" ]; };
+          bob.isNormalUser = true;
         };
         security.sudo.wheelNeedsPassword = false;
         services.greetd = {
@@ -140,7 +140,7 @@ let
         desk("wrong")
         state("refused")
         sessions()
-        desk("right")
+        desk("nixos")
         expected.append("desk")
         machine.wait_until_succeeds("ls /run/user/1000/stub | grep -q .", timeout=30)
         sessions()
@@ -251,7 +251,7 @@ pkgs.linkFarm "desktop-login" {
         now = invocation()
         begin("checked")
         reached("checked")
-        desk("right", "scheduled")
+        desk("nixos", "scheduled")
         state("scheduled")
         go("checked")
         expected.append("desk")
@@ -264,7 +264,7 @@ pkgs.linkFarm "desktop-login" {
         now = invocation()
         begin("checked")
         reached("checked")
-        desk("right")
+        desk("nixos")
         expected.append("desk")
         machine.wait_until_succeeds("ls /run/user/1000/stub | grep -q .", timeout=30)
         go("checked")
@@ -276,7 +276,7 @@ pkgs.linkFarm "desktop-login" {
     with subtest("O2: a login screen that changed meanwhile is left alone"):
         begin("ticket")
         reached("ticket")
-        desk("right")
+        desk("nixos")
         expected.append("desk")
         machine.wait_until_succeeds("ls /run/user/1000/stub | grep -q .", timeout=30)
         go("ticket")
@@ -383,7 +383,7 @@ pkgs.linkFarm "desktop-login" {
         machine.wait_until_succeeds("test -e /run/desktop-login/used", timeout=30)
         screen_ready()
         mode("normal")
-        desk("right")
+        desk("nixos")
         expected.append("desk")
         machine.wait_until_succeeds("ls /run/user/1000/stub | grep -q .", timeout=30)
         go("ended")
