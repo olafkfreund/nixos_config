@@ -37,18 +37,21 @@ buildGoModule (finalAttrs: {
     cat > pkg/commands/nix.go <<'EOF'
     package commands
 
-    import "regexp"
+    import (
+      "regexp"
+      "strings"
+    )
 
-    // A volume or an engine flag that mounts something at /nix.
-    var mountsNix = regexp.MustCompile(`(^|:|^(--volume|-v)=|(target|destination|dst)=)/nix/?(:[A-Za-z,]+|,.*)?$`)
+    // A --volume, -v or --mount flag with the destination /nix.
+    var mountsNix = regexp.MustCompile(`(^| )(--volume|-v)[= ]([^ :]+:)?/nix/?(:[^ /]+)?( |$)|[ ,=](target|destination|dst)=/nix/?([, ]|$)`)
 
     func withNix(volumes, flags []string) []string {
-      for _, list := range [][]string{volumes, flags} {
-        for _, item := range list {
-          if mountsNix.MatchString(item) {
-            return volumes
-          }
-        }
+      all := strings.Join(flags, " ")
+      for _, volume := range volumes {
+        all += " --volume=" + volume
+      }
+      if mountsNix.MatchString(all) {
+        return volumes
       }
       return append(volumes, "/nix:/nix")
     }
