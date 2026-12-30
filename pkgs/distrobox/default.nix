@@ -24,23 +24,39 @@ buildGoModule (finalAttrs: {
   env.CGO_ENABLED = 0;
   ldflags = [ "-X github.com/89luca89/distrobox/pkg/version.Version=${finalAttrs.version}" ];
 
-  # nixpkgs shares /nix through container_additional_volumes in distrobox.conf.
-  # 2.0 ignores that key, and the box homes link into /nix/store.
+  # Two changes for NixOS:
+  # - nixpkgs shares /nix through container_additional_volumes in
+  #   distrobox.conf. 2.0 ignores that key, and the box homes link into
+  #   /nix/store. A mount of the user's own at /nix wins.
+  # - Launchers and exported programs record the path of the running program.
+  #   That is this store path, gone after an update and a garbage collection,
+  #   so record the name instead and let PATH find it.
   postPatch = ''
     substituteInPlace pkg/commands/create.go --replace-fail \
-      'splitFields(opts.AdditionalVolumes)' 'withNix(splitFields(opts.AdditionalVolumes))'
-    cat >> pkg/commands/create.go <<'EOF'
+      'splitFields(opts.AdditionalVolumes)' 'withNix(splitFields(opts.AdditionalVolumes), splitFields(opts.AdditionalFlags))'
+    cat > pkg/commands/nix.go <<'EOF'
+    package commands
 
-    // withNix gives the box /nix, unless the user mounts something there.
-    func withNix(volumes []string) []string {
-      for _, volume := range volumes {
-        if parts := strings.Split(volume, ":"); len(parts) > 1 && strings.TrimRight(parts[1], "/") == "/nix" {
-          return volumes
+    import "regexp"
+
+    // A volume or an engine flag that mounts something at /nix.
+    var mountsNix = regexp.MustCompile(`(^|:|^(--volume|-v)=|(target|destination|dst)=)/nix/?(:[A-Za-z,]+|,.*)?$`)
+
+    func withNix(volumes, flags []string) []string {
+      for _, list := range [][]string{volumes, flags} {
+        for _, item := range list {
+          if mountsNix.MatchString(item) {
+            return volumes
+          }
         }
       }
       return append(volumes, "/nix:/nix")
     }
     EOF
+    for file in pkg/containermanager/providers/{podman,docker}.go pkg/commands/generate_entry.go internal/cli/generate-entry.go; do
+      substituteInPlace $file --replace-fail 'os.Executable()' '"distrobox", error(nil)'
+    done
+    sed -i '/^\t"os"$/d' internal/cli/generate-entry.go
   '';
 
   nativeBuildInputs = [ installShellFiles ];
