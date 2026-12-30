@@ -62,7 +62,7 @@ export default class PlanProgress extends View {
     // program or a missing folder.
     const run = (cmd, args, opts = {}) => (on
       ? exec(cmd, args, { ...opts, on, timeout: 10_000 }).catch((e) => { throw `${on}: ${e?.message ?? e}`; })
-      : exec(cmd, args, opts));
+      : exec(cmd, args, { ...opts, timeout: 10_000 }));
     const lenient = (e) => { if (on) throw e; return {}; };  // on a remote pane, empty output would read as "no plan"
     cx.spawn(async (cx) => {
       try {
@@ -109,7 +109,7 @@ export default class PlanProgress extends View {
         const rows = panelRows({ task, stages, status, gaps });
         this.cache.set(cacheKey, rows);
         show(rows);
-      } catch (e) { show([{ kind: "msg", text: String(e).slice(0, 60), tone: "error" }]); }
+      } catch (e) { publish(null); show([{ kind: "msg", text: String(e).slice(0, 60), tone: "error" }]); }
     });
   }
 

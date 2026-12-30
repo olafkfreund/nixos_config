@@ -85,14 +85,13 @@ export function lastTask(root, branch, scan, now) {
   const dates = lastDates(now), tasks = new Map();
   for (const r of String(scan ?? "").split("\0")) {
     const i = r.indexOf(" "), p = r.slice(i + 1);
-    const m = p.startsWith(`${root}/`) && p.slice(root.length + 1).match(/^(intent|spec|plan)\/(\d{4}-\d{2}-\d{2})-(\d+)-[^/]*\.md$/);
-    if (!m || !dates.includes(m[2])) continue;
-    const [, kind, date, n] = m;
-    const t = tasks.get(n) ?? { path: root, branch, n, followed: false, last: true, files: { intent: null, spec: null, plan: null }, newest: 0, date: "" };
-    if (!t.files[kind] || p > t.files[kind]) t.files[kind] = p;
+    const m = p.startsWith(`${root}/`) && p.slice(root.length + 1).match(/^(intent|spec|plan)\/((\d{4}-\d{2}-\d{2})-(\d+)-[^/]*)\.md$/);
+    if (!m || !dates.includes(m[3])) continue;
+    const [, kind, slug, date, n] = m;  // one slug per task: an issue can have a second one
+    const t = tasks.get(slug) ?? { path: root, branch, n, followed: false, last: true, files: { intent: null, spec: null, plan: null }, newest: 0, date };
+    t.files[kind] = p;
     t.newest = Math.max(t.newest, parseFloat(r.slice(0, i)));
-    if (date > t.date) t.date = date;
-    tasks.set(n, t);
+    tasks.set(slug, t);
   }
   return [...tasks.values()].sort((a, b) => b.date.localeCompare(a.date) || b.n - a.n)[0] ?? null;
 }

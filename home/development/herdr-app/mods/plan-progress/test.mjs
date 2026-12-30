@@ -129,9 +129,10 @@ const dateOf = (ago) => {
 };
 const last = (...recs) => lastTask("/r", "main", recs.map(([time, p]) => rec(time, `/r/${p}`)).join(""), now);
 t = last([now, `plan/${dateOf(3)}-90-old.md`], [now - 9 * day, `plan/${dateOf(1)}-9-new.md`], [now - 1, `plan/${dateOf(1)}-10-tie.md`],
-  [now - 2, `spec/${dateOf(1)}-10-tie.md`], [now - 3, `intent/${dateOf(2)}-10-tie.md`]);
+  [now - 2, `spec/${dateOf(1)}-10-tie.md`], [now - 3, `intent/${dateOf(1)}-10-tie.md`],
+  [now, `intent/${dateOf(2)}-10-other.md`]);  // an older task of the same issue stays apart
 assert.equal(t.n, "10"); assert.equal(t.last, true); assert.equal(t.newest, now - 1);
-assert.deepEqual(t.files, { intent: `/r/intent/${dateOf(2)}-10-tie.md`, spec: `/r/spec/${dateOf(1)}-10-tie.md`, plan: `/r/plan/${dateOf(1)}-10-tie.md` });
+assert.deepEqual(t.files, { intent: `/r/intent/${dateOf(1)}-10-tie.md`, spec: `/r/spec/${dateOf(1)}-10-tie.md`, plan: `/r/plan/${dateOf(1)}-10-tie.md` });
 assert.equal(last([now, `plan/${dateOf(6)}-1-x.md`]).n, "1");
 assert.equal(last([now, `plan/${dateOf(7)}-1-x.md`]), null);
 assert.equal(last([now, `plan/${dateOf(-1)}-1-x.md`]), null);
@@ -221,7 +222,11 @@ assert.equal(H.calls.length, 0);  // the late local event starts nothing on the 
 H.on = null; view.refresh(cx); await settle();
 assert.equal(H.watches.length, 2);
 H.calls.length = 0; H.watches[1].fire(); await settle();
-assert.ok(H.calls.length > 0 && H.calls.every((c) => c.on === null));
+assert.ok(H.calls.length > 0 && H.calls.every((c) => c.on === null && c.timeout === 10_000));
 assert.deepEqual(Object.keys(H.shared["plan.task"]).sort(), ["box|/r", "null|/r"]);
+// a machine that goes away takes its entry out of the right panel
+H.on = "box"; H.exec = async () => { throw new Error("connection refused"); };
+view.refresh(cx); await settle();
+assert.deepEqual(Object.keys(H.shared["plan.task"]), ["null|/r"]);
 
 console.log("ok");
