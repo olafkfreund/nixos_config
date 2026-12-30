@@ -99,4 +99,5 @@ in
   gc-lease = import ./gc-lease.nix { inherit pkgs; };
   nix-cache-prune = import ./nix-cache-prune.nix { inherit pkgs; };
   agent-user = import ./agent-user.nix { inherit pkgs; };
+  desktop-login = import ./desktop-login.nix { inherit pkgs; };
 }
