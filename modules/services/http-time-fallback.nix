@@ -10,7 +10,6 @@ let
     pname = "htpdate-https";
     buildInputs = (o.buildInputs or [ ]) ++ [ pkgs.openssl ];
     buildFlags = [ "https" ];
-    makeFlags = (o.makeFlags or [ ]) ++ [ "SSL_LIBS=-lssl -lcrypto" ];
   });
 
   syncScript = pkgs.writeShellScript "http-time-fallback" ''
