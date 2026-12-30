@@ -14,8 +14,23 @@
 #      A bare require of a missing file fails the WHOLE Hyprland config.
 #   2. omarchy plugin enable nixarchy.microvm
 #      (nixarchy installs plugins but leaves enabling to the shell config).
-{ inputs, ... }:
+{ inputs, lib, ... }:
+let
+  fleet = import ../fleet.nix;
+  hostKeys = import ../fleet-ssh-host-keys.nix;
+  # The HostName values in ~/.ssh/config, which ssh looks a key up by.
+  lan = { p620 = "192.168.1.222"; p510 = "192.168.1.64"; razer = "192.168.1.100"; };
+in
 {
+  # The plugin's remote hosts need a known host key. ~/.ssh/config sends every
+  # user key to /dev/null, but ssh still reads this system-wide list.
+  programs.ssh.knownHosts = lib.mapAttrs
+    (name: publicKey: {
+      hostNames = [ name lan.${name} fleet.${name}.tailnet ];
+      inherit publicKey;
+    })
+    hostKeys;
+
   home-manager.users.olafkfreund =
     { pkgs, ... }:
     {
