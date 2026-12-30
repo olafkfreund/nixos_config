@@ -72,6 +72,9 @@
       inputs.nixarchy-voice.url = "github:olafkfreund/nixarchy-voice";
       inputs.nixarchy-voice.inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixarchy-voice.inputs.ai-mirror.follows = "ai-mirror";
+      # nixarchy-devenv v1.3.0 before edge has it; drop once edge pins it or a later one (#3992).
+      inputs.nixarchy-devenv.url = "github:olafkfreund/nixarchy-devenv/e07e5db0ef93a23f8738cc27091e207bafbdd149";
+      inputs.nixarchy-devenv.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
       # #2732 slow-login fix, #2880 live editor themes, #2938 Omarchroma 4.1.0, nixarchy-omatheme#60 starship re-render, nixarchy-omatheme#66 Icons; remove once nixarchy pins this commit or later.
       inputs.nixarchy-omatheme.url = "github:olafkfreund/nixarchy-omatheme/ceec6fded1f2df1fb82a48054028dbfbc1b549c7";
       inputs.nixarchy-omatheme.inputs.nixpkgs.follows = "nixpkgs";
