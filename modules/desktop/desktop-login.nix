@@ -25,19 +25,19 @@ let
   });
 
   start = pkgs.writeShellScript "greetd-start" ''
-    PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.util-linux ]}
+    # Full paths, so that greetd gets the PATH of its unit, as without this script.
     dir=/run/desktop-login
     normal() { exec ${lib.getExe greetd.package} --config ${normalConfig}; }
 
-    [ ! -L "$dir" ] && [ "$(stat -c '%F %u %a' "$dir" 2>/dev/null)" = "directory 0 700" ] || normal
+    [ ! -L "$dir" ] && [ "$(${pkgs.coreutils}/bin/stat -c '%F %u %a' "$dir" 2>/dev/null)" = "directory 0 700" ] || normal
     # Out of the way first, so that no later start can use it.
-    mv -fT "$dir/ticket" "$dir/ticket.taken" 2>/dev/null || normal
+    ${pkgs.coreutils}/bin/mv -fT "$dir/ticket" "$dir/ticket.taken" 2>/dev/null || normal
     [ -f "$dir/ticket.taken" ] && [ ! -L "$dir/ticket.taken" ] || normal
     # The command holds this lock while it runs. 75 is the only answer that means "held".
     rc=0
-    flock -n -E 75 "$dir/ticket.taken" true || rc=$?
+    ${pkgs.util-linux}/bin/flock -n -E 75 "$dir/ticket.taken" ${pkgs.coreutils}/bin/true || rc=$?
     [ "$rc" = 75 ] || normal
-    rm -f "$dir/greetd.run" || normal
+    ${pkgs.coreutils}/bin/rm -f "$dir/greetd.run" || normal
     echo "$INVOCATION_ID" > "$dir/used" || normal
     exec ${lib.getExe greetd.package} --config ${onceConfig}
   '';
@@ -136,14 +136,15 @@ let
         return [] if listed == "]" else json.loads(listed)
 
 
-    def runs_the_desktop(instance):
+    def desktop_answers(instance):
         # The seat's Hyprland is in session.slice; one started from a terminal or over SSH is not.
-        with open(f"/proc/{instance['pid']}/cgroup") as group:
-            return "/session.slice/" in group.read()
-
-
-    def answers(instance):
-        return "Hyprland" in hyprctl("-i", instance["instance"], "version")
+        try:
+            with open(f"/proc/{instance['pid']}/cgroup") as group:
+                if "/session.slice/" not in group.read():
+                    return False
+            return "Hyprland" in hyprctl("-i", instance["instance"], "version")
+        except (OSError, subprocess.SubprocessError):
+            return False
 
 
     def our_session(main_pid):
@@ -217,7 +218,7 @@ let
         if as_owner(CAT, f"{runtime_dir()}/desktop-login").strip() != found:
             return "the session at the desktop is not the one-time login"
         for instance in desktops():
-            if instance["instance"] not in old and runs_the_desktop(instance) and answers(instance):
+            if instance["instance"] not in old and desktop_answers(instance):
                 return None
         return "Hyprland does not answer"
 
