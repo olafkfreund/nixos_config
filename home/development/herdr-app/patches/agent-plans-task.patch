@@ -1,0 +1,73 @@
+--- a/mods/agent-plans/main.js
++++ b/mods/agent-plans/main.js
+@@ -4,7 +4,7 @@
+ 
+ import { View, div, image, svg } from "gpui-kit";
+ import { v_flex, h_flex } from "gpui-base";
+-import { spaces, terminals, agents, focused, layout, run, theme, shared, setShared, appHome, readTextFile, watchFolder, props, exec, window } from "herdr";
++import { spaces, terminals, agents, focused, panes, layout, run, theme, shared, setShared, appHome, readTextFile, watchFolder, props, exec, window } from "herdr";
+ import * as fs from "fs/promises";
+ 
+ const PANEL = "plans";            // tab id in the panel-body stack
+@@ -34,6 +34,18 @@
+   return !panel.hidden && body.active === PANEL;
+ }
+ 
++// The focused pane's task from intent/, spec/ and plan/, published by the plan-progress mod under this key: the machine
++// and the folder (nixos_config #4021). Keep the key as in plan-progress/main.js location().
++const TASK = "task-plan";
++function sharedTask(f) {
++  const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
++  const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : spaces().find((s) => s.active)?.machine ?? null;
++  const task = shared("plan.task")?.[`${on}|${pane?.cwd || f?.cwd || null}`];
++  if (!Array.isArray(task?.steps) || !task.steps.length) return null;
++  const agent = agents().find((a) => a.address === f?.agent || a.address === f?.terminal);
++  return { ...task, key: TASK, agent, live: true, label: task.last ? "Last task" : "Task plan" };
++}
++
+ function find(node, id) {
+   if (node?.id === id) return node;
+   for (const child of node?.children ?? []) {
+@@ -227,7 +239,7 @@
+           .hover((s) => s.bg(t.hover))
+           .on_click((_e, cx) => { this.pick[spaceId] = p.key; cx.notify(); })
+           .child(programIcon(p.agent?.program ?? p.term?.program, 13, t.foreground))
+-          .child(div().max_w(120).truncate().child(p.agent?.tab_name || p.term?.where || p.key));
++          .child(div().max_w(120).truncate().child(p.label || p.agent?.tab_name || p.term?.where || p.key));
+       }),
+     );
+   }
+@@ -278,7 +290,7 @@
+           .child(h_flex().gap(8).items_center()
+             .child(programIcon(p.agent?.program ?? p.term?.program, 16, t.foreground))
+             .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.muted)
+-              .child(where ? `${appName(p.app)} · ${where}` : appName(p.app)))
++              .child([p.label ?? appName(p.app), where].filter(Boolean).join(" · ")))
+             .child(this.pill(t, status, p.live)))
+           .when(Boolean(p.title), (el) => el.child(div().text_size(16).font_semibold().whitespace_normal()
+             .line_height(1.3).text_color(t.foreground).child(clip(p.title, 140))))
+@@ -298,19 +310,19 @@
+     const line = (text, color = t.dim) => div().text_size(13).text_color(color).whitespace_normal().line_height(1.45).child(text);
+     return v_flex().gap(10).px(6).py(4)
+       .child(line("No plan in this space yet.", t.muted))
+-      .child(line("Approve a plan in Claude Code plan mode or Codex Plan Mode, and its stages show up here."));
++      .child(line("Approve a plan in Claude Code plan mode or Codex Plan Mode, and its stages show up here. A task's intent, spec and plan files show up too."));
+   }
+ 
+   render(cx) {
+     const t = theme();
+     if (this.button) return this.renderButton(t);
+     const space = spaces().find((s) => s.active);
+-    const list = space ? this.forSpace(space.id) : [];
+-    // Default: the focused agent, else the picked one, else the newest.
+-    const f = focused();
++    // Default: the picked entry, a task in progress, the focused agent, the last task, else the newest.
++    const f = focused(), task = sharedTask(f);
++    const list = [...(task ? [task] : []), ...(space ? this.forSpace(space.id) : [])];
+     const focusedKey = list.find((p) => p.terminal && (p.terminal === f?.agent || p.terminal === f?.terminal))?.key;
+     const pickedKey = space && list.some((p) => p.key === this.pick[space.id]) ? this.pick[space.id] : null;
+-    const selected = list.find((p) => p.key === (pickedKey ?? focusedKey)) ?? list[0];
++    const selected = list.find((p) => p.key === (pickedKey ?? (task && !task.last ? TASK : focusedKey))) ?? list[0];
+     const row = this.connectRow(t);
+ 
+     return v_flex().id("ap-root").size_full().bg(t.background).text_color(t.foreground)

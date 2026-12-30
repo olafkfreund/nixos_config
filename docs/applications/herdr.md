@@ -499,6 +499,7 @@ so nothing there is a store symlink.
 | `splits` | ours: ctrl/alt+hjkl through Neovim | herdr-splits |
 | `reviewer` | herdr-reviewer + reviewr's turns, read-only git; diff line comments pasted to an agent | reviewr |
 | `plan-progress` | ours: the task's intent, spec and plan stage, its steps and what is left | the TUI's plan-progress |
+| `agent-plans` | dendenlarin/herdr-agent-plans, pinned and patched: the right Plan panel, with the same task as the left block (#4021) | the TUI's `agent-plans` pane |
 | `actions` | ours: GitHub Actions runs for the focused repository, jobs while running, a notification when one on your branch ends | — |
 | settings | `theme = "omarchy"` (Omarchy keeps `themes/omarchy.json` current), sounds on | `[theme] name = "terminal"` |
 | hc config | `history_mb = 48`, `restore_screen = true`, per-shell systemd scope | scrollback, pane history, #2959 |
@@ -606,6 +607,15 @@ plan file changed last in the past 7 days, and says `following <branch>`. Below 
 —` from each file's `status:`, then, once the plan exists, `left: 2 of 5 steps · 1 outcome before merge · 3 after
 merge` and the steps (#3588). With two tasks moving at once it shows the one that changed last.
 
+Without a numbered worktree to follow, the block shows the checkout's own newest task, marked `last task · <slug>`: the
+newest date in an artifact's file name within the last 7 calendar days, then the highest issue number. A pane on another
+machine works the same: the commands run there, so the machine needs `plan-status` from this configuration, and the
+block refreshes every 30 s. A command that cannot run there shows as `<machine>: <error>` (#4021).
+
+The right Plan panel (`agent-plans`) shows the same task as `Task plan` or `Last task`: its stages, then the plan's
+steps. The agent's own plan (plan mode, todos, Codex) stays one click away; it is the default only next to a `Last
+task`. `plan-progress` passes the task on in the shared value `plan.task`, one entry per machine and folder (#4021).
+
 It reads any repository's plan, not only one that passes this repository's CI check, which stays strict. Older step
 layouts are read too; in a plan with no `## Evidence` heading every step shows `?`, a part it could not read is named
 on a `skipped:` line, and a count it could not read shows as `steps unknown` or `outcomes unknown` (#3592). The gap
@@ -712,7 +722,7 @@ Mod JS runs on herdr-app's UI thread, so a timer that fires while nothing change
 
 | Mod | Idle work |
 | --- | --- |
-| plan-progress | checks focus every 2.5 s; refreshes at once on a focus change or a plan edit, otherwise every 30 s, and redraws only when its rows change |
+| plan-progress | checks focus every 2.5 s; refreshes at once on a focus change or a plan edit (local panes only), otherwise every 30 s, and redraws only when its rows change |
 | freund-agents | redraws the sidebar every 30 s; agent state changes redraw it at once |
 | reviewer | the 10 s refresh skips while the Review panel is hidden and catches up when it is shown |
 | gitview | one 300 ms check; the separate 100 ms follow timer is patched out in `pkgs/herdr-gitview` |
