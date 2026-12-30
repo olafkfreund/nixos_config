@@ -12,10 +12,16 @@ let
   greeterWords = lib.splitString " " greetd.settings.default_session.command;
   sessionCommand = if builtins.length greeterWords > 2 then builtins.elemAt greeterWords 2 else "";
 
+  # Names its session, so that the command can tell the one-time login from a later one with the password.
+  onceCommand = pkgs.writeShellScript "desktop-login-session" ''
+    echo "$XDG_SESSION_ID" > "$XDG_RUNTIME_DIR/desktop-login"
+    exec ${sessionCommand}
+  '';
+
   normalConfig = toml.generate "greetd.toml" greetd.settings;
   onceConfig = toml.generate "greetd-once.toml" (lib.recursiveUpdate greetd.settings {
     general.runfile = "/run/desktop-login/greetd.run";
-    initial_session = { command = sessionCommand; user = owner; };
+    initial_session = { command = "${onceCommand}"; user = owner; };
   });
 
   start = pkgs.writeShellScript "greetd-start" ''
@@ -32,6 +38,7 @@ let
     flock -n -E 75 "$dir/ticket.taken" true || rc=$?
     [ "$rc" = 75 ] || normal
     rm -f "$dir/greetd.run" || normal
+    echo "$INVOCATION_ID" > "$dir/used" || normal
     exec ${lib.getExe greetd.package} --config ${onceConfig}
   '';
 
@@ -51,11 +58,13 @@ let
     HYPRCTL = "${config.programs.hyprland.package}/bin/hyprctl"
     RUNUSER = "${pkgs.util-linux}/bin/runuser"
     ENV = "${pkgs.coreutils}/bin/env"
+    CAT = "${pkgs.coreutils}/bin/cat"
     START = "${start}"
     OWNER = "${toString owner}"
     LEASE = "/run/lock/nixos-deploy.lock"
     DIR = "/run/desktop-login"
     WAIT = 60
+    deadline = float("inf")
 
 
     def stop(message, code=1):
@@ -64,8 +73,9 @@ let
 
 
     def run(*command):
+        left = max(0.1, min(5, deadline - time.monotonic()))
         return subprocess.run(
-            command, check=True, capture_output=True, text=True, timeout=5
+            command, check=True, capture_output=True, text=True, timeout=left
         ).stdout
 
 
@@ -108,26 +118,32 @@ let
         )
 
 
+    def as_owner(*command):
+        return run(RUNUSER, "-u", OWNER, "--", *command)
+
+
+    def runtime_dir():
+        return f"/run/user/{pwd.getpwnam(OWNER).pw_uid}"
+
+
     def hyprctl(*arguments):
-        uid = pwd.getpwnam(OWNER).pw_uid
-        return run(
-            RUNUSER, "-u", OWNER, "--",
-            ENV, f"XDG_RUNTIME_DIR=/run/user/{uid}", HYPRCTL, *arguments,
-        )
+        return as_owner(ENV, f"XDG_RUNTIME_DIR={runtime_dir()}", HYPRCTL, *arguments)
 
 
     def desktops():
-        try:
-            return {i["instance"] for i in json.loads(hyprctl("instances", "-j"))}
-        except (subprocess.SubprocessError, ValueError):
-            return set()
+        listed = hyprctl("instances", "-j").strip()
+        # Without any instance, hyprctl prints only the closing bracket.
+        return [] if listed == "]" else json.loads(listed)
+
+
+    def runs_the_desktop(instance):
+        # The seat's Hyprland is in session.slice; one started from a terminal or over SSH is not.
+        with open(f"/proc/{instance['pid']}/cgroup") as group:
+            return "/session.slice/" in group.read()
 
 
     def answers(instance):
-        try:
-            return "Hyprland" in hyprctl("-i", instance, "version")
-        except subprocess.SubprocessError:
-            return False
+        return "Hyprland" in hyprctl("-i", instance["instance"], "version")
 
 
     def our_session(main_pid):
@@ -137,8 +153,8 @@ let
                 continue
             with open(f"/proc/{found['Leader']}/status") as status:
                 if f"PPid:\t{main_pid}\n" in status:
-                    return True
-        return False
+                    return name
+        return None
 
 
     def take_lease():
@@ -159,41 +175,66 @@ let
 
     def write_ticket():
         os.makedirs(DIR, mode=0o700, exist_ok=True)
-        for name in ("ticket", "ticket.taken", "ticket.new"):
-            remove(name)
+        clean_up()
         ticket = os.open(f"{DIR}/ticket.new", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        # Locked before it gets its name, so that no unlocked ticket is ever visible.
         fcntl.flock(ticket, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        os.rename(f"{DIR}/ticket.new", f"{DIR}/ticket")
         return ticket
 
 
-    def remove(name):
+    def clean_up():
+        for name in ("ticket", "ticket.taken", "ticket.new", "used"):
+            try:
+                os.unlink(f"{DIR}/{name}")
+            except FileNotFoundError:
+                pass
+
+
+    def used_by():
         try:
-            os.unlink(f"{DIR}/{name}")
+            with open(f"{DIR}/used") as used:
+                return used.read().strip()
         except FileNotFoundError:
-            pass
+            return ""
 
 
-    def wait_for_desktop(before, old_desktops):
+    def look(before, screen, old):
+        """One look: what is still missing, or None when the desktop runs."""
+        now = greetd()
+        if now["InvocationID"] in ("", before["InvocationID"]):
+            if our_session(before["MainPID"]):
+                stop("somebody logged in at the desktop at the same moment; their session runs")
+            return "greetd did not start again"
+        if used_by() != now["InvocationID"]:
+            if used_by():
+                stop("the one-time login ended; the login screen asks for the password")
+            return "greetd did not use the ticket"
+        others = seat_sessions() - {screen}
+        if any(session(name)["Class"] == "greeter" for name in others):
+            stop("the desktop did not stay; the login screen asks for the password")
+        found = our_session(now["MainPID"])
+        if not found:
+            return "the session did not start"
+        if as_owner(CAT, f"{runtime_dir()}/desktop-login").strip() != found:
+            return "the session at the desktop is not the one-time login"
+        for instance in desktops():
+            if instance["instance"] not in old and runs_the_desktop(instance) and answers(instance):
+                return None
+        return "Hyprland does not answer"
+
+
+    def wait_for_desktop(before, screen, old):
+        global deadline
+        deadline = time.monotonic() + WAIT
         missing = "greetd did not start again"
-        for _ in range(WAIT):
-            time.sleep(1)
-            now = greetd()
-            if now["InvocationID"] in ("", before["InvocationID"]):
-                if our_session(before["MainPID"]):
-                    stop("somebody logged in at the desktop at the same moment; their session runs")
-                continue
-            if not os.path.exists(f"{DIR}/ticket.taken"):
-                missing = "greetd started without the ticket"
-                continue
-            if not our_session(now["MainPID"]):
-                missing = "the session did not start"
-                continue
-            missing = "Hyprland does not answer"
-            if any(answers(i) for i in desktops() - old_desktops):
+        while time.monotonic() < deadline:
+            time.sleep(0.5)
+            try:
+                missing = look(before, screen, old)
+            except (OSError, KeyError, ValueError, subprocess.SubprocessError):
+                continue  # sessions and processes come and go while greetd starts again
+            if missing is None:
                 return
-        stop(f"{missing}. The login screen asks for the password if no desktop runs.")
+        stop(f"{missing}. If no desktop runs, the login screen asks for the password.")
 
 
     def main():
@@ -204,21 +245,28 @@ let
         if START not in before["ExecStart"]:
             stop("greetd does not use desktop-login's start script; nothing changed")
         screen = login_screen()
-        old_desktops = desktops()
+        old = {instance["instance"] for instance in desktops()}
         # hold: before-ticket
         _ticket = write_ticket()  # noqa: F841
         try:
             # hold: ticket
             if login_screen() != screen:
                 stop("the login screen changed meanwhile; nothing changed")
+            # Only now can greetd use it.
+            os.rename(f"{DIR}/ticket.new", f"{DIR}/ticket")
             # hold: checked
-            subprocess.run([LOGINCTL, "terminate-session", screen["Id"]], timeout=5)
+            try:
+                run(LOGINCTL, "terminate-session", screen["Id"])
+            except subprocess.SubprocessError:
+                clean_up()  # before anything else, so that no later start of greetd can use the ticket
+                if our_session(before["MainPID"]):
+                    stop("somebody logged in at the desktop at the same moment; their session runs")
+                raise
             # hold: ended
-            wait_for_desktop(before, old_desktops)
+            wait_for_desktop(before, screen["Id"], old)
             # hold: started
         finally:
-            for name in ("ticket", "ticket.taken"):
-                remove(name)
+            clean_up()
         print("desktop-login: the desktop runs and is unlocked")
 
 

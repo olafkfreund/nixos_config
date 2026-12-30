@@ -301,6 +301,7 @@ ssh p620 desktop-login
 
 - It logs the owner in once, without a password, and reports success only when Hyprland answers. **The desktop is then
   open and unlocked**, also on the monitors at home.
+- **To leave, close gliff's window and do not log out.** Closing only ends the view; logging out ends the desktop.
 - It only works while the login screen is showing. It never ends a session that somebody uses, and it does nothing
   while an install holds the deploy lease (exit 75).
 - After a logout, a restart or a reboot, the login screen asks for the password as usual.

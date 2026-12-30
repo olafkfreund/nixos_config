@@ -4,27 +4,48 @@
 let
   # /var/lib/desk/session is the desktop. The test takes it away to see a session that cannot start.
   session = pkgs.runCommand "stub-omarchy-session" { } "ln -s /var/lib/desk/session $out";
+  # Like the real one, the compositor runs in session.slice and not in the login session's own scope.
   desktop = pkgs.writeShellScript "stub-desktop" ''
     PATH=/run/current-system/sw/bin
     echo "''${1:-once}" >> /var/lib/desk/sessions
+    [ "$(cat /var/lib/desk/mode)" = short ] && exit 0
+    exec systemd-run --user --quiet --wait --collect --slice=session.slice --unit=stub-compositor ${compositor}
+  '';
+  compositor = pkgs.writeShellScript "stub-compositor" ''
+    PATH=/run/current-system/sw/bin
     mode=$(cat /var/lib/desk/mode)
-    [ "$mode" = short ] && exit 0
     mkdir -p "$XDG_RUNTIME_DIR/stub"
     me=$XDG_RUNTIME_DIR/stub/$(date +%s%N)
-    echo "$mode" > "$me"
-    trap 'rm -f "$me"; exit 0' TERM HUP
-    while [ ! -e /run/ctl/logout ]; do sleep 0.1; done
-    rm -f "$me" /run/ctl/logout
+    echo "$mode $$" > "$me"
+    trap 'rm -f "$me"' EXIT
+    trap 'exit 0' TERM HUP
+    n=0
+    while [ ! -e /run/ctl/logout ]; do
+      sleep 0.1
+      n=$((n + 1))
+      [ "$mode" = late ] && [ $n -gt 100 ] && exit 0
+    done
+    rm -f /run/ctl/logout
   '';
+  otherHyprland = pkgs.writeShellScript "other-hyprland" ''
+    PATH=/run/current-system/sw/bin
+    mkdir -p /run/user/1000/stub
+    echo "normal $$" > "/run/user/1000/stub/$1"
+    exec sleep infinity
+  '';
+  # Prints only the closing bracket when there is no instance, as Hyprland 0.57's hyprctl does.
   hyprctl = pkgs.writeShellScriptBin "hyprctl" ''
     PATH=/run/current-system/sw/bin
-    cd "$XDG_RUNTIME_DIR/stub" 2>/dev/null || { echo "[]"; exit 0; }
+    cd "$XDG_RUNTIME_DIR/stub" 2>/dev/null || { echo "]"; exit 0; }
     if [ "$1" = instances ]; then
-      ls | jq -R '{instance: .}' | jq -s .
+      [ -e /run/ctl/hyprctl-fails ] && exit 1
+      [ -n "$(ls)" ] || { echo "]"; exit 0; }
+      for i in *; do read -r _ pid < "$i"; echo "{\"instance\": \"$i\", \"pid\": $pid}"; done | jq -s .
     else
-      [ "$(cat "$2")" = normal ] && echo "Hyprland stub"
+      grep -q "^normal " "$2" && echo "Hyprland stub"
     fi
   '';
+
   test = part: cases: pkgs.testers.runNixOSTest {
     name = "desktop-login-${part}";
     nodes.machine = { lib, ... }: {
@@ -59,7 +80,13 @@ let
         };
         systemd.tmpfiles.rules = [ "d /run/ctl 0777 root root" "d /var/lib/desk 0777 root root" ];
         # greetd starts many times in a row here.
-        systemd.services.greetd.startLimitIntervalSec = lib.mkForce 0;
+        systemd.services.greetd = {
+          startLimitIntervalSec = lib.mkForce 0;
+          # The test can hold a start of greetd before the start script looks for a ticket.
+          serviceConfig.ExecStartPre = "${pkgs.writeShellScript "hold-greetd" ''
+          while [ -e /run/greetd-waits ]; do /run/current-system/sw/bin/sleep 0.1; done
+        ''}";
+        };
       };
     };
 
@@ -68,6 +95,8 @@ let
 
   common = ''
     expected = []
+    never_ran = 0  # logins whose desktop could not be started
+    before_boot = 0
 
     def call(user):
         # Without a terminal, so that sudo cannot wait for a password.
@@ -81,8 +110,14 @@ let
         machine.succeed(f"echo {name} > /var/lib/desk/mode")
 
     def sessions():
+        # What the desktop itself saw, and every login PAM opened for the owner in this boot.
         got = machine.succeed("cat /var/lib/desk/sessions").split()
         assert got == expected, f"sessions {got}, expected {expected}"
+        opened = int(machine.succeed(
+            "journalctl --sync; journalctl -b -o cat"
+            " | grep -c 'pam_unix(nixarchy-greetd:session): session opened for user olaf' || true"))
+        assert opened == len(expected) - before_boot + never_ran, (
+            f"{opened} logins, expected {expected} less {before_boot}, plus {never_ran}")
 
     def screen_ready():
         # The state names a login screen that still runs, and it holds the seat.
@@ -191,12 +226,21 @@ pkgs.linkFarm "desktop-login" {
         screen_ready()
         sessions()
 
+    with subtest("O1: no login when the list of desktops cannot be read"):
+        machine.succeed("mkdir -p /run/user/1000/stub; touch /run/ctl/hyprctl-fails")
+        now = invocation()
+        code, out = call("olaf")
+        machine.succeed("rm /run/ctl/hyprctl-fails")
+        assert code == 1 and invocation() == now, (code, out)
+        sessions()
+
     with subtest("O3: the password after a reboot"):
         code, out = call("olaf")
         assert code == 0, out
         expected.append("once")
         sessions()
         machine.shutdown()
+        before_boot = len(expected)
         machine.start()
         machine.wait_for_unit("greetd.service")
         password_asked()
@@ -243,6 +287,39 @@ pkgs.linkFarm "desktop-login" {
   '';
 
   killed = test "killed" ''
+    with subtest("O3: greetd starts again before the ticket is armed"):
+        begin("ticket")
+        reached("ticket")
+        machine.succeed("systemctl restart greetd")
+        screen_ready()
+        go("ticket")
+        assert "nothing changed" in ended(1)
+        sessions()
+        password_asked()
+
+    with subtest("O3: the login screen cannot be ended"):
+        begin("checked")
+        reached("checked")
+        now = invocation()
+        machine.succeed("systemctl kill -s STOP systemd-logind")
+        go("checked")
+        ended(1)
+        assert invocation() == now
+        machine.succeed("systemctl kill -s CONT systemd-logind; systemctl restart greetd")
+        screen_ready()
+        sessions()
+
+    with subtest("O3: killed after the login screen ended, before greetd looks for a ticket"):
+        machine.succeed("touch /run/greetd-waits")
+        begin("ended")
+        reached("ended")
+        machine.wait_until_succeeds("systemctl show greetd -p SubState --value | grep -qx start-pre", timeout=30)
+        machine.succeed("systemctl kill -s KILL dl; systemctl stop dl; systemctl reset-failed dl 2>/dev/null || true")
+        machine.succeed("test -e /run/desktop-login/ticket; rm /run/greetd-waits")
+        screen_ready()
+        sessions()
+        password_asked()
+
     for point in ["before-ticket", "ticket", "checked"]:
         with subtest(f"O3: killed at {point}, and greetd starts again at once"):
             begin(point)
@@ -253,7 +330,7 @@ pkgs.linkFarm "desktop-login" {
             sessions()
             password_asked()
 
-    for point in ["ended", "started"]:
+    for point in ["started"]:
         with subtest(f"O3: killed at {point}, after the login"):
             begin(point)
             reached(point)
@@ -283,28 +360,55 @@ pkgs.linkFarm "desktop-login" {
     with subtest("O4: the login screen comes back when the desktop cannot start"):
         machine.succeed("rm /var/lib/desk/session")
         begin()
+        never_ran += 1
         ended(1)
         sessions()
         machine.succeed("ln -s ${desktop} /var/lib/desk/session")
         password_asked()
 
-    with subtest("O4: and when the desktop ends at once"):
-        mode("short")
-        begin()
-        expected.append("once")
-        ended(1)
-        mode("normal")
-        password_asked()
+    for name in ["short", "late"]:
+        with subtest(f"O4: and when the desktop ends by itself, {name}"):
+            mode(name)
+            begin()
+            expected.append("once")
+            ended(1)
+            mode("normal")
+            password_asked()
 
-    with subtest("O1: a desktop that does not answer is no success, whatever else answers"):
+    with subtest("O1: a desk login after a failed one-time login is no success"):
+        mode("short")
+        begin("ended")
+        reached("ended")
+        expected.append("once")
+        machine.wait_until_succeeds("test -e /run/desktop-login/used", timeout=30)
+        screen_ready()
+        mode("normal")
+        desk("right")
+        expected.append("desk")
+        machine.wait_until_succeeds("ls /run/user/1000/stub | grep -q .", timeout=30)
+        go("ended")
+        assert "not the one-time login" in ended(1)
+        sessions()
+        logout()
+
+    with subtest("O1: only the desktop's own Hyprland counts"):
+        # An older one and a new one outside the desktop, and both answer.
+        other = "systemd-run --uid=olaf --unit={0} ${otherHyprland} {0}"
+        machine.succeed("loginctl enable-linger olaf")
+        machine.wait_until_succeeds("test -d /run/user/1000", timeout=30)
+        ask = "su - olaf -c 'XDG_RUNTIME_DIR=/run/user/1000 ${hyprctl}/bin/hyprctl -i {} version'"
+        machine.succeed(other.format("old"))
+        machine.wait_until_succeeds(ask.format("old"), timeout=30)
         mode("mute")
-        machine.succeed("su - olaf -c 'mkdir -p /run/user/1000/stub; echo normal > /run/user/1000/stub/old' || true")
-        begin()
+        begin("ended")
+        reached("ended")
+        machine.succeed(other.format("new"))
+        machine.wait_until_succeeds(ask.format("new"), timeout=30)
+        go("ended")
         expected.append("once")
         assert "does not answer" in ended(1)
         sessions()
-        machine.succeed("rm -f /run/user/1000/stub/old")
+        machine.succeed("systemctl stop old new; rm -f /run/user/1000/stub/old /run/user/1000/stub/new")
         logout()
-        mode("normal")
   '';
 }
