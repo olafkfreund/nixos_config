@@ -55,6 +55,9 @@ in
       # We open the firewall ourselves below (tailnet + optional LAN);
       # nixpkgs's `openFirewall = true` would open it on every interface.
       openFirewall = false;
+      # Bazarr's default "*" also tries IPv6. Where that is disabled (p510), its
+      # retry finds the port held by its own first attempt and it exits in a loop.
+      settings.general.ip = "0.0.0.0";
       # Run as olafkfreund:users — same as services.sonarr / services.radarr
       # on this host. The TV/Movies dirs are owned by olafkfreund:users with
       # 755 perms; Bazarr writes .srt files next to videos and would hit
