@@ -90,7 +90,7 @@
       inputs.nixarchy-ghtui.url = "github:olafkfreund/nixarchy-ghtui/cdc49acdd1f3ed51ffb75a745962661c9a10761a";
       inputs.nixarchy-ghtui.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
       # #3107 no keepLoaded / no launcher-entry rescans. Ahead of edge; remove each once nixarchy pins its rev or later.
-      inputs.nixarchy-distrobox.url = "github:olafkfreund/nixarchy-distrobox/431b3b215bd743f2dab4abba47287b9f728fec6c";
+      inputs.nixarchy-distrobox.url = "github:olafkfreund/nixarchy-distrobox/01681e0591b6918321123cb8797385b65df89fcd";
       inputs.nixarchy-distrobox.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
       inputs.nixarchy-hyprsettngs.url = "github:olafkfreund/nixarchy-hyprsettngs/e5d86e9ef270aa90813ca3bc1ab296f4c8fac7c5";
       inputs.nixarchy-hyprsettngs.flake = false;

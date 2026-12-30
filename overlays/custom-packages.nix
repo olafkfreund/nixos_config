@@ -1,6 +1,8 @@
 final: _prev: {
   aerion = final.callPackage ../pkgs/aerion { };
   glim = final.callPackage ./glim { };
+  # 2.0; nixpkgs has 1.8 (#4011).
+  distrobox = final.callPackage ../pkgs/distrobox { };
   intune-portal = final.callPackage ../pkgs/intune-portal { };
   claude-code-native = final.callPackage ../pkgs/claude-code-native { };
   codex-bin = final.callPackage ../pkgs/codex-bin { };
