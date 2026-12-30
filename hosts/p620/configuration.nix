@@ -29,6 +29,7 @@ in
     ./nixos/load.nix
     ./themes/stylix.nix # Re-enabled after upstream cache fix
     ./nixos/nixarchy.nix # Omarchy desktop, as an extra session
+    ../../modules/desktop/desktop-login.nix # start the logged-out desktop over SSH (#4010)
     ./nixos/omabroadcast.nix # OmaBroadcast live video app, testing (#3087)
     ../common/nixos/dev-workstation.nix
     ../common/nixos/gstreamer.nix
@@ -257,6 +258,7 @@ in
 
   # Use the new features system instead of multiple lib.mkForce calls
   features = {
+    desktopLogin.enable = true;
     development.precommit = true; # Activates modules/development/pre-commit.nix.
 
     virtualization.waydroid.disableGbm = false;
