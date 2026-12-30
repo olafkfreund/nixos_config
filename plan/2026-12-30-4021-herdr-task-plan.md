@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 4021
 tiers:
   1: "standard — new selection logic in one mod, with node tests"
