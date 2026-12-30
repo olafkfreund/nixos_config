@@ -36,5 +36,6 @@
     # ── Network ──────────────────────────────────────
     # services.openssh.enable = true;  #@ openssh  # Remote login. Opens port 22 and NixOS defaults to keys only, not passwords.
     # programs.nixarchy.services.tailscale.enable = true;  #@ tailscale  # A private network between your machines. Bundled because the firewall has to trust the interface or nothing reaches this host.
+    programs.nixarchy.services.devenv.enable = true;  #@ devenv  # Per-project development environments that activate when you cd in. Bundled because it is a package plus an activation hook in each of bash, zsh and fish, and a cache to keep the first use from being a compile.
 
 }
