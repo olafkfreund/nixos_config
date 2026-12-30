@@ -110,6 +110,4 @@
   (import ./citrix-workspace.nix)
   (import ./python-compat.nix)
   (import ./upstream-fixes.nix)
-  # 2.4.0 does not compile, then hangs on downloads. A no-op once nixpkgs' devenv works (#3992).
-  (_final: prev: { devenv = inputs.nixarchy.inputs.nixarchy-devenv.lib.devenv prev; })
 ]
