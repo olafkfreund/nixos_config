@@ -291,6 +291,23 @@ bump taken before `edge` is republished silently leaves it out.
    changes do not appear after a switch, and `omarchy-restart-shell` does not
    help.
 
+## Logging in to p620 from afar
+
+When p620's desktop is logged out, gliff finds nothing to connect to. This starts it, from any machine with SSH access:
+
+```bash
+ssh p620 desktop-login
+```
+
+- It logs the owner in once, without a password, and reports success only when Hyprland answers. **The desktop is then
+  open and unlocked**, also on the monitors at home.
+- It only works while the login screen is showing. It never ends a session that somebody uses, and it does nothing
+  while an install holds the deploy lease (exit 75).
+- After a logout, a restart or a reboot, the login screen asks for the password as usual.
+- Only an account with sudo can use it. Agents use it only when the owner asks.
+
+The module is `modules/desktop/desktop-login.nix`. Its VM test is `checks.x86_64-linux.desktop-login`.
+
 ## Checking a host: `nixarchy-verify`
 
 `nixarchy-verify` checks the parts of the desktop only real hardware can
