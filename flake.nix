@@ -72,6 +72,9 @@
       inputs.nixarchy-voice.url = "github:olafkfreund/nixarchy-voice";
       inputs.nixarchy-voice.inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixarchy-voice.inputs.ai-mirror.follows = "ai-mirror";
+      # nixarchy-devenv v1.3.0 before edge has it; drop once edge pins it or a later one (#3992).
+      inputs.nixarchy-devenv.url = "github:olafkfreund/nixarchy-devenv/e07e5db0ef93a23f8738cc27091e207bafbdd149";
+      inputs.nixarchy-devenv.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
       # #2732 slow-login fix, #2880 live editor themes, #2938 Omarchroma 4.1.0, nixarchy-omatheme#60 starship re-render, nixarchy-omatheme#66 Icons; remove once nixarchy pins this commit or later.
       inputs.nixarchy-omatheme.url = "github:olafkfreund/nixarchy-omatheme/ceec6fded1f2df1fb82a48054028dbfbc1b549c7";
       inputs.nixarchy-omatheme.inputs.nixpkgs.follows = "nixpkgs";
@@ -87,7 +90,7 @@
       inputs.nixarchy-ghtui.url = "github:olafkfreund/nixarchy-ghtui/cdc49acdd1f3ed51ffb75a745962661c9a10761a";
       inputs.nixarchy-ghtui.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
       # #3107 no keepLoaded / no launcher-entry rescans. Ahead of edge; remove each once nixarchy pins its rev or later.
-      inputs.nixarchy-distrobox.url = "github:olafkfreund/nixarchy-distrobox/431b3b215bd743f2dab4abba47287b9f728fec6c";
+      inputs.nixarchy-distrobox.url = "github:olafkfreund/nixarchy-distrobox/01681e0591b6918321123cb8797385b65df89fcd";
       inputs.nixarchy-distrobox.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
       inputs.nixarchy-hyprsettngs.url = "github:olafkfreund/nixarchy-hyprsettngs/e5d86e9ef270aa90813ca3bc1ab296f4c8fac7c5";
       inputs.nixarchy-hyprsettngs.flake = false;

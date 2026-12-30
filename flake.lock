@@ -1493,17 +1493,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798498837,
-        "narHash": "sha256-9TFqrHeTl4Y3Dm08yApnmgjfLFpz2HdagpTS1/P+r4o=",
+        "lastModified": 1798649704,
+        "narHash": "sha256-gJcQmANh3XC4gmcFZZG+tZ3tVX1RxNESsyni1ZyUD74=",
         "owner": "olafkfreund",
         "repo": "nixarchy-devenv",
-        "rev": "17124b5d7ffddb23d58c9a17dd3dc4d2016c8d08",
+        "rev": "e07e5db0ef93a23f8738cc27091e207bafbdd149",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
         "repo": "nixarchy-devenv",
-        "rev": "17124b5d7ffddb23d58c9a17dd3dc4d2016c8d08",
+        "rev": "e07e5db0ef93a23f8738cc27091e207bafbdd149",
         "type": "github"
       }
     },
@@ -1515,17 +1515,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1795093921,
-        "narHash": "sha256-qgh91Gj+Pnw19KTDNi7d1IsdqHhBCyHU2h6XwrYbPTA=",
+        "lastModified": 1798652885,
+        "narHash": "sha256-m9oum0utX2FQSnttn8oPN4GK3ApI168BeLdXc0cAWXg=",
         "owner": "olafkfreund",
         "repo": "nixarchy-distrobox",
-        "rev": "431b3b215bd743f2dab4abba47287b9f728fec6c",
+        "rev": "01681e0591b6918321123cb8797385b65df89fcd",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
         "repo": "nixarchy-distrobox",
-        "rev": "431b3b215bd743f2dab4abba47287b9f728fec6c",
+        "rev": "01681e0591b6918321123cb8797385b65df89fcd",
         "type": "github"
       }
     },
@@ -2013,11 +2013,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798501288,
-        "narHash": "sha256-V3rSggmeybLBU9IowtKXCmYjcxBSDjKydbSYIkZ8S7o=",
+        "lastModified": 1798656820,
+        "narHash": "sha256-H3acZRVb3g68yOmbFpUp8tT+bydicR3xa2P7vvbh76E=",
         "owner": "olafkfreund",
         "repo": "nixi-nixarchy",
-        "rev": "638279c90ee0f837e873dd546bcd5580e593c551",
+        "rev": "0adf3fd334f3e549c8e656c7ffac9718ab72b7c3",
         "type": "github"
       },
       "original": {
