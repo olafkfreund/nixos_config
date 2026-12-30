@@ -162,7 +162,7 @@ None yet.
 - 2: 2e41e96e5
 - 2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
 - 3: 2e41e96e5
-- 3: `herdr-app check` on plan-progress and the patched agent-plans in a scratch home → check passed, twice
+- 3: `herdr-app check mods/agent-plans` → check passed (patched copy in a scratch home)
 - 3: `just test-host p620` → built, exit 0
 - 4: 2e41e96e5
 - 4: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors
@@ -175,3 +175,8 @@ None yet.
 - codex-plan r1 F2 [blocker] every exec rejection reads as an unreachable machine => fixed (bf1fc99b7)
 - codex-plan r1 F3 the local watch stays active after a switch to a remote pane => fixed (bf1fc99b7)
 - codex-plan r1 F4 the 7-day limit and a single-file plan's stages are not exact => fixed (bf1fc99b7)
+- codex-diff r1: 4 findings
+- codex-diff r1 F1 [blocker] the step 3 evidence line has a wrong form => fixed (plan/2026-12-30-4021-herdr-task-plan.md)
+- codex-diff r1 F2 last task groups by issue number and mixes two tasks of one issue => fixed (9d4835e2d)
+- codex-diff r1 F3 the shared entry stays when a refresh fails => fixed (9d4835e2d)
+- codex-diff r1 F4 local commands keep the 30 s default timeout => fixed (9d4835e2d)
