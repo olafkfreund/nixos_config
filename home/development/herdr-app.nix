@@ -125,11 +125,12 @@ let
     '';
 
   # Owner-requested additions (plan step 12b).
-  # The app's copy skips its timers while hidden (#3739); the managed hooks keep the unpatched package's plan.py.
+  # The app's copy skips its timers while hidden (#3739) and shows the task from plan-progress (#4021);
+  # the managed hooks keep the unpatched package's plan.py.
   agentPlans = pkgs.applyPatches {
     name = "herdr-agent-plans-app";
     src = pkgs.customPkgs.herdr-agent-plans;
-    patches = [ ./herdr-app/patches/agent-plans-hidden.patch ];
+    patches = [ ./herdr-app/patches/agent-plans-hidden.patch ./herdr-app/patches/agent-plans-task.patch ];
   };
   # ci-dash (#3739): GitHub Actions runs, dispatch and artifacts. Reviewed at this rev: it runs only gh, git rev-parse,
   # test -d and xdg-open. The patch pauses its 5 s tick while the window is hidden.

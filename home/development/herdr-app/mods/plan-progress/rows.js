@@ -69,6 +69,33 @@ export function pickTask(worktrees, scan, now, own) {
   return best;
 }
 
+// The checkout's own last task (#4021), for a pane with no numbered worktree to follow. The file name's date decides,
+// not the modification time: a pull gives many merged plans the same one. Today and the 6 days before, local time.
+const lastDates = (now) => Array.from({ length: 7 }, (_, i) => {
+  const d = new Date(now * 1000);
+  d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i);  // noon, so a clock change never skips a day
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+});
+
+export const recentArgs = (root, now) => [root, "-mindepth", "2", "-maxdepth", "2", "-type", "f", "(",
+  ...lastDates(now).flatMap((d) => ["intent", "spec", "plan"].flatMap((k) => ["-o", "-path", `*/${k}/${d}-*.md`])).slice(1),
+  ")", "-printf", "%T@ %p\\0"];
+
+export function lastTask(root, branch, scan, now) {
+  const dates = lastDates(now), tasks = new Map();
+  for (const r of String(scan ?? "").split("\0")) {
+    const i = r.indexOf(" "), p = r.slice(i + 1);
+    const m = p.startsWith(`${root}/`) && p.slice(root.length + 1).match(/^(intent|spec|plan)\/((\d{4}-\d{2}-\d{2})-(\d+)-[^/]*)\.md$/);
+    if (!m || !dates.includes(m[3])) continue;
+    const [, kind, slug, date, n] = m;  // one slug per task: an issue can have a second one
+    const t = tasks.get(slug) ?? { path: root, branch, n, followed: false, last: true, files: { intent: null, spec: null, plan: null }, newest: 0, date };
+    t.files[kind] = p;
+    t.newest = Math.max(t.newest, parseFloat(r.slice(0, i)));
+    tasks.set(slug, t);
+  }
+  return [...tasks.values()].sort((a, b) => b.date.localeCompare(a.date) || b.n - a.n)[0] ?? null;
+}
+
 // awk program: NUL-separated "<file>" "<status>" pairs from each file's opening frontmatter only.
 export const FRONT_STATUS = 'FNR == 1 { if ($0 != "---") nextfile; next } $0 == "---" { nextfile } ' +
   '/^status:/ { s = $0; sub(/^status:[ \\t]*/, "", s); printf "%s%c%s%c", FILENAME, 0, s, 0; nextfile }';
@@ -80,11 +107,12 @@ export function statusMap(out) {
   return m;
 }
 
+// A single-file plan (#3767) has no intent or spec: show the plan alone.
+const kindsOf = (st) => (st.plan != null && st.intent == null && st.spec == null ? ["plan"] : ["intent", "spec", "plan"]);
+
 export function stageOf(st) {
   const mark = (v) => (v == null ? "—" : v === "approved" ? "✓" : v || "?");
-  // A single-file plan (#3767) has no intent or spec: show the plan alone.
-  const kinds = st.plan != null && st.intent == null && st.spec == null ? ["plan"] : ["intent", "spec", "plan"];
-  return { kind: "stage", text: kinds.map((k) => `${k} ${mark(st[k])}`).join(" · "), tone: "fg" };
+  return { kind: "stage", text: kindsOf(st).map((k) => `${k} ${mark(st[k])}`).join(" · "), tone: "fg" };
 }
 
 export function leftOf(s) {
@@ -102,19 +130,42 @@ export function leftOf(s) {
   return { kind: "left", text, tone: "fg" };
 }
 
+// The same task for the right Plan panel, as an agent-plans plan (#4021): the stages, then the plan's steps.
+const STEP = { done: "completed", "in-progress": "in_progress" };
+const taskSlug = (f) => slugOf(f.plan ?? f.spec ?? f.intent);
+
+export function taskPlan({ task, stages = {}, status }) {
+  let s = null;
+  try { s = JSON.parse(status?.stdout ?? ""); } catch { /* no plan yet, or plan-status failed: the stages alone */ }
+  const steps = kindsOf(stages).map((k) => ({
+    text: `${k[0].toUpperCase()}${k.slice(1)}${stages[k] && stages[k] !== "approved" ? ` (${stages[k]})` : ""}`,
+    status: stages[k] == null ? "pending" : stages[k] === "approved" ? "completed" : "in_progress" }));
+  for (const st of s?.steps ?? [])
+    steps.push({ text: clip(`${st.n}. ${String(st.text).split("→ verify by")[0].trim()}`, 200), status: STEP[st.state] ?? "pending" });
+  return { title: taskSlug(task.files), last: !!task.last, updated: Math.round(task.newest * 1000), steps };
+}
+
+// The shared map, location key → entry, with this key's entry set, or removed when null. The same map when unchanged.
+export function withTask(map, key, entry) {
+  const old = map?.[key];
+  if (entry ? JSON.stringify(old) === JSON.stringify(entry) : !old) return map;
+  const rest = Object.entries(map ?? {}).filter(([k]) => k !== key);
+  return Object.fromEntries([...rest, ...(entry ? [[key, entry]] : [])].slice(-8));
+}
+
 // Run plan-report only for a plan the strict checker accepts and whose steps are all done.
 export function wantsReport(s) {
   return s?.strict === true && Array.isArray(s.steps) && s.steps.length > 0 && s.steps.every((st) => st.state === "done");
 }
 
-// The whole panel. task: pickTask's result; stages: { intent, spec, plan } status values (null = missing);
+// The whole panel. task: pickTask's or lastTask's result; stages: { intent, spec, plan } status values (null = missing);
 // status: plan-status's exec result (absent without a plan); gaps: the report row or null.
-export function panelRows({ remote, task, stages, status, gaps } = {}) {
-  if (remote) return [{ kind: "msg", text: "no plan (remote pane)", tone: "dim" }];
+export function panelRows({ task, stages, status, gaps } = {}) {
   if (!task) return [{ kind: "msg", text: "no plan for this pane", tone: "dim" }];
   const f = task.files, rows = [];
-  // One header: the followed branch, else the plan's slug, else the branch.
-  rows.push(task.followed ? { kind: "msg", text: `following ${task.branch}`, tone: "dim" }
+  // One header: the last task, the followed branch, else the plan's slug, else the branch.
+  rows.push(task.last ? { kind: "msg", text: `last task · ${taskSlug(f)}`, tone: "dim" }
+    : task.followed ? { kind: "msg", text: `following ${task.branch}`, tone: "dim" }
     : { kind: "head", text: f.plan ? slugOf(f.plan) : task.branch, tone: "fg" }, stageOf(stages ?? {}));
   if (!status) return rows;
   const r = rowsOf(status);
