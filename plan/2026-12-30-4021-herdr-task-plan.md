@@ -157,6 +157,17 @@ None yet.
 
 ## Evidence
 
+- 1: 2e41e96e5
+- 1: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
+- 2: 2e41e96e5
+- 2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
+- 3: 2e41e96e5
+- 3: `herdr-app check` on plan-progress and the patched agent-plans in a scratch home → check passed, twice
+- 3: `just test-host p620` → built, exit 0
+- 4: 2e41e96e5
+- 4: `markdownlint-cli2 docs/applications/herdr.md` → 0 errors
+- O2: `node home/development/herdr-app/mods/plan-progress/test.mjs` → ok
+
 ## Review triage
 
 - codex-plan r1: 4 findings
