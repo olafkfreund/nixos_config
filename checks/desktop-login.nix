@@ -34,17 +34,24 @@ let
     exec sleep infinity
   '';
   # Prints only the closing bracket when there is no instance, as Hyprland 0.57's hyprctl does.
-  hyprctl = pkgs.writeShellScriptBin "hyprctl" ''
-    PATH=/run/current-system/sw/bin
-    cd "$XDG_RUNTIME_DIR/stub" 2>/dev/null || { echo "]"; exit 0; }
-    if [ "$1" = instances ]; then
-      [ -e /run/ctl/hyprctl-fails ] && exit 1
-      [ -n "$(ls)" ] || { echo "]"; exit 0; }
-      for i in *; do read -r _ pid < "$i"; echo "{\"instance\": \"$i\", \"pid\": $pid}"; done | jq -s .
-    else
-      grep -q "^normal " "$2" && echo "Hyprland stub"
-    fi
-  '';
+  # Its store path has a "=", as the real one: env read that as a variable (#4010).
+  hyprctl = pkgs.writeTextFile {
+    name = "hyprland+date=2026-11-04";
+    destination = "/bin/hyprctl";
+    executable = true;
+    text = ''
+      #!${pkgs.runtimeShell}
+      PATH=/run/current-system/sw/bin
+      cd "$XDG_RUNTIME_DIR/stub" 2>/dev/null || { echo "]"; exit 0; }
+      if [ "$1" = instances ]; then
+        [ -e /run/ctl/hyprctl-fails ] && exit 1
+        [ -n "$(ls)" ] || { echo "]"; exit 0; }
+        for i in *; do read -r _ pid < "$i"; echo "{\"instance\": \"$i\", \"pid\": $pid}"; done | jq -s .
+      else
+        grep -q "^normal " "$2" && echo "Hyprland stub"
+      fi
+    '';
+  };
 
   test = part: cases: pkgs.testers.runNixOSTest {
     name = "desktop-login-${part}";

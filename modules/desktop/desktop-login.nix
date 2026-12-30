@@ -57,7 +57,6 @@ let
     LOGINCTL = "${systemd}/bin/loginctl"
     HYPRCTL = "${config.programs.hyprland.package}/bin/hyprctl"
     RUNUSER = "${pkgs.util-linux}/bin/runuser"
-    ENV = "${pkgs.coreutils}/bin/env"
     CAT = "${pkgs.coreutils}/bin/cat"
     START = "${start}"
     OWNER = "${toString owner}"
@@ -127,7 +126,9 @@ let
 
 
     def hyprctl(*arguments):
-        return as_owner(ENV, f"XDG_RUNTIME_DIR={runtime_dir()}", HYPRCTL, *arguments)
+        # Not through env: Hyprland's store path has a "=", which env reads as a variable.
+        os.environ["XDG_RUNTIME_DIR"] = runtime_dir()
+        return as_owner(HYPRCTL, *arguments)
 
 
     def desktops():
