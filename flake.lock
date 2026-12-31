@@ -1276,11 +1276,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798608591,
-        "narHash": "sha256-nBhkH0+U9XlSBivaWTpZ+SZYl/DaliZFpvFVs1CcpSA=",
+        "lastModified": 1798706992,
+        "narHash": "sha256-3FLj9+rM/HOEHMpMANWm0kGT7oP0/H+xWMtR03zTN7I=",
         "owner": "olafkfreund",
         "repo": "nix-craftapps",
-        "rev": "44984230fdc17be0cc893070fd3145c51182751d",
+        "rev": "ca6d83375d70469e09610221909e6d5ef3408985",
         "type": "github"
       },
       "original": {
