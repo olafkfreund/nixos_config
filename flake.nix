@@ -94,7 +94,7 @@
       # #3144 menus safe to unload, no keepLoaded, ahead of edge; remove each once nixarchy pins its rev or later.
       inputs.nixarchy-pkg.url = "github:olafkfreund/nixarchy-pkg/637b174cecab517d12434d871cd3f59c157b6d88";
       inputs.nixarchy-pkg.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
-      inputs.nixarchy-podman.url = "github:olafkfreund/nixarchy-podman/20cbdf74bd6b0253aa865fc31f102b9a0649f1c1";
+      inputs.nixarchy-podman.url = "github:olafkfreund/nixarchy-podman/d9f390258aa96369cc9b490532b3f6922160c11c";
       inputs.nixarchy-podman.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
       inputs.nixarchy-flatsnap.url = "github:olafkfreund/nixarchy-flatsnap/d266d7fa4da7305fd6e19b936842f2e200e88fef";
       inputs.nixarchy-flatsnap.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
