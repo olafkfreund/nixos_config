@@ -72,33 +72,13 @@
       inputs.nixarchy-voice.url = "github:olafkfreund/nixarchy-voice";
       inputs.nixarchy-voice.inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixarchy-voice.inputs.ai-mirror.follows = "ai-mirror";
-      # #2732 slow-login fix, #2880 live editor themes, #2938 Omarchroma 4.1.0, nixarchy-omatheme#60 starship re-render, nixarchy-omatheme#66 Icons; remove once nixarchy pins this commit or later.
-      inputs.nixarchy-omatheme.url = "github:olafkfreund/nixarchy-omatheme/ceec6fded1f2df1fb82a48054028dbfbc1b549c7";
-      inputs.nixarchy-omatheme.inputs.nixpkgs.follows = "nixpkgs";
-      inputs.nixarchy-omatheme.inputs.home-manager.follows = "home-manager";
-      # herdr 1.6.0: the w key explains why a classic agent is in its state (nixarchy-herdr#40); remove once nixarchy edge pins b2a7109 or later (nixarchy#2217).
       # Pins live here, not only in flake.lock: `nix flake update` re-resolves a lock-only pin (#3080).
-      inputs.nixarchy-herdr.url = "github:olafkfreund/nixarchy-herdr/b2a710926f50fe47d4a713542674f53c90de03a9";
-      inputs.nixarchy-herdr.flake = false;
-      # gltui v1.17.0 ahead of edge; remove once nixarchy pins 81be198 or later.
-      inputs.nixarchy-gltui.url = "github:olafkfreund/nixarchy-gltui/81be1989835bab8131341673e3efed4e23693789";
-      inputs.nixarchy-gltui.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
-      # ghtui v1.1.1 ahead of edge; remove once nixarchy pins 53b1b0a or later.
-      inputs.nixarchy-ghtui.url = "github:olafkfreund/nixarchy-ghtui/cdc49acdd1f3ed51ffb75a745962661c9a10761a";
-      inputs.nixarchy-ghtui.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
       # #3107 no keepLoaded / no launcher-entry rescans. Ahead of edge; remove each once nixarchy pins its rev or later.
       inputs.nixarchy-distrobox.url = "github:olafkfreund/nixarchy-distrobox/56d1f7f4d83c2c9b8ab2a3dba99633371fb61dc0";
       inputs.nixarchy-distrobox.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
-      inputs.nixarchy-hyprsettngs.url = "github:olafkfreund/nixarchy-hyprsettngs/e5d86e9ef270aa90813ca3bc1ab296f4c8fac7c5";
-      inputs.nixarchy-hyprsettngs.flake = false;
       # #3144 menus safe to unload, no keepLoaded, ahead of edge; remove each once nixarchy pins its rev or later.
-      inputs.nixarchy-pkg.url = "github:olafkfreund/nixarchy-pkg/637b174cecab517d12434d871cd3f59c157b6d88";
-      inputs.nixarchy-pkg.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
       inputs.nixarchy-podman.url = "github:olafkfreund/nixarchy-podman/d9f390258aa96369cc9b490532b3f6922160c11c";
       inputs.nixarchy-podman.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
-      inputs.nixarchy-flatsnap.url = "github:olafkfreund/nixarchy-flatsnap/d266d7fa4da7305fd6e19b936842f2e200e88fef";
-      inputs.nixarchy-flatsnap.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
-      inputs.nixarchy-flatsnap.inputs.nix-flatpak.follows = "nixarchy/nix-flatpak";
 
       # nixarchy's NixOS module imports home-manager.nixosModules.home-manager
       # itself. From its own pin that is a second copy of nixos/common.nix, and
