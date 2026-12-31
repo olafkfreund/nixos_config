@@ -192,6 +192,10 @@ in
   #   head -c 32 /dev/urandom | base64 | agenix -e secrets/nixi-status-token.age
   "secrets/nixi-status-token.age".publicKeys = allUsers ++ allHosts;
 
+  # The key p620's and razer's Nixi visit each other with (#4026). One per pair, so p510 can't read it.
+  #   head -c 32 /dev/urandom | base64 | agenix -e secrets/nixi-visit-p620-razer.age
+  "secrets/nixi-visit-p620-razer.age".publicKeys = allUsers ++ workstations;
+
   # ntfy-sh environment file (EnvironmentFile) on p510 — push notification
   # server. Contains: NTFY_AUTH_DEFAULT_ACCESS (deny-all for public instance).
   # Add admin user post-deploy with: ssh p510 -- sudo ntfy user add --role=admin <user>
