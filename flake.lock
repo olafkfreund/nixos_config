@@ -45,11 +45,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798501279,
-        "narHash": "sha256-ApIEdDGFgZMJ5iRzM0tu10Q/HkgIgIrwrxlZ/5M9lCA=",
+        "lastModified": 1798669244,
+        "narHash": "sha256-5WLwOJpxFOJCy+Th7y8GpKWNuTDkFyL6DhukPVTbQhw=",
         "owner": "olafkfreund",
         "repo": "ai-mirror",
-        "rev": "086832aeec32f8b17f9eebc1bb4f9a3716a5494c",
+        "rev": "c207af463a0fe17292c928d8fcfdd394bea66e7f",
         "type": "github"
       },
       "original": {
@@ -463,11 +463,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798477745,
-        "narHash": "sha256-oJRL4IIWvTogqjmqbnCY2SY/LYWMIJtRWc4VaV9fbEs=",
+        "lastModified": 1798633273,
+        "narHash": "sha256-0lp7ZzGmoOk1uxaTrE+/rABqLweB+i/PXz6bomnXWFY=",
         "owner": "HalFrgrd",
         "repo": "flyline",
-        "rev": "eb155361b4268f0c7ae8fc0d83eadb9ec05c390e",
+        "rev": "6b53c2506a366a40b248e6749073404926c8acea",
         "type": "github"
       },
       "original": {
@@ -620,11 +620,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798600324,
-        "narHash": "sha256-vrKkGYfUm3oPQJMbPNaSaJgMY5vc8FnmfkAmEY7L2Bc=",
+        "lastModified": 1798625128,
+        "narHash": "sha256-UJsOFe6Ii5MK8bjpIAvvWugGlc5MQIulBgBoJhVvVmI=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "8f0de8fd48aba2406b21f8b00e989374415726c8",
+        "rev": "92be9b8251824b857fdc27ace1b413b00a3a53d3",
         "type": "github"
       },
       "original": {
@@ -1103,11 +1103,11 @@
         "rust-overlay": "rust-overlay_2"
       },
       "locked": {
-        "lastModified": 1798588118,
-        "narHash": "sha256-MqwtFQZOTz9suQnnqXyFzdV/9LLuWKeJgtyX0C62u/U=",
+        "lastModified": 1798684286,
+        "narHash": "sha256-7NOYQ9BN05D992ed202CivyttkHPqrgyBDOl39Pv3ys=",
         "owner": "feschber",
         "repo": "lan-mouse",
-        "rev": "c32bb53c23f4e060f38b51c7839bdd3b016f4c4f",
+        "rev": "752f88f418868a07d83a90d13311a718cb488b2b",
         "type": "github"
       },
       "original": {
@@ -1145,40 +1145,40 @@
     "libwebrtc-aarch64-darwin": {
       "flake": false,
       "locked": {
-        "lastModified": 1787128834,
-        "narHash": "sha256-nzDtNK1/r8byWPPgIhPKqS/0+s2sLvAB9PVKaGCms4I=",
+        "lastModified": 1792711523,
+        "narHash": "sha256-6OanOFg/g4weVCHvkw3eQfuJgME9AViixNc8OQFu5kw=",
         "type": "tarball",
-        "url": "https://github.com/livekit/rust-sdks/releases/download/webrtc-89d790b/webrtc-mac-arm64-release.zip"
+        "url": "https://github.com/livekit/rust-sdks/releases/download/webrtc-a545de4/webrtc-mac-arm64-release.zip"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/livekit/rust-sdks/releases/download/webrtc-89d790b/webrtc-mac-arm64-release.zip"
+        "url": "https://github.com/livekit/rust-sdks/releases/download/webrtc-a545de4/webrtc-mac-arm64-release.zip"
       }
     },
     "libwebrtc-aarch64-linux": {
       "flake": false,
       "locked": {
-        "lastModified": 1787145746,
-        "narHash": "sha256-NhYjT6W7Ae1VbrX3il2skUwr4u0MfXzJFf5CKloSI0M=",
+        "lastModified": 1792711783,
+        "narHash": "sha256-PVbV9skF5oNyIMsQss31agHF6GGDHEsRkLPpO6UR5v0=",
         "type": "tarball",
-        "url": "https://github.com/livekit/rust-sdks/releases/download/webrtc-89d790b/webrtc-linux-arm64-release.zip"
+        "url": "https://github.com/livekit/rust-sdks/releases/download/webrtc-a545de4/webrtc-linux-arm64-release.zip"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/livekit/rust-sdks/releases/download/webrtc-89d790b/webrtc-linux-arm64-release.zip"
+        "url": "https://github.com/livekit/rust-sdks/releases/download/webrtc-a545de4/webrtc-linux-arm64-release.zip"
       }
     },
     "libwebrtc-x86_64-linux": {
       "flake": false,
       "locked": {
-        "lastModified": 1787129058,
-        "narHash": "sha256-qsjhLygyCqIJrk0PMxoP2aoUdd3DPvtFtYrlIOBLpx0=",
+        "lastModified": 1792711748,
+        "narHash": "sha256-vPpThrBeJVzcnRWxAqZTWBPz3wOAzaZZJFG6bvKPN64=",
         "type": "tarball",
-        "url": "https://github.com/livekit/rust-sdks/releases/download/webrtc-89d790b/webrtc-linux-x64-release.zip"
+        "url": "https://github.com/livekit/rust-sdks/releases/download/webrtc-a545de4/webrtc-linux-x64-release.zip"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/livekit/rust-sdks/releases/download/webrtc-89d790b/webrtc-linux-x64-release.zip"
+        "url": "https://github.com/livekit/rust-sdks/releases/download/webrtc-a545de4/webrtc-linux-x64-release.zip"
       }
     },
     "mcp-nixarchy": {
@@ -1764,11 +1764,11 @@
         "systems": "systems_5"
       },
       "locked": {
-        "lastModified": 1798660231,
-        "narHash": "sha256-uhoIckMLY5CpVL4m5xQTh9s9cDkG6+tTC+RVAY+F/4c=",
+        "lastModified": 1798666279,
+        "narHash": "sha256-pvxLmeFGEHVSNHdFlbc0w88knfCo1ziMJb+SLlkx3Rc=",
         "owner": "olafkfreund",
         "repo": "nixarchy-meetingai",
-        "rev": "6fb157eac7e9ea87769c8e5484d6fda0a73a0f75",
+        "rev": "3ffbeecf9d7379aa656f4f0c45aaa338b1df4506",
         "type": "github"
       },
       "original": {
@@ -2033,11 +2033,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798650347,
-        "narHash": "sha256-28Fa+OFqJMvRJ/QIqEPqr8X1mD/SjxxPjdLAh9yPXYg=",
+        "lastModified": 1798666682,
+        "narHash": "sha256-uNNN34OMPcdmQy4ApNJhg2sGe1PrfVig+avmdRZZOLg=",
         "owner": "olafkfreund",
         "repo": "nixoarchy-snowflake",
-        "rev": "efe1649f713693be47e0e93266d4bdb59f8343c1",
+        "rev": "3b49d5576fa2bd881ca3c5c6a8e958f5dc81ca1c",
         "type": "github"
       },
       "original": {
@@ -2282,11 +2282,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798609403,
-        "narHash": "sha256-Xa71fA0j/Dm7fYLoLNIIaJgX2GeV0Vgne+bgm/EKw/I=",
+        "lastModified": 1798694236,
+        "narHash": "sha256-vGRuS3bg56WJVZCw62G06yeh89HN54ZobzcdaSZPF5A=",
         "owner": "nix-community",
         "repo": "NUR",
-        "rev": "d2d4440e3c29ad6867e284ee6af7d61eea462b18",
+        "rev": "3fc3b659d4e863ef32c6d69ca4ae97501a0f4fbc",
         "type": "github"
       },
       "original": {
@@ -2575,11 +2575,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798535976,
-        "narHash": "sha256-s2Rb9doqtgLWQ9nxrZ62fyJp6yvMp1mOjMp8+hIFBgU=",
+        "lastModified": 1798621785,
+        "narHash": "sha256-1jZdLsenuY5nvU7+WCqmy65/XgqZNudenUdmkUj7R/0=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "1f26bb4b0f4cecf7c26719a27b80a581808b037b",
+        "rev": "dc0ed2f6afc305ab037ef68366c83e51af2ad3bf",
         "type": "github"
       },
       "original": {
@@ -2598,11 +2598,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798610254,
-        "narHash": "sha256-j6mf07h7WID97+z7ZRphqp8UsuYh970+xLMFlDwY5io=",
+        "lastModified": 1798695833,
+        "narHash": "sha256-ikxQkFxWYMlPnMGWnI3/181jwCian0M3B0CG+nBlhl0=",
         "owner": "danieldaeschle",
         "repo": "rusty-teams",
-        "rev": "eb5017d2e52f59dae749e7d48f2ccd6ef81fd7b3",
+        "rev": "82bf985c39d4b283be1a2c8ed45ca3a277f68b87",
         "type": "github"
       },
       "original": {
@@ -2726,11 +2726,11 @@
         "tinted-zed": "tinted-zed"
       },
       "locked": {
-        "lastModified": 1798587219,
-        "narHash": "sha256-VVkfd3nt1gDsrwwSpmYB7umNk43jfaN66/oRBvSww6g=",
+        "lastModified": 1798667930,
+        "narHash": "sha256-D1ImdEZeEo4JKvNAq8fOH1mJ2DId03C7IizuLaQ15HE=",
         "owner": "danth",
         "repo": "stylix",
-        "rev": "7b3ce14d2876f641a09701e5c76619fcec9c2550",
+        "rev": "49808b874996eaaa83cf252f04768272180b78d6",
         "type": "github"
       },
       "original": {
@@ -3045,11 +3045,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798587176,
-        "narHash": "sha256-MqTXQ0rRh9R+JGHTZ9pncm7l1NnYh0gVIaKrpAuguLY=",
+        "lastModified": 1798616813,
+        "narHash": "sha256-XcTBkv2VI4L+qmMqvVLLXIBwFjWL0MKK7fzDYXGXEbs=",
         "owner": "0xc000022070",
         "repo": "zen-browser-flake",
-        "rev": "ab3b9154613f16249f62cd976f18da54107cdad6",
+        "rev": "0bc97d1ec31598634408af5851eb78158e146799",
         "type": "github"
       },
       "original": {
