@@ -3,6 +3,12 @@
 # the other companion hosts), the home-manager companion peers (every other
 # host) and the shared token. A member decrypts the token: companion hosts read
 # it as the user, p510 (no companion) only as root.
+#
+# Nixi visits (#4026): the companion hosts, p620 and razer, also ask each other's
+# Nixi. services.nixi-visit is the door for that, on the tailnet address only,
+# with a key that only this pair can decrypt. Its service runs as a fixed user,
+# not DynamicUser: its group owns the folder the door shares with the desktop's
+# Nixi, so it has to exist before the service starts. p510 sets nothing here.
 { config
 , inputs
 , ...
@@ -28,9 +34,13 @@ let
   ];
   me = builtins.filter (h: h.name == config.networking.hostName) nixiFleet;
   others = h: builtins.filter (o: o.name != h.name) nixiFleet;
+  visitors = h: builtins.filter (o: h.companion && o.companion) (others h);
 in
 {
-  imports = [ inputs.nixi-companion.nixosModules.status ];
+  imports = [
+    inputs.nixi-companion.nixosModules.status
+    inputs.nixi-companion.nixosModules.visit
+  ];
 
   age.secrets = builtins.listToAttrs (
     map
@@ -43,6 +53,16 @@ in
         };
       })
       me
+    ++ map
+      (_: {
+        name = "nixi-visit-p620-razer";
+        value = {
+          file = ../../../secrets/nixi-visit-p620-razer.age;
+          owner = "olafkfreund";
+          mode = "0400";
+        };
+      })
+      (builtins.filter (h: h.companion) me)
   );
 
   services.nixi-status = builtins.foldl'
@@ -55,13 +75,32 @@ in
     { }
     me;
 
+  services.nixi-visit = builtins.foldl'
+    (_: h: {
+      enable = true;
+      inherit (h) address;
+      user = "olafkfreund";
+      callers = map
+        (o: {
+          inherit (o) name address;
+          keyFile = config.age.secrets.nixi-visit-p620-razer.path;
+        })
+        (visitors h);
+    })
+    { }
+    (builtins.filter (h: h.companion) me);
+
   home-manager.users.olafkfreund.services.nixi.companion = builtins.foldl'
     (
       _: h:
         if h.companion then
           {
-            peers = map (o: { inherit (o) name address; }) (others h);
+            peers = map
+              (o: { inherit (o) name address; }
+                // (if o.companion then { visitKeyFile = config.age.secrets.nixi-visit-p620-razer.path; } else { }))
+              (others h);
             peerTokenFile = config.age.secrets.nixi-status-token.path;
+            settings.visits_on = true;
           }
         else
           { }
