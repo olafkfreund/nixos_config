@@ -1764,11 +1764,11 @@
         "systems": "systems_5"
       },
       "locked": {
-        "lastModified": 1798666279,
-        "narHash": "sha256-pvxLmeFGEHVSNHdFlbc0w88knfCo1ziMJb+SLlkx3Rc=",
+        "lastModified": 1798712444,
+        "narHash": "sha256-xDEojCBh8YFtEV95OJEwrFQ1FwaFPEUy8LN8SfHghJE=",
         "owner": "olafkfreund",
         "repo": "nixarchy-meetingai",
-        "rev": "3ffbeecf9d7379aa656f4f0c45aaa338b1df4506",
+        "rev": "6f9b500eb6a1c1216830d59d8c387f333d0008ab",
         "type": "github"
       },
       "original": {
