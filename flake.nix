@@ -72,13 +72,6 @@
       inputs.nixarchy-voice.url = "github:olafkfreund/nixarchy-voice";
       inputs.nixarchy-voice.inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixarchy-voice.inputs.ai-mirror.follows = "ai-mirror";
-      # Pins live here, not only in flake.lock: `nix flake update` re-resolves a lock-only pin (#3080).
-      # #3107 no keepLoaded / no launcher-entry rescans. Ahead of edge; remove each once nixarchy pins its rev or later.
-      inputs.nixarchy-distrobox.url = "github:olafkfreund/nixarchy-distrobox/56d1f7f4d83c2c9b8ab2a3dba99633371fb61dc0";
-      inputs.nixarchy-distrobox.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
-      # #3144 menus safe to unload, no keepLoaded, ahead of edge; remove each once nixarchy pins its rev or later.
-      inputs.nixarchy-podman.url = "github:olafkfreund/nixarchy-podman/d9f390258aa96369cc9b490532b3f6922160c11c";
-      inputs.nixarchy-podman.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
 
       # nixarchy's NixOS module imports home-manager.nixosModules.home-manager
       # itself. From its own pin that is a second copy of nixos/common.nix, and
