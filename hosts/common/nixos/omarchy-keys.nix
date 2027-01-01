@@ -215,7 +215,6 @@ in
           "hypr.gog-binds"
           "hypr.meet-binds"
           "hypr.ai-mirror-binds"
-          "hypr.nixi-companion-binds"
           "hypr.microvm-binds"
           "hypr.plugin-browser-binds"
           "hypr.agent-voice-binds"

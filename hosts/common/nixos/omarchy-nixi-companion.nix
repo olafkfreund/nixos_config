@@ -1,9 +1,7 @@
 # Nixi's snowflake desktop companion (nixarchy#1432), shared by p620 and razer.
 # nixarchy supplies the package; this turns it on. The nixi module generates its
-# binds file, loaded from the user-owned bindings.lua with
-#   pcall(require, "hypr.nixi-companion-binds")
-# pcall for the reason omarchy-gog.nix gives: bindings.lua outlives a
-# generation that stops providing the file. SUPER+ALT+S is Omarchy's scratchpad (#2714).
+# binds file, and nixarchy's session loads it: no line in bindings.lua or
+# omarchy-keys.nix (nixi-nixarchy#247). SUPER+ALT+S is Omarchy's scratchpad (#2714).
 { config, inputs, lib, pkgs, ... }:
 let
   companionLauncher = "${config.home-manager.users.olafkfreund.home.profileDirectory}/bin/nixi-companion";
