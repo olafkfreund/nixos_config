@@ -9,6 +9,9 @@
 # with a key that only this pair can decrypt. Its service runs as a fixed user,
 # not DynamicUser: its group owns the folder the door shares with the desktop's
 # Nixi, so it has to exist before the service starts. p510 sets nothing here.
+#
+# The same two may also ask for the four commands in `commands` (#4048), with a second key. `allow` runs at once, also
+# on a locked screen; `ask` waits for a click on the machine that does it.
 { config
 , inputs
 , ...
@@ -35,6 +38,12 @@ let
   me = builtins.filter (h: h.name == config.networking.hostName) nixiFleet;
   others = h: builtins.filter (o: o.name != h.name) nixiFleet;
   visitors = h: builtins.filter (o: h.companion && o.companion) (others h);
+  commands = {
+    lock = "allow";
+    pause = "allow";
+    restart-nixi = "ask";
+    suspend = "ask";
+  };
 in
 {
   imports = [
@@ -53,15 +62,16 @@ in
         };
       })
       me
-    ++ map
-      (_: {
-        name = "nixi-visit-p620-razer";
-        value = {
-          file = ../../../secrets/nixi-visit-p620-razer.age;
-          owner = "olafkfreund";
-          mode = "0400";
-        };
-      })
+    ++ builtins.concatMap
+      (_: map
+        (name: {
+          inherit name;
+          value = {
+            file = ../../../secrets + "/${name}.age";
+            owner = "olafkfreund";
+            mode = "0400";
+          };
+        }) [ "nixi-visit-p620-razer" "nixi-command-p620-razer" ])
       (builtins.filter (h: h.companion) me)
   );
 
@@ -84,6 +94,8 @@ in
         (o: {
           inherit (o) name address;
           keyFile = config.age.secrets.nixi-visit-p620-razer.path;
+          commandKeyFile = config.age.secrets.nixi-command-p620-razer.path;
+          inherit commands;
         })
         (visitors h);
     })
@@ -97,7 +109,10 @@ in
           {
             peers = map
               (o: { inherit (o) name address; }
-                // (if o.companion then { visitKeyFile = config.age.secrets.nixi-visit-p620-razer.path; } else { }))
+                // (if o.companion then {
+                visitKeyFile = config.age.secrets.nixi-visit-p620-razer.path;
+                commandKeyFile = config.age.secrets.nixi-command-p620-razer.path;
+              } else { }))
               (others h);
             peerTokenFile = config.age.secrets.nixi-status-token.path;
             settings.visits_on = true;

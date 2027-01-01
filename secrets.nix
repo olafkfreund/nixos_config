@@ -196,6 +196,10 @@ in
   #   head -c 32 /dev/urandom | base64 | agenix -e secrets/nixi-visit-p620-razer.age
   "secrets/nixi-visit-p620-razer.age".publicKeys = allUsers ++ workstations;
 
+  # A second key for the same pair, for the four commands in nixi-fleet.nix (nixoarchy-snowflake#298).
+  # The key above can only ask questions. Made in the same way.
+  "secrets/nixi-command-p620-razer.age".publicKeys = allUsers ++ workstations;
+
   # ntfy-sh environment file (EnvironmentFile) on p510 — push notification
   # server. Contains: NTFY_AUTH_DEFAULT_ACCESS (deny-all for public instance).
   # Add admin user post-deploy with: ssh p510 -- sudo ntfy user add --role=admin <user>
