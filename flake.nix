@@ -44,6 +44,9 @@
     nixarchy = {
       url = "github:olafkfreund/nixarchy/edge";
       inputs.nixpkgs.follows = "nixpkgs";
+      # nixarchy-microvm 1.2.0 ahead of edge; remove once nixarchy pins bac853f or later.
+      inputs.nixarchy-microvm.url = "github:olafkfreund/nixarchy-microvm/bac853f357d6f33eb6d093e529bff55f921bd779";
+      inputs.nixarchy-microvm.inputs.nixpkgs.follows = "nixarchy/nixpkgs";
       # The same shape as the zen-browser note below, on a different child.
       # nixarchy pins sops-nix at a8627b21 (2026-08-13), which predates
       # nixpkgs removing buildGo125Module on 2026-09-15 -- so the moment any
