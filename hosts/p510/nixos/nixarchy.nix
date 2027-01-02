@@ -116,6 +116,8 @@
   home-manager.users.olafkfreund = {
     imports = [ inputs.nixarchy.homeManagerModules.nixarchy ];
     programs.nixarchy.enable = true;
+    # As on p620 and razer, whose omarchy-desktop.nix this host does not import.
+    programs.nixarchy.plugins."nixarchy.distrobox".src = inputs.nixarchy-distrobox.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
     # Oma, as on p620 (the user asked for the same settings). nixarchy's
     # home-manager module already brings the voice module in, so this only
