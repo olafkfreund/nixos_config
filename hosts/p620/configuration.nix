@@ -15,6 +15,7 @@ in
   imports = hostTypes.workstation.imports ++ [
     # Hardware-specific imports
     ./nixos/hardware-configuration.nix
+    ./nixos/k3d-disk.nix
     ./nixos/screens.nix
     ./nixos/power.nix
     ./nixos/boot.nix
